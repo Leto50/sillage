@@ -1,21 +1,24 @@
-#include "tls.h"
-#include "catalog.h"
+#include "interface.h"
 #include "mpris.h"
-#include "system.h"
+#include "sources.h"
 #include <QGuiApplication>
 #include <QIcon>
 #include <QNetworkAccessManager>
 #include <QNetworkDiskCache>
 #include <QQmlApplicationEngine>
-#include <QQmlContext>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QTimer>
 
 class Cache : public QQmlNetworkAccessManagerFactory {
+    Provider &source;
+
+  public:
+    explicit Cache(Provider &source) : source(source) {}
     QNetworkAccessManager *create(QObject *parent) override {
-        auto net = new ArtworkNetwork(parent);
+        auto net = source.artworkNetwork(parent);
         auto cache = new QNetworkDiskCache(net);
         cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) +
                                  "/images");
@@ -33,26 +36,21 @@ int main(int argc, char **argv) {
     app.setDesktopFileName("sillage");
     app.setWindowIcon(QIcon(":/assets/icon.svg"));
     QQuickStyle::setStyle("Basic");
-    MusicAssistant ma;
-    Catalog catalog;
-    Playback playback(ma);
-    System system(ma, playback);
-    Cache cache;
+    qmlRegisterUncreatableType<Provider>("Sillage", 1, 0, "Source", "Énumérations");
+    auto source = defaultSource();
+    Interface ui(*source);
+    Cache cache(*source);
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&cache);
     auto args = app.arguments();
     bool smoke = args.contains("--smoke");
-    engine.rootContext()->setContextProperty("systemApp", &system);
-    engine.rootContext()->setContextProperty("catalog", &catalog);
-    engine.rootContext()->setContextProperty("player", &playback);
-    engine.rootContext()->setContextProperty("demoMode", args.contains("--demo") || smoke);
-    engine.load(QUrl("qrc:/ui/Main.qml"));
+    ui.load(engine, args.contains("--demo") || smoke);
     if (engine.rootObjects().isEmpty())
         return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!smoke && !args.contains("--demo")) {
-        new Mpris(playback, window);
-        system.restore();
+        new Mpris(ui.playback, window);
+        ui.session.restore();
     }
     if (smoke || args.contains("--measure")) {
         QObject::connect(

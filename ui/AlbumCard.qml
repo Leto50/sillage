@@ -53,7 +53,7 @@ Item {
         pill: true
         glyph: "play"
         opacity: hover.hovered ? 1 : 0
-        visible: opacity > 0
+        visible: n.canPlay && opacity > 0
         Behavior on opacity {
             NumberAnimation {
                 duration: T.fast

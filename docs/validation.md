@@ -8,7 +8,8 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 
 Run `ctest --test-dir build --output-on-failure` after building.
 
-- **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, and reconnection. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary Sendspin stand-in announces a peer ID so the test can verify local selection and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
 ## Optional live integration

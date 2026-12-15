@@ -1,5 +1,9 @@
 #include "musicassistant.h"
+#include "tls.h"
 #include <QDateTime>
+QNetworkAccessManager *MusicAssistant::artworkNetwork(QObject *parent) const {
+    return new ArtworkNetwork(parent);
+}
 
 MusicAssistant::MusicAssistant() {
     queueRefresh.setSingleShot(true);
@@ -16,7 +20,6 @@ MusicAssistant::MusicAssistant() {
         emit outputs({});
     });
     connect(&session, &Session::event, this, &MusicAssistant::handle);
-    connect(&session, &Session::error, this, &Provider::failure);
 }
 Media MusicAssistant::media(QJsonObject item) const {
     auto obj = item["media_item"].isObject() ? item["media_item"].toObject() : item;
@@ -57,59 +60,79 @@ Media MusicAssistant::media(QJsonObject item) const {
             obj["duration"].toInt(item["duration"].toInt()),
             obj["year"].toInt()};
 }
-void MusicAssistant::browse(int ticket, QString category, QString query, QString parent,
+void MusicAssistant::browse(int ticket, Section category, QString query, QString parent,
                             int offset) {
     constexpr int page = 60;
     QString command;
     QJsonObject args;
-    if (category == "search") {
+    if (category == Section::Search) {
         command = "music/search";
         args = {{"search_query", query},
                 {"media_types", QJsonArray{"album", "track", "artist", "playlist"}},
                 {"limit", 25}};
-    } else if (!parent.isEmpty()) {
+    } else if (category == Section::Detail) {
         // MA URI: provider://media_type/item_id (item_id may contain slashes).
         auto sep = parent.indexOf("://");
         auto path = parent.mid(sep + 3);
         auto kind = path.section('/', 0, 0);
         if (sep < 1 || !QStringList{"album", "artist", "playlist"}.contains(kind)) {
-            emit failure("Référence musicale invalide");
+            emit settings.failure({ErrorKind::Catalog, "Référence musicale invalide"});
             return;
         }
         command = "music/" + kind + "s/" + kind + "_tracks";
         args = {{"item_id", path.section('/', 1)},
                 {"provider_instance_id_or_domain", parent.left(sep)}};
     } else {
-        command = "music/" + category + "/library_items";
+        QString name;
+        switch (category) {
+        case Section::Albums:
+            name = "albums";
+            break;
+        case Section::Artists:
+            name = "artists";
+            break;
+        case Section::Tracks:
+            name = "tracks";
+            break;
+        case Section::Playlists:
+            name = "playlists";
+            break;
+        default:
+            return;
+        }
+        command = "music/" + name + "/library_items";
         args = {{"limit", page}, {"offset", offset}};
     }
     session.request(command, args, [=, this](QJsonValue data) {
-        QVariantList rows;
+        QList<Media> rows;
         auto append = [&](QJsonArray items) {
             for (auto i : items)
-                rows << media(i.toObject()).view();
+                rows << media(i.toObject());
         };
-        if (category == "search") {
+        if (category == Section::Search) {
             for (auto key : {"albums", "artists", "playlists", "tracks"})
                 append(data[key].toArray());
         } else
             append(data.toArray());
-        emit results(ticket, rows, parent.isEmpty() && category != "search" && rows.size() == page);
+        emit results(ticket, rows,
+                     parent.isEmpty() && category != Section::Search && rows.size() == page);
     });
 }
 void MusicAssistant::devices() {
     session.request("players/all", {{"return_unavailable", false}}, [this](QJsonValue data) {
         QList<Output> list;
+        QHash<QString, QString> routes;
         for (QJsonValue p : data.toArray()) {
-            Output output{
-                p["player_id"].toString(), p["name"].toString(), p["volume_level"].toInt(-1), {}};
+            Output output{p["player_id"].toString(), p["name"].toString(),
+                          p["volume_level"].toInt(-1)};
             for (QJsonValue protocol : p["output_protocols"].toArray()) {
                 if (protocol["protocol_domain"] == "sendspin" &&
                     protocol["available"].toBool(true) && !protocol["is_native"].toBool())
-                    output.endpoints << protocol["output_protocol_id"].toString();
+                    routes.insert(protocol["output_protocol_id"].toString(), output.id);
             }
             list << output;
         }
+        settings.updateRoutes(routes);
         emit outputs(list);
     });
 }
@@ -139,21 +162,25 @@ void MusicAssistant::sync() {
                 if (delta > 0 && delta < 86400)
                     elapsed += delta * q["playback_speed"].toDouble(1);
             }
-            emit timeline({queue, state, q["repeat_mode"].toString(), q["shuffle_enabled"].toBool(),
-                           index, int(elapsed), media(q["current_item"].toObject())});
-            session.request("player_queues/items",
-                            {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
-                            [this, rev, index](QJsonValue items) {
-                                if (rev != revision)
-                                    return;
-                                QVariantList rows;
-                                for (auto i : items.toArray()) {
-                                    auto row = media(i.toObject()).view();
-                                    row["index"] = index + 1 + rows.size();
-                                    rows << row;
-                                }
-                                emit upcoming(rows);
-                            });
+            auto repeat = q["repeat_mode"].toString();
+            emit timeline({state == "playing"  ? Transport::Playing
+                           : state == "paused" ? Transport::Paused
+                                               : Transport::Stopped,
+                           repeat == "one"   ? Repeat::One
+                           : repeat == "all" ? Repeat::All
+                                             : Repeat::Off,
+                           q["shuffle_enabled"].toBool(), index, int(elapsed),
+                           media(q["current_item"].toObject())});
+            session.request(
+                "player_queues/items", {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
+                [this, rev, index](QJsonValue items) {
+                    if (rev != revision)
+                        return;
+                    QList<QueueItem> rows;
+                    for (auto i : items.toArray())
+                        rows.append({media(i.toObject()), index + 1 + int(rows.size())});
+                    emit upcoming(rows);
+                });
         });
 }
 void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
@@ -177,26 +204,53 @@ void MusicAssistant::play(QString key, QString start, bool shuffle) {
         args["start_item"] = start;
     session.request("player_queues/play_media", args);
 }
-void MusicAssistant::control(QString action, int value) {
+void MusicAssistant::control(Action action, int value) {
     QJsonObject args{{"player_id", player}};
-    if (action == "volume_set")
+    QString command;
+    switch (action) {
+    case Action::Play:
+        command = "play";
+        break;
+    case Action::Pause:
+        command = "pause";
+        break;
+    case Action::Toggle:
+        command = "play_pause";
+        break;
+    case Action::Stop:
+        command = "stop";
+        break;
+    case Action::Next:
+        command = "next";
+        break;
+    case Action::Previous:
+        command = "previous";
+        break;
+    case Action::Volume:
+        command = "volume_set";
         args["volume_level"] = qBound(0, value, 100);
-    else if (action == "seek")
+        break;
+    case Action::Seek:
+        command = "seek";
         args["position"] = qMax(0, value);
-    else if (action == "shuffle" || action == "repeat" || action == "play_index") {
-        args = {{"queue_id", queue}};
-        if (action == "shuffle")
-            args["shuffle_enabled"] = bool(value);
-        if (action == "repeat")
-            args["repeat_mode"] = QStringList{"off", "all", "one"}.at(qBound(0, value, 2));
-        if (action == "play_index")
-            args["index"] = value;
-        session.request("player_queues/" + action, args);
+        break;
+    case Action::Shuffle:
+        session.request("player_queues/shuffle",
+                        {{"queue_id", queue}, {"shuffle_enabled", bool(value)}});
         return;
-    } else if (!QStringList{"play", "pause", "next", "previous", "play_pause", "stop"}.contains(
-                   action))
+    case Action::RepeatMode:
+        session.request(
+            "player_queues/repeat",
+            {{"queue_id", queue},
+             {"repeat_mode", QStringList{"off", "all", "one"}.at(qBound(0, value, 2))}});
         return;
-    session.request("players/cmd/" + action, args);
+    case Action::Jump:
+        session.request("player_queues/play_index", {{"queue_id", queue}, {"index", value}});
+        return;
+    default:
+        return;
+    }
+    session.request("players/cmd/" + command, args);
 }
 void MusicAssistant::enqueue(QString key, bool next) {
     session.request("player_queues/play_media",

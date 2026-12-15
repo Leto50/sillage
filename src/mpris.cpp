@@ -47,7 +47,7 @@ void Mpris::Seek(qlonglong offset) {
 void Mpris::SetPosition(QDBusObjectPath id, qlonglong value) {
     if (seekable() && id == track(p.time.current.key) && value >= 0 &&
         value <= p.time.current.duration * 1000000LL) {
-        p.control("seek", value / 1000000);
+        p.control(Action::Seek, value / 1000000);
         emit Seeked(value);
     }
 }

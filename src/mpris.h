@@ -46,26 +46,28 @@ class Mpris : public QDBusAbstractAdaptor {
     Q_PROPERTY(double MaximumRate READ one)
   public:
     Mpris(Playback &p, QWindow *w);
-    bool can() const { return !p.device.id.isEmpty(); }
-    bool seekable() const { return can() && p.time.current.duration > 0; }
+    bool can() const { return p.canPlay(); }
+    bool seekable() const {
+        return can() && p.supports(Feature::Seeking) && p.time.current.duration > 0;
+    }
     double one() const { return 1; }
     void setRate(double) {}
     QString status() const {
-        return p.time.state == "playing"  ? "Playing"
-               : p.time.state == "paused" ? "Paused"
-                                          : "Stopped";
+        return p.time.state == Transport::Playing  ? "Playing"
+               : p.time.state == Transport::Paused ? "Paused"
+                                                   : "Stopped";
     }
     double volume() const { return qMax(0, p.device.volume) / 100.; }
-    void setVolume(double v) { p.control("volume_set", qRound(qBound(0., v, 1.) * 100)); }
+    void setVolume(double v) { p.control(Action::Volume, qRound(qBound(0., v, 1.) * 100)); }
     qlonglong position() const { return p.position() * 1000000LL; }
     QVariantMap metadata() const;
   public slots:
-    void Play() { p.control("play"); }
-    void Pause() { p.control("pause"); }
-    void PlayPause() { p.control("play_pause"); }
-    void Stop() { p.control("stop"); }
-    void Next() { p.control("next"); }
-    void Previous() { p.control("previous"); }
+    void Play() { p.control(Action::Play); }
+    void Pause() { p.control(Action::Pause); }
+    void PlayPause() { p.control(Action::Toggle); }
+    void Stop() { p.control(Action::Stop); }
+    void Next() { p.control(Action::Next); }
+    void Previous() { p.control(Action::Previous); }
     void Seek(qlonglong offset);
     void SetPosition(QDBusObjectPath id, qlonglong value);
     void OpenUri(QString) {}

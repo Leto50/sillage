@@ -1,3 +1,4 @@
+import Sillage 1.0
 import QtQuick
 import QtQuick.Layouts
 
@@ -26,10 +27,10 @@ Rectangle {
             Scrub {
                 id: progress
                 Layout.fillWidth: true
-                enabled: to > 0
+                enabled: n.canPlay && player.supports(Source.Seeking) && to > 0
                 to: n.now.duration || 0
                 value: n.demo ? 62 : player.position
-                onCommit: number => n.cmd("seek", number)
+                onCommit: number => n.cmd(Source.Seek, number)
             }
             LabelText {
                 text: T.clock(n.now.duration)
@@ -41,34 +42,37 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 0
             ActionButton {
-                visible: dock.width > 760
+                visible: n.canShuffle && dock.width > 760
                 glyph: "shuffle"
                 active: player.state.shuffle
                 hint: "Aléatoire"
-                onClicked: n.cmd("shuffle", active ? 0 : 1)
+                onClicked: n.cmd(Source.Shuffle, active ? 0 : 1)
             }
             ActionButton {
+                enabled: n.canPlay
                 glyph: "skip-back"
                 hint: "Morceau précédent"
-                onClicked: n.cmd("previous")
+                onClicked: n.cmd(Source.Previous)
             }
             ActionButton {
+                enabled: n.canPlay
                 glyph: n.playing || player.state.pending ? "pause" : "play"
                 size: T.heading + 4
                 hint: player.state.pending ? "Annuler la lecture en attente" : n.playing ? "Pause" : "Lecture"
-                onClicked: n.cmd("play_pause")
+                onClicked: n.cmd(Source.Toggle)
             }
             ActionButton {
+                enabled: n.canPlay
                 glyph: "skip-forward"
                 hint: "Morceau suivant"
-                onClicked: n.cmd("next")
+                onClicked: n.cmd(Source.Next)
             }
             ActionButton {
-                visible: dock.width > 760
-                glyph: player.state.repeat === "one" ? "repeat-1" : "repeat"
-                active: ["one", "all"].includes(player.state.repeat)
+                visible: n.canPlay && player.supports(Source.Repeating) && dock.width > 760
+                glyph: player.state.repeat === 2 ? "repeat-1" : "repeat"
+                active: player.state.repeat !== 0
                 hint: "Répéter"
-                onClicked: n.cmd("repeat", player.state.repeat === "all" ? 2 : active ? 0 : 1)
+                onClicked: n.cmd(Source.RepeatMode, player.state.repeat === 1 ? 2 : active ? 0 : 1)
             }
             Item {
                 Layout.fillWidth: true
@@ -99,12 +103,13 @@ Rectangle {
                         }
                         LabelText {
                             Layout.fillWidth: true
-                            text: player.state.waiting ? "Démarrage de Sendspin" : n.now.artist || (player.state.local ? "Ce PC" : player.state.device) || "Sélectionner un lecteur"
+                            text: player.state.waiting ? "Démarrage de la sortie locale" : n.now.artist || (player.state.local ? "Ce PC" : player.state.device) || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
                             color: T.dim
                             font.pixelSize: T.small
                         }
                     }
                     ActionButton {
+                        visible: n.canQueue
                         glyph: "audio-lines"
                         hint: "File d’attente"
                         onClicked: n.showPanel(false)
@@ -124,22 +129,23 @@ Rectangle {
             }
             ActionButton {
                 glyph: dock.volume > 0 ? "volume-2" : "volume-x"
-                enabled: dock.volume >= 0
+                enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 hint: "Volume"
                 onClicked: {
                     if (dock.volume > 0)
                         dock.last = dock.volume;
-                    n.cmd("volume_set", dock.volume > 0 ? 0 : dock.last);
+                    n.cmd(Source.Volume, dock.volume > 0 ? 0 : dock.last);
                 }
             }
             Scrub {
                 visible: dock.width > 600
-                enabled: dock.volume >= 0
+                enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 to: 100
                 value: Math.max(0, dock.volume)
-                onCommit: number => n.cmd("volume_set", number)
+                onCommit: number => n.cmd(Source.Volume, number)
             }
             ActionButton {
+                visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
                 active: player.state.local
                 hint: player.state.device || "Lecteurs"

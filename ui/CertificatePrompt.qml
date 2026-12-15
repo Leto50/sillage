@@ -26,10 +26,10 @@ Popup {
     }
     function decide(allow, persist) {
         close();
-        systemApp.decideCertificate(allow, persist);
+        sourceSession.decideCertificate(allow, persist);
     }
     Connections {
-        target: systemApp
+        target: sourceSession
         function onCertificateRequested(info) {
             prompt.details = info;
             prompt.open();
