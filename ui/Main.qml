@@ -5,6 +5,8 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
+    // Supplied by trusted application code. JSON themes configure the host geometry.
+    property Component playbackControls: defaultPlaybackControls
     Loader {
         id: sourcePrompt
         source: systemApp.promptPage
@@ -20,6 +22,11 @@ ApplicationWindow {
     minimumWidth: 900
     minimumHeight: 580
     color: T.rail
+    font.family: T.family
+    font.pixelSize: T.body
+    palette.toolTipBase: T.surface
+    palette.toolTipText: T.text
+    palette.dark: T.line
     title: n.demo ? "Sillage · Démonstration" : "Sillage"
     Navigation {
         id: n
@@ -32,7 +39,7 @@ ApplicationWindow {
         sequence: "Ctrl+K"
         enabled: n.canSearch && !sourcePrompt.blocking
         onActivated: {
-            T.prefs.showSidebar = true;
+            T.setSidebar(true);
             search.forceActiveFocus();
             search.selectAll();
         }
@@ -41,6 +48,11 @@ ApplicationWindow {
         sequence: "Ctrl+,"
         enabled: !sourcePrompt.blocking
         onActivated: n.visit("settings")
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+R"
+        enabled: !sourcePrompt.blocking
+        onActivated: systemApp.reload()
     }
     Shortcut {
         sequence: "Alt+Left"
@@ -63,10 +75,13 @@ ApplicationWindow {
     Item {
         id: side
         objectName: "sidebar"
-        width: T.prefs.showSidebar ? T.railWidth : 0
+        x: T.sidebarRight ? win.width - width : 0
+        width: T.showSidebar ? T.railWidth : 0
         height: parent.height
+        enabled: T.showSidebar
         clip: true
         Behavior on width {
+            enabled: T.slow > 0 && !systemApp.updatingTheme
             NumberAnimation {
                 duration: T.slow
                 easing.type: T.curve
@@ -139,10 +154,15 @@ ApplicationWindow {
                 Layout.topMargin: T.gap
             }
             ListView {
+                id: playlistList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 model: sidebarPlaylists
+                ThemeScrollAnchor {
+                    view: playlistList
+                    cellHeight: T.row
+                }
                 delegate: ItemDelegate {
                     required property var modelData
                     width: ListView.view.width
@@ -189,7 +209,7 @@ ApplicationWindow {
                         font.bold: true
                     }
                     LabelText {
-                        Layout.maximumWidth: T.railWidth - T.row - T.margin
+                        Layout.maximumWidth: Math.max(0, T.railWidth - T.row - T.margin)
                         text: n.demo ? "Démonstration" : sourceSession.status
                         color: T.dim
                         font.pixelSize: T.small
@@ -201,9 +221,9 @@ ApplicationWindow {
     Rectangle {
         id: stage
         objectName: "stage"
-        x: side.width
+        x: T.sidebarRight ? 0 : side.width
         y: T.gap
-        width: parent.width - x - T.gap - panel.reservedWidth
+        width: parent.width - side.width - T.gap - panel.reservedWidth
         height: parent.height - y * 2
         radius: T.radius * 1.6
         color: T.bg
@@ -213,7 +233,7 @@ ApplicationWindow {
             }) : n.page === "detail" ? n.detail : catalog.first
         Image {
             anchors.fill: parent
-            source: stage.feature.art || ""
+            source: T.artOpacity > 0 ? stage.feature.art || "" : ""
             sourceSize: Qt.size(12, 12)
             asynchronous: true
             smooth: true
@@ -222,6 +242,7 @@ ApplicationWindow {
         }
         Rectangle {
             anchors.fill: parent
+            visible: T.artOpacity > 0
             gradient: Gradient {
                 GradientStop {
                     position: 0
@@ -235,15 +256,28 @@ ApplicationWindow {
         }
         Loader {
             id: content
+            objectName: "pageContent"
             anchors.fill: parent
             sourceComponent: n.page === "settings" ? preferences : ["albums", "artists", "playlists"].includes(n.page) ? grid : tracks
-            onLoaded: enter.restart()
+            onLoaded: animateEntry()
+            function animateEntry() {
+                if (T.slow > 0)
+                    enter.restart();
+            }
             Connections {
                 target: n
                 function onPageChanged() {
-                    enter.restart();
+                    content.animateEntry();
                 }
             }
+            Connections {
+                target: T
+                function onSlowChanged() {
+                    if (T.slow === 0 && enter.running)
+                        enter.complete();
+                }
+            }
+            transform: Translate { id: pageOffset }
             ParallelAnimation {
                 id: enter
                 NumberAnimation {
@@ -252,11 +286,12 @@ ApplicationWindow {
                     from: 0
                     to: 1
                     duration: T.slow
+                    easing.type: T.curve
                 }
                 NumberAnimation {
-                    target: content
-                    property: "anchors.topMargin"
-                    from: T.pad
+                    target: pageOffset
+                    property: "y"
+                    from: T.theme.pageSlide ? T.pad : 0
                     to: 0
                     duration: T.slow
                     easing.type: T.curve
@@ -265,7 +300,7 @@ ApplicationWindow {
         }
         Rectangle {
             width: parent.width
-            height: T.track + T.pad
+            height: T.header
             gradient: Gradient {
                 GradientStop {
                     position: 0
@@ -286,7 +321,7 @@ ApplicationWindow {
                 pill: true
                 glyph: "panel-left"
                 hint: "Barre latérale"
-                onClicked: T.prefs.showSidebar = !T.prefs.showSidebar
+                onClicked: T.setSidebar(!T.showSidebar)
             }
             ActionButton {
                 pill: true
@@ -334,29 +369,65 @@ ApplicationWindow {
                 onClicked: n.showPanel(false)
             }
         }
-        Dock {
-            anchors.bottom: parent.bottom
+        Loader {
+            objectName: "playerDock"
+            visible: T.theme.showPlayer
+            height: T.dock
+            y: T.playerTop ? T.header : parent.height - height - T.pad
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottomMargin: T.pad
             width: parent.width - T.margin * 2
+            sourceComponent: win.playbackControls
+        }
+        // Qt Quick clips children to a rectangle. Cover only the four corners
+        // so scrolling doesn't require a texture the size of the whole page.
+        Repeater {
+            model: stage.radius > 0 ? 4 : 0
+            delegate: Canvas {
+                required property int index
+                readonly property color outside: win.color
+                readonly property real curve: stage.radius
+                width: Math.ceil(curve)
+                height: width
+                x: index === 1 || index === 2 ? stage.width - width : 0
+                y: index >= 2 ? stage.height - height : 0
+                rotation: index * 90
+                antialiasing: true
+                onOutsideChanged: requestPaint()
+                onCurveChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(curve, 0);
+                    ctx.arc(curve, curve, curve, -Math.PI / 2, -Math.PI, true);
+                    ctx.closePath();
+                    ctx.fillStyle = outside;
+                    ctx.fill();
+                }
+            }
         }
         Rectangle {
             anchors.fill: parent
             color: "transparent"
             radius: parent.radius
+            border.width: T.border
             border.color: T.line
         }
     }
     Item {
         id: panel
         objectName: "rightPanel"
-        readonly property real fullWidth: Math.min(win.width * 0.31, 310)
+        readonly property real fullWidth: Math.min(win.width * 0.31, T.theme.panelWidth)
         property real reveal: n.panel ? 1 : 0
-        property real docked: win.width > 1120 ? 1 : 0
-        // Clear the dock vertically before the panel starts to overlay it.
+        property real docked: win.width > T.theme.panelBreakpoint ? 1 : 0
         readonly property real reservedWidth: Math.round(width * Math.min(1, docked * 2))
+        readonly property int playerClearance: T.playerSpace ? T.playerSpace + T.pad + 2 * T.gap : 0
+        readonly property real overlayClearance: Math.min(1, (1 - docked) * 2)
         anchors.right: parent.right
-        height: parent.height - Math.round(Math.min(1, (1 - docked) * 2) * (T.dock + T.pad + 2 * T.gap))
+        anchors.rightMargin: T.sidebarRight ? side.width : 0
+        y: T.playerTop && T.playerSpace ? Math.round((T.header + T.playerSpace + T.pad) * overlayClearance) : 0
+        height: parent.height - y - (T.playerTop ? 0 : Math.round(playerClearance * overlayClearance))
         width: Math.round(fullWidth * reveal)
         visible: width > 0
         clip: true
@@ -368,7 +439,7 @@ ApplicationWindow {
             }
         }
         Behavior on docked {
-            enabled: T.slow > 0
+            enabled: T.slow > 0 && !systemApp.updatingTheme
             NumberAnimation {
                 duration: T.slow
                 easing.type: T.curve
@@ -429,11 +500,16 @@ ApplicationWindow {
                             Layout.topMargin: T.pad
                         }
                         ListView {
+                            id: queueList
                             objectName: "queueList"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
                             model: n.next
+                            ThemeScrollAnchor {
+                                view: queueList
+                                cellHeight: T.track
+                            }
                             delegate: Track {
                                 required property var modelData
                                 width: ListView.view.width
@@ -513,6 +589,10 @@ ApplicationWindow {
         id: tracks
         TrackPage {}
     }
+    Component {
+        id: defaultPlaybackControls
+        Dock {}
+    }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         y: T.pad
@@ -521,6 +601,7 @@ ApplicationWindow {
         border.color: T.line
         width: Math.min(win.width - T.margin, notice.implicitWidth + T.margin)
         height: notice.height + T.pad
+        border.width: T.border
         visible: hide.running
         LabelText {
             id: notice

@@ -30,8 +30,10 @@ Slider {
         y: (s.height - height) / 2
         opacity: s.hovered || s.pressed ? 1 : 0
         Behavior on opacity {
+            enabled: T.fast > 0
             NumberAnimation {
                 duration: T.fast
+                easing.type: T.curve
             }
         }
     }

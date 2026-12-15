@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "background": "#0d1519",
   "sidebar": "#071014",
   "surface": "#fa142228",
@@ -7,11 +8,19 @@
   "secondary": "#a7bdc3",
   "accent": "#72e0ce",
   "onAccent": "#102624",
+  "focus": "#9ccfff",
   "border": "#2cf0ffff",
+  "artOpacity": 0.5,
   "font": "Noto Sans",
-  "size": 14,
-  "spacing": 9,
+  "size": 13,
+  "spacing": 7,
+  "rowHeight": 36,
   "radius": 13,
   "sidebarWidth": 222,
-  "duration": 195
+  "sidebarPosition": "right",
+  "playerPosition": "top",
+  "playerHeight": 88,
+  "gridCellWidth": 146,
+  "duration": 125,
+  "easing": "inOutQuad"
 }

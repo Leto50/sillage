@@ -31,15 +31,18 @@ Button {
         radius: b.pill ? T.pill : T.radius
         color: b.primary ? (b.hovered ? Qt.lighter(T.accent, 1.14) : T.accent) : b.active || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
         border.width: b.visualFocus || b.pill && !b.primary ? T.border : 0
-        border.color: b.visualFocus ? T.accent : T.line
+        border.color: b.visualFocus ? T.focusRing : T.line
         Behavior on color {
+            enabled: T.fast > 0
             ColorAnimation {
                 duration: T.fast
+                easing.type: T.curve
             }
         }
     }
     scale: down ? T.pressScale : 1
     Behavior on scale {
+        enabled: T.fast > 0
         NumberAnimation {
             duration: T.fast
             easing.type: T.curve

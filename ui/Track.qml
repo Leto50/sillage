@@ -13,8 +13,10 @@ Rectangle {
     radius: T.radius
     color: mouse.containsMouse ? T.hover : current ? T.hover : "transparent"
     Behavior on color {
+        enabled: T.fast > 0
         ColorAnimation {
             duration: T.fast
+            easing.type: T.curve
         }
     }
     RowLayout {

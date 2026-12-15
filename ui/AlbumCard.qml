@@ -12,6 +12,7 @@ Item {
         round: entry.kind === "artist"
         scale: hover.hovered ? T.coverScale : 1
         Behavior on scale {
+            enabled: T.fast > 0
             NumberAnimation {
                 duration: T.fast
                 easing.type: T.curve
@@ -55,8 +56,10 @@ Item {
         opacity: hover.hovered ? 1 : 0
         visible: n.canPlay && opacity > 0
         Behavior on opacity {
+            enabled: T.fast > 0
             NumberAnimation {
                 duration: T.fast
+                easing.type: T.curve
             }
         }
         onClicked: card.play()
