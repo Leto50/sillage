@@ -1,5 +1,9 @@
 #include "interface.h"
+#include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickWindow>
+#include <QScopeGuard>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -19,10 +23,16 @@ class FakeProvider final : public Provider {
     QList<Action> actions;
     QList<Section> requests;
     bool defer = false;
+    bool hasPanels = false;
     int lastTicket = 0, lastOffset = 0;
     QHash<Section, int> tickets;
     Identity identity() const override { return {"test", "Test", {}, {}}; }
-    QSet<Feature> capabilities() const override { return {Feature::Catalog, Feature::Playback}; }
+    QSet<Feature> capabilities() const override {
+        QSet<Feature> features{Feature::Catalog, Feature::Playback};
+        if (hasPanels)
+            features.unite({Feature::Queue, Feature::Outputs});
+        return features;
+    }
     ProviderSession &sessionState() override { return session; }
     void browse(int ticket, Section section, QString, QString, int offset) override {
         requests << section;
@@ -203,6 +213,141 @@ class ProviderTest : public QObject {
         QCOMPARE(nav->property("page").toString(), "settings");
         QVERIFY(p.time.current.key.isEmpty());
         QVERIFY(!p.canPlay());
+    }
+    void rightPanel_data() {
+        QTest::addColumn<bool>("animations");
+        QTest::newRow("animated") << true;
+        QTest::newRow("instant") << false;
+    }
+    void rightPanel() {
+        QFETCH(bool, animations);
+        QSettings prefs;
+        const auto oldAnimations = prefs.value("appearance/animations");
+        const auto oldSidebar = prefs.value("appearance/showSidebar");
+        const auto restorePrefs = qScopeGuard([&] {
+            prefs.setValue("appearance/animations", oldAnimations.isValid() ? oldAnimations : true);
+            prefs.setValue("appearance/showSidebar", oldSidebar.isValid() ? oldSidebar : true);
+        });
+        prefs.setValue("appearance/animations", animations);
+        prefs.setValue("appearance/showSidebar", true);
+        prefs.sync();
+
+        FakeProvider source;
+        source.defer = true;
+        source.hasPanels = true;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto nav = window->findChild<QObject *>("navigation");
+        auto stage = window->findChild<QQuickItem *>("stage");
+        auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto sidebar = window->findChild<QQuickItem *>("sidebar");
+        auto queue = window->findChild<QQuickItem *>("queueList");
+        auto queueButton = window->findChild<QQuickItem *>("toggleQueue");
+        auto outputsButton = window->findChild<QQuickItem *>("toggleOutputs");
+        auto closeButton = window->findChild<QQuickItem *>("closeRightPanel");
+        auto sidebarButton = window->findChild<QQuickItem *>("toggleSidebar");
+        QVERIFY(nav && stage && panel && sidebar && queue);
+        QVERIFY(queueButton && outputsButton && closeButton && sidebarButton);
+        ui.session.restore();
+
+        QList<Media> tracks;
+        QList<QueueItem> upcoming;
+        for (int i = 0; i < 80; ++i) {
+            Media track{QString::number(i), "Titre", "Artiste", "", "track", 45};
+            tracks.append(track);
+            upcoming.append({track, i, track.key});
+        }
+        emit source.results(source.tickets[Section::Tracks], tracks, false);
+        emit source.results(source.tickets[Section::Albums],
+                            {{"featured", "Album à l’affiche", "Artiste", "", "album"},
+                             {"another", "Autre album", "Artiste", "", "album"}},
+                            false);
+        emit source.outputs({{"speaker", "Enceinte"}});
+        Timeline playing;
+        playing.state = Transport::Playing;
+        playing.current = tracks.first();
+        emit source.timeline(playing);
+        emit source.upcoming(upcoming);
+        auto view = window->findChild<QQuickItem *>("trackPage");
+        QVERIFY(view);
+        auto cover = view->findChild<QQuickItem *>("featuredCover");
+        auto details = view->findChild<QQuickItem *>("featuredDetails");
+        QVERIFY(cover && details);
+        QTRY_COMPARE(view->property("count").toInt(), 80);
+        // Let the home view finish its entry transition before setting its position.
+        QTRY_VERIFY(view->parentItem()->y() == 0);
+        const auto click = [window](QQuickItem *item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+        };
+        const auto stageRight = [stage] { return stage->x() + stage->width(); };
+        const auto coverFits = [cover, details] {
+            return cover->x() + cover->width() <= details->x() &&
+                   cover->y() + cover->height() <= cover->parentItem()->height();
+        };
+        const qreal gap = window->width() - stageRight();
+        QTRY_VERIFY(coverFits());
+        window->resize(1121, 720);
+        QTRY_COMPARE(stageRight(), 1121 - gap);
+        QTRY_VERIFY(coverFits());
+        const qreal closedCoverWidth = cover->width();
+        view->setProperty("currentIndex", 24);
+        view->setProperty("contentY", 1200);
+        click(queueButton);
+        if (!animations)
+            QCOMPARE(panel->width(), 310);
+        QTRY_COMPARE(panel->width(), 310);
+        QCOMPARE(stageRight(), panel->x() - gap);
+        QTRY_VERIFY(coverFits());
+        QVERIFY(cover->width() < closedCoverWidth);
+        QTRY_COMPARE(queue->property("count").toInt(), 80);
+        QCOMPARE(view->property("contentY").toReal(), 1200);
+        queue->setProperty("contentY", 220);
+
+        window->resize(1120, 720);
+        if (animations)
+            QVERIFY(stageRight() < 1120 - gap - 300);
+        QTRY_COMPARE(stageRight(), 1120 - gap);
+        QTRY_VERIFY(coverFits());
+        for (auto button : {queueButton, outputsButton})
+            QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
+        click(outputsButton);
+        QVERIFY(nav->property("outputs").toBool());
+        QCOMPARE(panel->width(), 310);
+        click(queueButton);
+        QVERIFY(!nav->property("outputs").toBool());
+        QCOMPARE(queue->property("contentY").toReal(), 220);
+        window->resize(1121, 720);
+        QTRY_COMPARE(stageRight(), panel->x() - gap);
+        QTRY_COMPARE(panel->height(), 720);
+
+        click(sidebarButton);
+        QTRY_COMPARE(sidebar->width(), 0);
+        window->resize(900, 580);
+        QTRY_COMPARE(panel->width(), 279);
+        QTRY_COMPARE(stageRight(), 900 - gap);
+        click(closeButton);
+        QTRY_COMPARE(panel->width(), 0);
+        QVERIFY(!panel->isVisible());
+        window->resize(1320, 820);
+        QTRY_COMPARE(stageRight(), 1320 - gap);
+        const auto libraryPosition = view->property("contentY").toReal();
+
+        // Reverse the running transition several times from the same control.
+        for (int i = 0; i < 5; ++i)
+            click(queueButton);
+        QTRY_COMPARE(panel->width(), 310);
+        QCOMPARE(stageRight(), panel->x() - gap);
+        QCOMPARE(queue->property("contentY").toReal(), 220);
+        QCOMPARE(view->property("contentY").toReal(), libraryPosition);
+        QCOMPARE(view->property("currentIndex").toInt(), 24);
+        QCOMPARE(ui.playback.time, playing);
+        QVERIFY(source.actions.isEmpty());
     }
 };
 QTEST_MAIN(ProviderTest)

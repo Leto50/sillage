@@ -62,6 +62,7 @@ ApplicationWindow {
     }
     Item {
         id: side
+        objectName: "sidebar"
         width: T.prefs.showSidebar ? T.railWidth : 0
         height: parent.height
         clip: true
@@ -191,9 +192,10 @@ ApplicationWindow {
     }
     Rectangle {
         id: stage
+        objectName: "stage"
         x: side.width
         y: T.gap
-        width: parent.width - x - T.gap - (win.width > 1120 ? panel.width : 0)
+        width: parent.width - x - T.gap - panel.reservedWidth
         height: parent.height - y * 2
         radius: T.radius * 1.6
         color: T.bg
@@ -272,6 +274,7 @@ ApplicationWindow {
             y: T.gap
             spacing: T.gap
             ActionButton {
+                objectName: "toggleSidebar"
                 pill: true
                 glyph: "panel-left"
                 hint: "Barre latérale"
@@ -294,7 +297,7 @@ ApplicationWindow {
         }
         Row {
             anchors.right: parent.right
-            anchors.rightMargin: T.pad
+            anchors.rightMargin: T.pad + panel.width - panel.reservedWidth
             y: T.gap
             spacing: T.gap
             ActionButton {
@@ -305,6 +308,7 @@ ApplicationWindow {
                 onClicked: n.refresh()
             }
             ActionButton {
+                objectName: "toggleOutputs"
                 pill: true
                 visible: n.canOutput
                 glyph: "monitor"
@@ -313,6 +317,7 @@ ApplicationWindow {
                 onClicked: n.showPanel(true)
             }
             ActionButton {
+                objectName: "toggleQueue"
                 pill: true
                 visible: n.canQueue
                 glyph: "list-end"
@@ -334,115 +339,156 @@ ApplicationWindow {
             border.color: T.line
         }
     }
-    Rectangle {
+    Item {
         id: panel
+        objectName: "rightPanel"
+        readonly property real fullWidth: Math.min(win.width * 0.31, 310)
+        property real reveal: n.panel ? 1 : 0
+        property real docked: win.width > 1120 ? 1 : 0
+        // Clear the dock vertically before the panel starts to overlay it.
+        readonly property real reservedWidth: Math.round(width * Math.min(1, docked * 2))
         anchors.right: parent.right
-        height: parent.height
-        width: n.panel ? Math.min(win.width * 0.31, 310) : 0
-        color: T.rail
+        height: parent.height - Math.round(Math.min(1, (1 - docked) * 2) * (T.dock + T.pad + 2 * T.gap))
+        width: Math.round(fullWidth * reveal)
+        visible: width > 0
         clip: true
-        Behavior on width {
+        Behavior on reveal {
+            enabled: T.slow > 0
             NumberAnimation {
                 duration: T.slow
                 easing.type: T.curve
             }
         }
-        ColumnLayout {
-            x: T.pad
-            y: T.pad
-            width: Math.min(win.width * 0.31, 310) - x * 2
-            height: parent.height - y * 2
-            spacing: T.gap
-            RowLayout {
-                LabelText {
+        Behavior on docked {
+            enabled: T.slow > 0
+            NumberAnimation {
+                duration: T.slow
+                easing.type: T.curve
+            }
+        }
+        Rectangle {
+            width: Math.round(panel.fullWidth)
+            height: parent.height
+            color: T.rail
+            MouseArea {
+                // Consume input over the overlay's empty areas, too.
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onWheel: wheel => wheel.accepted = true
+            }
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: T.pad
+                enabled: n.panel
+                spacing: T.gap
+                RowLayout {
+                    LabelText {
+                        Layout.fillWidth: true
+                        text: n.outputs ? "Lecteurs" : "File d’attente"
+                        font.pixelSize: T.heading
+                        font.bold: true
+                    }
+                    ActionButton {
+                        objectName: "closeRightPanel"
+                        glyph: "x"
+                        hint: "Fermer le panneau"
+                        onClicked: n.panel = false
+                    }
+                }
+                StackLayout {
                     Layout.fillWidth: true
-                    text: n.outputs ? "Lecteurs" : "File d’attente"
-                    font.pixelSize: T.heading
-                    font.bold: true
-                }
-                ActionButton {
-                    glyph: "x"
-                    onClicked: n.panel = false
-                }
-            }
-            ActionButton {
-                visible: n.outputs && n.canLocal && !n.demo
-                enabled: sourceSession.connected && !sourceSession.local
-                Layout.fillWidth: true
-                alignLeft: true
-                glyph: "monitor"
-                text: player.state.waiting ? "Connexion à ce PC…" : player.state.local ? "Ce PC · connecté" : sourceSession.local ? "Ce PC · indisponible" : "Écouter sur ce PC"
-                active: player.state.local
-                opacity: 1
-                onClicked: player.useLocal()
-            }
-            LabelText {
-                visible: !n.outputs
-                text: "En écoute"
-                font.bold: true
-                Layout.topMargin: T.pad
-            }
-            Track {
-                visible: !n.outputs && !!n.now.title
-                Layout.fillWidth: true
-                entry: n.now
-                compact: true
-                current: true
-                onClicked: n.cmd(Source.Toggle)
-            }
-            LabelText {
-                visible: !n.outputs
-                text: "À suivre"
-                font.bold: true
-                Layout.topMargin: T.pad
-            }
-            ListView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: n.outputs ? player.devices : n.next
-                delegate: Loader {
-                    required property var modelData
-                    width: ListView.view.width
-                    sourceComponent: n.outputs ? outputRow : queueRow
-                    Component {
-                        id: outputRow
-                        ActionButton {
-                            alignLeft: true
-                            glyph: "speaker"
-                            active: player.state.id === modelData.id
-                            text: modelData.name || ""
-                            onClicked: player.choose(modelData.id)
+                    Layout.fillHeight: true
+                    currentIndex: n.outputs ? 1 : 0
+                    ColumnLayout {
+                        spacing: T.gap
+                        LabelText {
+                            text: "En écoute"
+                            font.bold: true
+                            Layout.topMargin: T.pad
                         }
-                    }
-                    Component {
-                        id: queueRow
                         Track {
-                            entry: modelData
+                            visible: !!n.now.title
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: T.track
+                            entry: n.now
                             compact: true
-                            onClicked: if (n.demo)
-                                n.play(entry)
-                            else
-                                n.cmd(Source.Jump, entry.index)
+                            current: true
+                            onClicked: n.cmd(Source.Toggle)
+                        }
+                        LabelText {
+                            text: "À suivre"
+                            font.bold: true
+                            Layout.topMargin: T.pad
+                        }
+                        ListView {
+                            objectName: "queueList"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            model: n.next
+                            delegate: Track {
+                                required property var modelData
+                                width: ListView.view.width
+                                entry: modelData
+                                compact: true
+                                onClicked: if (n.demo)
+                                    n.play(entry)
+                                else
+                                    n.cmd(Source.Jump, entry.index)
+                            }
+                            LabelText {
+                                visible: parent.count === 0
+                                width: parent.width
+                                text: "Aucun morceau à suivre"
+                                color: T.dim
+                            }
                         }
                     }
-                }
-                LabelText {
-                    visible: parent.count === 0 && !(n.outputs && sourceSession.local)
-                    width: parent.width
-                    text: n.outputs ? "Aucun lecteur disponible" : "Aucun morceau à suivre"
-                    color: T.dim
-                }
-            }
-            ActionButton {
-                visible: n.outputs
-                Layout.fillWidth: true
-                primary: true
-                pill: true
-                text: "Réglages audio"
-                onClicked: {
-                    n.panel = false;
-                    n.visit("settings");
+                    ColumnLayout {
+                        spacing: T.gap
+                        ActionButton {
+                            visible: n.canLocal && !n.demo
+                            enabled: sourceSession.connected && !sourceSession.local
+                            Layout.fillWidth: true
+                            alignLeft: true
+                            glyph: "monitor"
+                            text: player.state.waiting ? "Connexion à ce PC…" : player.state.local ? "Ce PC · connecté" : sourceSession.local ? "Ce PC · indisponible" : "Écouter sur ce PC"
+                            active: player.state.local
+                            opacity: 1
+                            onClicked: player.useLocal()
+                        }
+                        ListView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            model: player.devices
+                            delegate: ActionButton {
+                                required property var modelData
+                                width: ListView.view.width
+                                alignLeft: true
+                                glyph: "speaker"
+                                active: player.state.id === modelData.id
+                                text: modelData.name || ""
+                                onClicked: player.choose(modelData.id)
+                            }
+                            LabelText {
+                                visible: parent.count === 0 && !sourceSession.local
+                                width: parent.width
+                                text: "Aucun lecteur disponible"
+                                color: T.dim
+                            }
+                        }
+                        ActionButton {
+                            Layout.fillWidth: true
+                            primary: true
+                            pill: true
+                            text: "Réglages audio"
+                            onClicked: {
+                                n.panel = false;
+                                n.visit("settings");
+                            }
+                        }
+                    }
                 }
             }
         }
