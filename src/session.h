@@ -13,7 +13,8 @@ class Session : public QObject {
     void open(QUrl base, QString token);
     void close();
     void decideCertificate(bool accept, bool remember);
-    void request(QString command, QJsonObject args = {}, Callback done = {});
+    void request(QString command, QJsonObject args = {}, Callback done = {},
+                 std::function<void()> failed = {});
     bool online = false;
     QUrl base, internalUrl;
   signals:
@@ -27,6 +28,7 @@ class Session : public QObject {
   private:
     struct Request {
         Callback done;
+        std::function<void()> failed;
         QJsonArray parts;
         QString command;
     };

@@ -12,12 +12,10 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
         if (!this->source.sessionState().connected()) {
             outputs.clear();
             devices.clear();
-            emit devicesChanged();
             cancelLocal();
             time = {};
             timer.stop();
             queue.clear();
-            emit queueChanged();
             emit tick();
         }
         emit changed();
@@ -29,6 +27,7 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
         emit failure(
             {ErrorKind::LocalAudio, "Ce PC reste introuvable. Vérifiez les réglages audio."});
     });
+    connect(&source, &Provider::browseFailed, this, &Playback::browseFailed);
     connect(&source, &Provider::results, this, [this](int ticket, QList<Media> items, bool more) {
         QVariantList rows;
         for (const auto &item : items)
@@ -37,22 +36,24 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
     });
     connect(&source, &Provider::libraryChanged, this, &Playback::libraryChanged);
     connect(&source, &Provider::outputs, this, [this](QList<Output> list) {
-        outputs = list;
-        devices.clear();
-        for (auto &d : list)
-            devices << QVariantMap{{"id", d.id}, {"name", d.name}};
-        emit devicesChanged();
+        if (outputs == list)
+            return;
+        outputs = std::move(list);
         resolveOutput();
     });
     connect(&source, &Provider::timeline, this, [this](Timeline t) {
-        time = t;
+        // Elapsed time has its own signal and must not invalidate metadata bindings.
+        time.position = t.position;
+        const bool stateChanged = time != t;
+        time = std::move(t);
         clock.start();
         if (visible && time.state == Transport::Playing) {
             if (!timer.isActive())
                 timer.start(1000);
         } else
             timer.stop();
-        emit changed();
+        if (stateChanged)
+            emit changed();
         emit tick();
     });
     connect(&source, &Provider::elapsed, this, [this](int s) {
@@ -61,13 +62,15 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
         emit tick();
     });
     connect(&source, &Provider::upcoming, this, [this](QList<QueueItem> items) {
-        queue.clear();
+        QVariantList rows;
         for (const auto &item : items) {
             auto row = item.media.view();
             row["index"] = item.index;
-            queue << row;
+            if (!item.id.isEmpty())
+                row["id"] = item.id;
+            rows << row;
         }
-        emit queueChanged();
+        queue.replace(rows);
     });
     connect(&timer, &QTimer::timeout, this, &Playback::tick);
 }
@@ -113,6 +116,13 @@ void Playback::cancelLocal() {
     resolveOutput();
     emit changed();
 }
+void Playback::updateDevices() {
+    QVariantList rows;
+    for (const auto &d : std::as_const(outputs))
+        if (localOutputId.isEmpty() || d.id != device.id)
+            rows << QVariantMap{{"id", d.id}, {"name", d.name}};
+    devices.replace(rows);
+}
 void Playback::resolveOutput() {
     Output next;
     const auto &wanted = localOutputId.isEmpty() ? preferred : localOutputId;
@@ -123,10 +133,11 @@ void Playback::resolveOutput() {
         }
     }
     const bool different = device.id != next.id;
-    if (!different && device.volume == next.volume && device.name == next.name &&
-        device.canPause == next.canPause)
-        return;
+    const bool unchanged = device == next;
     device = next;
+    updateDevices();
+    if (unchanged)
+        return;
     if (!device.id.isEmpty())
         startup.stop();
     if (different)
@@ -221,8 +232,10 @@ void Playback::control(Action action, int value) {
     source.control(action, value);
 }
 void Playback::browse(int ticket, Section category, QString query, QString parent, int offset) {
-    if (!require(category == Section::Search ? Feature::Searchable : Feature::Catalog))
+    if (!require(category == Section::Search ? Feature::Searchable : Feature::Catalog)) {
+        emit browseFailed(ticket);
         return;
+    }
     source.browse(ticket, category, query, parent, offset);
 }
 void Playback::enqueue(QString key, bool next) {

@@ -121,7 +121,7 @@ ApplicationWindow {
                 }
             }
             LabelText {
-                visible: n.playlists.length > 0
+                visible: sidebarPlaylists.count > 0
                 text: "Mes playlists"
                 font.pixelSize: T.small
                 font.bold: true
@@ -133,7 +133,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                model: n.playlists
+                model: sidebarPlaylists
                 delegate: ItemDelegate {
                     required property var modelData
                     width: ListView.view.width
@@ -200,7 +200,7 @@ ApplicationWindow {
         clip: true
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
-            }) : n.page === "detail" ? n.detail : n.rows.length ? n.rows[0] : ({})
+            }) : n.page === "detail" ? n.detail : catalog.first
         Image {
             anchors.fill: parent
             source: stage.feature.art || ""
@@ -400,7 +400,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                model: n.outputs ? Array.from(player.devices).filter(d => !player.state.local || d.id !== player.state.id) : n.next
+                model: n.outputs ? player.devices : n.next
                 delegate: Loader {
                     required property var modelData
                     width: ListView.view.width
@@ -490,7 +490,7 @@ ApplicationWindow {
         onTriggered: {
             switch (win.step++) {
             case 0:
-                n.open(n.rows[0]);
+                n.open(catalog.first);
                 break;
             case 1:
                 n.showPanel(false);

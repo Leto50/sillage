@@ -1,4 +1,5 @@
 #pragma once
+#include "catalog.h"
 #include "provider.h"
 #include <QElapsedTimer>
 #include <QTimer>
@@ -6,11 +7,13 @@
 class Playback : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY changed)
-    Q_PROPERTY(QVariantList devices MEMBER devices NOTIFY devicesChanged)
-    Q_PROPERTY(QVariantList queue MEMBER queue NOTIFY queueChanged)
+    Q_PROPERTY(Catalog *devices READ deviceModel CONSTANT)
+    Q_PROPERTY(Catalog *queue READ queueModel CONSTANT)
     Q_PROPERTY(int position READ position NOTIFY tick)
   public:
     explicit Playback(Provider &source);
+    Catalog *deviceModel() { return &devices; }
+    Catalog *queueModel() { return &queue; }
     QVariantMap state() const;
     int position() const;
     Q_INVOKABLE bool supports(Provider::Feature feature) const {
@@ -31,8 +34,7 @@ class Playback : public QObject {
   signals:
     void changed();
     void tick();
-    void devicesChanged();
-    void queueChanged();
+    void browseFailed(int ticket);
     void results(int ticket, QVariantList rows, bool more);
     void libraryChanged();
     void failure(ProviderError error);
@@ -51,7 +53,8 @@ class Playback : public QObject {
     bool require(Feature feature);
     bool needsOutput() const { return supports(Feature::Outputs) || supports(Feature::LocalAudio); }
     QList<Output> outputs;
-    QVariantList queue, devices;
+    Catalog queue, devices;
+    void updateDevices();
     QElapsedTimer clock;
     QTimer timer, startup;
     QString pendingKey, pendingStart, localOutputId;

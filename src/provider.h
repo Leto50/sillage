@@ -6,6 +6,7 @@
 struct Media {
     QString key, title, artist, art, kind;
     int duration = 0, year = 0;
+    bool operator==(const Media &) const = default;
     QVariantMap view() const {
         return {{"key", key},   {"title", title},       {"artist", artist}, {"art", art},
                 {"kind", kind}, {"duration", duration}, {"year", year}};
@@ -15,6 +16,7 @@ struct Output {
     QString id, name;
     int volume = -1;
     bool canPause = false;
+    bool operator==(const Output &) const = default;
 };
 enum class Transport { Stopped, Playing, Paused };
 enum class Repeat { Off, All, One };
@@ -24,10 +26,12 @@ struct Timeline {
     bool shuffle = false;
     int index = -1, position = 0;
     Media current;
+    bool operator==(const Timeline &) const = default;
 };
 struct QueueItem {
     Media media;
     int index;
+    QString id;
 };
 enum class Connection { Offline, Connecting, Attention, Ready, Failed };
 enum class ErrorKind { Connection, Catalog, Playback, Configuration, LocalAudio, Unsupported };
@@ -106,6 +110,7 @@ class Provider : public QObject {
     virtual void enqueue(QString key, bool next) = 0;
     virtual void control(Action action, int value) = 0;
   signals:
+    void browseFailed(int ticket);
     void results(int ticket, QList<Media> rows, bool more);
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
