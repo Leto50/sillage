@@ -49,7 +49,7 @@ When Sillage encounters an untrusted HTTPS certificate, it pauses the connection
 
 ### Play on this PC
 
-Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with PulseAudio or PipeWire-Pulse. Sillage checks beside its executable first, then the system search path. To include it at install time, pass `-DSILLAGE_SENDSPIN_CLI=/absolute/path/to/sendspin-cli` to CMake. See [validation](docs/validation.md) for Linux dependencies. Leave the standalone Sendspin service off.
+Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with PipeWire or PulseAudio. Sillage prefers native PipeWire to avoid [startup crackling](docs/validation.md#startup-audio-integrity). Explicit `PULSE_SINK` or `PULSE_SERVER` settings select PulseAudio. Sillage checks beside its executable first, then the system search path. To include it at install time, pass `-DSILLAGE_SENDSPIN_CLI=/absolute/path/to/sendspin-cli` to CMake. See [validation](docs/validation.md) for Linux dependencies. Leave the standalone Sendspin service off.
 
 Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
 
