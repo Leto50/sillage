@@ -22,8 +22,10 @@ class FakeProvider final : public Provider {
     QString played;
     QList<Action> actions;
     QList<Section> requests;
+    QStringList searched;
     bool defer = false;
     bool hasPanels = false;
+    bool hasSearch = false;
     int lastTicket = 0, lastOffset = 0;
     QHash<Section, int> tickets;
     Identity identity() const override { return {"test", "Test", {}, {}}; }
@@ -31,11 +33,15 @@ class FakeProvider final : public Provider {
         QSet<Feature> features{Feature::Catalog, Feature::Playback};
         if (hasPanels)
             features.unite({Feature::Queue, Feature::Outputs});
+        if (hasSearch)
+            features.insert(Feature::Searchable);
         return features;
     }
     ProviderSession &sessionState() override { return session; }
-    void browse(int ticket, Section section, QString, QString, int offset) override {
+    void browse(int ticket, Section section, QString query, QString, int offset) override {
         requests << section;
+        if (section == Section::Search)
+            searched << query;
         tickets[section] = ticket;
         lastTicket = ticket;
         lastOffset = offset;
@@ -213,6 +219,137 @@ class ProviderTest : public QObject {
         QCOMPARE(nav->property("page").toString(), "settings");
         QVERIFY(p.time.current.key.isEmpty());
         QVERIFY(!p.canPlay());
+    }
+    void liveSearch() {
+        FakeProvider source;
+        source.hasSearch = true;
+        source.defer = true;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        auto nav = window->findChild<QObject *>("navigation");
+        auto field = window->findChild<QQuickItem *>("searchField");
+        QVERIFY(nav && field);
+        QVERIFY(!field->isVisible());
+        ui.session.restore();
+        auto view = window->findChild<QQuickItem *>("trackPage");
+        QVERIFY(view);
+
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(field->hasActiveFocus());
+        for (char key : QByteArray("sil"))
+            QTest::keyClick(window, key);
+        QVERIFY(source.searched.isEmpty());
+        QTRY_COMPARE(source.searched, QStringList{"sil"});
+        const int first = source.lastTicket;
+        QCOMPARE(nav->property("history").toList().size(), 1);
+        QVERIFY(field->hasActiveFocus());
+
+        QTest::keyClick(window, 'e');
+        emit source.results(first, {{"stale", "Old", "", "", "track"}}, false);
+        emit source.browseFailed(first);
+        QCOMPARE(ui.catalog.count(), 0);
+        QVERIFY(nav->property("loading").toBool());
+        QVERIFY(!nav->property("searchFailed").toBool());
+        QTRY_COMPARE(source.searched.size(), 2);
+        const int second = source.lastTicket;
+        QTest::keyClick(window, 'n');
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(source.searched, (QStringList{"sil", "sile", "silen"}));
+        const int third = source.lastTicket;
+        const QList<Media> matches{{"match", "Silence", "", "", "track"}};
+        emit source.results(third, matches, false);
+        emit source.results(second, {}, false);
+        QCOMPARE(ui.catalog.count(), 1);
+        QCOMPARE(ui.catalog.first()["title"].toString(), "Silence");
+
+        // A normalized repeat and Enter both reuse the current results.
+        QTest::keyClick(window, Qt::Key_Space);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTest::qWait(350);
+        QCOMPARE(source.searched.size(), 3);
+        QVERIFY(field->hasActiveFocus());
+        QCOMPARE(window->findChild<QQuickItem *>("trackPage"), view);
+        QCOMPARE(nav->property("history").toList().size(), 1);
+
+        QTest::keyClick(window, Qt::Key_Down);
+        QVERIFY(view->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(source.played, "match");
+        auto row = view->property("currentItem").value<QQuickItem *>();
+        QVERIFY(row);
+        source.played.clear();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          row->mapToScene({row->width() / 2, row->height() / 2}).toPoint());
+        QCOMPARE(source.played, "match");
+
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        QTest::keyClick(window, 'x');
+        QCOMPARE(ui.catalog.count(), 1);
+        QCOMPARE(nav->property("searchResultsQuery").toString(), "silen");
+        QTRY_COMPARE(source.searched.last(), "x");
+        emit source.browseFailed(source.lastTicket);
+        QVERIFY(nav->property("searchFailed").toBool());
+        QVERIFY(!nav->property("loading").toBool());
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(source.searched.size(), 5);
+        const int retry = source.lastTicket;
+
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QCOMPARE(ui.catalog.count(), 0);
+        QVERIFY(nav->property("query").toString().isEmpty());
+        emit source.results(retry, matches, false);
+        QCOMPARE(ui.catalog.count(), 0);
+        QTest::qWait(350);
+        QCOMPARE(source.searched.size(), 5);
+        QTest::keyClick(window, Qt::Key_Left, Qt::AltModifier);
+        QCOMPARE(nav->property("page").toString(), "home");
+
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        QTest::keyClick(window, 's');
+        ui.session.connection = Connection::Offline;
+        emit ui.session.changed();
+        QVERIFY(!field->isVisible());
+        QTest::qWait(350);
+        QCOMPARE(source.searched.size(), 5);
+        QCOMPARE(nav->property("page").toString(), "settings");
+        QVERIFY(field->property("text").toString().isEmpty());
+    }
+    void demoSearch() {
+        FakeProvider source;
+        source.hasSearch = true;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, true);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        for (char key : QByteArray("mirage"))
+            QTest::keyClick(window, key);
+        QTRY_COMPARE(ui.catalog.first()["title"].toString(), "Mirage");
+        QCOMPARE(ui.catalog.count(), 1);
+        QVERIFY(source.searched.isEmpty());
+
+        auto nav = window->findChild<QObject *>("navigation");
+        auto field = window->findChild<QQuickItem *>("searchField");
+        QVERIFY(nav && field);
+        QTest::keyClick(window, Qt::Key_Left, Qt::AltModifier);
+        QCOMPARE(nav->property("page").toString(), "home");
+        QVERIFY(field->property("text").toString().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, true)));
+        QCOMPARE(field->property("text").toString(), "mirage");
+        QCOMPARE(ui.catalog.first()["title"].toString(), "Mirage");
     }
     void rightPanel_data() {
         QTest::addColumn<bool>("animations");

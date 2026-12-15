@@ -6,6 +6,21 @@ ListView {
     id: view
     objectName: "trackPage"
     property bool home: n.page === "home"
+    readonly property bool searching: n.page === "search"
+    readonly property bool searchReady: searching && !n.loading && !n.searchFailed && count > 0
+    function focusSearchResults() {
+        if (!searchReady)
+            return;
+        if (currentIndex < 0)
+            currentIndex = 0;
+        forceActiveFocus();
+    }
+    Keys.onPressed: event => {
+        if (searchReady && currentItem && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            event.accepted = true;
+            n.open(currentItem.entry);
+        }
+    }
     property var featured: home ? catalog.first : n.detail
     leftMargin: T.margin
     rightMargin: T.margin
@@ -156,7 +171,17 @@ ListView {
             width: parent.width
             font.pixelSize: T.heading
             font.bold: true
-            text: view.home ? "Morceaux" : n.page === "search" ? "Résultats pour « " + n.query + " »" : n.page === "detail" ? "Titres" : n.labels[n.page] || ""
+            text: view.home ? "Morceaux" : view.searching && n.searchResultsQuery ? "Résultats pour « " + n.searchResultsQuery + " »" : n.page === "detail" ? "Titres" : n.labels[n.page] || ""
+        }
+        LabelText {
+            visible: view.searching
+            width: parent.width
+            height: T.track
+            color: T.dim
+            text: !n.query ? "Saisissez une recherche." :
+                n.loading ? "Recherche de « " + n.query + " »…" :
+                n.searchFailed ? "La recherche a échoué. Appuyez sur Entrée pour réessayer." :
+                view.count ? "" : "Aucun résultat"
         }
         Item {
             width: parent.width
@@ -164,6 +189,7 @@ ListView {
         }
     }
     delegate: Track {
+        id: row
         required property var modelData
         required property int index
         entry: modelData
@@ -172,11 +198,19 @@ ListView {
         current: entry.key === n.now.key && !!entry.key
         onClicked: n.open(entry)
         onMenuRequested: mediaMenu.showFor(entry)
+        Rectangle {
+            anchors.fill: parent
+            visible: view.searchReady && view.activeFocus && row.ListView.isCurrentItem
+            radius: T.radius
+            color: "transparent"
+            border.color: T.accent
+        }
     }
     footer: LabelText {
         width: view.inner
-        height: T.track
+        height: view.searching ? 0 : T.track
+        visible: !view.searching
         color: T.dim
-        text: n.loading ? "Chargement…" : view.count ? "" : n.page === "search" ? "Aucun résultat" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
+        text: n.loading ? "Chargement…" : view.count ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
     }
 }

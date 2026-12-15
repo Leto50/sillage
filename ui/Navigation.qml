@@ -21,6 +21,12 @@ QtObject {
     property var history: []
     property var future: []
     property string query: ""
+    property string searchResultsQuery: ""
+    property bool searchFailed: false
+    property Timer searchDelay: Timer {
+        interval: 300
+        onTriggered: n.refresh()
+    }
     property var detail: ({})
     signal navigated()
     readonly property bool paginated: ["artists", "albums", "tracks", "playlists"].includes(page)
@@ -61,15 +67,49 @@ QtObject {
         };
     }
     function visit(p, item = {}, q = "") {
-        if (p !== page || item.key !== detail.key || q !== query) {
+        navigate({page: p, detail: Object.assign({}, item), query: q});
+    }
+    function navigate(s) {
+        if (s.page !== page || s.detail.key !== detail.key || s.query !== query) {
             history = history.concat([snapshot()]).slice(-25);
             future = [];
         }
-        load({
-            page: p,
-            detail: Object.assign({}, item),
-            query: q
-        });
+        load(s);
+    }
+    function editSearch(text, immediate) {
+        if (!canSearch)
+            return;
+        const q = text.trim();
+        if (page !== "search") {
+            if (q)
+                navigate({page: "search", detail: {}, query: q, debounce: !immediate});
+            return;
+        }
+        if (q === query) {
+            if (immediate && (searchDelay.running || searchFailed)) {
+                searchDelay.stop();
+                refresh();
+            }
+            return;
+        }
+        query = q;
+        scheduleSearch(!immediate);
+    }
+    function scheduleSearch(debounce) {
+        // Invalidate the previous request as soon as the field is edited.
+        searchDelay.stop();
+        ticket = -1;
+        searchFailed = false;
+        if (!query) {
+            loading = false;
+            searchResultsQuery = "";
+            catalog.clear();
+        } else if (debounce) {
+            loading = true;
+            searchDelay.restart();
+        } else {
+            refresh();
+        }
     }
     function back(forward) {
         const stack = forward ? future : history;
@@ -85,16 +125,24 @@ QtObject {
         load(stack[stack.length - 1]);
     }
     function load(s) {
+        searchDelay.stop();
+        searchResultsQuery = "";
+        searchFailed = false;
         more = false;
         catalog.clear();
         albumRail.clear();
         detail = s.detail;
         query = s.query;
         page = s.page;
-        refresh();
+        if (page === "search")
+            scheduleSearch(s.debounce);
+        else
+            refresh();
         navigated();
     }
     function refresh() {
+        if (searchDelay.running)
+            return;
         const background = dirty;
         dirty = false;
         ticket = tracksTicket = -1;
@@ -105,15 +153,16 @@ QtObject {
             playlistsTicket = ++serial;
             player.browse(playlistsTicket, Source.Playlists, "", "", 0);
         }
-        if (page === "settings" || (page === "search" ? !canSearch : !canBrowse))
+        if (page === "settings" || (page === "search" ? !canSearch || !query : !canBrowse))
             return;
+        searchFailed = false;
         if (demo) {
             sidebarPlaylists.replace(Demo.list("playlists"));
             homeTracks.replace(Demo.list("tracks"));
             if (page === "detail")
                 catalog.replace(Demo.detail(detail));
             else if (page === "search")
-                catalog.replace(Demo.list("albums").concat(Demo.list("tracks"), Demo.list("artists"), Demo.list("playlists")).filter(t => t.title.toLowerCase().includes(query.toLowerCase())));
+                publish(Demo.list("albums").concat(Demo.list("tracks"), Demo.list("artists"), Demo.list("playlists")).filter(t => t.title.toLowerCase().includes(query.toLowerCase())));
             else if (paginated)
                 catalog.replace(Demo.list(page));
             else
@@ -145,6 +194,8 @@ QtObject {
         catalog.replace(items);
         if (page === "home")
             albumRail.replace(items.slice(1));
+        else if (page === "search")
+            searchResultsQuery = query;
     }
     function finish() {
         ticket = -1;
@@ -231,8 +282,11 @@ QtObject {
             }
         }
         function onBrowseFailed(id) {
-            if (id === n.ticket)
+            if (id === n.ticket) {
+                if (n.page === "search")
+                    n.searchFailed = true;
                 n.finish();
+            }
         }
         function onLibraryChanged() {
             n.dirty = true;

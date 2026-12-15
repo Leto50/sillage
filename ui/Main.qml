@@ -80,6 +80,7 @@ ApplicationWindow {
             spacing: T.gap
             Field {
                 id: search
+                objectName: "searchField"
                 visible: n.canSearch
                 Layout.fillWidth: true
                 placeholderText: "Rechercher"
@@ -90,9 +91,16 @@ ApplicationWindow {
                     tint: T.dim
                     onClicked: search.forceActiveFocus()
                 }
-                onAccepted: if (text.trim()) {
-                    n.visit("search", {}, text.trim());
-                    stage.forceActiveFocus();
+                onTextEdited: n.editSearch(text, false)
+                onAccepted: n.editSearch(text, true)
+                Keys.onDownPressed: if (n.page === "search")
+                    content.item.focusSearchResults()
+                Connections {
+                    target: n
+                    function onNavigated() {
+                        if (n.page !== "search" || search.text.trim() !== n.query)
+                            search.text = n.query;
+                    }
                 }
             }
             Repeater {
