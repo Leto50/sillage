@@ -47,7 +47,7 @@ Si l’autorité HTTPS est inconnue, Sillage suspend la connexion avant l’envo
 
 ### Écouter sur ce PC
 
-Utilisez [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) avec PulseAudio ou PipeWire-Pulse. Sillage cherche le binaire à côté de son exécutable puis dans les programmes système. Pour le fournir à l’installation, passez `-DSILLAGE_SENDSPIN_CLI=/chemin/absolu/sendspin-cli` à CMake. Les dépendances Linux sont détaillées dans la [validation](docs/validation.md). Inutile de lancer un service Sendspin séparé.
+Utilisez [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) avec PipeWire ou PulseAudio. Sillage privilégie PipeWire natif pour éviter les [grésillements au démarrage](docs/validation.md#startup-audio-integrity). Si vous définissez `PULSE_SINK` ou `PULSE_SERVER`, Sillage utilise PulseAudio. Sillage cherche le binaire à côté de son exécutable puis dans les programmes système. Pour le fournir à l’installation, passez `-DSILLAGE_SENDSPIN_CLI=/chemin/absolu/sendspin-cli` à CMake. Les dépendances Linux sont détaillées dans la [validation](docs/validation.md). Inutile de lancer un service Sendspin séparé.
 
 Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
 

@@ -4,6 +4,7 @@
 #include "tls.h"
 #include <QAbstractItemModelTester>
 #include <QJsonDocument>
+#include <QLocalServer>
 #include <QSignalSpy>
 #include <QSslConfiguration>
 #include <QSslKey>
@@ -469,6 +470,59 @@ exec /bin/sleep 20
         QTRY_COMPARE_WITH_TIMEOUT(auth.count(), 2, 4000);
         ma.session.close();
     }
+#ifdef Q_OS_LINUX
+    void localAudioRouting() {
+        QTemporaryDir bin;
+        QVERIFY(bin.isValid());
+        const auto env = QProcessEnvironment::systemEnvironment();
+        const auto restore = qScopeGuard([&] {
+            for (auto key : {"PATH", "PIPEWIRE_RUNTIME_DIR", "PIPEWIRE_REMOTE", "PULSE_SINK",
+                             "PULSE_SERVER"}) {
+                if (env.contains(key))
+                    qputenv(key, env.value(key).toLocal8Bit());
+                else
+                    qunsetenv(key);
+            }
+        });
+        qputenv("PATH", bin.path().toLocal8Bit());
+        qputenv("PIPEWIRE_RUNTIME_DIR", bin.path().toLocal8Bit());
+        qunsetenv("PIPEWIRE_REMOTE");
+        qunsetenv("PULSE_SINK");
+        qunsetenv("PULSE_SERVER");
+        QFile stub(bin.filePath("sendspin-cli"));
+        QVERIFY(stub.open(QIODevice::WriteOnly));
+        stub.write(R"(#!/bin/sh
+[ "$1" = status-kv ] && exit 0
+while [ -n "$2" ]; do
+    if [ "$1" = --output ]; then
+        echo "$2" > "$0.output"
+        exec /bin/sleep 20
+    fi
+    shift
+done
+)");
+        stub.close();
+        QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        const auto check = [&](const QByteArray &backend) {
+            QFile output(stub.fileName() + ".output");
+            LocalPlayer player;
+            player.start("ws://localhost:8927/sendspin");
+            QTRY_VERIFY(output.size() > 0);
+            QVERIFY(output.open(QIODevice::ReadOnly));
+            QCOMPARE(output.readAll().trimmed(), backend);
+            QVERIFY(output.remove());
+        };
+        check("pulse");
+        QLocalServer pipewire;
+        QVERIFY(pipewire.listen(bin.filePath("pipewire-0")));
+        check("pipewire");
+        qputenv("PULSE_SINK", "monitor-test");
+        check("pulse");
+        qunsetenv("PULSE_SINK");
+        qputenv("PULSE_SERVER", "remote");
+        check("pulse");
+    }
+#endif
     void live() {
         if (!qEnvironmentVariableIsSet("SILLAGE_TEST_URL"))
             QSKIP("Serveur de test isolé requis");

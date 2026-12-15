@@ -7,8 +7,28 @@
 #ifdef Q_OS_LINUX
 #include <signal.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
+
+static QString audioOutput() {
+#ifdef Q_OS_LINUX
+    // With PipeWire-Pulse, sendspin-cli 1.0.1 repeatedly drops frames to resync (#20).
+    // Keep explicit Pulse routes (including remote servers) on their chosen backend.
+    if (qEnvironmentVariableIsEmpty("PULSE_SERVER") && qEnvironmentVariableIsEmpty("PULSE_SINK")) {
+        const auto runtime =
+            qEnvironmentVariable("PIPEWIRE_RUNTIME_DIR", qEnvironmentVariable("XDG_RUNTIME_DIR"));
+        const auto remote = qEnvironmentVariable("PIPEWIRE_REMOTE", "pipewire-0");
+        if (QDir::isAbsolutePath(remote) || !runtime.isEmpty()) {
+            const auto path = QFile::encodeName(QDir(runtime).absoluteFilePath(remote));
+            struct stat info{};
+            if (::stat(path.constData(), &info) == 0 && S_ISSOCK(info.st_mode))
+                return "pipewire";
+        }
+    }
+#endif
+    return "pulse";
+}
 
 LocalPlayer::LocalPlayer() {
     connect(&tunnel, &AudioTunnel::failed, this, &LocalPlayer::fail);
@@ -32,7 +52,7 @@ LocalPlayer::LocalPlayer() {
     });
     connect(&daemon, &QProcess::finished, this, [this] {
         if (!stopping)
-            fail("Sendspin arrêté. Vérifiez la sortie PulseAudio et le port 8928 puis réessayez.");
+            fail("Sendspin arrêté. Vérifiez la sortie audio et le port 8928 puis réessayez.");
     });
     connect(&daemon, &QProcess::started, this, [this] {
         poll.start(250);
@@ -69,8 +89,8 @@ void LocalPlayer::start(QString endpoint) {
     }
     attempts = 0;
     QStringList args{
-        "--state-dir", state,   "--control-socket", socket,
-        "--output",    "pulse", "--name",           "Sillage · " + QHostInfo::localHostName(),
+        "--state-dir", state,         "--control-socket", socket,
+        "--output",    audioOutput(), "--name",           "Sillage · " + QHostInfo::localHostName(),
     };
     const QUrl url(endpoint);
     if (url.scheme() == "wss") {

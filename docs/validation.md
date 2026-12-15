@@ -27,9 +27,39 @@ This trace measures model resets on the home screen. The separate `provider_ui` 
 
 Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with its pinned [sendspin-cpp 0.10.0](https://github.com/Sendspin/sendspin-cpp/tree/v0.10.0) SDK. Both use Apache-2.0, as does the previous Python 9.1.0 client. Distributors must include applicable licenses and notices, including those for bundled dependencies. The release executable provides [scriptable status](https://github.com/Sendspin/sendspin-cpp-cli/blob/v1.0.1/src/status_kv.cpp), persistence, pairing, decoding, software volume and device management. Embedding the SDK directly would require maintaining more of this code. The trade-off is one supervised process plus short status queries during setup.
 
-On Arch Linux x86-64, the upstream tarball executable links to ALSA, PortAudio, PulseAudio, PipeWire, DNS-SD (Avahi compatibility), glibc and the C++ runtime. Sillage selects the default PulseAudio sink, including PipeWire-Pulse. The CLI still binds TCP 8928 with outbound dialing. Leave the port free. Pairing is required, mDNS advertising is disabled, and the control socket is private. Pair only when you have initiated setup on the intended server. No pairing code is copied into Sillage logs or preferences. The client stores its own keys under `sendspin-cli/`.
+On Arch Linux x86-64, the upstream tarball executable links to ALSA, PortAudio, PulseAudio, PipeWire, DNS-SD (Avahi compatibility), glibc and the C++ runtime. Sillage prefers native PipeWire and supports PulseAudio. The CLI still binds TCP 8928 with outbound dialing. Leave the port free. Pairing is required, mDNS advertising is disabled, and the control socket is private. Pair only when you have initiated setup on the intended server. No pairing code is copied into Sillage logs or preferences. The client stores its own keys under `sendspin-cli/`.
 
 **Compatibility tested** with Music Assistant 2.10.16, schema 65, Sendspin enabled and PIN pairing. Other server versions must include schema 65 and compatible Sendspin pairing and routing. No broader version range has been verified. This server exposes software volume and falls back to stop for Pause. Sillage reports Stopped and CanPause=false through MPRIS. Play resumed the queue in testing.
+
+### Startup audio integrity
+
+[Issue #20](https://github.com/Leto50/sillage/issues/20) remains open for listening confirmation. On Linux, LocalPlayer selects native PipeWire when the configured Unix socket exists (normally `$XDG_RUNTIME_DIR/pipewire-0`, also respecting `PIPEWIRE_RUNTIME_DIR` and `PIPEWIRE_REMOTE`). It uses PulseAudio otherwise, including when a nonempty `PULSE_SERVER` or `PULSE_SINK` requests a Pulse route. An explicit Pulse route through PipeWire-Pulse can still exhibit the defect. Socket presence does not establish that the graph is usable.
+
+**Reproduction.** Use an isolated audio session with PipeWire-Pulse, `pactl`, `parec`, Python 3.14, NumPy, PyAV 19.1.0 and aiosendspin 10.2.2. Leave TCP 18927 and 19828 free. The server is loopback-only with discovery off. The CLI has its usual inbound listener on the test port. Each run creates and removes a dedicated null sink, temporary keys, logs and PCM. Run each command separately. The first is a negative control expected to fail on the affected setup.
+
+```sh
+python tests/audio_startup.py build/sendspin-cli pulse
+python tests/audio_startup.py build/sendspin-cli pipewire
+```
+
+**Observed mechanism.** On Arch x86-64, Linux 7.3.8-arch1-1, PipeWire 1.6.12, sendspin-cli 1.0.1 and SDK 0.10.0, the standalone CLI and Sillage's LocalPlayer both reproduced abrupt waveform jumps with Pulse. In one run the decoder opened stereo FLAC at 44.1 kHz/24 bits. The Pulse queue granted 70 ms of the requested 100 ms. After initial scheduled silence (464 + 20 ms), Sendspin reported a 5,091 µs lag, dropped 224 frames and kept dropping blocks of tens to hundreds of frames. The first dry notification came at stream exhaustion, six seconds later. The same client using native PipeWire (4,410-frame ring, observed quantum 968 frames) retained synchronization. The logs isolate a problem at the Sendspin/PipeWire-Pulse timing boundary. They do not prove which component misestimates latency. No change to buffer settings, timing correction, gain or decoding was needed.
+
+**PCM comparison.** Push six seconds of 997 Hz stereo signed 16-bit PCM, peak 12,000, in 100 ms blocks over paired local WS. Prefer lossless FLAC 44.1 kHz/24-bit. Record the same 48 kHz float stereo sink monitor as signed 16-bit stereo at unity gain. Align to the first sample above 50 in magnitude, allow 32 monitor frames for resampling edge effects, and measure the first five seconds. For a sine of any phase or gain the residual
+`x[n+1] + x[n-1] - 2 cos(2π × 997 / 48000) x[n]` should approach zero. Count samples exceeding 100 in absolute value. The script also checks stereo agreement, peak, 10 ms RMS, duration and hard drops. Its limits separate these runs and are not an audibility standard. A periodic reference cannot detect every whole-cycle slip.
+
+| Player and output | Hard-dropped frames (log) | Residuals > 100 | Max absolute residual |
+| --- | ---: | ---: | ---: |
+| Standalone C++ Pulse | 2,190 | 523 | 15,548 |
+| Standalone C++ PipeWire | 0 | 5 | 303 |
+| LocalPlayer Pulse, 3 runs | 2,103–2,219 | 531–588 | 17,462–18,388 |
+| LocalPlayer PipeWire, 3 runs | 0 | 17–22 | 638–743 |
+| Python 9.1.0 daemon, Pulse, volume 100 | unavailable | 2,604 | 1,498 |
+
+Pulse peaks reached 14,691 versus 12,014 native, without full-scale clipping. Small deviations persist on native. The Python run used the same format, source and monitor with software volume. Its frequent smaller deviations do not establish the same failure mechanism.
+
+**Cost.** Three alternating fresh pairings per backend through a headless Qt 6.12.1 LocalPlayer driver. The wrapper changed the CLI port, enabled verbose logs and pinned the test sink and format. The baseline uses the #8 native Pulse launch path on the current WS build. Approximate median first signal from driver launch (monitor offset minus 300 ms pre-roll, includes pairing) was 879 ms Pulse and 898 ms native, with overlapping ranges 874–925 and 850–900 ms. Median CLI PSS near stream end was 3,925 versus 5,281 KiB. CLI user plus system CPU was 70–90 versus 70–80 ms per run (100 Hz process counters, roughly 8 s elapsed). The extra 1.3 MiB PSS buys direct graph output within the same process.
+
+**Scope.** With automatic format negotiation (48 kHz/16-bit FLAC), stop/start, a seek-style stream clear with source change from 44.1 to 48 kHz, forced disconnect, paired reconnect and restart yielded the expected 997, 701, 557, 881 and 997 Hz FFT peaks. Sampled `pw-top` error counters stayed zero. Three consecutive three-second synthesized chords in one lossless stream retained all nine expected frequency components across the three segments. Neither boundary had a silent 10 ms window. These tests cover stream operations, not Music Assistant queue automation or its pause policy. The six-second fixture yielded about 5.64 seconds of tone on native. The unmeasured tail needs separate investigation before drawing conclusions about end-of-track behavior. No physical listening, Easy Effects processing, long-run drift or real album transition was verified. Confirm the original symptom on the affected output before closure.
 
 ### Secure Sendspin audio
 
