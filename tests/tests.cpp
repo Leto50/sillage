@@ -7,6 +7,7 @@
 #include <QSignalSpy>
 #include <QSslConfiguration>
 #include <QSslKey>
+#include <QSslServer>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWebSocketServer>
@@ -111,6 +112,134 @@ class Tests : public QObject {
         QCOMPARE(MaSession::defaultAudioUrl(QUrl("https://music.example"),
                                             QUrl("http://127.0.0.1:8095")),
                  "ws://music.example:8927/sendspin");
+    }
+    void audioTls_data() {
+        QTest::addColumn<QString>("mode");
+        for (auto mode :
+             {"ca", "untrusted", "pinned", "changed", "wrongHost", "expired", "redirect", "cancel"})
+            QTest::newRow(mode) << QString(mode);
+    }
+    void audioTls() {
+        QFETCH(QString, mode);
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto keyPath = tmp.filePath("server.key");
+        const auto certPath = tmp.filePath("server.pem");
+        QStringList args{"req",
+                         "-x509",
+                         "-newkey",
+                         "ec",
+                         "-pkeyopt",
+                         "ec_paramgen_curve:prime256v1",
+                         "-nodes",
+                         "-subj",
+                         "/CN=localhost",
+                         "-addext",
+                         "subjectAltName=DNS:localhost",
+                         "-keyout",
+                         keyPath,
+                         "-out",
+                         certPath};
+        if (mode == "expired")
+            args << "-not_before" << "20010101000000Z" << "-not_after" << "20010102000000Z";
+        QProcess gen;
+        gen.start("openssl", args);
+        if (!gen.waitForStarted())
+            QSKIP("openssl requis");
+        QVERIFY(gen.waitForFinished());
+        if (gen.exitCode() && mode == "expired" &&
+            gen.readAllStandardError().contains("Unknown option"))
+            QSKIP("openssl req -not_after requis");
+        QCOMPARE(gen.exitCode(), 0);
+        QFile key(keyPath);
+        QVERIFY(key.open(QIODevice::ReadOnly));
+        auto cert = QSslCertificate::fromPath(certPath).first();
+        const auto defaults = QSslConfiguration::defaultConfiguration();
+        auto config = defaults;
+        config.setLocalCertificate(cert);
+        config.setPrivateKey(QSslKey(&key, QSsl::Ec));
+        config.setPeerVerifyMode(QSslSocket::VerifyNone);
+        QWebSocketServer server("audio", QWebSocketServer::SecureMode);
+        server.setSslConfiguration(config);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QUrl url("wss://localhost/proxy/a%20b");
+        url.setPort(server.serverPort());
+        QSslServer proxy;
+        if (mode == "redirect" || mode == "cancel") {
+            proxy.setSslConfiguration(config);
+            QVERIFY(proxy.listen(QHostAddress::LocalHost));
+            url.setPort(proxy.serverPort());
+        }
+        if (mode == "wrongHost")
+            url.setHost("127.0.0.1");
+        auto pinKey = "audioPins/" + QUrl::toPercentEncoding(Trust::origin(url));
+        auto restore = qScopeGuard([&] {
+            QSslConfiguration::setDefaultConfiguration(defaults);
+            QSettings().remove(pinKey);
+            Trust::forget(url);
+        });
+        if (mode == "ca" || mode == "changed") {
+            auto trusted = defaults;
+            trusted.addCaCertificate(cert);
+            QSslConfiguration::setDefaultConfiguration(trusted);
+        }
+        if (mode == "untrusted")
+            Trust::accept(url, cert, false); // API trust must not authorize audio.
+        else if (mode == "changed")
+            QSettings().setValue(pinKey, QString(32 * 3 - 1, '0'));
+        else if (mode != "ca")
+            QSettings().setValue(pinKey, Trust::fingerprint(cert));
+
+        AudioTunnel tunnel(nullptr);
+        QSignalSpy failure(&tunnel, &AudioTunnel::failed);
+        const QUrl local(tunnel.start(url));
+        QVERIFY(local.isValid());
+        QWebSocket cli;
+        QSignalSpy received(&cli, &QWebSocket::binaryMessageReceived);
+        cli.open(local);
+        if (mode == "redirect" || mode == "cancel") {
+            QTRY_VERIFY(proxy.hasPendingConnections());
+            auto peer = proxy.nextPendingConnection();
+            QTRY_VERIFY(peer->bytesAvailable());
+            QVERIFY(peer->readAll().startsWith("GET /proxy/a%20b HTTP/1.1\r\nHost: localhost:" +
+                                               QByteArray::number(proxy.serverPort()) + "\r\n"));
+            if (mode == "cancel") {
+                tunnel.stop();
+                QTRY_COMPARE(peer->state(), QAbstractSocket::UnconnectedState);
+                QVERIFY(failure.isEmpty());
+                return;
+            }
+            peer->write("HTTP/1.1 302 Found\r\nLocation: ws://127.0.0.1/plain\r\n\r\n");
+        }
+        if (mode != "ca" && mode != "pinned") {
+            QTRY_COMPARE(failure.size(), 1);
+            QVERIFY(!server.hasPendingConnections());
+            QVERIFY(!cli.isValid());
+            tunnel.stop();
+            return;
+        }
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            if (attempt)
+                cli.open(local);
+            QTRY_VERIFY(server.hasPendingConnections());
+            auto peer = server.nextPendingConnection();
+            peer->setParent(&server);
+            QCOMPARE(peer->requestUrl().authority(), url.authority());
+            QCOMPARE(peer->requestUrl().path(), url.path());
+            connect(peer, &QWebSocket::binaryMessageReceived, peer, &QWebSocket::sendBinaryMessage);
+            QTRY_VERIFY(cli.isValid());
+            const QByteArray pcm(300000, 'x');
+            cli.sendBinaryMessage(pcm);
+            QTRY_COMPARE(received.size(), 1);
+            QCOMPARE(received.takeFirst().first().toByteArray(), pcm);
+            if (!attempt)
+                peer->close();
+            else
+                tunnel.stop();
+            QTRY_COMPARE(cli.state(), QAbstractSocket::UnconnectedState);
+        }
+        QVERIFY(failure.isEmpty());
+        QVERIFY(!tunnel.isListening());
     }
     void tlsDialog() {
         QTemporaryDir tmp;
@@ -296,7 +425,7 @@ class Tests : public QObject {
         const auto path = qgetenv("PATH");
         qputenv("PATH", bin.path().toUtf8());
         const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
-        ma.settings.toggleLocal("wss://localhost/sendspin");
+        ma.settings.toggleLocal("wss://localhost/sendspin?token=forbidden");
         QCOMPARE(p.device.id, "remote");
         ma.settings.toggleLocal("ws://localhost:8927/sendspin");
         QVERIFY(!ma.settings.local());
@@ -322,7 +451,8 @@ exec /bin/sleep 20
 )");
         stub.close();
         QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
-        ma.settings.toggleLocal("ws://localhost:8927/sendspin");
+        ma.settings.toggleLocal("wss://localhost/proxy/sendspin");
+        QCOMPARE(ma.settings.audioUrl(), "wss://localhost/proxy/sendspin");
         QTRY_VERIFY(ma.settings.pairing());
         QCOMPARE(ma.settings.pairingCode(), "123456");
         QVERIFY(p.device.id.isEmpty());

@@ -85,7 +85,7 @@ ColumnLayout {
         Field {
             id: spin
             Layout.fillWidth: true
-            placeholderText: "ws://serveur:8927/sendspin"
+            placeholderText: "ws://serveur:8927/sendspin ou wss://proxy/sendspin"
             text: sourceSession.audioUrl
         }
         ActionButton {

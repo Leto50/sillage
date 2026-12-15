@@ -19,7 +19,7 @@ Une fois la compilation terminée, lancez `./build/sillage`. Pour explorer l’i
 Prérequis de compilation et d’exécution sur Arch Linux, avec CMake 3.22 ou ultérieur, un compilateur C++20 et Qt 6.6 ou ultérieur avec Quick, Quick Controls, WebSockets, D-Bus, SVG et Shader Tools. La compilation par défaut requiert aussi Qt Test. Les modules QML de Qt Quick Controls sont nécessaires à l’exécution. La validation a utilisé Qt 6.12.1.
 
 ```sh
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret openssl ca-certificates
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
@@ -53,7 +53,7 @@ Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la conn
 
 À la première connexion, ouvrez les réglages du lecteur **Sillage** dans Music Assistant et lancez l’appairage. Saisissez le code affiché dans **Réglages → Sortie audio** de Sillage. Seul un lecteur appairé, hors groupe et sans autre protocole de sortie est sélectionné automatiquement. Après 35 secondes, relancez le morceau si la demande a expiré. Le client C++ utilise une nouvelle identité. Les anciennes données Python restent intactes.
 
-Le flux Sendspin utilise le chiffrement Noise sur `ws://`. Ce client ne prend pas en charge `wss://`. Utilisez un réseau de confiance. La sortie par défaut utilise le volume logiciel. Avec Music Assistant 2.10.16, la pause sur Ce PC entraîne un arrêt. Utilisez Lecture pour reprendre.
+Sendspin utilise l’appairage Noise dans les deux modes. Sur un réseau local de confiance, utilisez `ws://`. Pour une connexion TLS, saisissez par exemple `wss://music.example.org:8443/audio/sendspin`. Qt vérifie le certificat avec les autorités du système, indépendamment de l’API de contrôle. Consultez le [guide du proxy, des autorités privées et des empreintes](docs/validation.md#secure-sendspin-audio). La sortie par défaut utilise le volume logiciel. Avec Music Assistant 2.10.16, la pause sur Ce PC entraîne un arrêt. Utilisez Lecture pour reprendre.
 
 ## Utilisation et personnalisation
 

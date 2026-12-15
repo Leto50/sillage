@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QHostInfo>
+#include <QSslSocket>
 #include <QStandardPaths>
 #ifdef Q_OS_LINUX
 #include <signal.h>
@@ -10,6 +11,7 @@
 #endif
 
 LocalPlayer::LocalPlayer() {
+    connect(&tunnel, &AudioTunnel::failed, this, &LocalPlayer::fail);
     if (runtime.isValid())
         socket = runtime.filePath("control");
     daemon.setStandardOutputFile(QProcess::nullDevice());
@@ -66,9 +68,29 @@ void LocalPlayer::start(QString endpoint) {
         return;
     }
     attempts = 0;
-    daemon.start(program, {"--config", QProcess::nullDevice(), "--state-dir", state,
-                           "--control-socket", socket, "--output", "pulse", "--name",
-                           "Sillage · " + QHostInfo::localHostName(), "--server", endpoint});
+    QStringList args{
+        "--state-dir", state,   "--control-socket", socket,
+        "--output",    "pulse", "--name",           "Sillage · " + QHostInfo::localHostName(),
+    };
+    const QUrl url(endpoint);
+    if (url.scheme() == "wss") {
+        if (!QSslSocket::supportsSsl()) {
+            fail("TLS indisponible · vérifiez le module OpenSSL de Qt.");
+            return;
+        }
+        QFile config(runtime.filePath("audio.conf"));
+        const auto address = tunnel.start(url);
+        const auto line = "server = " + address.toLatin1() + "\n";
+        if (address.isEmpty() || !config.open(QIODevice::WriteOnly) ||
+            config.write(line) != line.size() || !config.flush()) {
+            fail("Impossible de préparer la connexion WSS locale.");
+            return;
+        }
+        args << "--config" << config.fileName();
+    } else {
+        args << "--config" << QProcess::nullDevice() << "--server" << endpoint;
+    }
+    daemon.start(program, args);
 }
 void LocalPlayer::readStatus(int code) {
     const auto data = probe.readAllStandardOutput();
@@ -101,6 +123,7 @@ void LocalPlayer::fail(QString message) {
 }
 void LocalPlayer::stop() {
     stopping = true;
+    tunnel.stop();
     poll.stop();
     if (probe.state() != QProcess::NotRunning) {
         probe.kill();
