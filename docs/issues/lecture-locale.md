@@ -4,7 +4,7 @@ This is a packaging proposal. See the [Music Assistant setup in the README](../.
 
 ## Problem
 
-Sillage starts the **Ce PC** output automatically, but its CMake install does not include Sendspin. A fresh installation can browse the library before it can play audio on the local machine. A development build can find a private Sendspin executable alongside the application.
+Sillage starts **Ce PC** automatically. CMake can install sendspin-cli 1.0.1 alongside Sillage with `SILLAGE_SENDSPIN_CLI`. Linux packages still need to supply this binary, its notices and its shared library dependencies, or depend on an appropriate package.
 
 ## Goal
 

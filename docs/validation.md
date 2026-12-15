@@ -8,9 +8,32 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 
 Run `ctest --test-dir build --output-on-failure` after building.
 
-- **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary Sendspin stand-in announces a peer ID so the test can verify local selection and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
+
+## Local audio decision
+
+Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with its pinned [sendspin-cpp 0.10.0](https://github.com/Sendspin/sendspin-cpp/tree/v0.10.0) SDK. Both use Apache-2.0, as does the previous Python 9.1.0 client. Distributors must include applicable licenses and notices, including those for bundled dependencies. The release executable provides [scriptable status](https://github.com/Sendspin/sendspin-cpp-cli/blob/v1.0.1/src/status_kv.cpp), persistence, pairing, decoding, software volume and device management. Embedding the SDK directly would require maintaining more of this code. The trade-off is one supervised process plus short status queries during setup.
+
+On Arch Linux x86-64, the upstream tarball executable links to ALSA, PortAudio, PulseAudio, PipeWire, DNS-SD (Avahi compatibility), glibc and the C++ runtime. Sillage selects the default PulseAudio sink, including PipeWire-Pulse. The CLI still binds TCP 8928 with outbound dialing. Leave the port free. Pairing is required, mDNS advertising is disabled, and the control socket is private. The [host SDK disables WebSocket TLS](https://github.com/Sendspin/sendspin-cpp/blob/v0.10.0/cmake/host.cmake). Sillage rejects WSS endpoints and never downgrades a supplied URL. The separate control API retains its HTTPS certificate checks. Pair only when you have initiated setup on the intended server. No pairing code is copied into Sillage logs or preferences. The client stores its own keys under `sendspin-cli/`.
+
+**Compatibility tested** with Music Assistant 2.10.16, schema 65, Sendspin enabled and PIN pairing. Other server versions must include schema 65 and compatible Sendspin pairing and routing. No broader version range has been verified. This server exposes software volume and falls back to stop for Pause. Sillage reports Stopped and CanPause=false through MPRIS. Play resumed the queue in testing.
+
+### Same-host comparison
+
+Two runs per client, alternating C++ and Python on the same host and isolated server. Both used the same 90-second 44.1 kHz stereo FLAC tone, software volume and dedicated PipeWire-Pulse null sink. Python used `daemon --disable-mpris --hardware-volume false --audio-device pulse`. C++ used `--output pulse` with an existing pairing. Server availability was sampled every 200 ms, then the album was requested immediately. First sound is elapsed time from process launch to nonzero bytes from `parec` on the sink monitor. CPU covers ten seconds starting one second after first sound, as a percentage of one logical core. Memory comes from the audio PID's Linux smaps_rollup at the end of that interval. The server and Sillage are excluded.
+
+| Client | Available (s) | First sound (s) | RSS (MiB) | PSS (MiB) | USS (MiB) | CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| C++ paired | 0.21 | 0.92 | 12.6 | 5.7 | 5.3 | 1.3% |
+| Python new identity | 16.62 | 17.11 | 124.1 | 86.1 | 70.8 | 1.6% |
+| C++ paired | 0.21 | 0.92 | 12.6 | 5.6 | 5.2 | 1.3% |
+| Python known identity | 1.44 | 1.88 | 124.6 | 86.6 | 71.1 | 1.6% |
+
+All four runs produced PCM. Compare the known identities for startup. A new C++ identity also needs initial discovery and human pairing, which are excluded from the paired timings. These short runs establish a memory advantage on this host. They cannot establish long-term reliability or a general CPU advantage.
+
+The integrated test used an installed CLI beside the test executable, with no PATH changes. A fresh identity paired by PIN while the first album request was pending. Two further runs reused that identity. All three passed playback, pause fallback, resume, seek to 30 seconds, volume changes to 38 and 42, queue operations and shutdown. The final signed 16-bit monitor capture ranged from −2374 to +2208. No CLI process remained after exit.
 
 ## Optional live integration
 
@@ -18,13 +41,13 @@ The original live check used an isolated Music Assistant 2.10.16 container with 
 
 A `playerctl` check confirmed title, position, pause, and resume. Music Assistant sometimes reported `idle` while paused, which MPRIS can display as Stopped. Token restoration used a helper in place of `secret-tool`. Writing to a real keyring still needs validation.
 
-To rerun the live check, prepare an isolated test server with the indexed test album, library playlists, and no other available outputs. The test replaces the queue and changes the volume. Install Sendspin as described in the README. With Bash, use the test server's API and audio endpoints and supply its token on standard input.
+To rerun the live check, prepare an isolated test server with the indexed test album, library playlists, and no other available outputs. The test replaces the queue and changes the volume. Install sendspin-cli as described in the README. Use an isolated configuration root containing a previously paired test identity under `tests/sendspin-cli/` (copy only from a dedicated Sillage test configuration while the app is stopped). The headless test does not display pairing codes. For an audible signal, retain the fixture names and replace silence with a low-level tone. Route both the player and monitor to a dedicated virtual sink. With Bash, use the test server's API and audio endpoints and supply its token on standard input.
 
 ```bash
 export SILLAGE_TEST_URL=http://127.0.0.1:18095
 export SILLAGE_TEST_SPIN=ws://127.0.0.1:18927/sendspin
 read -rs -p "Isolated server token: " token
-printf '%s' "$token" | XDG_CONFIG_HOME="$(mktemp -d)" ./build/tests live
+printf '%s' "$token" | XDG_CONFIG_HOME="${TEST_CONFIG:?paired test configuration required}" PULSE_SINK="${TEST_SINK:?virtual sink required}" ./build/tests live
 unset token SILLAGE_TEST_URL SILLAGE_TEST_SPIN
 ```
 

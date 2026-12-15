@@ -123,12 +123,25 @@ void MusicAssistant::devices() {
         QList<Output> list;
         QHash<QString, QString> routes;
         for (QJsonValue p : data.toArray()) {
+            if (!p["available"].toBool(true))
+                continue;
+            const auto features = p["supported_features"].toArray();
+            const bool volume =
+                features.contains("volume_set") && p["volume_control"].toString() != "none";
             Output output{p["player_id"].toString(), p["name"].toString(),
-                          p["volume_level"].toInt(-1)};
-            for (QJsonValue protocol : p["output_protocols"].toArray()) {
-                if (protocol["protocol_domain"] == "sendspin" &&
-                    protocol["available"].toBool(true) && !protocol["is_native"].toBool())
+                          volume ? p["volume_level"].toInt(-1) : -1, features.contains("pause")};
+            // A grouped or merged player may route the first track to another speaker.
+            const auto protocols = p["output_protocols"].toArray();
+            const auto members = p["group_members"].toArray();
+            const bool standalone =
+                p["synced_to"].toString().isEmpty() &&
+                (members.isEmpty() || (members.size() == 1 && members.first() == output.id));
+            if (standalone && protocols.size() == 1) {
+                const auto protocol = protocols.first();
+                if (protocol["protocol_domain"] == "sendspin" && protocol["available"].toBool(true))
                     routes.insert(protocol["output_protocol_id"].toString(), output.id);
+            } else if (standalone && protocols.isEmpty() && p["provider"] == "sendspin") {
+                routes.insert(output.id, output.id);
             }
             list << output;
         }

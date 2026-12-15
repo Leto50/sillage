@@ -49,11 +49,13 @@ When Sillage encounters an untrusted HTTPS certificate, it pauses the connection
 
 ### Play on this PC
 
-Install PortAudio and the [Sendspin Python client](https://github.com/Sendspin-Protocol/sendspin) 9.1.0 with Python 3.12 or later. On Arch, one option is `sudo pacman -S --needed portaudio python-pipx` followed by `pipx install sendspin==9.1.0`. Verify that `sendspin --version` works from your graphical session. Sillage also checks for `runtime/audio/bin/sendspin` beside its executable.
+Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with PulseAudio or PipeWire-Pulse. Sillage checks beside its executable first, then the system search path. To include it at install time, pass `-DSILLAGE_SENDSPIN_CLI=/absolute/path/to/sendspin-cli` to CMake. See [validation](docs/validation.md) for Linux dependencies. Leave the standalone Sendspin service off.
 
 Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
 
-The audio process uses the default device, controls software volume, and stops when Sillage exits. For a localhost API proxy, Sillage can use the internal server address when it also points to the local machine. The integrated output uses a direct connection on a trusted network. If the server requires pairing, pair a separate Sendspin player and select it in Sillage. The app has no pairing wizard.
+On first connection, start pairing in the **Sillage** player settings in Music Assistant. Enter the code shown in Sillage under **Réglages → Sortie audio**. Automatic selection requires a paired, ungrouped player with a single output protocol. If the request expires after 35 seconds, play the track again. The C++ client has a new identity. Existing Python data is left untouched.
+
+Sendspin uses Noise encryption over `ws://`. This client cannot use `wss://`. Use a trusted network. The default output uses software volume. On Music Assistant 2.10.16, pausing Ce PC stops playback. Press Play to resume.
 
 ## Use and customize
 
@@ -68,7 +70,7 @@ mkdir -p "$dir"
 cp themes/lagune.json "$dir/theme.json"
 ```
 
-Preferences are stored in `$XDG_CONFIG_HOME/Sillage/Sillage.conf`. Sendspin keeps its data in the `sendspin/` subdirectory next to `theme.json`. The artwork cache is in `$XDG_CACHE_HOME/Sillage/Sillage/images`. The default roots are `~/.config` and `~/.cache`.
+Preferences are stored in `$XDG_CONFIG_HOME/Sillage/Sillage.conf`. Sendspin keeps its data in the `sendspin-cli/` subdirectory next to `theme.json`. The artwork cache is in `$XDG_CACHE_HOME/Sillage/Sillage/images`. The default roots are `~/.config` and `~/.cache`.
 
 ## V1 status
 

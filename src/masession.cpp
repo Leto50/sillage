@@ -1,12 +1,6 @@
 #include "masession.h"
 #include "tls.h"
-#include <QCoreApplication>
-#include <QHostInfo>
 #include <QNetworkInterface>
-#include <QStandardPaths>
-static QString config() {
-    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-}
 MaSession::MaSession() {
     connect(&transport, &Session::certificateRequested, this, [this](QVariantMap details) {
         connection = Connection::Attention;
@@ -29,6 +23,7 @@ MaSession::MaSession() {
         clearAfterLogin = false;
     });
     connect(&transport, &Session::lost, this, [this] {
+        audio.stop();
         routes.clear();
         connection = Connection::Offline;
         status = "Hors ligne";
@@ -46,45 +41,15 @@ MaSession::MaSession() {
         emit failure(
             {command.startsWith("music/") ? ErrorKind::Catalog : ErrorKind::Playback, message});
     });
-    connect(&daemon, &QProcess::stateChanged, this, &MaSession::changed);
-    connect(&daemon, &QProcess::readyReadStandardError, this, [this] {
-        // Sendspin 9.1 announces its public peer ID before connecting. Never
-        // select by display name, which can be duplicated or renamed in MA.
-        while (daemon.canReadLine()) {
-            const auto line = daemon.readLine();
-            const QByteArray marker = "Starting Sendspin daemon: ";
-            const auto index = line.indexOf(marker);
-            if (index < 0)
-                continue;
-            peerId = QString::fromUtf8(line.mid(index + marker.size()).trimmed());
-            if (localWanted)
-                resolveLocal();
-        }
+    connect(&audio, &LocalPlayer::changed, this, [this] {
+        resolveLocal();
+        emit changed();
     });
-    daemon.setReadChannel(QProcess::StandardError);
-    connect(&daemon, &QProcess::errorOccurred, this, [this] {
-        if (!localWanted)
-            return;
+    connect(&audio, &LocalPlayer::failed, this, [this](QString message) {
         emit localStopped();
-        emit failure(
-            {ErrorKind::LocalAudio, "Impossible de démarrer Sendspin · vérifiez son installation"});
+        emit changed();
+        emit failure({ErrorKind::LocalAudio, message});
     });
-    connect(&daemon, &QProcess::finished, this, [this](int code) {
-        peerId.clear();
-        if (localWanted)
-            emit localStopped();
-        if (code && localWanted)
-            emit failure({ErrorKind::LocalAudio,
-                          "Sendspin arrêté · vérifiez la sortie audio et le serveur"});
-    });
-    daemon.setStandardOutputFile(QProcess::nullDevice());
-}
-MaSession::~MaSession() {
-    if (local()) {
-        daemon.terminate();
-        if (!daemon.waitForFinished(1500))
-            daemon.kill();
-    }
 }
 void MaSession::vault(QString action) {
     auto proc = new QProcess(this);
@@ -142,9 +107,7 @@ void MaSession::login(QString server, QString token, bool save) {
         settings.remove("output");
         settings.remove("audioUrl");
         settings.remove("localPlayback");
-        localWanted = false;
-        if (local())
-            daemon.terminate();
+        audio.stop();
     }
     settings.setValue("server", url.toString());
 
@@ -169,6 +132,7 @@ void MaSession::decideCertificate(bool accept, bool remember) {
     emit changed();
 }
 void MaSession::forgetCertificate() {
+    audio.stop();
     Trust::forget(QUrl(address()));
     transport.close();
     toSave.clear();
@@ -177,14 +141,12 @@ void MaSession::forgetCertificate() {
     emit changed();
 }
 void MaSession::logout() {
-    localWanted = false;
     settings.remove("localPlayback");
     Trust::forget(QUrl(address()));
     ++generation;
     if (!address().isEmpty())
         vault("clear");
-    if (local())
-        daemon.terminate();
+    audio.stop();
     toSave.clear();
     transport.close();
     settings.remove("server");
@@ -195,10 +157,9 @@ void MaSession::logout() {
     emit changed();
 }
 void MaSession::choose(QString id) {
-    localWanted = false;
     settings.setValue("localPlayback", false);
-    if (local())
-        daemon.terminate();
+    audio.stop();
+    emit changed();
     settings.setValue("output", id);
     emit outputRequested(id);
 }
@@ -206,8 +167,6 @@ void MaSession::useLocal() {
     if (!connected())
         return;
     if (local()) {
-        if (!localWanted)
-            return;
         emit localStarting();
         resolveLocal();
         return;
@@ -218,21 +177,20 @@ void MaSession::toggleLocal(QString url) {
     if (!connected() && !local())
         return;
     if (local()) {
-        localWanted = false;
         settings.setValue("localPlayback", false);
         settings.remove("output");
         emit localStopped();
-        daemon.terminate();
+        audio.stop();
+        emit changed();
         return;
     }
     launchLocal(url);
 }
 void MaSession::launchLocal(QString url) {
-    QUrl endpoint(url);
+    QUrl endpoint(url, QUrl::StrictMode);
     if (!endpoint.isValid() || endpoint.host().isEmpty() || !endpoint.userInfo().isEmpty() ||
-        endpoint.hasFragment() || endpoint.hasQuery() ||
-        !QStringList{"ws", "wss"}.contains(endpoint.scheme())) {
-        emit failure({ErrorKind::LocalAudio, "Adresse Sendspin invalide"});
+        endpoint.hasFragment() || endpoint.hasQuery() || endpoint.scheme() != "ws") {
+        emit failure({ErrorKind::LocalAudio, "Adresse Sendspin ws:// requise · WSS indisponible"});
         return;
     }
     if (url != defaultAudioUrl(QUrl(address()), transport.internalUrl))
@@ -241,15 +199,9 @@ void MaSession::launchLocal(QString url) {
         settings.remove("audioUrl");
     settings.setValue("localPlayback", true);
     settings.remove("output");
-    localWanted = true;
     emit localStarting();
-    auto program = QStandardPaths::findExecutable("sendspin");
-    if (program.isEmpty())
-        program = QCoreApplication::applicationDirPath() + "/runtime/audio/bin/sendspin";
-    daemon.start(program,
-                 {"daemon", "--disable-mpris", "--hardware-volume", "false", "--settings-dir",
-                  config() + "/sendspin", "--name", "Sillage · " + QHostInfo::localHostName(),
-                  "--log-level", "INFO", "--url", endpoint.toString()});
+    audio.start(endpoint.toString());
+    emit changed();
 }
 
 QString MaSession::defaultAudioUrl(QUrl base, QUrl internal) {
@@ -275,6 +227,6 @@ void MaSession::updateRoutes(QHash<QString, QString> updated) {
     resolveLocal();
 }
 void MaSession::resolveLocal() {
-    if (localWanted && !peerId.isEmpty() && connected())
-        emit localResolved(routes.value(peerId, peerId));
+    if (!audio.peerId.isEmpty() && connected())
+        emit localResolved(routes.value(audio.peerId));
 }

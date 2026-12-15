@@ -1,11 +1,13 @@
 #pragma once
+#include "localplayer.h"
 #include "provider.h"
 #include "session.h"
-#include <QProcess>
 #include <QSettings>
 
 class MaSession : public ProviderSession {
     Q_OBJECT
+    Q_PROPERTY(bool pairing READ pairing NOTIFY changed)
+    Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY changed)
     Q_PROPERTY(bool trusted READ trusted NOTIFY changed)
     Q_PROPERTY(QString address READ address NOTIFY changed)
     Q_PROPERTY(QString audioUrl READ audioUrl NOTIFY changed)
@@ -13,14 +15,15 @@ class MaSession : public ProviderSession {
     MaSession();
     Session transport;
     void updateRoutes(QHash<QString, QString> routes);
-    ~MaSession();
+    bool pairing() const { return audio.pairing; }
+    QString pairingCode() const { return audio.pairingCode; }
     QString address() const { return settings.value("server").toString(); }
     static QString defaultAudioUrl(QUrl base, QUrl internal = {});
     QString audioUrl() const {
         return settings.value("audioUrl", defaultAudioUrl(QUrl(address()), transport.internalUrl))
             .toString();
     }
-    bool local() const override { return daemon.state() != QProcess::NotRunning; }
+    bool local() const override { return audio.running(); }
     Q_INVOKABLE void login(QString address, QString token, bool save);
     bool trusted() const;
     Q_INVOKABLE void decideCertificate(bool accept, bool remember);
@@ -36,9 +39,7 @@ class MaSession : public ProviderSession {
   private:
     void vault(QString action);
     QSettings settings;
-    QProcess daemon;
-    QString peerId;
-    bool localWanted = false;
+    LocalPlayer audio;
     void launchLocal(QString url);
 
     bool clearAfterLogin = false;

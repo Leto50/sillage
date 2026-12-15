@@ -30,6 +30,8 @@ class Tests : public QObject {
         QCOMPARE(playback.device.id, pc.id);
         QVERIFY(playback.state()["local"].toBool());
         QVERIFY(!playback.state()["pending"].toBool());
+        emit ma.settings.localResolved({});
+        QVERIFY(playback.device.id.isEmpty());
         emit ma.outputs({browser});
         QVERIFY(playback.device.id.isEmpty());
         playback.choose(browser.id);
@@ -175,7 +177,7 @@ class Tests : public QObject {
                 } else if (cmd == "players/all") {
                     response["result"] =
                         QJsonDocument::fromJson(
-                            R"([{"player_id":"remote","name":"PC"},{"player_id":"local","name":"PC","output_protocols":[{"protocol_domain":"sendspin","output_protocol_id":"peer"}]}])")
+                            R"([{"player_id":"remote","name":"PC","supported_features":["pause"],"volume_level":80},{"player_id":"local","name":"PC","output_protocols":[{"protocol_domain":"sendspin","output_protocol_id":"peer"}]}])")
                             .array();
                 } else if (cmd == "player_queues/get_active_queue") {
                     response["result"] = QJsonObject{{"queue_id", "active"},
@@ -223,6 +225,10 @@ class Tests : public QObject {
         p.choose("remote");
         QTRY_COMPARE(p.time.state, Transport::Playing);
         QCOMPARE(p.time.repeat, Repeat::All);
+        QVERIFY(p.canPause());
+        QCOMPARE(p.device.volume, -1);
+        p.control(Action::Volume, 10);
+        QCOMPARE(rejected.last()[0].value<ProviderError>().kind, ErrorKind::Unsupported);
         QTRY_COMPARE(p.property("queue").toList().size(), 1);
         QCOMPARE(p.property("queue").toList().first().toMap()["index"].toInt(), 4);
         p.play("album", "track", true);
@@ -241,16 +247,44 @@ class Tests : public QObject {
         QTRY_COMPARE(calls["player_queues/play_index"]["index"].toInt(), 4);
         QTemporaryDir bin;
         QVERIFY(bin.isValid());
-        QFile stub(bin.filePath("sendspin"));
+        const auto path = qgetenv("PATH");
+        qputenv("PATH", bin.path().toUtf8());
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
+        ma.settings.toggleLocal("wss://localhost/sendspin");
+        QCOMPARE(p.device.id, "remote");
+        ma.settings.toggleLocal("ws://localhost:8927/sendspin");
+        QVERIFY(!ma.settings.local());
+        QVERIFY(!p.state()["waiting"].toBool());
+        QVERIFY(p.device.id.isEmpty());
+        QCOMPARE(rejected.last()[0].value<ProviderError>().kind, ErrorKind::LocalAudio);
+        QFile stub(bin.filePath("sendspin-cli"));
         QVERIFY(stub.open(QIODevice::WriteOnly));
-        stub.write("#!/bin/sh\necho 'Starting Sendspin daemon: peer' >&2\nexec /bin/sleep 20\n");
+        stub.write(R"(#!/bin/sh
+if [ "$1" = status-kv ]; then
+    echo version=1
+    echo client_id=peer
+    echo connected=1
+    if [ -f "$0.paired" ]; then
+        echo trust=paired
+    else
+        echo trust=unpaired
+        echo pairing_code=123456
+    fi
+    exit 0
+fi
+exec /bin/sleep 20
+)");
         stub.close();
         QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
-        auto path = qgetenv("PATH");
-        qputenv("PATH", bin.path().toUtf8());
         ma.settings.toggleLocal("ws://localhost:8927/sendspin");
-        qputenv("PATH", path);
+        QTRY_VERIFY(ma.settings.pairing());
+        QCOMPARE(ma.settings.pairingCode(), "123456");
+        QVERIFY(p.device.id.isEmpty());
+        QFile paired(stub.fileName() + ".paired");
+        QVERIFY(paired.open(QIODevice::WriteOnly));
         QTRY_COMPARE(p.device.id, "local");
+        QVERIFY(ma.settings.pairingCode().isEmpty());
+        QVERIFY(!p.canPause());
         QVERIFY(p.state()["local"].toBool());
         p.choose("remote");
         QTRY_VERIFY(!ma.settings.local());
@@ -295,8 +329,9 @@ class Tests : public QObject {
             }
         }
         sys.toggleLocal(qEnvironmentVariable("SILLAGE_TEST_SPIN"));
-        QTRY_VERIFY_WITH_TIMEOUT(p.state()["local"].toBool(), 35000);
         p.play(key);
+        QVERIFY(p.state()["pending"].toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(p.state()["local"].toBool(), 35000);
         QTRY_COMPARE_WITH_TIMEOUT(p.time.state, Transport::Playing, 20000);
         QTRY_COMPARE(p.property("queue").toList().size(), 2);
         qInfo() << p.time.current.title;
@@ -304,10 +339,13 @@ class Tests : public QObject {
         p.control(Action::Pause);
         QTRY_VERIFY_WITH_TIMEOUT(
             p.time.state == Transport::Paused || p.time.state == Transport::Stopped, 10000);
+        qInfo() << "Pause result" << int(p.time.state) << "CanPause" << p.canPause();
         p.control(Action::Play);
         QTRY_COMPARE_WITH_TIMEOUT(p.time.state, Transport::Playing, 10000);
         p.control(Action::Seek, 30);
         QTRY_VERIFY_WITH_TIMEOUT(p.position() >= 29, 10000);
+        p.control(Action::Volume, 38);
+        QTRY_COMPARE(p.device.volume, 38);
         p.control(Action::Volume, 42);
         QTRY_COMPARE(p.device.volume, 42);
         p.control(Action::Next);

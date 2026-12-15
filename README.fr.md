@@ -47,11 +47,13 @@ Si l’autorité HTTPS est inconnue, Sillage suspend la connexion avant l’envo
 
 ### Écouter sur ce PC
 
-Pour une installation neuve, installez PortAudio et le client [Sendspin Python](https://github.com/Sendspin-Protocol/sendspin) 9.1.0 avec Python 3.12 ou ultérieur. Sur Arch, une possibilité est `sudo pacman -S --needed portaudio python-pipx` puis `pipx install sendspin==9.1.0`. Vérifiez que `sendspin --version` fonctionne depuis la session graphique. La copie de développement cherche aussi le programme dans `runtime/audio/bin` à côté du binaire.
+Utilisez [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) avec PulseAudio ou PipeWire-Pulse. Sillage cherche le binaire à côté de son exécutable puis dans les programmes système. Pour le fournir à l’installation, passez `-DSILLAGE_SENDSPIN_CLI=/chemin/absolu/sendspin-cli` à CMake. Les dépendances Linux sont détaillées dans la [validation](docs/validation.md). Inutile de lancer un service Sendspin séparé.
 
 Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
 
-Le processus audio utilise la sortie par défaut, règle le volume logiciel et s’arrête à la fermeture de Sillage. Si l’API passe par un proxy localhost, Sillage utilise l’adresse interne annoncée par Music Assistant quand elle appartient au PC. Le mode intégré cible un serveur accessible sur un réseau de confiance autorisant la connexion directe. Pour une installation avec appairage obligatoire, configurez un lecteur Sendspin externe appairé puis sélectionnez-le dans Sillage. L’assistant d’appairage n’est pas intégré.
+À la première connexion, ouvrez les réglages du lecteur **Sillage** dans Music Assistant et lancez l’appairage. Saisissez le code affiché dans **Réglages → Sortie audio** de Sillage. Seul un lecteur appairé, hors groupe et sans autre protocole de sortie est sélectionné automatiquement. Après 35 secondes, relancez le morceau si la demande a expiré. Le client C++ utilise une nouvelle identité. Les anciennes données Python restent intactes.
+
+Le flux Sendspin utilise le chiffrement Noise sur `ws://`. Ce client ne prend pas en charge `wss://`. Utilisez un réseau de confiance. La sortie par défaut utilise le volume logiciel. Avec Music Assistant 2.10.16, la pause sur Ce PC entraîne un arrêt. Utilisez Lecture pour reprendre.
 
 ## Utilisation et personnalisation
 
@@ -66,7 +68,7 @@ mkdir -p "$dir"
 cp themes/lagune.json "$dir/theme.json"
 ```
 
-Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les données propres à Sendspin dans le dossier du thème sous `sendspin/`, les images dans `$XDG_CACHE_HOME/Sillage/Sillage/images`. Par défaut, les racines sont `~/.config` et `~/.cache`.
+Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les données propres à Sendspin dans le dossier du thème sous `sendspin-cli/`, les images dans `$XDG_CACHE_HOME/Sillage/Sillage/images`. Par défaut, les racines sont `~/.config` et `~/.cache`.
 
 ## État de la V1
 
