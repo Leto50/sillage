@@ -27,9 +27,39 @@ This trace measures model resets on the home screen. The separate `provider_ui` 
 
 Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with its pinned [sendspin-cpp 0.10.0](https://github.com/Sendspin/sendspin-cpp/tree/v0.10.0) SDK. Both use Apache-2.0, as does the previous Python 9.1.0 client. Distributors must include applicable licenses and notices, including those for bundled dependencies. The release executable provides [scriptable status](https://github.com/Sendspin/sendspin-cpp-cli/blob/v1.0.1/src/status_kv.cpp), persistence, pairing, decoding, software volume and device management. Embedding the SDK directly would require maintaining more of this code. The trade-off is one supervised process plus short status queries during setup.
 
-On Arch Linux x86-64, the upstream tarball executable links to ALSA, PortAudio, PulseAudio, PipeWire, DNS-SD (Avahi compatibility), glibc and the C++ runtime. Sillage selects the default PulseAudio sink, including PipeWire-Pulse. The CLI still binds TCP 8928 with outbound dialing. Leave the port free. Pairing is required, mDNS advertising is disabled, and the control socket is private. The [host SDK disables WebSocket TLS](https://github.com/Sendspin/sendspin-cpp/blob/v0.10.0/cmake/host.cmake). Sillage rejects WSS endpoints and never downgrades a supplied URL. The separate control API retains its HTTPS certificate checks. Pair only when you have initiated setup on the intended server. No pairing code is copied into Sillage logs or preferences. The client stores its own keys under `sendspin-cli/`.
+On Arch Linux x86-64, the upstream tarball executable links to ALSA, PortAudio, PulseAudio, PipeWire, DNS-SD (Avahi compatibility), glibc and the C++ runtime. Sillage selects the default PulseAudio sink, including PipeWire-Pulse. The CLI still binds TCP 8928 with outbound dialing. Leave the port free. Pairing is required, mDNS advertising is disabled, and the control socket is private. Pair only when you have initiated setup on the intended server. No pairing code is copied into Sillage logs or preferences. The client stores its own keys under `sendspin-cli/`.
 
 **Compatibility tested** with Music Assistant 2.10.16, schema 65, Sendspin enabled and PIN pairing. Other server versions must include schema 65 and compatible Sendspin pairing and routing. No broader version range has been verified. This server exposes software volume and falls back to stop for Pause. Sillage reports Stopped and CanPause=false through MPRIS. Play resumed the queue in testing.
+
+### Secure Sendspin audio
+
+Enter the full audio URL under **Réglages → Sortie audio**, for example `wss://music.example.org:8443/audio/sendspin`. Stop the local player before editing, then restart it. Configure that exact path on the reverse proxy to forward HTTP/1.1 WebSocket upgrades to the provider (typically `ws://127.0.0.1:8927/sendspin` on the proxy host). Preserve the Upgrade and Connection headers. Use a protected upstream network. TLS ends at the proxy. Use a DNS name on the certificate for SNI. Port 443 and path `/` apply when omitted. Redirects, credentials in the URL, query parameters, fragments and proxy login pages are unsupported. The LAN default is still explicit WS on port 8927, independent of the control URL.
+
+The [host SDK disables TLS](https://github.com/Sendspin/sendspin-cpp/blob/v0.10.0/cmake/host.cmake), including on [the upstream revision checked](https://github.com/Sendspin/sendspin-cpp/blob/aaf82f90133f5b03efd4342299c740e92f0f0652/cmake/host.cmake). For WSS only, Sillage opens a loopback listener on an ephemeral port with a random route passed in the CLI's private temporary configuration. Qt Network verifies the remote peer before sending the upgrade with the configured host, port and path. Only an HTTP 101 upgrade reaches the CLI, which checks the handshake and handles frames, Noise, pairing and retries. The remote connection never retries over plaintext. This does not change the CLI's own inbound listener on 8928. Restrict inbound access to that port when deploying an outbound-only player.
+
+Package Qt Network's TLS backend (on Arch, the OpenSSL plugin from `qt6-base`), its compatible OpenSSL libraries and the system CA bundle. No additional proxy program or Python runtime is needed by Sillage. For a private CA, install the independently verified CA in the system trust store and restart Sillage. The Music Assistant control certificate dialog grants no trust to audio.
+
+For an audio-only self-signed certificate or a required leaf pin, obtain the certificate independently from the server administrator. Verify its SHA-256 fingerprint over a trusted channel using `openssl x509 -in server.pem -noout -fingerprint -sha256`. With Sillage closed, add this entry to `$XDG_CONFIG_HOME/Sillage/Sillage.conf` (default root `~/.config`), replacing the placeholder with the full uppercase colon-separated digest without the OpenSSL label.
+
+```ini
+[audioPins]
+https%253A%252F%252Fmusic.example.org%253A8443=REPLACE_WITH_VERIFIED_SHA256
+```
+
+The key is the shared origin format used by Sillage (`https://music.example.org:8443`, always including the port), percent-encoded with each percent sign escaped again by Qt's INI format. The separate audio group scopes the pin to that host and port across paths. A pin permits only issuer trust errors for this exact leaf. Name and validity checks still apply. A replacement certificate, even one issued by a trusted CA, needs a newly verified fingerprint. Remove the entry to return to system trust.
+
+### WSS validation
+
+Run `ctest --test-dir build --output-on-failure` with OpenSSL installed. The protocol suite generates temporary certificates. The expiry case needs `openssl req -not_before -not_after`. All eight audio transport cases ran on Qt 6.12.1. They covered a trusted CA, independent control trust, a pinned self-signed leaf, a changed pin despite CA trust, wrong host, expiry, a plaintext redirect and cancellation during upgrade. Successful connections exchanged 300,000-byte binary messages in both directions and reconnected.
+
+The live check used a headless Qt driver of Sillage's LocalPlayer with sendspin-cli 1.0.1, the real aiosendspin server from the Music Assistant 2.10.16 image and a dedicated PipeWire-Pulse null sink. The server exposed the same handler on WS and directly on TLS at `wss://localhost:18929/proxy/music` with a pinned local certificate. It observed SNI `localhost`. A test wrapper selected an unused CLI listen port (19828). The server paired by code and recognized the same client across both transports. A 480 Hz stereo tone at 48 kHz produced signed 16-bit monitor peaks of 1200 on both. Stopping the stream brought the peak to zero, restarting restored 1200, and a forced disconnect triggered a paired WSS reconnect with sound again. The test player exited without a surviving child. These checks exercised the server's stream stop/start behavior directly. The full Music Assistant UI and a production reverse proxy were outside this run.
+
+| Paired run | Driver + CLI PSS | Combined CPU | First PCM after server stream start |
+|---|---:|---:|---:|
+| Direct WS (issue #8 transport) | 5.8 + 3.3 MiB | 1.1% | 615 ms |
+| WSS | 9.3 + 3.6 MiB | 1.3% | 619 ms |
+
+Both used the same driver, identity and sink. Linux `tests/measure.py` sampled ten seconds starting five seconds after launch. CPU refers to one logical core. Timing uses the first nonzero 10 ms monitor block and excludes connection and pairing. The extra 3.8 MiB PSS was mostly in the Qt driver, which also loads the TLS backend in the secure run. Sillage may already have loaded it for HTTPS. These short samples do not establish a significant latency or CPU difference. The older launch-to-sound figures below use a different starting point.
 
 ### Same-host comparison
 

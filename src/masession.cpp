@@ -189,18 +189,20 @@ void MaSession::toggleLocal(QString url) {
 void MaSession::launchLocal(QString url) {
     QUrl endpoint(url, QUrl::StrictMode);
     if (!endpoint.isValid() || endpoint.host().isEmpty() || !endpoint.userInfo().isEmpty() ||
-        endpoint.hasFragment() || endpoint.hasQuery() || endpoint.scheme() != "ws") {
-        emit failure({ErrorKind::LocalAudio, "Adresse Sendspin ws:// requise · WSS indisponible"});
+        endpoint.hasFragment() || endpoint.hasQuery() || endpoint.port() == 0 ||
+        (endpoint.scheme() != "ws" && endpoint.scheme() != "wss")) {
+        emit failure({ErrorKind::LocalAudio,
+                      "Adresse Sendspin ws:// ou wss:// requise, sans identifiants ni paramètres"});
         return;
     }
     if (url != defaultAudioUrl(QUrl(address()), transport.internalUrl))
-        settings.setValue("audioUrl", endpoint.toString());
+        settings.setValue("audioUrl", endpoint.toString(QUrl::FullyEncoded));
     else
         settings.remove("audioUrl");
     settings.setValue("localPlayback", true);
     settings.remove("output");
     emit localStarting();
-    audio.start(endpoint.toString());
+    audio.start(endpoint.toString(QUrl::FullyEncoded));
     emit changed();
 }
 

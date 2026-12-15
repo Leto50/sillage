@@ -1,4 +1,5 @@
 #pragma once
+#include "audiotunnel.h"
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -18,6 +19,7 @@ class LocalPlayer final : public QObject {
     void failed(QString message);
 
   private:
+    AudioTunnel tunnel{this};
     QTemporaryDir runtime;
     QProcess daemon, probe;
     QTimer poll;

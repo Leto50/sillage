@@ -21,7 +21,7 @@ Building requires CMake 3.22 or later, a C++20 compiler, Qt 6.6 or later with Qu
 On Arch Linux:
 
 ```sh
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret openssl ca-certificates
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
@@ -55,7 +55,7 @@ Enable the Sendspin provider on your server. The local player starts on connecti
 
 On first connection, start pairing in the **Sillage** player settings in Music Assistant. Enter the code shown in Sillage under **Réglages → Sortie audio**. Automatic selection requires a paired, ungrouped player with a single output protocol. If the request expires after 35 seconds, play the track again. The C++ client has a new identity. Existing Python data is left untouched.
 
-Sendspin uses Noise encryption over `ws://`. This client cannot use `wss://`. Use a trusted network. The default output uses software volume. On Music Assistant 2.10.16, pausing Ce PC stops playback. Press Play to resume.
+Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or enter a secure endpoint such as `wss://music.example.org:8443/audio/sendspin`. WSS requires Qt's TLS backend and checks the system CA store independently of the control API. See [proxy setup, private CAs and certificate pinning](docs/validation.md#secure-sendspin-audio). The default output uses software volume. On Music Assistant 2.10.16, pausing Ce PC stops playback. Press Play to resume.
 
 ## Use and customize
 
