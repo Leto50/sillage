@@ -79,12 +79,14 @@ ListView {
                     ActionButton {
                         primary: true
                         pill: true
+                        enabled: n.canPlay
                         glyph: "play"
                         text: "Lecture"
                         onClicked: n.play(view.featured)
                     }
                     ActionButton {
                         pill: true
+                        visible: n.canShuffle
                         glyph: "shuffle"
                         text: view.inner > 650 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
@@ -169,6 +171,6 @@ ListView {
         width: view.inner
         height: T.track
         color: T.dim
-        text: n.loading ? "Chargement…" : view.count ? "" : n.page === "search" ? "Aucun résultat" : !systemApp.connected && !n.demo ? "Connectez Music Assistant dans les réglages." : "Aucun morceau"
+        text: n.loading ? "Chargement…" : view.count ? "" : n.page === "search" ? "Aucun résultat" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
     }
 }

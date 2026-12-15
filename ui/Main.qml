@@ -1,11 +1,14 @@
+import Sillage 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    CertificatePrompt {
-        id: certificatePrompt
+    Loader {
+        id: sourcePrompt
+        source: systemApp.promptPage
+        readonly property bool blocking: !!item && item.visible
     }
     onVisibilityChanged: player.setVisible(win.visible && win.visibility !== Window.Minimized)
     MediaMenu {
@@ -27,7 +30,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+K"
-        enabled: !certificatePrompt.visible
+        enabled: n.canSearch && !sourcePrompt.blocking
         onActivated: {
             T.prefs.showSidebar = true;
             search.forceActiveFocus();
@@ -36,22 +39,22 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+,"
-        enabled: !certificatePrompt.visible
+        enabled: !sourcePrompt.blocking
         onActivated: n.visit("settings")
     }
     Shortcut {
         sequence: "Alt+Left"
-        enabled: !certificatePrompt.visible
+        enabled: !sourcePrompt.blocking
         onActivated: n.back(false)
     }
     Shortcut {
         sequence: "Space"
-        enabled: !certificatePrompt.visible && !search.activeFocus && n.page !== "settings"
-        onActivated: n.cmd("play_pause")
+        enabled: !sourcePrompt.blocking && n.canPlay && !search.activeFocus && n.page !== "settings"
+        onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !certificatePrompt.visible
+        enabled: !sourcePrompt.blocking
         onActivated: {
             n.panel = false;
             stage.forceActiveFocus();
@@ -76,6 +79,7 @@ ApplicationWindow {
             spacing: T.gap
             Field {
                 id: search
+                visible: n.canSearch
                 Layout.fillWidth: true
                 placeholderText: "Rechercher"
                 leftPadding: T.row
@@ -94,6 +98,7 @@ ApplicationWindow {
                 model: [["home", "house"], ["albums", "disc-3"], ["artists", "users-round"], ["tracks", "music-2"], ["playlists", "list-music"]]
                 ColumnLayout {
                     required property var modelData
+                    visible: n.canBrowse
                     Layout.fillWidth: true
                     spacing: T.gap
                     LabelText {
@@ -176,7 +181,7 @@ ApplicationWindow {
                     }
                     LabelText {
                         Layout.maximumWidth: T.railWidth - T.row - T.margin
-                        text: n.demo ? "Démonstration" : systemApp.status
+                        text: n.demo ? "Démonstration" : sourceSession.status
                         color: T.dim
                         font.pixelSize: T.small
                     }
@@ -301,6 +306,7 @@ ApplicationWindow {
             }
             ActionButton {
                 pill: true
+                visible: n.canOutput
                 glyph: "monitor"
                 hint: "Lecteurs"
                 active: n.panel && n.outputs
@@ -308,6 +314,7 @@ ApplicationWindow {
             }
             ActionButton {
                 pill: true
+                visible: n.canQueue
                 glyph: "list-end"
                 hint: "File d’attente"
                 active: n.panel && !n.outputs
@@ -359,15 +366,15 @@ ApplicationWindow {
                 }
             }
             ActionButton {
-                visible: n.outputs && !n.demo
-                enabled: systemApp.connected && !systemApp.local
+                visible: n.outputs && n.canLocal && !n.demo
+                enabled: sourceSession.connected && !sourceSession.local
                 Layout.fillWidth: true
                 alignLeft: true
                 glyph: "monitor"
-                text: player.state.waiting ? "Connexion à ce PC…" : player.state.local ? "Ce PC · connecté" : systemApp.local ? "Ce PC · indisponible" : "Écouter sur ce PC"
+                text: player.state.waiting ? "Connexion à ce PC…" : player.state.local ? "Ce PC · connecté" : sourceSession.local ? "Ce PC · indisponible" : "Écouter sur ce PC"
                 active: player.state.local
                 opacity: 1
-                onClicked: systemApp.useLocal()
+                onClicked: player.useLocal()
             }
             LabelText {
                 visible: !n.outputs
@@ -381,7 +388,7 @@ ApplicationWindow {
                 entry: n.now
                 compact: true
                 current: true
-                onClicked: n.cmd("play_pause")
+                onClicked: n.cmd(Source.Toggle)
             }
             LabelText {
                 visible: !n.outputs
@@ -405,7 +412,7 @@ ApplicationWindow {
                             glyph: "speaker"
                             active: player.state.id === modelData.id
                             text: modelData.name || ""
-                            onClicked: systemApp.choose(modelData.id)
+                            onClicked: player.choose(modelData.id)
                         }
                     }
                     Component {
@@ -416,12 +423,12 @@ ApplicationWindow {
                             onClicked: if (n.demo)
                                 n.play(entry)
                             else
-                                n.cmd("play_index", entry.index)
+                                n.cmd(Source.Jump, entry.index)
                         }
                     }
                 }
                 LabelText {
-                    visible: parent.count === 0 && !(n.outputs && systemApp.local)
+                    visible: parent.count === 0 && !(n.outputs && sourceSession.local)
                     width: parent.width
                     text: n.outputs ? "Aucun lecteur disponible" : "Aucun morceau à suivre"
                     color: T.dim

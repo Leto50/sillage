@@ -60,6 +60,7 @@ Rectangle {
     }
     MouseArea {
         id: mouse
+        enabled: n.canPlay || (n.canBrowse && r.entry.kind !== "track")
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor

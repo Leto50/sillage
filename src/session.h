@@ -21,13 +21,14 @@ class Session : public QObject {
     void certificateRequested(QVariantMap details);
     void lost();
     void error(QString message);
+    void commandRejected(QString command, QString message);
     void event(QString name, QString id, QJsonValue data);
 
   private:
     struct Request {
         Callback done;
         QJsonArray parts;
-        bool auth;
+        QString command;
     };
     QHash<QString, Request> pending;
     QWebSocket socket;

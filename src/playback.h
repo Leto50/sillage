@@ -13,21 +13,20 @@ class Playback : public QObject {
     explicit Playback(Provider &source);
     QVariantMap state() const;
     int position() const;
-    Q_INVOKABLE void select(QString id);
+    Q_INVOKABLE bool supports(Provider::Feature feature) const {
+        return features.contains(feature);
+    }
+    Q_INVOKABLE void choose(QString id);
+    Q_INVOKABLE void useLocal();
+    bool canPlay() const;
     Q_INVOKABLE void play(QString key, QString start = "", bool random = false);
     Q_INVOKABLE void enqueue(QString key, bool next);
     Q_INVOKABLE void setVisible(bool visible);
-    Q_INVOKABLE void control(QString action, int value = 0);
-    Q_INVOKABLE void browse(int ticket, QString category, QString query, QString parent,
+    Q_INVOKABLE void control(Provider::Action action, int value = 0);
+    Q_INVOKABLE void browse(int ticket, Provider::Section category, QString query, QString parent,
                             int offset);
     Timeline time;
     Output device{"", "", -1};
-    void waitForLocal();
-    void identifyLocal(QString endpoint);
-    void cancelLocal();
-    bool waiting() const { return startup.isActive(); }
-    QString preferred;
-
   signals:
     void changed();
     void tick();
@@ -35,15 +34,26 @@ class Playback : public QObject {
     void queueChanged();
     void results(int ticket, QVariantList rows, bool more);
     void libraryChanged();
+    void failure(ProviderError error);
     void warning(QString message);
 
   private:
+    void select(QString id);
+    void waitForLocal();
+    void identifyLocal(QString outputId);
+    void cancelLocal();
+    bool waiting() const { return startup.isActive(); }
+    QString preferred;
+
     Provider &source;
+    const QSet<Feature> features;
+    bool require(Feature feature);
+    bool needsOutput() const { return supports(Feature::Outputs) || supports(Feature::LocalAudio); }
     QList<Output> outputs;
     QVariantList queue, devices;
     QElapsedTimer clock;
     QTimer timer, startup;
-    QString pendingKey, pendingStart, localEndpoint;
+    QString pendingKey, pendingStart, localOutputId;
     bool pendingRandom = false;
     void resolveOutput();
     bool visible = true;

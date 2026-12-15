@@ -111,7 +111,7 @@ void Session::request(QString command, QJsonObject args, Callback done) {
     if (!online && command != "auth")
         return;
     auto id = QString::number(++serial);
-    pending.insert(id, {std::move(done), {}, command == "auth"});
+    pending.insert(id, {std::move(done), {}, command});
     socket.sendTextMessage(
         QJsonDocument(QJsonObject{{"message_id", id}, {"command", command}, {"args", args}})
             .toJson(QJsonDocument::Compact));
@@ -146,11 +146,11 @@ void Session::receive(QString text) {
     if (it == pending.end())
         return;
     if (obj.contains("error_code")) {
-        bool auth = it->auth;
+        const auto command = it->command;
         pending.erase(it);
-        if (auth)
+        if (command == "auth")
             return reject("Authentification refusée · vérifiez le jeton");
-        emit error(obj["details"].toString("Commande refusée par le serveur"));
+        emit commandRejected(command, obj["details"].toString("Commande refusée par le serveur"));
         return;
     }
     QJsonValue result = obj["result"];

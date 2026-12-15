@@ -4,20 +4,21 @@
 
 ## V1 implementation
 
-This section describes the initial V1 implementation at `1c11fca`.
+Music Assistant is the only production adapter in V1. The application starts on the settings page when the source is offline. Appearance preferences and demo mode work without a server.
 
 Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle provider communication and desktop media controls. QML consumes QObject and QAbstractListModel directly. The window uses Qt platform plugins, which allows the same application to run under Hyprland on Wayland or through XCB under XWayland.
 
 | Code | Responsibility |
 |---|---|
-| `src/main.cpp` | Instantiates Music Assistant, the catalog, playback, settings, and MPRIS, and exposes the objects to QML. Configures a 96 MiB HTTP disk cache for artwork. Decoded images and GPU textures use separate memory. |
+| `src/main.cpp` | Owns the source chosen by `src/sources.cpp`, the shared `Interface` model, the QML engine and MPRIS. Configures a 96 MiB HTTP disk cache for artwork. Decoded images and GPU textures use separate memory. |
 | `src/provider.h` | Defines the `Provider` interface and the `Media`, `Output`, and `Timeline` types. Media keys are opaque outside the provider. |
 | `src/catalog.h` | Appends catalog results while preserving existing model indexes. |
 | `src/session.*` | Implements the Music Assistant WebSocket session, authentication, request correlation, partial results, timeouts, and reconnects. |
 | `src/tls.*` | Handles certificate trust for the session and artwork requests. |
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
-| `src/system.*` | Handles QSettings, JSON themes, token storage via `secret-tool`, and the Sendspin process. |
+| `src/system.*` | Exposes source identity, optional QML component URLs and JSON themes. |
+| `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and the Sendspin process. |
 | `src/mpris.*` | Exposes media metadata, property changes, and commands through MPRIS on D-Bus. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/T.qml` | Defines the palette, metrics, typography, and transitions used by shared QML controls. |
@@ -40,8 +41,16 @@ The adjustable audio endpoint is independent of the control WebSocket. The Sends
 
 A token stays in memory for reconnects. When saving is requested, Sillage passes it to `secret-tool` over standard input after authentication. QSettings stores the server address and output preference. Changing the address leaves the previous server's keyring entry in place. The settings UI can request removal for the current address.
 
-## Target architecture
+## Provider contract and migration
 
-The goal is a provider-agnostic player. The existing `Provider` contract gives catalog and playback code a common vocabulary, while `main.cpp`, `System`, and the connection settings still wire up Music Assistant directly. [Issue #6](https://github.com/Leto50/sillage/issues/6) tracks the separation needed to extend this architecture. [Issue #7](https://github.com/Leto50/sillage/issues/7) tracks UI localization.
+The executable selects one source at startup in `defaultSource()`. Its stable ID and display name identify the integration. A media key identifies an item within that source. An output ID selects a playback destination. Switching destinations leaves the source and its catalog intact.
+
+1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`.
+2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, seeking, volume, shuffle and repeat are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
+3. Translate `Section` and `Action` in the adapter. Return typed media with the original request ticket, queue entries with their jump index, and a `Timeline` in seconds. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
+4. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
+5. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
+
+Existing installations retain their QSettings keys, keyring lookup, certificate decisions and audio configuration. No data migration is required. The Music Assistant settings and certificate prompt load only when selected by the adapter.
 
 Protocol references for the initial adapter include the [Music Assistant contributor API guide](https://contributors.music-assistant.io/api/), the [official client](https://github.com/music-assistant/client), and the [2.10.16 server controllers](https://github.com/music-assistant/server/tree/2.10.16/music_assistant/controllers).

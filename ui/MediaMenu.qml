@@ -5,6 +5,7 @@ Menu {
     id: menu
     property var item: ({})
     function showFor(entry) {
+        if (!n.canPlay) return;
         item = entry;
         popup();
     }
@@ -38,10 +39,12 @@ Menu {
     }
     Choice {
         text: "Lire ensuite"
+        enabled: n.canQueue
         onTriggered: menu.enqueue(true)
     }
     Choice {
         text: "Ajouter à la file"
+        enabled: n.canQueue
         onTriggered: menu.enqueue(false)
     }
     enter: Transition {

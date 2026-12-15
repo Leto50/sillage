@@ -1,11 +1,23 @@
+import Sillage 1.0
 import QtQuick
 import "Demo.js" as Demo
 
 QtObject {
     id: n
+    objectName: "navigation"
     property bool demo: demoMode
+    readonly property bool online: demo || sourceSession.connected
+    readonly property bool canBrowse: online && player.supports(Source.Catalog)
+    readonly property bool canSearch: online && player.supports(Source.Searchable)
+    readonly property bool canPlay: online && player.supports(Source.Playback)
+    readonly property bool canQueue: canPlay && player.supports(Source.Queue)
+    readonly property bool canLocal: online && player.supports(Source.LocalAudio)
+    readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
+    readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
+    readonly property var sections: ({home: Source.Albums, albums: Source.Albums, artists: Source.Artists,
+        tracks: Source.Tracks, playlists: Source.Playlists, search: Source.Search, detail: Source.Detail})
 
-    property string page: demo ? "home" : "settings"
+    property string page: canBrowse ? "home" : "settings"
     property var history: []
     property var future: []
     property string query: ""
@@ -79,7 +91,7 @@ QtObject {
         loading = false;
         catalog.clear();
         rows = [];
-        if (page === "settings" || (!demo && !systemApp.connected))
+        if (page === "settings" || (page === "search" ? !canSearch : !canBrowse))
             return;
         if (demo) {
             playlists = Demo.list("playlists");
@@ -95,28 +107,29 @@ QtObject {
             return;
         }
         if (page === "home") {
-            player.browse(ticket + 1, "tracks", "", "", 0);
-            player.browse(ticket + 2, "playlists", "", "", 0);
+            player.browse(ticket + 1, Source.Tracks, "", "", 0);
+            player.browse(ticket + 2, Source.Playlists, "", "", 0);
         }
         fetch();
     }
     function fetch() {
         loading = true;
-        player.browse(ticket, page === "home" ? "albums" : page, query, detail.key || "", paginated ? catalog.count : rows.length);
+        player.browse(ticket, sections[page], query, detail.key || "", paginated ? catalog.count : rows.length);
     }
     function open(item) {
-        if (item.kind === "track")
+        if (item.kind === "track" || !canBrowse)
             play(item);
         else
             visit("detail", item);
     }
     function play(item, shuffle = false) {
+        if (!canPlay || (shuffle && !canShuffle)) return;
         if (demo) {
             sample = item.kind === "track" ? item : Demo.detail(item)[0];
             paused = false;
             return;
         }
-        if (!player.state.id && !player.state.waiting) {
+        if (canOutput && !player.state.id && !player.state.waiting) {
             showPanel(true);
             return;
         }
@@ -127,23 +140,24 @@ QtObject {
     }
     function cmd(name, value = 0) {
         if (!demo) {
-            if (name === "play_pause" && !player.state.pending && !now.title && tracks.length) {
+            if (name === Source.Toggle && !player.state.pending && !now.title && tracks.length) {
                 play(tracks[0]);
                 return;
             }
             player.control(name, value);
             return;
         }
-        if (name === "play_pause")
+        if (name === Source.Toggle)
             paused = !paused;
-        else if (name === "volume_set")
+        else if (name === Source.Volume)
             volume = value;
-        else if (name === "next" || name === "previous")
-            sample = Demo.make("track", (parseInt(sample.key.slice(5)) + (name === "next" ? 1 : 11)) % 12);
+        else if (name === Source.Next || name === Source.Previous)
+            sample = Demo.make("track", (parseInt(sample.key.slice(5)) + (name === Source.Next ? 1 : 11)) % 12);
         else
             alert("Simulation · aucune lecture audio");
     }
     function showPanel(devices) {
+        if (devices ? !canOutput : !canQueue) return;
         panel = !panel || devices !== outputs;
         outputs = devices;
     }
@@ -173,13 +187,14 @@ QtObject {
         }
     }
     property Connections session: Connections {
-        target: systemApp
-        property bool online: false
+        target: sourceSession
+        property bool wasConnected: false
         function onChanged() {
-            if (online === systemApp.connected || n.demo)
+            if (wasConnected === sourceSession.connected || n.demo)
                 return;
-            online = systemApp.connected;
-            if (!online) {
+            wasConnected = sourceSession.connected;
+            if (!wasConnected) {
+                n.panel = false;
                 n.tracks = [];
                 n.playlists = [];
                 n.history = [];
@@ -189,15 +204,19 @@ QtObject {
                 n.refresh();
             } else {
                 n.load({
-                    page: "home",
+                    page: player.supports(Source.Catalog) ? "home" : "settings",
                     detail: {},
                     query: ""
                 });
             }
         }
-        function onWarning(message) {
-            n.alert(message);
-        }
     }
-    Component.onCompleted: refresh()
+    property Connections preferences: Connections {
+        target: systemApp
+        function onWarning(message) { n.alert(message); }
+    }
+    Component.onCompleted: {
+        session.wasConnected = sourceSession.connected;
+        refresh();
+    }
 }
