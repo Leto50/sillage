@@ -97,7 +97,15 @@ ColumnLayout {
     }
     LabelText {
         visible: sourceSession.local
-        text: player.state.local ? "Ce PC est la sortie active." : player.state.waiting ? "Connexion du lecteur local à Music Assistant…" : "Lecteur introuvable. Vérifiez le port Sendspin puis relancez-le."
+        text: {
+            if (sourceSession.pairingCode)
+                return "Code à saisir dans Music Assistant · " + sourceSession.pairingCode;
+            if (sourceSession.pairing)
+                return "Dans Music Assistant, ouvrez les réglages du lecteur Sillage et lancez l’appairage. Le code apparaîtra ici.";
+            if (player.state.local)
+                return "Ce PC est la sortie active.";
+            return player.state.waiting ? "Connexion du lecteur local à Music Assistant…" : "Vérifiez le port Sendspin et retirez Sillage de tout groupe, puis relancez le lecteur.";
+        }
         color: T.dim
         Layout.fillWidth: true
         wrapMode: Text.Wrap

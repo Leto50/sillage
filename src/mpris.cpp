@@ -35,7 +35,7 @@ Mpris::Mpris(Playback &player, QWindow *window) : QDBusAbstractAdaptor(&player),
             << QVariantMap{{"PlaybackStatus", status()}, {"Volume", volume()},
                            {"Metadata", metadata()},     {"CanControl", can()},
                            {"CanSeek", seekable()},      {"CanPlay", can()},
-                           {"CanPause", can()},          {"CanGoNext", can()},
+                           {"CanPause", canPause()},     {"CanGoNext", can()},
                            {"CanGoPrevious", can()}}
             << QStringList{};
         bus.send(msg);

@@ -18,7 +18,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
 | `src/system.*` | Exposes source identity, optional QML component URLs and JSON themes. |
-| `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and the Sendspin process. |
+| `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and local routing. |
+| `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
 | `src/mpris.*` | Exposes media metadata, property changes, and commands through MPRIS on D-Bus. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/T.qml` | Defines the palette, metrics, typography, and transitions used by shared QML controls. |
@@ -37,7 +38,9 @@ The WebSocket session connects to `/ws`, checks that the advertised schema range
 
 The adapter requests library pages of 60 items, uses album, artist, and playlist track endpoints for detail views, and aggregates four search categories. Artwork uses the server image proxy or a directly accessible URL. Playback resolves the active queue for the selected output. Queue revisions discard stale responses. Timing events update the position estimate without fetching the queue again. The provider uses player commands for transport and queue commands for shuffle, repeat, and jumping to an index.
 
-The adjustable audio endpoint is independent of the control WebSocket. The Sendspin 9.1.0 Python daemon uses its own identity, software volume, and disabled MPRIS integration. Sillage matches the identity emitted at startup against the server player ID and output protocols. This lookup depends on the daemon's log format. A pending playback request expires after 35 seconds.
+The audio endpoint is independent of the control WebSocket. Sillage runs sendspin-cli 1.0.1 in the foreground with a private state directory, a temporary control socket and an empty configuration. It reads version 1 of `status-kv` until connected and paired, then matches `client_id` against available standalone Sendspin routes. Grouped and multi-protocol outputs require explicit selection. Display names and logs never identify the device. A pending playback request expires after 35 seconds. Disconnecting, switching outputs or exiting stops the child. Linux also kills the child if the parent dies unexpectedly.
+
+The Music Assistant adapter checks `volume_set`, volume control and level, and the player's `pause` feature. MPRIS reports the queue state and disables Pause when unsupported. Music Assistant can implement the UI transport toggle as stop followed by resume. See the [native client comparison](validation.md#local-audio-decision).
 
 A token stays in memory for reconnects. When saving is requested, Sillage passes it to `secret-tool` over standard input after authentication. QSettings stores the server address and output preference. Changing the address leaves the previous server's keyring entry in place. The settings UI can request removal for the current address.
 

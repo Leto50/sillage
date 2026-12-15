@@ -14,6 +14,7 @@ struct Media {
 struct Output {
     QString id, name;
     int volume = -1;
+    bool canPause = false;
 };
 enum class Transport { Stopped, Playing, Paused };
 enum class Repeat { Off, All, One };

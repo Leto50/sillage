@@ -56,9 +56,9 @@ Rectangle {
             }
             ActionButton {
                 enabled: n.canPlay
-                glyph: n.playing || player.state.pending ? "pause" : "play"
+                glyph: player.state.pending ? "pause" : !n.playing ? "play" : n.demo || player.state.canPause ? "pause" : "stop"
                 size: T.heading + 4
-                hint: player.state.pending ? "Annuler la lecture en attente" : n.playing ? "Pause" : "Lecture"
+                hint: player.state.pending ? "Annuler la lecture en attente" : n.playing ? (n.demo || player.state.canPause ? "Pause" : "Arrêter la lecture") : "Lecture"
                 onClicked: n.cmd(Source.Toggle)
             }
             ActionButton {

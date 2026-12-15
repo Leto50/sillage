@@ -85,6 +85,7 @@ QVariantMap Playback::state() const {
             {"device", device.name},
             {"id", device.id},
             {"volume", device.volume},
+            {"canPause", canPause()},
             {"shuffle", time.shuffle},
             {"repeat", int(time.repeat)}};
 }
@@ -101,8 +102,6 @@ void Playback::waitForLocal() {
     emit changed();
 }
 void Playback::identifyLocal(QString outputId) {
-    if (outputId.isEmpty())
-        return;
     localOutputId = outputId;
     resolveOutput();
 }
@@ -124,7 +123,8 @@ void Playback::resolveOutput() {
         }
     }
     const bool different = device.id != next.id;
-    if (!different && device.volume == next.volume && device.name == next.name)
+    if (!different && device.volume == next.volume && device.name == next.name &&
+        device.canPause == next.canPause)
         return;
     device = next;
     if (!device.id.isEmpty())
@@ -184,6 +184,10 @@ void Playback::control(Action action, int value) {
     case Action::Volume:
         if (!require(Feature::VolumeControl))
             return;
+        if (needsOutput() && device.volume < 0) {
+            emit failure({ErrorKind::Unsupported, "Volume indisponible sur ce lecteur"});
+            return;
+        }
         break;
     case Action::Seek:
         if (!require(Feature::Seeking))

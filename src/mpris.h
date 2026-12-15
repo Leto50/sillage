@@ -37,7 +37,7 @@ class Mpris : public QDBusAbstractAdaptor {
     Q_PROPERTY(qlonglong Position READ position)
     Q_PROPERTY(bool CanControl READ can)
     Q_PROPERTY(bool CanPlay READ can)
-    Q_PROPERTY(bool CanPause READ can)
+    Q_PROPERTY(bool CanPause READ canPause)
     Q_PROPERTY(bool CanGoNext READ can)
     Q_PROPERTY(bool CanGoPrevious READ can)
     Q_PROPERTY(bool CanSeek READ seekable)
@@ -47,6 +47,7 @@ class Mpris : public QDBusAbstractAdaptor {
   public:
     Mpris(Playback &p, QWindow *w);
     bool can() const { return p.canPlay(); }
+    bool canPause() const { return p.canPause(); }
     bool seekable() const {
         return can() && p.supports(Feature::Seeking) && p.time.current.duration > 0;
     }
@@ -63,8 +64,14 @@ class Mpris : public QDBusAbstractAdaptor {
     QVariantMap metadata() const;
   public slots:
     void Play() { p.control(Action::Play); }
-    void Pause() { p.control(Action::Pause); }
-    void PlayPause() { p.control(Action::Toggle); }
+    void Pause() {
+        if (canPause())
+            p.control(Action::Pause);
+    }
+    void PlayPause() {
+        if (canPause() || p.time.state != Transport::Playing)
+            p.control(Action::Toggle);
+    }
     void Stop() { p.control(Action::Stop); }
     void Next() { p.control(Action::Next); }
     void Previous() { p.control(Action::Previous); }

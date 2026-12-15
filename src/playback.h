@@ -19,6 +19,7 @@ class Playback : public QObject {
     Q_INVOKABLE void choose(QString id);
     Q_INVOKABLE void useLocal();
     bool canPlay() const;
+    bool canPause() const { return canPlay() && (!needsOutput() || device.canPause); }
     Q_INVOKABLE void play(QString key, QString start = "", bool random = false);
     Q_INVOKABLE void enqueue(QString key, bool next);
     Q_INVOKABLE void setVisible(bool visible);
