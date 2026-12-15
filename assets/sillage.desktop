@@ -1,6 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Sillage
+GenericName=Music Player
+GenericName[fr]=Lecteur de musique
 Exec=sillage
 Icon=sillage
 Categories=AudioVideo;Audio;Music;Player;
