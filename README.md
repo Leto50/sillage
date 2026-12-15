@@ -1,5 +1,77 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="56" alt="">
 
-# Lecteur de musique (Nom à choisir)
+# Sillage
 
-Created in [T3 Code](https://t3.codes).
+Lecteur Linux en français pour Music Assistant. Sillage pilote les lecteurs du serveur et peut transformer le PC en sortie audio Sendspin. L’interface est écrite en Qt Quick, le client en C++20. Le nom est provisoire.
+
+![Accueil de Sillage, données de démonstration](docs/accueil.png)
+
+## Lancer
+
+Depuis cette copie de travail déjà compilée, lancez `./build/sillage`. Pour explorer l’interface avec des données fictives, lancez `./build/sillage --demo`. La démonstration ne se connecte à aucun serveur et ne produit aucun son.
+
+## Compiler et installer
+
+Prérequis de compilation et d’exécution sur Arch Linux, avec un compilateur C++20, Qt 6.6 ou ultérieur et les modules QML de Qt Quick Controls. Version testée 6.12.1.
+
+```sh
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix "$HOME/.local"
+```
+
+Le lanceur de bureau cherche `sillage` dans le PATH de la session. Ajoutez `~/.local/bin` si nécessaire. Sur d’autres distributions, installez également le greffon de plateforme Qt Wayland ou XCB correspondant. Choix manuel possible avec `QT_QPA_PLATFORM=wayland` ou `QT_QPA_PLATFORM=xcb`.
+
+Le répertoire de compilation de cette machine contient une copie locale du paquet Qt WebSockets et un environnement audio privé. Ces dépendances ne sont pas versionnées. L’installation CMake ordinaire utilise les bibliothèques système. Pour repartir d’un cache CMake vierge après leur installation, utilisez un autre dossier de compilation.
+
+## Connecter Music Assistant
+
+1. Dans l’interface de Music Assistant, ouvrez **Réglages → Profil**, puis créez un jeton de longue durée selon le [guide officiel](https://www.music-assistant.io/api/). Le compte doit pouvoir consulter la bibliothèque et piloter le lecteur et sa file.
+2. Dans Sillage, entrez l’URL de base telle que `https://musique.example.org` ou `http://192.168.1.20:8095` et collez le jeton seul. Sillage ajoute le chemin WebSocket. Sur HTTP le jeton circule en clair. Réservez ce mode à un réseau de confiance.
+3. Cliquez sur **Se connecter**. La mémorisation nécessite `secret-tool` et un service Secret Service déverrouillé. En cas d’échec, la session reste utilisable et le jeton doit être ressaisi au prochain lancement. **Oublier** demande la suppression du jeton du serveur courant dans le trousseau. Révoquez-le dans Music Assistant pour en interdire tout autre usage.
+4. Cliquez sur l’écran en haut à droite ou sur le haut-parleur du lecteur pour choisir une sortie. Par défaut, Sillage lance Sendspin et sélectionne **Ce PC**. Le choix d’un autre lecteur arrête la sortie locale. Un choix explicite est conservé. Si la sortie choisie est indisponible, sélectionnez-en une autre.
+
+La cible vérifiée est [Music Assistant Server 2.10.16](https://github.com/music-assistant/server/tree/2.10.16) avec le schéma 65. L’application vérifie la plage de compatibilité annoncée à l’ouverture. Les autres versions restent à tester.
+
+### Certificat local ou autosigné
+
+Si l’autorité HTTPS est inconnue, Sillage suspend la connexion avant l’envoi du jeton et affiche l’adresse, l’émetteur, la date de fin de validité et l’empreinte SHA-256. Vérifiez cette empreinte depuis le serveur par un canal indépendant. En cas de doute, choisissez **Refuser**.
+
+**Pour cette session** accepte uniquement ce certificat jusqu’à la fermeture du processus. **Faire confiance et mémoriser** conserve son empreinte dans les préférences pour cet hôte et ce port. Si le certificat non reconnu change, y compris lors de son renouvellement, une nouvelle confirmation est demandée. Utilisez **Retirer la confiance et déconnecter** pour supprimer cette autorisation. Un certificat expiré ou présenté pour un autre hôte reste bloqué.
+
+### Écouter sur ce PC
+
+Pour une installation neuve, installez PortAudio et le client [Sendspin Python](https://github.com/Sendspin-Protocol/sendspin) 9.1.0 avec Python 3.12 ou ultérieur. Sur Arch, une possibilité est `sudo pacman -S --needed portaudio python-pipx` puis `pipx install sendspin==9.1.0`. Vérifiez que `sendspin --version` fonctionne depuis la session graphique. La copie de développement cherche aussi le programme dans `runtime/audio/bin` à côté du binaire.
+
+Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. Lors du premier essai, la création du lecteur a pris environ 15 secondes sur le serveur de test. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
+
+Le processus audio utilise la sortie par défaut, ne contrôle pas le volume matériel et s’arrête à la fermeture de Sillage. Si l’API passe par un proxy localhost, Sillage utilise l’adresse interne annoncée par Music Assistant quand elle appartient au PC. Le mode intégré cible un serveur accessible sur un réseau de confiance autorisant la connexion directe. Pour une installation avec appairage obligatoire, configurez un lecteur Sendspin externe appairé puis sélectionnez-le dans Sillage. L’assistant d’appairage n’est pas intégré.
+
+## Utilisation et personnalisation
+
+- **Ctrl+K** ouvre la recherche. Validez avec Entrée. **Ctrl+,** ouvre les réglages. **Alt+Gauche** revient à la page précédente. Espace bascule la lecture hors saisie et réglages. Échap ferme le panneau.
+- Cliquez sur une pochette pour ouvrir sa fiche. Le clic droit sur une carte ou un titre propose la lecture immédiate, la lecture suivante et l’ajout en fin de file. Un clic sur une piste de la file y passe directement.
+- Les réglages proposent six accents, la densité compacte et la désactivation des animations. Le bouton de barre latérale mémorise son état.
+- Pour charger un thème, copiez l’exemple puis cliquez sur **Recharger le thème**. Ce bouton efface aussi l’accent sélectionné manuellement.
+
+```sh
+dir="${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage"
+mkdir -p "$dir"
+cp themes/lagune.json "$dir/theme.json"
+```
+
+Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les données propres à Sendspin dans le dossier du thème sous `sendspin/`, les images dans `$XDG_CACHE_HOME/Sillage/Sillage/images`. Par défaut, les racines sont `~/.config` et `~/.cache`.
+
+## État de la V1
+
+| Domaine | Disponible | Limites |
+|---|---|---|
+| Catalogue | Accueil, albums, artistes, morceaux, playlists, fiches, pochettes, recherche | Accueil limité à la première page, recherche à 25 résultats par type. La fiche artiste liste ses titres. |
+| Lecture | Sélection de sortie, lecture, pause, reprise, précédent, suivant, position, volume, aléatoire, répétition, ajout à la file | Affichage des 100 prochains titres. Fonctions tributaires du lecteur. Pas de réorganisation manuelle. |
+| Linux | Wayland et XCB, bureau, MPRIS, trousseau, configuration XDG | Tests graphiques sous Hyprland et XWayland. GNOME, Plasma et une session Xorg autonome restent à valider. |
+| Apparence | Thème JSON, accents, police, densité, animations et barre latérale | Pas d’éditeur, de raccourcis personnalisés ni d’exécution de QML externe. Les coins des pochettes restent carrés en rendu logiciel Qt Quick. |
+| Réseau | Authentification par jeton, reconnexion, synchronisation événementielle | Un seul serveur actif. Pas de découverte de serveur, de connexion via Home Assistant Ingress ni de lecture hors ligne. |
+
+[Architecture et références](docs/architecture.md) · [Tests, mesures et limites](docs/validation.md) · [Licence des icônes Lucide](assets/icons/LICENSE)

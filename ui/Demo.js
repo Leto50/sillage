@@ -1,0 +1,22 @@
+.pragma library
+const albums=["Les heures rouges","Estuaire","Rituel","Violet Radio","Canopée","After Hours","Tango lunaire","Ondes courtes","Mirage","Le Grand Bleu","Solaire","Transmission"]
+const artists=["Alma Rivière","Maison Nord","Pacific Club","Cassia","Les Sylves","June Park","Nina Serra","Orbite","Alio","Horizon","Sana","Modulor"]
+const songs=["À contre-jour","Équinoxe","La dernière plage","Loin des villes","La chambre claire","Midnight Drive","Sur la route","Petite comète","Soleil levant","Récif","Cendres","Station 12"]
+const playlists=["Fin de journée","Électronique douce","En boucle","Routes de nuit","Un dimanche"]
+function make(kind,i){
+ const n=i%12
+ const title=({album:albums,artist:artists,track:songs,playlist:playlists})[kind][n]
+ return {title,kind,key:kind+i,artist:kind==="artist"?"":kind==="playlist"?"Sillage":artists[n],art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5}
+}
+function list(k){
+ const kind=k.slice(0,-1)
+ return Array.from({length:kind==="playlist"?5:12},(_,i)=>make(kind,i))
+}
+function detail(item){
+ const start=parseInt(item.key.slice(item.kind.length))
+ return Array.from({length:9},(_,i)=>{
+ const t=make("track",(start+i)%12)
+ if(item.kind!=="playlist"){t.artist=artists[start];t.art=item.art}
+ return t
+ })
+}

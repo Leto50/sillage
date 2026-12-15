@@ -1,0 +1,43 @@
+#pragma once
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QTimer>
+#include <QWebSocket>
+#include <functional>
+
+class Session : public QObject {
+    Q_OBJECT
+  public:
+    using Callback = std::function<void(QJsonValue)>;
+    Session();
+    void open(QUrl base, QString token);
+    void close();
+    void decideCertificate(bool accept, bool remember);
+    void request(QString command, QJsonObject args = {}, Callback done = {});
+    bool online = false;
+    QUrl base, internalUrl;
+  signals:
+    void ready();
+    void certificateRequested(QVariantMap details);
+    void lost();
+    void error(QString message);
+    void event(QString name, QString id, QJsonValue data);
+
+  private:
+    struct Request {
+        Callback done;
+        QJsonArray parts;
+        bool auth;
+    };
+    QHash<QString, Request> pending;
+    QWebSocket socket;
+    QTimer retry, deadline;
+    int delay = 1000;
+    quint64 serial = 0;
+    QString secret, tlsFailure;
+    QSslCertificate pendingCert;
+    bool enabled = false, greeting = false;
+    void start();
+    void receive(QString text);
+    void reject(QString reason);
+};

@@ -1,0 +1,45 @@
+import QtQuick
+import QtQuick.Controls
+
+Rectangle {
+    id: c
+    property string art: ""
+    property bool round: false
+    property int pixels: width > 200 ? 512 : width > 80 ? 320 : 100
+    height: width
+    radius: round ? width / 2 : Math.min(T.radius, width / 6)
+    color: T.hover
+    ActionButton {
+        anchors.centerIn: parent
+        visible: im.status !== Image.Ready
+        enabled: false
+        glyph: "disc-3"
+        size: Math.min(c.width / 2, T.margin)
+    }
+    Image {
+        id: im
+        anchors.fill: parent
+        source: c.art
+        asynchronous: true
+        sourceSize.width: c.pixels
+        sourceSize.height: c.pixels
+        fillMode: Image.PreserveAspectCrop
+        opacity: status === Image.Ready ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: T.slow
+            }
+        }
+        layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.effect: ShaderEffect {
+            fragmentShader: "qrc:/shaders/round.frag.qsb"
+            property real radius: c.radius / c.width
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: parent.radius
+        color: "transparent"
+        border.color: T.line
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "background": "#0d1519",
+  "sidebar": "#071014",
+  "surface": "#fa142228",
+  "hover": "#20b4fff3",
+  "text": "#f0ffff",
+  "secondary": "#a7bdc3",
+  "accent": "#72e0ce",
+  "onAccent": "#102624",
+  "border": "#2cf0ffff",
+  "font": "Noto Sans",
+  "size": 14,
+  "spacing": 9,
+  "radius": 13,
+  "sidebarWidth": 222,
+  "duration": 195
+}

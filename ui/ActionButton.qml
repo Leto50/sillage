@@ -1,0 +1,56 @@
+import QtQuick
+import QtQuick.Controls
+
+Button {
+    id: b
+    property string glyph: ""
+    property bool active: false
+    property bool primary: false
+    property bool pill: false
+    property bool alignLeft: false
+    property string hint: ""
+    property int size: T.icon
+    property color tint: primary ? T.ink : active ? T.accent : T.text
+    implicitHeight: T.row
+    implicitWidth: text ? implicitContentWidth + T.pad * 2 : T.row
+    padding: 0
+    leftPadding: alignLeft ? T.gap : 0
+    display: text ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+    spacing: T.gap
+    icon.source: glyph ? "../assets/icons/" + glyph + ".svg" : ""
+    icon.width: size
+    icon.height: size
+    icon.color: tint
+    font.family: T.family
+    font.pixelSize: T.body
+    font.weight: primary ? Font.Bold : Font.Medium
+    palette.buttonText: tint
+    Component.onCompleted: if (alignLeft)
+        contentItem.alignment = Qt.AlignLeft | Qt.AlignVCenter
+    background: Rectangle {
+        radius: b.pill ? T.pill : T.radius
+        color: b.primary ? (b.hovered ? Qt.lighter(T.accent, 1.14) : T.accent) : b.active || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
+        border.width: b.visualFocus || b.pill && !b.primary ? T.border : 0
+        border.color: b.visualFocus ? T.accent : T.line
+        Behavior on color {
+            ColorAnimation {
+                duration: T.fast
+            }
+        }
+    }
+    scale: down ? T.pressScale : 1
+    Behavior on scale {
+        NumberAnimation {
+            duration: T.fast
+            easing.type: T.curve
+        }
+    }
+    opacity: enabled ? 1 : T.muted
+    ToolTip.visible: hovered && hint !== ""
+    ToolTip.text: hint
+    ToolTip.delay: T.tooltipDelay
+    Accessible.name: hint || text
+    HoverHandler {
+        cursorShape: Qt.PointingHandCursor
+    }
+}
