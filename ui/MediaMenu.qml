@@ -21,6 +21,7 @@ Menu {
         color: T.surface
         radius: T.radius
         border.color: T.line
+        border.width: T.border
     }
     component Choice: MenuItem {
         implicitHeight: T.row
@@ -48,19 +49,23 @@ Menu {
         onTriggered: menu.enqueue(false)
     }
     enter: Transition {
+        enabled: T.fast > 0
         NumberAnimation {
             property: "opacity"
             from: 0
             to: 1
             duration: T.fast
+            easing.type: T.curve
         }
     }
     exit: Transition {
+        enabled: T.fast > 0
         NumberAnimation {
             property: "opacity"
             from: 1
             to: 0
             duration: T.fast
+            easing.type: T.curve
         }
     }
 }

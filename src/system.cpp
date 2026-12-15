@@ -1,48 +1,61 @@
 #include "system.h"
-#include <QColor>
-#include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include "theme.h"
+#include <QFileInfo>
 #include <QNetworkAccessManager>
 #include <QStandardPaths>
 QNetworkAccessManager *Provider::artworkNetwork(QObject *parent) const {
     return new QNetworkAccessManager(parent);
 }
-System::System(Provider &source) {
+System::System(Provider &source)
+    : themePath(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) +
+                "/theme.json") {
     auto info = source.identity();
     sourceId = info.id;
     sourceName = info.name;
     settingsPage = info.settings;
     promptPage = info.prompt;
+    reloadTimer.setSingleShot(true);
+    reloadTimer.setInterval(120);
+    const auto scheduleReload = [this] { reloadTimer.start(); };
+    connect(&themeWatcher, &QFileSystemWatcher::fileChanged, this, scheduleReload);
+    connect(&themeWatcher, &QFileSystemWatcher::directoryChanged, this, scheduleReload);
+    connect(&reloadTimer, &QTimer::timeout, this, &System::reload);
     reload();
 }
-void System::reload() {
-    QFile file(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/theme.json");
-    theme.clear();
-    if (file.open(QIODevice::ReadOnly)) {
-        auto doc = QJsonDocument::fromJson(file.read(65536));
-        if (!doc.isObject())
-            emit warning("Fichier theme.json invalide");
-        else {
-            auto obj = doc.object();
-            for (auto key : {"background", "sidebar", "surface", "hover", "border", "text",
-                             "secondary", "accent", "onAccent"}) {
-                auto value = obj.value(key).toString();
-                if (QColor::isValidColorName(value))
-                    theme[key] = value;
-            }
-            if (obj["font"].isString())
-                theme["font"] = obj["font"].toString();
-            auto number = [&](QString key, int low, int high) {
-                if (obj[key].isDouble())
-                    theme[key] = qBound(low, obj[key].toInt(), high);
-            };
-            number("duration", 0, 500);
-            number("radius", 0, 24);
-            number("size", 11, 18);
-            number("spacing", 5, 12);
-            number("sidebarWidth", 185, 260);
-        }
+
+void System::watchTheme() {
+    // Follow the closest existing parent so first-time creation and atomic saves are detected.
+    QFileInfo directory(QFileInfo(themePath).absolutePath());
+    while (!directory.isDir()) {
+        const auto parent = directory.absolutePath();
+        if (parent == directory.absoluteFilePath())
+            break;
+        directory.setFile(parent);
     }
-    emit themeChanged();
+    const auto path = directory.absoluteFilePath();
+    const auto watched = themeWatcher.directories();
+    if (!watched.contains(path) && themeWatcher.addPath(path) && !watched.isEmpty())
+        themeWatcher.removePaths(watched);
+    if (QFileInfo(themePath).isFile() && !themeWatcher.files().contains(themePath))
+        themeWatcher.addPath(themePath);
+}
+
+void System::reload() {
+    reloadTimer.stop();
+    watchTheme();
+    auto next = Theme::read(themePath);
+    if (theme != next.values) {
+        updatingTheme = true;
+        emit updatingThemeChanged();
+        theme.swap(next.values);
+        emit themeChanged();
+        updatingTheme = false;
+        emit updatingThemeChanged();
+    }
+    if (themeDiagnostics != next.diagnostics) {
+        themeDiagnostics.swap(next.diagnostics);
+        for (const auto &message : themeDiagnostics)
+            qWarning().noquote() << themePath << message;
+        emit themeDiagnosticsChanged();
+    }
 }

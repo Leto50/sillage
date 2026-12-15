@@ -17,12 +17,12 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/tls.*` | Handles certificate trust for the session and artwork requests. |
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
-| `src/system.*` | Exposes source identity, optional QML component URLs and JSON themes. |
+| `src/system.*` and `src/theme.*` | Expose source identity and optional QML component URLs, validate the theme, and publish live appearance updates. |
 | `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and local routing. |
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
 | `src/mpris.*` | Exposes media metadata, property changes, and commands through MPRIS on D-Bus. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
-| `ui/T.qml` | Defines the palette, metrics, typography, and transitions used by shared QML controls. |
+| `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
 ### Rendering and themes
 
@@ -30,7 +30,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 
 Library lists and grids reuse delegates and request async artwork decoding at the display size. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
 
-The JSON theme file is limited to 64 KiB. Colors use QColor formats, including alpha-first eight-digit hex values. Supported ranges are 11–18 px for body text, 5–12 for spacing, 0–24 for radius, 185–260 for the sidebar, and 0–500 ms for the base transition. Compact mode and explicit accent choices take precedence. External themes supply values only.
+The [theme guide](themes.md) defines the version 1 contract, precedence, live reload, and the extension boundary for trusted components.
 
 ### Music Assistant and Sendspin
 

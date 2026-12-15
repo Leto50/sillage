@@ -8,6 +8,7 @@ Rectangle {
     radius: T.radius * 1.7
     color: T.surface
     border.color: T.line
+    border.width: T.border
     property int volume: n.demo ? n.volume : player.state.volume
     property int last: 65
     ColumnLayout {
@@ -83,6 +84,7 @@ Rectangle {
                 color: T.shade
                 radius: T.radius
                 border.color: T.line
+                border.width: T.border
                 RowLayout {
                     id: meta
                     anchors.fill: parent
@@ -99,7 +101,8 @@ Rectangle {
                             Layout.fillWidth: true
                             text: player.state.waiting ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…") : n.now.title || "Aucune lecture"
                             font.weight: Font.DemiBold
-                            onTextChanged: fade.restart()
+                            onTextChanged: if (T.slow > 0)
+                                fade.restart()
                         }
                         LabelText {
                             Layout.fillWidth: true
@@ -121,6 +124,14 @@ Rectangle {
                         from: 0
                         to: 1
                         duration: T.slow
+                        easing.type: T.curve
+                    }
+                    Connections {
+                        target: T
+                        function onSlowChanged() {
+                            if (T.slow === 0 && fade.running)
+                                fade.complete();
+                        }
                     }
                 }
             }
@@ -128,6 +139,7 @@ Rectangle {
                 Layout.fillWidth: true
             }
             ActionButton {
+                visible: T.theme.showVolume
                 glyph: dock.volume > 0 ? "volume-2" : "volume-x"
                 enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 hint: "Volume"
@@ -138,7 +150,7 @@ Rectangle {
                 }
             }
             Scrub {
-                visible: dock.width > 600
+                visible: T.theme.showVolume && dock.width > 600
                 enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 to: 100
                 value: Math.max(0, dock.volume)

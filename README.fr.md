@@ -47,7 +47,7 @@ Si l’autorité HTTPS est inconnue, Sillage suspend la connexion avant l’envo
 
 ### Écouter sur ce PC
 
-Utilisez [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) avec PipeWire ou PulseAudio. Sillage privilégie PipeWire natif pour éviter les [grésillements au démarrage](docs/validation.md#startup-audio-integrity). Si vous définissez `PULSE_SINK` ou `PULSE_SERVER`, Sillage utilise PulseAudio. Sillage cherche le binaire à côté de son exécutable puis dans les programmes système. Pour le fournir à l’installation, passez `-DSILLAGE_SENDSPIN_CLI=/chemin/absolu/sendspin-cli` à CMake. Les dépendances Linux sont détaillées dans la [validation](docs/validation.md). Inutile de lancer un service Sendspin séparé.
+Utilisez [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) avec PipeWire ou PulseAudio. Sillage privilégie PipeWire natif pour éviter les [grésillements au démarrage](docs/validation.md#startup-audio-integrity). Si vous définissez `PULSE_SINK` ou `PULSE_SERVER`, Sillage utilise PulseAudio. Sillage cherche le binaire à côté de son exécutable puis dans les programmes système. Pour le copier à côté de `build/sillage` et dans le dossier d’installation, passez `-DSILLAGE_SENDSPIN_CLI=/chemin/absolu/sendspin-cli` à CMake. Les dépendances Linux sont détaillées dans la [validation](docs/validation.md). Inutile de lancer un service Sendspin séparé.
 
 Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
 
@@ -59,13 +59,14 @@ Sendspin utilise l’appairage Noise dans les deux modes. Sur un réseau local d
 
 - **Ctrl+K** ouvre la recherche. Validez avec Entrée. **Ctrl+,** ouvre les réglages. **Alt+Gauche** revient à la page précédente. Espace bascule la lecture hors saisie et réglages. Échap ferme le panneau.
 - Cliquez sur une pochette pour ouvrir sa fiche. Le clic droit sur une carte ou un titre propose la lecture immédiate, la lecture suivante et l’ajout en fin de file. Un clic sur une piste de la file y passe directement.
-- Les réglages proposent six accents, la densité compacte et la désactivation des animations. Le bouton de barre latérale mémorise son état.
-- Pour charger un thème, copiez l’exemple puis cliquez sur **Recharger le thème**. Ce bouton efface aussi l’accent sélectionné manuellement.
+- Les réglages proposent six accents, la densité compacte et la désactivation des animations. **Accent du thème** et **Visibilité selon le thème** rétablissent l’accent et la visibilité de la barre latérale définis par le thème.
+- Copiez un exemple pour l’essayer. Sillage recharge le thème quand le fichier change. **Recharger le thème** et **Ctrl+Maj+R** déclenchent aussi le rechargement. Consultez le [guide des thèmes](docs/themes.md).
 
 ```sh
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage"
 mkdir -p "$dir"
 cp themes/lagune.json "$dir/theme.json"
+# Pour un thème clair, utilisez themes/papier.json.
 ```
 
 Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les données propres à Sendspin dans le dossier du thème sous `sendspin-cli/`, les images dans `$XDG_CACHE_HOME/Sillage/Sillage/images`. Par défaut, les racines sont `~/.config` et `~/.cache`.

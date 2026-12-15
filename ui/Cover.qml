@@ -26,8 +26,10 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity {
+            enabled: T.slow > 0
             NumberAnimation {
                 duration: T.slow
+                easing.type: T.curve
             }
         }
         layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
@@ -41,5 +43,6 @@ Rectangle {
         radius: parent.radius
         color: "transparent"
         border.color: T.line
+        border.width: T.border
     }
 }

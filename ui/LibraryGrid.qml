@@ -3,16 +3,22 @@ import QtQuick.Controls
 
 GridView {
     id: grid
+    objectName: "libraryGrid"
     leftMargin: T.margin
     rightMargin: T.margin
-    topMargin: T.track + T.pad
-    bottomMargin: T.dock + T.margin
-    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / 174))
+    topMargin: T.pageTop
+    bottomMargin: T.pageBottom
+    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.theme.gridCellWidth))
     cellHeight: cellWidth + T.row
     model: catalog
     clip: true
     reuseItems: true
-    ScrollBar.vertical: ScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar {}
+    ThemeScrollAnchor {
+        view: grid
+        grid: true
+        cellHeight: grid.cellHeight
+    }
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
     Connections {

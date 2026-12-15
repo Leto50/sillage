@@ -18,6 +18,7 @@ Popup {
         color: T.surface
         radius: T.radius * 1.5
         border.color: T.line
+        border.width: T.border
     }
     Shortcut {
         sequence: "Escape"

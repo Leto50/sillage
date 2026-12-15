@@ -49,7 +49,7 @@ When Sillage encounters an untrusted HTTPS certificate, it pauses the connection
 
 ### Play on this PC
 
-Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with PipeWire or PulseAudio. Sillage prefers native PipeWire to avoid [startup crackling](docs/validation.md#startup-audio-integrity). Explicit `PULSE_SINK` or `PULSE_SERVER` settings select PulseAudio. Sillage checks beside its executable first, then the system search path. To include it at install time, pass `-DSILLAGE_SENDSPIN_CLI=/absolute/path/to/sendspin-cli` to CMake. See [validation](docs/validation.md) for Linux dependencies. Leave the standalone Sendspin service off.
+Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with PipeWire or PulseAudio. Sillage prefers native PipeWire to avoid [startup crackling](docs/validation.md#startup-audio-integrity). Explicit `PULSE_SINK` or `PULSE_SERVER` settings select PulseAudio. Sillage checks beside its executable first, then the system search path. To copy it beside both the build and installed executables, pass `-DSILLAGE_SENDSPIN_CLI=/absolute/path/to/sendspin-cli` to CMake. See [validation](docs/validation.md) for Linux dependencies. Leave the standalone Sendspin service off.
 
 Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
 
@@ -61,13 +61,14 @@ Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or 
 
 - **Ctrl+K** opens search. Press Enter to submit. **Ctrl+,** opens settings. **Alt+Left** goes back. Space toggles playback outside text fields and settings. Escape closes the panel.
 - Click artwork to open its details. Right-click a card or track for play now, play next, and add to queue. Click a queued track to jump to it.
-- Settings offer six accents, compact density, and an option to disable animations. Sillage remembers whether the sidebar is open.
-- To load a theme, copy the example and click **Recharger le thème**. Reloading also clears the manually selected accent.
+- Settings offer six accents, compact density, and an option to disable animations. **Accent du thème** and **Visibilité selon le thème** restore the theme’s accent and sidebar visibility.
+- Copy an example to try it. Sillage reloads the theme when the file changes. **Recharger le thème** and **Ctrl+Shift+R** also reload it. See the [theme guide](docs/themes.md).
 
 ```sh
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage"
 mkdir -p "$dir"
 cp themes/lagune.json "$dir/theme.json"
+# For a light theme, use themes/papier.json instead.
 ```
 
 Preferences are stored in `$XDG_CONFIG_HOME/Sillage/Sillage.conf`. Sendspin keeps its data in the `sendspin-cli/` subdirectory next to `theme.json`. The artwork cache is in `$XDG_CACHE_HOME/Sillage/Sillage/images`. The default roots are `~/.config` and `~/.cache`.

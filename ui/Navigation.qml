@@ -320,9 +320,12 @@ QtObject {
             }
         }
     }
-    property Connections preferences: Connections {
+    property Connections appearance: Connections {
         target: systemApp
-        function onWarning(message) { n.alert(message); }
+        function onThemeDiagnosticsChanged() {
+            if (systemApp.themeDiagnostics.length && n.page !== "settings")
+                n.alert(qsTr("Vérifiez le thème dans Réglages → Apparence."));
+        }
     }
     Component.onCompleted: {
         session.wasConnected = sourceSession.connected;

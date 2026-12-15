@@ -24,13 +24,17 @@ ListView {
     property var featured: home ? catalog.first : n.detail
     leftMargin: T.margin
     rightMargin: T.margin
-    topMargin: T.track + T.pad
-    bottomMargin: T.dock + T.margin
+    topMargin: T.pageTop
+    bottomMargin: T.pageBottom
     property real inner: width - 2 * T.margin
     model: home ? homeTracks : catalog
     clip: true
     reuseItems: true
-    ScrollBar.vertical: ScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar {}
+    ThemeScrollAnchor {
+        view: view
+        cellHeight: T.track
+    }
     onModelChanged: Qt.callLater(positionViewAtBeginning)
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
@@ -54,7 +58,7 @@ ListView {
             spacing: T.pad * 1.6
             Item {
                 objectName: "featuredCover"
-                Layout.preferredWidth: Math.min(265, view.inner * 0.29, view.height * 0.33)
+                Layout.preferredWidth: Math.min(T.theme.featureCoverSize, view.inner * 0.29, view.height * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 Cover {
@@ -154,7 +158,7 @@ ListView {
             orientation: ListView.Horizontal
             clip: true
             spacing: T.pad
-            property int columns: Math.max(3, Math.floor(width / 154))
+            property int columns: Math.max(3, Math.floor(width / T.theme.railCellWidth))
             property real side: (width - (columns - 1) * spacing) / columns
             height: side + T.track
             model: albumRail
@@ -203,7 +207,8 @@ ListView {
             visible: view.searchReady && view.activeFocus && row.ListView.isCurrentItem
             radius: T.radius
             color: "transparent"
-            border.color: T.accent
+            border.color: T.focusRing
+            border.width: T.border
         }
     }
     footer: LabelText {

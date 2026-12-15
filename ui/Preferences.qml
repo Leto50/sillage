@@ -4,12 +4,12 @@ import QtQuick.Layouts
 
 Flickable {
     clip: true
-    contentHeight: form.height + T.dock + 2 * T.margin + form.y
-    ScrollBar.vertical: ScrollBar {}
+    contentHeight: form.height + T.pageBottom + T.margin + form.y
+    ScrollBar.vertical: ThemeScrollBar {}
     ColumnLayout {
         id: form
         x: T.margin
-        y: T.track + T.pad
+        y: T.pageTop
         width: Math.min(parent.width - x * 2, 720)
         spacing: T.pad
         LabelText {
@@ -53,20 +53,40 @@ Flickable {
                     radius: width
                     color: modelData
                     border.color: T.text
-                    border.width: T.accent == color ? 3 : 0
+                    border.width: T.prefs.accent === modelData ? T.border + 2 : 0
                     TapHandler {
                         onTapped: T.prefs.accent = modelData
                     }
                 }
             }
             ActionButton {
-                text: "Recharger le thème"
-                glyph: "refresh-cw"
-                onClicked: {
-                    T.prefs.accent = "";
-                    systemApp.reload();
-                }
+                text: qsTr("Accent du thème")
+                active: !T.prefs.accent
+                onClicked: T.prefs.accent = ""
             }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: T.gap
+            ActionButton {
+                text: qsTr("Recharger le thème")
+                glyph: "refresh-cw"
+                onClicked: systemApp.reload()
+            }
+            ActionButton {
+                text: qsTr("Visibilité selon le thème")
+                glyph: "panel-left"
+                active: T.sidebarPreference === "theme"
+                onClicked: T.setSidebar("theme")
+            }
+        }
+        LabelText {
+            objectName: "themeDiagnostics"
+            Layout.fillWidth: true
+            visible: systemApp.themeDiagnostics.length > 0
+            text: systemApp.themePath + "\n" + systemApp.themeDiagnostics.join("\n")
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAnywhere
         }
         RowLayout {
             ActionButton {
