@@ -2,17 +2,23 @@
 
 # Sillage
 
-Lecteur Linux en français pour Music Assistant. Sillage pilote les lecteurs du serveur et peut transformer le PC en sortie audio Sendspin. L’interface est écrite en Qt Quick, le client en C++20. Le nom est provisoire.
+Sillage is a general-purpose native Linux music player. Its animated interface takes inspiration from Cider and supports customization through JSON themes. The project aims to stay lightweight and work with different music sources.
 
-![Accueil de Sillage, données de démonstration](docs/accueil.png)
+[Version française](README.fr.md)
 
-## Lancer
+V1 covers browsing, search, and playback control. Music Assistant is the first provider and the only integration available in this release. It serves as the initial integration for validating V1. Demo mode runs without a server or audio. The current UI is in French. English is the canonical documentation language and the priority for future UI localization.
 
-Depuis cette copie de travail déjà compilée, lancez `./build/sillage`. Pour explorer l’interface avec des données fictives, lancez `./build/sillage --demo`. La démonstration ne se connecte à aucun serveur et ne produit aucun son.
+![Sillage home screen with demo data](docs/accueil.png)
 
-## Compiler et installer
+## Run
 
-Prérequis de compilation et d’exécution sur Arch Linux, avec un compilateur C++20, Qt 6.6 ou ultérieur et les modules QML de Qt Quick Controls. Version testée 6.12.1.
+After building, run `./build/sillage`. To explore the interface with sample data, run `./build/sillage --demo`.
+
+## Build and install
+
+Building requires CMake 3.22 or later, a C++20 compiler, Qt 6.6 or later with Quick, Quick Controls, WebSockets, D-Bus, SVG, and Shader Tools. The default build also requires Qt Test. The QML interface needs the Qt Quick Controls modules at runtime. Validation used Qt 6.12.1.
+
+On Arch Linux:
 
 ```sh
 sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret
@@ -22,39 +28,39 @@ ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$HOME/.local"
 ```
 
-Le lanceur de bureau cherche `sillage` dans le PATH de la session. Ajoutez `~/.local/bin` si nécessaire. Sur d’autres distributions, installez également le greffon de plateforme Qt Wayland ou XCB correspondant. Choix manuel possible avec `QT_QPA_PLATFORM=wayland` ou `QT_QPA_PLATFORM=xcb`.
+The desktop launcher looks for `sillage` on the graphical session's PATH. Add `~/.local/bin` if needed. Install the Qt platform plugin for your session. On Arch, add `qt6-wayland` for native Wayland. Set `QT_QPA_PLATFORM=wayland` or `QT_QPA_PLATFORM=xcb` to choose a backend explicitly.
 
-Le répertoire de compilation de cette machine contient une copie locale du paquet Qt WebSockets et un environnement audio privé. Ces dépendances ne sont pas versionnées. L’installation CMake ordinaire utilise les bibliothèques système. Pour repartir d’un cache CMake vierge après leur installation, utilisez un autre dossier de compilation.
+Hyprland is a priority environment. Sillage uses Qt's Wayland and XCB platform plugins. CMake installs the executable, launcher, icon, and icon license. Install Sendspin separately for playback on this PC.
 
-## Connecter Music Assistant
+## Connect Music Assistant
 
-1. Dans l’interface de Music Assistant, ouvrez **Réglages → Profil**, puis créez un jeton de longue durée selon le [guide officiel](https://www.music-assistant.io/api/). Le compte doit pouvoir consulter la bibliothèque et piloter le lecteur et sa file.
-2. Dans Sillage, entrez l’URL de base telle que `https://musique.example.org` ou `http://192.168.1.20:8095` et collez le jeton seul. Sillage ajoute le chemin WebSocket. Sur HTTP le jeton circule en clair. Réservez ce mode à un réseau de confiance.
-3. Cliquez sur **Se connecter**. La mémorisation nécessite `secret-tool` et un service Secret Service déverrouillé. En cas d’échec, la session reste utilisable et le jeton doit être ressaisi au prochain lancement. **Oublier** demande la suppression du jeton du serveur courant dans le trousseau. Révoquez-le dans Music Assistant pour en interdire tout autre usage.
-4. Cliquez sur l’écran en haut à droite ou sur le haut-parleur du lecteur pour choisir une sortie. Par défaut, Sillage lance Sendspin et sélectionne **Ce PC**. Le choix d’un autre lecteur arrête la sortie locale. Un choix explicite est conservé. Si la sortie choisie est indisponible, sélectionnez-en une autre.
+1. In Music Assistant, open **Settings → Profile** and create a long-lived token using the [Music Assistant API guide](https://www.music-assistant.io/api/). The account needs access to the library, player, and queue.
+2. Enter a base URL such as `https://music.example.org` or `http://192.168.1.20:8095` and paste the token. Sillage appends the WebSocket path. With HTTP, the token travels in clear text. Use HTTP only on a trusted network.
+3. Click **Se connecter**. Saving the token requires `secret-tool` and an unlocked Secret Service keyring. If saving fails, the session still works and you must enter the token again next time. **Oublier** requests removal of the current server's token from the keyring. Revoke the token in Music Assistant to invalidate it.
+4. Use the screen icon at the top right or speaker icon on the playback bar to select an output. By default, Sillage starts Sendspin and selects **Ce PC**. Selecting a different player stops the local output and saves the explicit choice. If that output is unavailable, choose another.
 
-La cible vérifiée est [Music Assistant Server 2.10.16](https://github.com/music-assistant/server/tree/2.10.16) avec le schéma 65. L’application vérifie la plage de compatibilité annoncée à l’ouverture. Les autres versions restent à tester.
+Validation used [Music Assistant Server 2.10.16](https://github.com/music-assistant/server/tree/2.10.16) with API schema 65. The client checks the server's advertised compatibility range at connection time. Other server versions still need testing.
 
-### Certificat local ou autosigné
+### Local or self-signed certificates
 
-Si l’autorité HTTPS est inconnue, Sillage suspend la connexion avant l’envoi du jeton et affiche l’adresse, l’émetteur, la date de fin de validité et l’empreinte SHA-256. Vérifiez cette empreinte depuis le serveur par un canal indépendant. En cas de doute, choisissez **Refuser**.
+When Sillage encounters an untrusted HTTPS certificate, it pauses the connection before sending the token and shows the address, issuer, expiration date, and SHA-256 fingerprint. Verify the fingerprint through an independent channel. Choose **Refuser** if you cannot verify it.
 
-**Pour cette session** accepte uniquement ce certificat jusqu’à la fermeture du processus. **Faire confiance et mémoriser** conserve son empreinte dans les préférences pour cet hôte et ce port. Si le certificat non reconnu change, y compris lors de son renouvellement, une nouvelle confirmation est demandée. Utilisez **Retirer la confiance et déconnecter** pour supprimer cette autorisation. Un certificat expiré ou présenté pour un autre hôte reste bloqué.
+**Pour cette session** trusts the certificate until the process exits. **Faire confiance et mémoriser** saves its fingerprint for the host and port. Renewing or replacing an untrusted certificate prompts for confirmation again. **Retirer la confiance et déconnecter** removes saved trust. Expired certificates and hostname mismatches remain blocked.
 
-### Écouter sur ce PC
+### Play on this PC
 
-Pour une installation neuve, installez PortAudio et le client [Sendspin Python](https://github.com/Sendspin-Protocol/sendspin) 9.1.0 avec Python 3.12 ou ultérieur. Sur Arch, une possibilité est `sudo pacman -S --needed portaudio python-pipx` puis `pipx install sendspin==9.1.0`. Vérifiez que `sendspin --version` fonctionne depuis la session graphique. La copie de développement cherche aussi le programme dans `runtime/audio/bin` à côté du binaire.
+Install PortAudio and the [Sendspin Python client](https://github.com/Sendspin-Protocol/sendspin) 9.1.0 with Python 3.12 or later. On Arch, one option is `sudo pacman -S --needed portaudio python-pipx` followed by `pipx install sendspin==9.1.0`. Verify that `sendspin --version` works from your graphical session. Sillage also checks for `runtime/audio/bin/sendspin` beside its executable.
 
-Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. Lors du premier essai, la création du lecteur a pris environ 15 secondes sur le serveur de test. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
+Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
 
-Le processus audio utilise la sortie par défaut, ne contrôle pas le volume matériel et s’arrête à la fermeture de Sillage. Si l’API passe par un proxy localhost, Sillage utilise l’adresse interne annoncée par Music Assistant quand elle appartient au PC. Le mode intégré cible un serveur accessible sur un réseau de confiance autorisant la connexion directe. Pour une installation avec appairage obligatoire, configurez un lecteur Sendspin externe appairé puis sélectionnez-le dans Sillage. L’assistant d’appairage n’est pas intégré.
+The audio process uses the default device, controls software volume, and stops when Sillage exits. For a localhost API proxy, Sillage can use the internal server address when it also points to the local machine. The integrated output uses a direct connection on a trusted network. If the server requires pairing, pair a separate Sendspin player and select it in Sillage. The app has no pairing wizard.
 
-## Utilisation et personnalisation
+## Use and customize
 
-- **Ctrl+K** ouvre la recherche. Validez avec Entrée. **Ctrl+,** ouvre les réglages. **Alt+Gauche** revient à la page précédente. Espace bascule la lecture hors saisie et réglages. Échap ferme le panneau.
-- Cliquez sur une pochette pour ouvrir sa fiche. Le clic droit sur une carte ou un titre propose la lecture immédiate, la lecture suivante et l’ajout en fin de file. Un clic sur une piste de la file y passe directement.
-- Les réglages proposent six accents, la densité compacte et la désactivation des animations. Le bouton de barre latérale mémorise son état.
-- Pour charger un thème, copiez l’exemple puis cliquez sur **Recharger le thème**. Ce bouton efface aussi l’accent sélectionné manuellement.
+- **Ctrl+K** opens search. Press Enter to submit. **Ctrl+,** opens settings. **Alt+Left** goes back. Space toggles playback outside text fields and settings. Escape closes the panel.
+- Click artwork to open its details. Right-click a card or track for play now, play next, and add to queue. Click a queued track to jump to it.
+- Settings offer six accents, compact density, and an option to disable animations. Sillage remembers whether the sidebar is open.
+- To load a theme, copy the example and click **Recharger le thème**. Reloading also clears the manually selected accent.
 
 ```sh
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage"
@@ -62,16 +68,16 @@ mkdir -p "$dir"
 cp themes/lagune.json "$dir/theme.json"
 ```
 
-Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les données propres à Sendspin dans le dossier du thème sous `sendspin/`, les images dans `$XDG_CACHE_HOME/Sillage/Sillage/images`. Par défaut, les racines sont `~/.config` et `~/.cache`.
+Preferences are stored in `$XDG_CONFIG_HOME/Sillage/Sillage.conf`. Sendspin keeps its data in the `sendspin/` subdirectory next to `theme.json`. The artwork cache is in `$XDG_CACHE_HOME/Sillage/Sillage/images`. The default roots are `~/.config` and `~/.cache`.
 
-## État de la V1
+## V1 status
 
-| Domaine | Disponible | Limites |
+| Area | Available | Limits |
 |---|---|---|
-| Catalogue | Accueil, albums, artistes, morceaux, playlists, fiches, pochettes, recherche | Accueil limité à la première page, recherche à 25 résultats par type. La fiche artiste liste ses titres. |
-| Lecture | Sélection de sortie, lecture, pause, reprise, précédent, suivant, position, volume, aléatoire, répétition, ajout à la file | Affichage des 100 prochains titres. Fonctions tributaires du lecteur. Pas de réorganisation manuelle. |
-| Linux | Wayland et XCB, bureau, MPRIS, trousseau, configuration XDG | Tests graphiques sous Hyprland et XWayland. GNOME, Plasma et une session Xorg autonome restent à valider. |
-| Apparence | Thème JSON, accents, police, densité, animations et barre latérale | Pas d’éditeur, de raccourcis personnalisés ni d’exécution de QML externe. Les coins des pochettes restent carrés en rendu logiciel Qt Quick. |
-| Réseau | Authentification par jeton, reconnexion, synchronisation événementielle | Un seul serveur actif. Pas de découverte de serveur, de connexion via Home Assistant Ingress ni de lecture hors ligne. |
+| Catalog | Home, albums, artists, tracks, playlists, details, artwork, and search | Home shows the first page. Search returns 25 results per type. Artist details list tracks. |
+| Playback | Output selection, transport, seeking, volume, shuffle, repeat, and queue actions | Displays up to 100 upcoming tracks. Controls depend on the selected output. Manual queue reordering is unavailable. |
+| Linux | Wayland and XCB backends, desktop launcher, MPRIS, keyring integration, and XDG paths | Graphical validation covered Hyprland and XWayland. GNOME, Plasma, and standalone Xorg still need testing. |
+| Appearance | JSON themes, accents, font, density, animations, and sidebar | Theme editor, custom shortcuts, and external QML execution are unavailable. Software rendering uses square artwork corners. |
+| Sources and network | Music Assistant, token authentication, reconnects, and event updates | One active server. Server discovery, Home Assistant Ingress, offline playback, and direct playback of local files are unavailable. |
 
-[Architecture et références](docs/architecture.md) · [Tests, mesures et limites](docs/validation.md) · [Licence des icônes Lucide](assets/icons/LICENSE)
+[Architecture](docs/architecture.md) · [Validation](docs/validation.md) · [Lucide icon license](assets/icons/LICENSE)

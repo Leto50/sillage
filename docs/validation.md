@@ -1,51 +1,49 @@
-# Validation de la V1
+# V1 validation
 
-Mesures du 15 décembre 2026 sur Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, compilation Release, NVIDIA GeForce RTX 4060 Laptop GPU. Les chiffres caractérisent cette machine et une petite bibliothèque de test.
+[English README](../README.md) · [Guide en français](../README.fr.md) · [Architecture](architecture.md)
 
-## Tests
+The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Release build, an NVIDIA GeForce RTX 4060 Laptop GPU, and a small Music Assistant library. The results describe that setup.
 
-`ctest --test-dir build --output-on-failure` a réussi sur les deux cibles.
+## Automated checks
 
-- **protocol** vérifie la conversion de métadonnées, les URL de sortie y compris IPv6, les insertions du catalogue, le dialogue avec un serveur WebSocket local, les fragments de playlist et la reconnexion après coupure.
-- Le test TLS de **protocol** utilise OpenSSL pour créer un certificat temporaire et un serveur WebSocket local. Il vérifie le refus, l’absence d’authentification avant accord, l’acceptation pour la session, la reconnexion et le retrait de confiance. Il est ignoré si la commande openssl manque.
-- **ui** parcourt l’accueil, le détail, les deux panneaux, les quatre catégories, la recherche et les réglages. Il exécute le scénario en rendu logiciel hors écran et traite les diagnostics QML comme des échecs. Ce parcours ne simule pas chaque interaction souris et clavier.
+Run `ctest --test-dir build --output-on-failure` after building.
 
-Le test facultatif **live** a également réussi sur un conteneur Music Assistant 2.10.16 isolé. Trois fichiers FLAC stéréo silencieux de 90 secondes constituaient l’album Étude. Les titres étaient Silence 1 à 3. Le serveur a indexé les fichiers depuis son fournisseur local. Le scénario a vérifié l’authentification, les quatre catégories, les détails, la recherche, l’enregistrement du lecteur Sillage, la lecture, les deux titres à suivre, la progression, la pause, la reprise, le déplacement à 30 secondes, le volume à 42, les commandes suivant et précédent, l’ajout en file et l’arrêt. La trace Sendspin a confirmé un flux FLAC à 44,1 kHz, deux canaux, décodé vers le périphérique par défaut. Un contrôle visuel ultérieur a confirmé l’affichage des pochettes intégrées aux fichiers après synchronisation.
+- **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, and reconnection. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
-Une vérification complémentaire avec un morceau musical et une sortie virtuelle PipeWire dédiée a produit 98 304 échantillons PCM 16 bits, avec un pic absolu de 1 392 et une valeur efficace de 333. Une relance du client a confirmé le démarrage de son processus Sendspin et la sélection du lecteur local en présence d’un navigateur. Ce contrôle ne mesure pas la qualité acoustique des haut-parleurs.
+## Optional live integration
 
-Les données silencieuses permettent de contrôler le flux et le transport. Elles ne valident pas la qualité auditive, la synchronisation multiroom ou la stabilité sur plusieurs heures. Sur cette sortie, la pause a parfois été rapportée comme idle par le serveur. Le test accepte cet état et vérifie ensuite le retour à playing. MPRIS peut donc afficher Stopped pendant la pause. Un essai avec playerctl a confirmé le titre, la position, la pause et la reprise. La restauration du jeton a été testée avec un substitut local de secret-tool sans toucher au trousseau personnel. L’écriture dans un vrai trousseau reste à vérifier.
+The original live check used an isolated Music Assistant 2.10.16 container with three 90-second silent stereo FLAC tracks named Silence 1 through Silence 3 on the album Étude. It exercised authentication, catalog and details, search, registration of the local Sendspin player, playback and queue operations, and volume. Sendspin reported 44.1 kHz stereo output. A later check with a music track and a dedicated PipeWire virtual sink captured nonzero PCM. The test did not assess speaker quality, multiroom synchronization, or long-running stability.
 
-### Reproduire le test réel
+A `playerctl` check confirmed title, position, pause, and resume. Music Assistant sometimes reported `idle` while paused, which MPRIS can display as Stopped. Token restoration used a helper in place of `secret-tool`. Writing to a real keyring still needs validation.
 
-Utiliser exclusivement une instance de test avec la bibliothèque décrite, les playlists intégrées et aucune autre sortie disponible. Le test remplace la file de lecture et change le volume. Créer un jeton sur cette instance et le fournir sur l’entrée standard. Les ports suivants sont ceux de la redirection locale du conteneur de test.
+To rerun the live check, prepare an isolated test server with the indexed test album, library playlists, and no other available outputs. The test replaces the queue and changes the volume. Install Sendspin as described in the README. With Bash, use the test server's API and audio endpoints and supply its token on standard input.
 
 ```bash
 export SILLAGE_TEST_URL=http://127.0.0.1:18095
 export SILLAGE_TEST_SPIN=ws://127.0.0.1:18927/sendspin
-read -rs -p "Jeton du serveur isolé " token
+read -rs -p "Isolated server token: " token
 printf '%s' "$token" | XDG_CONFIG_HOME="$(mktemp -d)" ./build/tests live
 unset token SILLAGE_TEST_URL SILLAGE_TEST_SPIN
 ```
 
-Sans SILLAGE_TEST_URL, le test réel est ignoré. Une installation dans un préfixe temporaire a aussi été vérifiée. Le bureau a signalé un avertissement d’enregistrement redondant auprès du portail XDG pendant les lancements graphiques. Les fenêtres sont restées fonctionnelles.
+The live case skips when `SILLAGE_TEST_URL` is unset. The original installation check used a temporary prefix. Graphical launches reported a duplicate XDG portal registration warning and the window remained functional.
 
-## Mémoire et processeur
+## Recorded measurements
 
-Deux fenêtres de dix secondes ont été échantillonnées par `tests/measure.py` sur les processus connectés au même serveur. Le serveur Docker est exclu. Sendspin 9.1.0 était lancé séparément avec les mêmes options audio que dans l’application afin de mesurer chaque PID. Le RSS inclut des pages partagées. Le CPU représente un pourcentage d’un cœur logique à partir des compteurs utilisateur et noyau de /proc.
+These are historical observations from short runs. They establish neither limits nor expectations for other machines or libraries. The CPU numbers are percentages of a single logical core. RSS includes shared pages. The Docker server is excluded. Sendspin 9.1.0 ran separately with the application's audio options so each PID could be sampled.
 
-| Processus | État | RSS début → fin | CPU moyen |
+| Process | State | RSS start → end | Average CPU |
 |---|---|---:|---:|
-| Sillage | Connecté, au repos | 224,8 → 227,8 Mio | 0,80 % |
-| Sendspin | Connecté, au repos | 118,4 → 118,4 Mio | 0,20 % |
-| Sillage | Lecture FLAC | 236,4 → 238,0 Mio | 1,80 % |
-| Sendspin | Lecture FLAC | 129,4 → 129,4 Mio | 1,50 % |
+| Sillage | Connected, idle | 224.8 → 227.8 MiB | 0.80% |
+| Sendspin | Connected, idle | 118.4 → 118.4 MiB | 0.20% |
+| Sillage | FLAC playback | 236.4 → 238.0 MiB | 1.80% |
+| Sendspin | FLAC playback | 129.4 → 129.4 MiB | 1.50% |
 
-Pour répéter, relever les PID de Sillage et de Sendspin, puis lancer `python tests/measure.py PID_SILLAGE PID_SENDSPIN --seconds 10`. Le rendu actif dépend de la taille de fenêtre, du facteur d’échelle et des interactions. Ces mesures brèves ne constituent pas une limite maximale.
+Sample the two processes with `python tests/measure.py PID_SILLAGE PID_SENDSPIN --seconds 10`. Rendering cost varies with window dimensions, scaling, and interaction.
 
-## GPU, démarrage et transitions
+In a separate pass, `nvidia-smi pmon -s um -c 10` showed 25 MiB of video memory for Sillage. GPU utilization and electrical consumption were unavailable. Across two connected launches, `--measure` reported a first frame at 321 and 350 ms from entry into `main`. That interval excludes dynamic loading and says nothing about when the library finishes loading.
 
-- Lors d’une autre passe, `nvidia-smi pmon -s um -c 10` indiquait 25 Mio de mémoire vidéo pour Sillage sur les dix échantillons au repos et les dix en lecture. Le taux d’activité GPU était signalé par un tiret. Il reste inconnu. La consommation électrique n’a pas été mesurée.
-- Avec `--measure`, les premiers échanges de trame ont été observés à 321 et 350 ms lors de deux lancements connectés. L’horloge démarre à l’entrée de main. Elle exclut le chargeur dynamique et ne mesure pas le délai avant réception de la bibliothèque.
-- Le scénario graphique final lancé avec `--smoke` a affiché sa première trame après 394 ms sous Wayland et 383 ms avec XCB sous XWayland. Après exclusion des 100 premières millisecondes qui suivent cette trame, les intervalles entre notifications de présentation avaient une médiane de 16,66 ms sous Wayland (199 intervalles, 95e centile 25,39 ms) et 16,68 ms sous XCB (188 intervalles, 95e centile 52,32 ms). Les intervalles incluent les pauses entre transitions. Ils ne mesurent pas directement les images perdues.
-- Pour répéter, exécuter `QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=wayland ./build/sillage --smoke 2>frames.log`, puis substituer xcb. Les lignes frame-us donnent les horodatages en microsecondes à la réception de frameSwapped. Pour isoler le coût de chaque effet, une trace GPU et un scénario contrôlé par animation restent nécessaires.
+The graphical `--smoke` run showed its first frame at 394 ms on Wayland and 383 ms on XCB under XWayland. After excluding the first 100 ms following the first frame, median presentation intervals were 16.66 and 16.68 ms, with 95th percentiles of 25.39 and 52.32 ms respectively. The intervals include periods between transitions and cannot quantify dropped frames.
+
+To collect the frame trace, run `QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=wayland ./build/sillage --smoke 2>frames.log` and repeat with `xcb`. The `frame-us` lines record the timestamp of each Qt `frameSwapped` notification in microseconds.
