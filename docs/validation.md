@@ -9,7 +9,7 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 Run `ctest --test-dir build --output-on-failure` after building.
 
 - **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
-- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
+- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. The search cases send real Qt key and mouse events to check the 300 ms debounce, Enter, focus, history, clearing, failed requests and out-of-order replies. They also check search in demo mode.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
 ## Background refresh (issue #3)
@@ -77,6 +77,8 @@ All four runs produced PCM. Compare the known identities for startup. A new C++ 
 The integrated test used an installed CLI beside the test executable, with no PATH changes. A fresh identity paired by PIN while the first album request was pending. Two further runs reused that identity. All three passed playback, pause fallback, resume, seek to 30 seconds, volume changes to 38 and 42, queue operations and shutdown. The final signed 16-bit monitor capture ranged from −2374 to +2208. No CLI process remained after exit.
 
 ## Optional live integration
+
+Search-as-you-type was checked against an isolated Music Assistant 2.10.16 instance with three indexed FLAC tracks. Typing `silence` with 35 ms between keystrokes issued one search request and displayed all three tracks without Enter. Refining to `silence 2` issued one more request and displayed the matching track. Clearing kept focus in the search field and sent no request.
 
 The original live check used an isolated Music Assistant 2.10.16 container with three 90-second silent stereo FLAC tracks named Silence 1 through Silence 3 on the album Étude. It exercised authentication, catalog and details, search, registration of the local Sendspin player, playback and queue operations, and volume. Sendspin reported 44.1 kHz stereo output. A later check with a music track and a dedicated PipeWire virtual sink captured nonzero PCM. The test did not assess speaker quality, multiroom synchronization, or long-running stability.
 

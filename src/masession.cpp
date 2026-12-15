@@ -38,6 +38,8 @@ MaSession::MaSession() {
         }
     });
     connect(&transport, &Session::commandRejected, this, [this](QString command, QString message) {
+        if (command == "music/search")
+            return; // The ticketed browse failure is handled by the search page.
         emit failure(
             {command.startsWith("music/") ? ErrorKind::Catalog : ErrorKind::Playback, message});
     });
