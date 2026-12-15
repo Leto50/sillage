@@ -263,7 +263,10 @@ class ProviderTest : public QObject {
             upcoming.append({track, i, track.key});
         }
         emit source.results(source.tickets[Section::Tracks], tracks, false);
-        emit source.results(source.tickets[Section::Albums], {}, false);
+        emit source.results(source.tickets[Section::Albums],
+                            {{"featured", "Album à l’affiche", "Artiste", "", "album"},
+                             {"another", "Autre album", "Artiste", "", "album"}},
+                            false);
         emit source.outputs({{"speaker", "Enceinte"}});
         Timeline playing;
         playing.state = Transport::Playing;
@@ -272,6 +275,9 @@ class ProviderTest : public QObject {
         emit source.upcoming(upcoming);
         auto view = window->findChild<QQuickItem *>("trackPage");
         QVERIFY(view);
+        auto cover = view->findChild<QQuickItem *>("featuredCover");
+        auto details = view->findChild<QQuickItem *>("featuredDetails");
+        QVERIFY(cover && details);
         QTRY_COMPARE(view->property("count").toInt(), 80);
         // Let the home view finish its entry transition before setting its position.
         QTRY_VERIFY(view->parentItem()->y() == 0);
@@ -280,9 +286,16 @@ class ProviderTest : public QObject {
                               item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
         };
         const auto stageRight = [stage] { return stage->x() + stage->width(); };
+        const auto coverFits = [cover, details] {
+            return cover->x() + cover->width() <= details->x() &&
+                   cover->y() + cover->height() <= cover->parentItem()->height();
+        };
         const qreal gap = window->width() - stageRight();
+        QTRY_VERIFY(coverFits());
         window->resize(1121, 720);
         QTRY_COMPARE(stageRight(), 1121 - gap);
+        QTRY_VERIFY(coverFits());
+        const qreal closedCoverWidth = cover->width();
         view->setProperty("currentIndex", 24);
         view->setProperty("contentY", 1200);
         click(queueButton);
@@ -290,6 +303,8 @@ class ProviderTest : public QObject {
             QCOMPARE(panel->width(), 310);
         QTRY_COMPARE(panel->width(), 310);
         QCOMPARE(stageRight(), panel->x() - gap);
+        QTRY_VERIFY(coverFits());
+        QVERIFY(cover->width() < closedCoverWidth);
         QTRY_COMPARE(queue->property("count").toInt(), 80);
         QCOMPARE(view->property("contentY").toReal(), 1200);
         queue->setProperty("contentY", 220);
@@ -298,6 +313,7 @@ class ProviderTest : public QObject {
         if (animations)
             QVERIFY(stageRight() < 1120 - gap - 300);
         QTRY_COMPARE(stageRight(), 1120 - gap);
+        QTRY_VERIFY(coverFits());
         for (auto button : {queueButton, outputsButton})
             QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
         click(outputsButton);

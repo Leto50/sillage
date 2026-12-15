@@ -37,16 +37,22 @@ ListView {
             visible: !!view.featured.title
             width: parent.width
             spacing: T.pad * 1.6
-            Cover {
-                id: hero
-                width: Math.min(265, view.inner * 0.29, view.height * 0.33)
-                art: view.featured.art || ""
-                TapHandler {
-                    enabled: view.home
-                    onTapped: n.open(view.featured)
+            Item {
+                objectName: "featuredCover"
+                Layout.preferredWidth: Math.min(265, view.inner * 0.29, view.height * 0.33)
+                Layout.preferredHeight: Layout.preferredWidth
+                clip: true
+                Cover {
+                    width: parent.width
+                    art: view.featured.art || ""
+                    TapHandler {
+                        enabled: view.home
+                        onTapped: n.open(view.featured)
+                    }
                 }
             }
             ColumnLayout {
+                objectName: "featuredDetails"
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignBottom
                 spacing: T.gap
