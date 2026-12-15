@@ -12,7 +12,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 |---|---|
 | `src/main.cpp` | Owns the source chosen by `src/sources.cpp`, the shared `Interface` model, the QML engine and MPRIS. Configures a 96 MiB HTTP disk cache for artwork. Decoded images and GPU textures use separate memory. |
 | `src/provider.h` | Defines the `Provider` interface and the `Media`, `Output`, and `Timeline` types. Media keys are opaque outside the provider. |
-| `src/catalog.h` | Appends catalog results while preserving existing model indexes. |
+| `src/catalog.h` | Reconciles library, queue and output rows by identity while preserving surviving model indexes. |
 | `src/session.*` | Implements the Music Assistant WebSocket session, authentication, request correlation, partial results, timeouts, and reconnects. |
 | `src/tls.*` | Handles certificate trust for the session and artwork requests. |
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
@@ -50,7 +50,7 @@ The executable selects one source at startup in `defaultSource()`. Its stable ID
 
 1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`.
 2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, seeking, volume, shuffle and repeat are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
-3. Translate `Section` and `Action` in the adapter. Return typed media with the original request ticket, queue entries with their jump index, and a `Timeline` in seconds. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
+3. Translate `Section` and `Action` in the adapter. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply the jump index and, when available, a stable entry ID for each queue item. Report `Timeline` in seconds. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
 4. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
 5. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
 

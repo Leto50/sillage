@@ -2,6 +2,7 @@
 #include "musicassistant.h"
 #include "playback.h"
 #include "tls.h"
+#include <QAbstractItemModelTester>
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QSslConfiguration>
@@ -13,6 +14,48 @@
 class Tests : public QObject {
     Q_OBJECT
   private slots:
+    void incrementalModels() {
+        MusicAssistant ma;
+        Playback playback(ma);
+        auto queue = playback.queueModel();
+        auto devices = playback.deviceModel();
+        QAbstractItemModelTester tester(queue,
+                                        QAbstractItemModelTester::FailureReportingMode::QtTest);
+        const Media song{"song", "Title", "", "", "track"};
+        const QList<QueueItem> initial{{song, 1, "a"}, {song, 2, "b"}, {song, 3, "c"}};
+        const QList<Output> outputs{{"pc", "PC"}, {"tv", "TV"}};
+        emit ma.upcoming(initial);
+        emit ma.outputs(outputs);
+        QPersistentModelIndex selected(queue->index(1)), tv(devices->index(1));
+        QSignalSpy reset(queue, &Catalog::modelReset), moved(queue, &Catalog::rowsMoved),
+            inserted(queue, &Catalog::rowsInserted), removed(queue, &Catalog::rowsRemoved),
+            updated(queue, &Catalog::dataChanged), deviceChanges(devices, &Catalog::dataChanged),
+            deviceReset(devices, &Catalog::modelReset);
+        QSignalSpy stateChanges(&playback, &Playback::changed);
+        for (int i = 0; i < 10; ++i) {
+            Timeline time;
+            time.position = i;
+            emit ma.timeline(time);
+            emit ma.session.event("queue_time_updated", "", i);
+            emit ma.upcoming(initial);
+            emit ma.outputs(outputs);
+        }
+        QCOMPARE(moved.size() + inserted.size() + removed.size() + updated.size(), 0);
+        QCOMPARE(deviceChanges.size(), 0);
+        QCOMPARE(stateChanges.size(), 0);
+        emit ma.upcoming({{song, 1, "b"}, {song, 2, "d"}, {song, 3, "a"}});
+        QCOMPARE(selected.row(), 0);
+        QCOMPARE(queue->first()["id"].toString(), "b");
+        QCOMPARE(queue->first()["index"].toInt(), 1);
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(inserted.size(), 1);
+        QCOMPARE(removed.size(), 1);
+        QCOMPARE(updated.size(), 2);
+        emit ma.outputs({{"tv", "Salon"}, {"pc", "PC"}});
+        QCOMPARE(tv.row(), 0);
+        QCOMPARE(deviceChanges.size(), 1);
+        QCOMPARE(deviceReset.size() + reset.size(), 0);
+    }
     void localRouting() {
         MusicAssistant ma;
         Playback playback(ma);
@@ -217,11 +260,14 @@ class Tests : public QObject {
         QTRY_COMPARE(rows.size(), 3);
         QCOMPARE(calls["music/albums/library_items"]["offset"].toInt(), 60);
         QSignalSpy rejected(&p, &Playback::failure);
+        QSignalSpy failed(&p, &Playback::browseFailed);
         p.browse(15, Section::Artists, "", "", 0);
         QTRY_COMPARE(rejected.size(), 1);
+        QCOMPARE(failed.size(), 1);
+        QCOMPARE(failed.first()[0].toInt(), 15);
         QCOMPARE(rejected.first()[0].value<ProviderError>().kind, ErrorKind::Catalog);
         QVERIFY(ma.settings.connected());
-        QTRY_COMPARE(p.property("devices").toList().size(), 2);
+        QTRY_COMPARE(p.deviceModel()->count(), 2);
         p.choose("remote");
         QTRY_COMPARE(p.time.state, Transport::Playing);
         QCOMPARE(p.time.repeat, Repeat::All);
@@ -229,8 +275,8 @@ class Tests : public QObject {
         QCOMPARE(p.device.volume, -1);
         p.control(Action::Volume, 10);
         QCOMPARE(rejected.last()[0].value<ProviderError>().kind, ErrorKind::Unsupported);
-        QTRY_COMPARE(p.property("queue").toList().size(), 1);
-        QCOMPARE(p.property("queue").toList().first().toMap()["index"].toInt(), 4);
+        QTRY_COMPARE(p.queueModel()->count(), 1);
+        QCOMPARE(p.queueModel()->first()["index"].toInt(), 4);
         p.play("album", "track", true);
         const QString play = "player_queues/play_media";
         QTRY_COMPARE(calls[play]["option"].toString(), "replace");
@@ -333,7 +379,7 @@ exec /bin/sleep 20
         QVERIFY(p.state()["pending"].toBool());
         QTRY_VERIFY_WITH_TIMEOUT(p.state()["local"].toBool(), 35000);
         QTRY_COMPARE_WITH_TIMEOUT(p.time.state, Transport::Playing, 20000);
-        QTRY_COMPARE(p.property("queue").toList().size(), 2);
+        QTRY_COMPARE(p.queueModel()->count(), 2);
         qInfo() << p.time.current.title;
         QTRY_VERIFY_WITH_TIMEOUT(p.position() > 2, 8000);
         p.control(Action::Pause);
@@ -353,7 +399,7 @@ exec /bin/sleep 20
         p.control(Action::Previous);
         QTRY_COMPARE_WITH_TIMEOUT(p.time.index, 0, 10000);
         p.enqueue(p.time.current.key, false);
-        QTRY_COMPARE_WITH_TIMEOUT(p.property("queue").toList().size(), 3, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(p.queueModel()->count(), 3, 10000);
         p.control(Action::Stop);
         QTRY_VERIFY_WITH_TIMEOUT(p.time.state != Transport::Playing, 10000);
     }

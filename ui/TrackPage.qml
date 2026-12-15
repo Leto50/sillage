@@ -4,14 +4,15 @@ import QtQuick.Layouts
 
 ListView {
     id: view
+    objectName: "trackPage"
     property bool home: n.page === "home"
-    property var featured: home ? (n.rows[0] || {}) : n.detail
+    property var featured: home ? catalog.first : n.detail
     leftMargin: T.margin
     rightMargin: T.margin
     topMargin: T.track + T.pad
     bottomMargin: T.dock + T.margin
     property real inner: width - 2 * T.margin
-    model: home ? n.tracks : n.paginated ? catalog : n.rows
+    model: home ? homeTracks : catalog
     clip: true
     reuseItems: true
     ScrollBar.vertical: ScrollBar {}
@@ -19,9 +20,8 @@ ListView {
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
         target: n
-        function onRowsChanged() {
-            if (!n.paginated)
-                Qt.callLater(view.positionViewAtBeginning);
+        function onNavigated() {
+            Qt.callLater(view.positionViewAtBeginning);
         }
     }
     onAtYEndChanged: if (atYEnd && !home && n.more && !n.loading)
@@ -70,7 +70,7 @@ ListView {
                 }
                 LabelText {
                     Layout.fillWidth: true
-                    text: [view.featured.artist, view.featured.year, !view.home && n.rows.length ? n.rows.length + " morceaux" : ""].filter(Boolean).join("   ·   ")
+                    text: [view.featured.artist, view.featured.year, !view.home && catalog.count ? catalog.count + " morceaux" : ""].filter(Boolean).join("   ·   ")
                     font.weight: Font.DemiBold
                 }
                 RowLayout {
@@ -102,7 +102,7 @@ ListView {
             }
         }
         RowLayout {
-            visible: view.home && n.rows.length > 1
+            visible: view.home && catalog.count > 1
             width: parent.width
             LabelText {
                 text: "Albums"
@@ -136,7 +136,7 @@ ListView {
             property int columns: Math.max(3, Math.floor(width / 154))
             property real side: (width - (columns - 1) * spacing) / columns
             height: side + T.track
-            model: view.home ? n.rows.slice(1) : []
+            model: albumRail
             delegate: AlbumCard {
                 required property var modelData
                 width: rail.side

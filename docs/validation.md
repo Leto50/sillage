@@ -12,6 +12,17 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
+## Background refresh (issue #3)
+
+A temporary Qt harness ran the production home screen offscreen against an isolated Music Assistant 2.10.16 server (schema 65). After the initial load, each run created two distinct built-in playlists 2.5 seconds apart via `music/playlists/create_playlist`. The trace counted incoming `media_item_added` events and the `libraryChanged`, `results` and catalog `modelReset` signals.
+
+| Run | Added events | Library notifications | Browse replies | Catalog resets |
+|---|---:|---:|---:|---:|
+| Before | 2 | 2 | 6 | 2 |
+| After | 2 | 2 | 6 | 0 |
+
+This trace measures model resets on the home screen. The separate `provider_ui` test uses 80 tracks to check scroll position, focus, selection, paginated refresh and late replies across navigation and reconnection. The `protocol` suite checks repeated timelines, output changes and queue edits with duplicate tracks.
+
 ## Local audio decision
 
 Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with its pinned [sendspin-cpp 0.10.0](https://github.com/Sendspin/sendspin-cpp/tree/v0.10.0) SDK. Both use Apache-2.0, as does the previous Python 9.1.0 client. Distributors must include applicable licenses and notices, including those for bundled dependencies. The release executable provides [scriptable status](https://github.com/Sendspin/sendspin-cpp-cli/blob/v1.0.1/src/status_kv.cpp), persistence, pairing, decoding, software volume and device management. Embedding the SDK directly would require maintaining more of this code. The trade-off is one supervised process plus short status queries during setup.

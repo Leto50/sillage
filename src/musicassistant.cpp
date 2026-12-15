@@ -14,6 +14,7 @@ MusicAssistant::MusicAssistant() {
     connect(&refresh, &QTimer::timeout, this, &MusicAssistant::devices);
     connect(&session, &Session::ready, this, &MusicAssistant::devices);
     connect(&session, &Session::lost, this, [this] {
+        ++deviceRevision;
         refresh.stop();
         library.stop();
         select("");
@@ -76,6 +77,7 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         auto path = parent.mid(sep + 3);
         auto kind = path.section('/', 0, 0);
         if (sep < 1 || !QStringList{"album", "artist", "playlist"}.contains(kind)) {
+            emit browseFailed(ticket);
             emit settings.failure({ErrorKind::Catalog, "Référence musicale invalide"});
             return;
         }
@@ -103,23 +105,29 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         command = "music/" + name + "/library_items";
         args = {{"limit", page}, {"offset", offset}};
     }
-    session.request(command, args, [=, this](QJsonValue data) {
-        QList<Media> rows;
-        auto append = [&](QJsonArray items) {
-            for (auto i : items)
-                rows << media(i.toObject());
-        };
-        if (category == Section::Search) {
-            for (auto key : {"albums", "artists", "playlists", "tracks"})
-                append(data[key].toArray());
-        } else
-            append(data.toArray());
-        emit results(ticket, rows,
-                     parent.isEmpty() && category != Section::Search && rows.size() == page);
-    });
+    session.request(
+        command, args,
+        [=, this](QJsonValue data) {
+            QList<Media> rows;
+            auto append = [&](QJsonArray items) {
+                for (auto i : items)
+                    rows << media(i.toObject());
+            };
+            if (category == Section::Search) {
+                for (auto key : {"albums", "artists", "playlists", "tracks"})
+                    append(data[key].toArray());
+            } else
+                append(data.toArray());
+            emit results(ticket, rows,
+                         parent.isEmpty() && category != Section::Search && rows.size() == page);
+        },
+        [this, ticket] { emit browseFailed(ticket); });
 }
 void MusicAssistant::devices() {
-    session.request("players/all", {{"return_unavailable", false}}, [this](QJsonValue data) {
+    const int rev = ++deviceRevision;
+    session.request("players/all", {{"return_unavailable", false}}, [this, rev](QJsonValue data) {
+        if (rev != deviceRevision)
+            return;
         QList<Output> list;
         QHash<QString, QString> routes;
         for (QJsonValue p : data.toArray()) {
@@ -184,16 +192,17 @@ void MusicAssistant::sync() {
                                              : Repeat::Off,
                            q["shuffle_enabled"].toBool(), index, int(elapsed),
                            media(q["current_item"].toObject())});
-            session.request(
-                "player_queues/items", {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
-                [this, rev, index](QJsonValue items) {
-                    if (rev != revision)
-                        return;
-                    QList<QueueItem> rows;
-                    for (auto i : items.toArray())
-                        rows.append({media(i.toObject()), index + 1 + int(rows.size())});
-                    emit upcoming(rows);
-                });
+            session.request("player_queues/items",
+                            {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
+                            [this, rev, index](QJsonValue items) {
+                                if (rev != revision)
+                                    return;
+                                QList<QueueItem> rows;
+                                for (auto i : items.toArray())
+                                    rows.append({media(i.toObject()), index + 1 + int(rows.size()),
+                                                 i.toObject()["queue_item_id"].toString()});
+                                emit upcoming(rows);
+                            });
         });
 }
 void MusicAssistant::handle(QString name, QString id, QJsonValue data) {

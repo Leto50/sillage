@@ -9,14 +9,18 @@ GridView {
     bottomMargin: T.dock + T.margin
     cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / 174))
     cellHeight: cellWidth + T.row
-    model: n.paginated ? catalog : n.rows
+    model: catalog
     clip: true
     reuseItems: true
     ScrollBar.vertical: ScrollBar {}
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
-    onModelChanged: if (count === 0)
-        positionViewAtBeginning()
+    Connections {
+        target: n
+        function onNavigated() {
+            Qt.callLater(grid.positionViewAtBeginning);
+        }
+    }
     header: LabelText {
         text: n.labels[n.page] || ""
         font.pixelSize: T.title

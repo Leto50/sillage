@@ -14,12 +14,15 @@ class Interface {
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
         context->setContextProperty("catalog", &catalog);
+        context->setContextProperty("homeTracks", &tracks);
+        context->setContextProperty("sidebarPlaylists", &playlists);
+        context->setContextProperty("albumRail", &rail);
         context->setContextProperty("player", &playback);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
     }
     Playback playback;
     System system;
-    Catalog catalog;
+    Catalog catalog, tracks, playlists, rail;
     ProviderSession &session;
 };

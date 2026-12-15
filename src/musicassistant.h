@@ -26,7 +26,7 @@ class MusicAssistant final : public Provider {
 
   private:
     QString player, queue;
-    int revision = 0;
+    int revision = 0, deviceRevision = 0;
     QTimer refresh, library, queueRefresh;
     void devices();
     void sync();
