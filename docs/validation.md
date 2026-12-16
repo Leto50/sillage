@@ -40,7 +40,7 @@ git archive HEAD | docker build --progress=plain --target debian-build \
 On Arch, extract the package artifact and pass its `.pkg.tar.zst` file to
 `sudo pacman -U`. The desktop entry launches `/usr/bin/sillage`.
 For a Debian 13 source build, install the packages listed in the Debian
-container stage and run the [source build commands](../README.md#build-and-install).
+container stage and run the [CMake commands for a user-local install](../README.md#build-and-install).
 The staged install check is also available through CTest as `installed_runtime`.
 Debian packaging is outside the distribution coverage of these jobs.
 
@@ -48,10 +48,20 @@ Debian packaging is outside the distribution coverage of these jobs.
 | --- | --- |
 | Arch x86-64, offscreen and Xvfb | CTest, clean package install, desktop entry launch and MPRIS identity on D-Bus. |
 | Debian 13 x86-64, offscreen and Xvfb | CTest, staged install and installed demo smoke test with the XCB platform plugin. |
-| Arch x86-64, native Hyprland Wayland | Prior #1 install and launcher, WS/WSS playback through a virtual sink, TLS error recovery and output selection. See the recorded results below. |
+| Arch x86-64, native Hyprland Wayland | Current package launched and resized on Hyprland 0.57.2. Prior #1 WS/WSS playback through a virtual sink, TLS error recovery and output selection. |
 | Native KDE Plasma and GNOME sessions | Pending. Desktop menu launch, Secret Service persistence, resize, HiDPI, MPRIS artwork and physical media keys need session coverage. |
 | Standalone Xorg desktop | Pending. Xvfb provides X11 protocol coverage. |
 | AArch64, Ubuntu and other Linux distributions | Untested by this workflow. |
+
+The Arch job was reproduced locally with CMake 4.5.1, GCC 16.2.1, Qt 6.12.1
+and OpenSSL 4.1.1. All five CTest suites passed. The clean install reported
+56 package files and zero altered files. The installed Sendspin CLI reported
+version 1.0.1 with SDK 0.10.0. The installed desktop entry was also launched
+from the clean container on a live Hyprland 0.57.2 socket with Qt's Wayland
+platform and software rendering. The compositor reported a native surface
+and accepted resizes to 1050 × 700 and 1350 × 850 at scale 1. The MPRIS
+identity resolved on the isolated bus and the installed demo smoke test
+rendered without QML source warnings.
 
 Final installed validation still requires the restart and recovery cases from
 #37, the supported playlist and queue actions from #35/#36, and the MPRIS
