@@ -35,7 +35,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
       build-essential cmake ninja-build ca-certificates openssl fonts-noto-core \
       qt6-base-dev qt6-declarative-dev qt6-websockets-dev qt6-svg-dev qt6-shadertools-dev \
-      qt6-qpa-plugins qt6-wayland qt6-image-formats-plugins \
+      qt6-qpa-plugins qt6-wayland qt6-svg-plugins qt6-image-formats-plugins \
       qml6-module-qtqml-workerscript qml6-module-qtquick \
       qml6-module-qtquick-controls qml6-module-qtquick-effects \
       qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window \
