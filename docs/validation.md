@@ -128,6 +128,8 @@ The live case skips when `SILLAGE_TEST_URL` is unset. The original installation 
 
 ## Recorded measurements
 
+See the [resource benchmark](resource-benchmark.md) for the repeatable issue #9 workloads and baseline on the native Sendspin build.
+
 These are historical observations from short runs. They establish neither limits nor expectations for other machines or libraries. The CPU numbers are percentages of a single logical core. RSS includes shared pages. The Docker server is excluded. Sendspin 9.1.0 ran separately with the application's audio options so each PID could be sampled.
 
 | Process | State | RSS start → end | Average CPU |

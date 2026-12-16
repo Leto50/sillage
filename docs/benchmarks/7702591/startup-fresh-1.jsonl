@@ -1,0 +1,46 @@
+{"event": "run", "elapsed_s": 0.0005746899987570941, "pid": 302136, "revision": "770259122b1945b66db249306f3b05c489e47202", "environment": "Arch Linux; Ryzen 7 7435HS; Hyprland 0.57.2; 1920x1080 at scale 1; NVIDIA RTX 4060 Laptop GPU 620.85.02; Qt 6.12.1 OpenGL threaded; GCC 16.2.1 Release; bundled demo", "kernel": "7.3.8-arch1-1", "clock_ticks_per_s": 100, "refresh_hz": 60.0, "qt_env": {"QT_QPA_PLATFORM": "wayland"}}
+{"event": "first_frame", "elapsed_s": 0.4934899139989284, "main_to_swap_ms": 472}
+{"event": "frame", "elapsed_s": 0.49358722699980717, "main_to_swap_us": 472374}
+{"event": "frame", "elapsed_s": 0.4936077349993866, "main_to_swap_us": 472378}
+{"event": "phase_start", "elapsed_s": 0.4936419299992849, "name": "idle", "requested_s": 3.0}
+{"event": "sample", "elapsed_s": 0.4988487910013646, "boottime_s": 19942.608891288, "processes": [{"pid": 302136, "start_ticks": 1994211, "cpu_ticks": 56, "rss_kib": 365588, "pss_kib": 170477, "uss_kib": 149288}]}
+{"event": "frame", "elapsed_s": 0.5388306909990206, "main_to_swap_us": 517687}
+{"event": "frame", "elapsed_s": 0.5388969060004456, "main_to_swap_us": 517697}
+{"event": "frame", "elapsed_s": 0.5389166029999615, "main_to_swap_us": 517704}
+{"event": "frame", "elapsed_s": 0.5541927179983759, "main_to_swap_us": 533060}
+{"event": "frame", "elapsed_s": 0.5699084389998461, "main_to_swap_us": 548773}
+{"event": "frame", "elapsed_s": 0.5864224219985772, "main_to_swap_us": 565307}
+{"event": "frame", "elapsed_s": 0.6020152519995463, "main_to_swap_us": 580871}
+{"event": "frame", "elapsed_s": 0.6188973870011978, "main_to_swap_us": 597768}
+{"event": "frame", "elapsed_s": 0.6350704180003959, "main_to_swap_us": 613944}
+{"event": "frame", "elapsed_s": 0.6522330100015097, "main_to_swap_us": 631099}
+{"event": "frame", "elapsed_s": 0.6691010579997965, "main_to_swap_us": 647972}
+{"event": "frame", "elapsed_s": 0.685438148000685, "main_to_swap_us": 664308}
+{"event": "frame", "elapsed_s": 0.7133714629999304, "main_to_swap_us": 692201}
+{"event": "frame", "elapsed_s": 0.718987031999859, "main_to_swap_us": 697854}
+{"event": "frame", "elapsed_s": 0.7366190569991886, "main_to_swap_us": 715492}
+{"event": "frame", "elapsed_s": 0.7522895629990671, "main_to_swap_us": 731158}
+{"event": "frame", "elapsed_s": 0.7700146329989366, "main_to_swap_us": 748892}
+{"event": "frame", "elapsed_s": 0.7858322460015188, "main_to_swap_us": 764705}
+{"event": "frame", "elapsed_s": 0.8026850060014112, "main_to_swap_us": 781566}
+{"event": "frame", "elapsed_s": 0.8212937969983614, "main_to_swap_us": 800149}
+{"event": "frame", "elapsed_s": 0.8345600520005974, "main_to_swap_us": 813436}
+{"event": "frame", "elapsed_s": 0.8529703610001889, "main_to_swap_us": 831786}
+{"event": "frame", "elapsed_s": 0.86737728099979, "main_to_swap_us": 846229}
+{"event": "frame", "elapsed_s": 0.8839213899991591, "main_to_swap_us": 862791}
+{"event": "frame", "elapsed_s": 0.9005412410006102, "main_to_swap_us": 879411}
+{"event": "frame", "elapsed_s": 0.9173766179992526, "main_to_swap_us": 896242}
+{"event": "frame", "elapsed_s": 0.9353740500009735, "main_to_swap_us": 914245}
+{"event": "frame", "elapsed_s": 0.951737889998185, "main_to_swap_us": 930604}
+{"event": "frame", "elapsed_s": 0.9677209840010619, "main_to_swap_us": 946589}
+{"event": "frame", "elapsed_s": 0.9865480869993917, "main_to_swap_us": 965423}
+{"event": "frame", "elapsed_s": 1.0017375979987264, "main_to_swap_us": 980576}
+{"event": "frame", "elapsed_s": 1.0180430590007745, "main_to_swap_us": 996899}
+{"event": "frame", "elapsed_s": 1.0348741070010874, "main_to_swap_us": 1013750}
+{"event": "frame", "elapsed_s": 1.0506724039987603, "main_to_swap_us": 1029534}
+{"event": "frame", "elapsed_s": 1.0677165140004945, "main_to_swap_us": 1046580}
+{"event": "frame", "elapsed_s": 1.083989542999916, "main_to_swap_us": 1062855}
+{"event": "sample", "elapsed_s": 1.5007132600003388, "boottime_s": 19943.610687098, "processes": [{"pid": 302136, "start_ticks": 1994211, "cpu_ticks": 63, "rss_kib": 372040, "pss_kib": 176925, "uss_kib": 155732}]}
+{"event": "sample", "elapsed_s": 2.5026766099981614, "boottime_s": 19944.612046092, "processes": [{"pid": 302136, "start_ticks": 1994211, "cpu_ticks": 63, "rss_kib": 372040, "pss_kib": 176925, "uss_kib": 155732}]}
+{"event": "sample", "elapsed_s": 3.5023212839987536, "boottime_s": 19945.610061983, "processes": [{"pid": 302136, "start_ticks": 1994211, "cpu_ticks": 63, "rss_kib": 372040, "pss_kib": 176925, "uss_kib": 155732}]}
+{"event": "phase_summary", "elapsed_s": 3.502527632001147, "name": "idle", "app_exit": null, "sample_span_s": 3.003472492997389, "cpu_s_observed": 0.07, "cpu_percent_of_one_core": 2.330635628034062, "unique_processes": 1, "frames": 36, "rss_kib": {"samples": 4, "median": 372040.0, "peak": 372040}, "pss_kib": {"samples": 4, "median": 176925.0, "peak": 176925}, "uss_kib": {"samples": 4, "median": 155732.0, "peak": 155732}, "frame_interval_ms": {"median": 16.359, "p95": 18.834, "over_1_5_refresh_periods": 1}}
