@@ -16,19 +16,27 @@ Une fois la compilation terminée, lancez `./build/sillage`. Pour explorer l’i
 
 ## Compiler et installer
 
-Prérequis de compilation et d’exécution sur Arch Linux, avec CMake 3.22 ou ultérieur, un compilateur C++20 et Qt 6.6 ou ultérieur avec Quick, Quick Controls, WebSockets, D-Bus, SVG et Shader Tools. La compilation par défaut requiert aussi Qt Test. Les modules QML de Qt Quick Controls sont nécessaires à l’exécution. La validation a utilisé Qt 6.12.1.
+Sur Arch Linux x86-64, compilez et installez le paquet local depuis une copie du dépôt.
 
 ```sh
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret openssl ca-certificates
+sudo pacman -S --needed base-devel
+cd packaging/arch
+makepkg -si
+```
+
+Le paquet ajoute Sillage au menu du bureau, installe les bibliothèques audio et TLS et fournit une copie privée de [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1). Utilisez une session de bureau avec PipeWire ou PulseAudio fonctionnel. Le paquet inclut le greffon Wayland de Qt et utilise le greffon OpenSSL de Qt et les certificats du système pour WSS.
+
+Pour une installation dans votre dossier personnel depuis les sources sur Arch, utilisez CMake 3.22 ou ultérieur, un compilateur C++20 et Qt 6.6 ou ultérieur. La compilation par défaut requiert Qt Test.
+
+```sh
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats qt6-wayland noto-fonts libsecret openssl ca-certificates alsa-lib portaudio libpulse libpipewire avahi
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$HOME/.local"
 ```
 
-Le lanceur de bureau cherche `sillage` dans le PATH de la session. Ajoutez `~/.local/bin` si nécessaire. Installez le greffon de plateforme Qt correspondant à votre session. Sur Arch, ajoutez `qt6-wayland` pour Wayland natif. Choix manuel possible avec `QT_QPA_PLATFORM=wayland` ou `QT_QPA_PLATFORM=xcb`.
-
-Hyprland est un environnement prioritaire. Sillage utilise les greffons Qt pour Wayland et XCB. L’installation CMake fournit le binaire, le lanceur, l’icône et la licence des icônes. Pour l’écoute sur ce PC, installez aussi Sendspin comme décrit ci-dessous.
+Le lanceur du menu utilise le chemin absolu de l’exécutable installé. CMake télécharge et vérifie l’archive Linux de la version prévue pour x86-64 ou AArch64 lors de la configuration. Pour compiler hors ligne, indiquez `-DSILLAGE_SENDSPIN_ARCHIVE=/chemin/absolu/vers/archive.tar.gz`. Votre distribution fournit les bibliothèques et les greffons Qt requis. Le paquet Arch cible x86-64. AArch64 reste à valider.
 
 ## Connecter Music Assistant
 
@@ -47,9 +55,9 @@ Si l’autorité HTTPS est inconnue, Sillage suspend la connexion avant l’envo
 
 ### Écouter sur ce PC
 
-Utilisez [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) avec PipeWire ou PulseAudio. Sillage privilégie PipeWire natif pour éviter les [grésillements au démarrage](docs/validation.md#startup-audio-integrity). Si vous définissez `PULSE_SINK` ou `PULSE_SERVER`, Sillage utilise PulseAudio. Sillage cherche le binaire à côté de son exécutable puis dans les programmes système. Pour le copier à côté de `build/sillage` et dans le dossier d’installation, passez `-DSILLAGE_SENDSPIN_CLI=/chemin/absolu/sendspin-cli` à CMake. Les dépendances Linux sont détaillées dans la [validation](docs/validation.md). Inutile de lancer un service Sendspin séparé.
+Sillage démarre et arrête le lecteur Sendspin fourni avec la sortie locale. Laissez le service Sendspin autonome à l’arrêt pour libérer le port TCP 8928. Sillage privilégie PipeWire natif pour éviter les [grésillements au démarrage](docs/validation.md#startup-audio-integrity). Si vous définissez `PULSE_SINK` ou `PULSE_SERVER`, Sillage utilise PulseAudio.
 
-Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
+Activez le fournisseur Sendspin du serveur. Le lecteur local démarre à la connexion. Pour revenir d’une autre sortie, ouvrez le panneau **Lecteurs** puis **Écouter sur ce PC**. Si nécessaire, arrêtez Sendspin dans **Réglages → Sortie audio**, corrigez l’adresse (par exemple `ws://192.168.1.20:8927/sendspin`) puis relancez-le. Le dernier morceau demandé pendant le démarrage est lancé dès que le lecteur est identifié. Vous pouvez l’annuler avec Pause. En cas d’échec, vérifiez l’adresse ou la configuration audio puis sélectionnez **Écouter sur ce PC** pour réessayer, ou choisissez une autre sortie dans **Lecteurs**. L’adresse audio est distincte de l’API de contrôle. Un proxy HTTPS ne publie pas nécessairement le port audio.
 
 À la première connexion, ouvrez les réglages du lecteur **Sillage** dans Music Assistant et lancez l’appairage. Saisissez le code affiché dans **Réglages → Sortie audio** de Sillage. Seul un lecteur appairé, hors groupe et sans autre protocole de sortie est sélectionné automatiquement. Après 35 secondes, relancez le morceau si la demande a expiré. Le client C++ utilise une nouvelle identité. Les anciennes données Python restent intactes.
 

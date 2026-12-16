@@ -1,0 +1,26 @@
+# Use the actual installation prefix, including cmake --install --prefix overrides.
+set(bindir "@CMAKE_INSTALL_BINDIR@")
+if(NOT IS_ABSOLUTE "${bindir}")
+  set(bindir "${CMAKE_INSTALL_PREFIX}/${bindir}")
+endif()
+
+# Exec has two escaping layers: the desktop value and the quoted command.
+set(sillage_exec "${bindir}/sillage")
+string(REPLACE "\\" "\\\\\\\\" sillage_exec "${sillage_exec}")
+foreach(character IN ITEMS "\"" "`" "$")
+  string(REPLACE "${character}" "\\\\${character}" sillage_exec "${sillage_exec}")
+endforeach()
+string(REPLACE "%" "%%" sillage_exec "${sillage_exec}")
+string(REPLACE "\t" "\\t" sillage_exec "${sillage_exec}")
+string(REPLACE "\r" "\\r" sillage_exec "${sillage_exec}")
+string(REPLACE "\n" "\\n" sillage_exec "${sillage_exec}")
+
+set(datadir "@CMAKE_INSTALL_DATADIR@")
+if(NOT IS_ABSOLUTE "${datadir}")
+  set(datadir "${CMAKE_INSTALL_PREFIX}/${datadir}")
+endif()
+set(desktop "${datadir}/applications/sillage.desktop")
+file(READ "@CMAKE_CURRENT_SOURCE_DIR@/assets/sillage.desktop" template)
+string(CONFIGURE "${template}" entry @ONLY)
+file(WRITE "$ENV{DESTDIR}${desktop}" "${entry}")
+list(APPEND CMAKE_INSTALL_MANIFEST_FILES "${desktop}")

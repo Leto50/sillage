@@ -48,7 +48,7 @@ LocalPlayer::LocalPlayer() {
 #endif
     connect(&daemon, &QProcess::errorOccurred, this, [this](auto error) {
         if (error == QProcess::FailedToStart)
-            fail("Installez sendspin-cli 1.0.1 puis relancez Ce PC.");
+            fail("Reinstall Sillage to restore Sendspin, then retry local playback.");
     });
     connect(&daemon, &QProcess::finished, this, [this] {
         if (!stopping)
@@ -80,11 +80,14 @@ void LocalPlayer::start(QString endpoint) {
         fail("Impossible de créer le dossier privé de Sendspin. Vérifiez les permissions.");
         return;
     }
-    auto program = QCoreApplication::applicationDirPath() + "/sendspin-cli";
+    const QDir applicationDir(QCoreApplication::applicationDirPath());
+    auto program = applicationDir.absoluteFilePath(QStringLiteral(SILLAGE_SENDSPIN_RUNTIME));
+    if (!QFileInfo::exists(program))
+        program = applicationDir.filePath("sendspin-cli");
     if (!QFileInfo::exists(program))
         program = QStandardPaths::findExecutable("sendspin-cli");
     if (program.isEmpty()) {
-        fail("Installez sendspin-cli 1.0.1 puis relancez Ce PC.");
+        fail("Reinstall Sillage to restore Sendspin, then retry local playback.");
         return;
     }
     attempts = 0;

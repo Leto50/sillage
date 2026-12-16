@@ -1,0 +1,22 @@
+Sendspin runtime attribution
+===========================
+
+Sillage installs the unmodified sendspin-cli 1.0.1 Linux release executable.
+The release archive includes its Apache-2.0 license, installed here as
+sendspin-cli. Release: https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1
+
+The other files record the licenses and notices for code included by the Linux
+host build. Their upstream sources are listed below. Shared libraries are
+provided by the operating system and carry their own notices.
+
+sendspin-cpp: https://raw.githubusercontent.com/Sendspin/sendspin-cpp/v0.10.0/LICENSE
+ArduinoJson: https://raw.githubusercontent.com/bblanchon/ArduinoJson/v7.4.1/LICENSE.txt
+micro-flac: https://raw.githubusercontent.com/esphome-libs/micro-flac/v0.3.1/LICENSE
+micro-opus: https://raw.githubusercontent.com/esphome-libs/micro-opus/v0.3.5/LICENSE
+micro-ogg-demuxer: https://raw.githubusercontent.com/esphome-libs/micro-ogg-demuxer/865ad9d831e7dc76bb9c142607bae33fc75648e7/LICENSE
+opus: https://raw.githubusercontent.com/xiph/opus/22244de5a79bd1d6d623c32e72bf1954b56235be/COPYING
+IXWebSocket: https://raw.githubusercontent.com/machinezone/IXWebSocket/v12.0.1/LICENSE.txt
+FTXUI: https://raw.githubusercontent.com/ArthurSonzogni/FTXUI/f921fad208912747c17d129a8ef75ec7624b6eec/LICENSE
+noise-c: https://raw.githubusercontent.com/esphome-libs/noise-c/v0.1.13/COPYING
+noise-c-crypto: https://raw.githubusercontent.com/esphome-libs/noise-c/v0.1.13/src/crypto/README
+noise-c-x25519: https://raw.githubusercontent.com/esphome-libs/noise-c/v0.1.13/src/crypto/x25519/x25519-license.txt

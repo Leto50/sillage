@@ -16,17 +16,9 @@ file(GLOB resources CONFIGURE_DEPENDS ui/* assets/icons/*.svg assets/art/*.jpg a
 qt_add_resources(sillage interface PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${resources})
 include(GNUInstallDirs)
 install(TARGETS sillage RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-set(SILLAGE_SENDSPIN_CLI "" CACHE FILEPATH "Optional sendspin-cli 1.0.1 binary for the build and installation")
-if(SILLAGE_SENDSPIN_CLI)
-  add_custom_target(sillage_audio
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:sillage>"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${SILLAGE_SENDSPIN_CLI}" "$<TARGET_FILE_DIR:sillage>/sendspin-cli"
-    VERBATIM)
-  add_dependencies(sillage sillage_audio)
-  install(PROGRAMS "${SILLAGE_SENDSPIN_CLI}" DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME sendspin-cli)
-endif()
-install(FILES assets/sillage.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+include(cmake/Sendspin.cmake)
+configure_file(cmake/InstallDesktop.cmake.in InstallDesktop.cmake @ONLY)
+install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/InstallDesktop.cmake")
 install(FILES assets/icon.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME sillage.svg)
 install(FILES assets/icons/LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/sillage RENAME Lucide)
 include(CTest)
@@ -36,10 +28,12 @@ if(BUILD_TESTING)
   # Keep the protocol test's PATH stand-in isolated from the real player.
   set_target_properties(tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-bin")
   target_link_libraries(tests PRIVATE musicassistant Qt6::Test)
-  if(SILLAGE_SENDSPIN_CLI)
-    add_test(NAME local_audio_binary COMMAND "$<TARGET_FILE_DIR:sillage>/sendspin-cli" --version)
-    set_tests_properties(local_audio_binary PROPERTIES PASS_REGULAR_EXPRESSION "sendspin-cli [0-9]")
-  endif()
+  add_test(NAME local_audio_binary COMMAND "$<TARGET_FILE_DIR:sillage>/sendspin-cli" --version)
+  set_tests_properties(local_audio_binary PROPERTIES PASS_REGULAR_EXPRESSION "sendspin-cli [0-9]")
+  add_test(NAME installed_runtime COMMAND "${CMAKE_COMMAND}"
+    -Dbuild_dir=${CMAKE_CURRENT_BINARY_DIR} -Dconfig=$<CONFIG>
+    -Dbindir=${CMAKE_INSTALL_BINDIR} -Dlibexecdir=${CMAKE_INSTALL_LIBEXECDIR}
+    -Ddatadir=${CMAKE_INSTALL_DATADIR} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed_runtime.cmake")
   add_test(NAME protocol COMMAND tests)
   set_tests_properties(protocol PROPERTIES ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config")
   qt_add_executable(provider_test tests/provider.cpp)
