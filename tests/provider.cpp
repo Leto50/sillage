@@ -368,43 +368,52 @@ class ProviderTest : public QObject {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const auto path = directory.filePath("theme.json");
+        for (auto file : {"../themes/lagune.json", "../themes/papier.json"}) {
+            const auto example = QFINDTESTDATA(file);
+            QVERIFY(!example.isEmpty());
+            const auto parsed = Theme::read(example);
+            QVERIFY2(parsed.diagnostics.isEmpty(), qPrintable(parsed.diagnostics.join(' ')));
+        }
         const auto defaults = Theme::read(path);
         QVERIFY(defaults.diagnostics.isEmpty());
         QCOMPARE(defaults.values.value("background").value<QColor>(), QColor("#000000"));
         QCOMPARE(defaults.values.value("accent").value<QColor>(), QColor("#fea82f"));
-        QCOMPARE(defaults.values.value("focus").value<QColor>(), QColor("#2f85fe"));
-
-        QVERIFY(saveTheme(path, R"({"background":"#80123456","duration":0,"radius":0,"size":18})"));
-        const auto legacy = Theme::read(path);
-        QVERIFY(legacy.diagnostics.isEmpty());
-        QCOMPARE(legacy.values.value("background").value<QColor>(), QColor("#80123456"));
-        QCOMPARE(legacy.values.value("duration").toInt(), 0);
-        QCOMPARE(legacy.values.value("radius").toInt(), 0);
-        QCOMPARE(legacy.values.value("size").toInt(), 18);
+        QCOMPARE(defaults.values.value("focus").value<QColor>(), QColor("#63a6ff"));
 
         QVERIFY(saveTheme(path, R"({
-            "version":1,"accent":"blue","size":12.5,"spacing":100,"sidebar":"bad color",
-            "showSidebar":"false","artOpacity":0.5,"playerPosition":"corner","font":" ",
-            "unknown":true
+            "background":"#80123456","duration":0,"radius":0,"size":18,
+            "showSidebar":false,"showPlayer":false,"showVolume":false,
+            "sidebarPosition":"right","accent":"#72e0ce"
+        })"));
+        const auto legacy = Theme::read(path);
+        QCOMPARE(legacy.diagnostics.size(), 7);
+        QCOMPARE(legacy.values["background"], defaults.values["background"]);
+        QCOMPARE(legacy.values["sidebarPosition"].toString(), "right");
+        QCOMPARE(legacy.values["accent"].value<QColor>(), QColor("#72e0ce"));
+        for (auto key : {"duration", "size", "radius", "showSidebar", "showPlayer", "showVolume"})
+            QVERIFY(!legacy.values.contains(key));
+
+        QVERIFY(saveTheme(path, R"({
+            "version":2,"accent":"blue","text":"black","focus":"transparent","surface":"white",
+            "secondary":"black","blur":"true","playerPosition":"corner","font":"No such font 25",
+            "unknown":true,"speed":"fast","motion":"reduced","showBackdrop":false
         })"));
         const auto invalid = Theme::read(path);
-        QCOMPARE(invalid.diagnostics.size(), 7);
-        const auto diagnostics = invalid.diagnostics.join(' ');
-        for (const auto key :
-             {"size", "spacing", "sidebar", "showSidebar", "playerPosition", "font", "unknown"}) {
-            QVERIFY2(diagnostics.contains(QString("« %1 »").arg(key)), qPrintable(diagnostics));
+        QVERIFY(!invalid.diagnostics.isEmpty());
+        for (auto key :
+             {"text", "surface", "secondary", "accent", "focus", "blur", "playerPosition", "font"})
             QCOMPARE(invalid.values.value(key), defaults.values.value(key));
-        }
-        QCOMPARE(invalid.values.value("accent").value<QColor>(), QColor("blue"));
-        QCOMPARE(invalid.values.value("artOpacity").toDouble(), 0.5);
+        QCOMPARE(invalid.values["speed"].toString(), "fast");
+        QCOMPARE(invalid.values["motion"].toString(), "reduced");
+        QVERIFY(!invalid.values["showBackdrop"].toBool());
 
         for (const QByteArray contents :
-             {QByteArray(R"({"version":2,"accent":"blue"})"), QByteArray(R"({"version":"1"})"),
+             {QByteArray(R"({"version":3,"accent":"blue"})"), QByteArray(R"({"version":"1"})"),
               QByteArray("{"), QByteArray("[]"), QByteArray("{}").leftJustified(65537)}) {
             QVERIFY(saveTheme(path, contents));
             const auto rejected = Theme::read(path);
             QCOMPARE(rejected.diagnostics.size(), 1);
-            QCOMPARE(rejected.values, defaults.values);
+            QCOMPARE(rejected.values, Theme::read("", {{"mode", "custom"}}).values);
         }
     }
     void liveTheme() {
@@ -472,13 +481,13 @@ class ProviderTest : public QObject {
         const auto path = system.appearancePath();
         QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
         QVERIFY(saveTheme(path, R"({
-            "version":1,"background":"#112233","rowHeight":46,"sidebarWidth":232,
-            "sidebarPosition":"right","playerPosition":"top","duration":0
+            "version":1,"background":"#112233","density":"compact","sidebarWidth":232,
+            "sidebarPosition":"right","playerPosition":"top","motion":"off"
         })"));
         QTRY_COMPARE(changed.size(), 1);
         QTRY_COMPARE(stage->property("color").value<QColor>(), QColor("#112233"));
         QCOMPARE(stage->x(), 0);
-        QCOMPARE(sidebar->width(), 232);
+        QCOMPARE(sidebar->width(), 196);
         QCOMPARE(sidebar->x() + sidebar->width(), window->width());
         QVERIFY(dock->y() < stage->height() / 2);
         QCOMPARE(window->findChild<QQuickItem *>("trackPage"), view);
@@ -501,19 +510,19 @@ class ProviderTest : public QObject {
             "version":1,"duration":0,"showPlayer":false,"showSidebar":false,"size":99
         })"));
         QTRY_COMPARE(changed.size(), 2);
-        QVERIFY(!dock->isVisible());
-        QCOMPARE(sidebar->width(), 0);
+        QVERIFY(dock->isVisible());
+        QCOMPARE(sidebar->width(), 214);
         auto diagnostics = window->findChild<QQuickItem *>("themeDiagnostics");
         QVERIFY(diagnostics && diagnostics->isVisible());
-        QVERIFY(diagnostics->property("text").toString().contains("« size »"));
+        QVERIFY(diagnostics->property("text").toString().contains("size"));
         QCOMPARE(ui.playback.time, playing);
         QFile edited(path);
         QVERIFY(edited.open(QIODevice::WriteOnly | QIODevice::Truncate));
-        QVERIFY(edited.write(R"({"version":1,"duration":0,"radius":0})") > 0);
+        QVERIFY(edited.write(R"({"version":2,"motion":"off","playerStyle":"fixed"})") > 0);
         edited.close();
         QTRY_COMPARE(changed.size(), 3);
-        QCOMPARE(stage->property("radius").toReal(), 0);
-        QVERIFY(!diagnostics->isVisible());
+        QCOMPARE(dock->width(), window->width());
+        QVERIFY(system.appearanceDiagnostics().isEmpty());
         QVERIFY(QFile::remove(path));
         QTRY_COMPARE(changed.size(), 4);
         QVERIFY(dock->isVisible());
@@ -540,9 +549,9 @@ class ProviderTest : public QObject {
                                           Q_ARG(qreal, grid->property("contentY").toReal())));
         QVERIFY(firstVisible >= 0);
         const auto cellWidth = grid->property("cellWidth").toReal();
-        QVERIFY(saveTheme(path, R"({"version":1,"duration":0,"gridCellWidth":245})"));
+        QVERIFY(saveTheme(path, R"({"version":2,"motion":"off","density":"compact"})"));
         QTRY_COMPARE(changed.size(), 5);
-        QVERIFY(grid->property("cellWidth").toReal() > cellWidth);
+        QVERIFY(grid->property("cellWidth").toReal() < cellWidth);
         QCOMPARE(grid->property("currentIndex").toInt(), 30);
         QQuickItem *firstCard = nullptr;
         QVERIFY(QMetaObject::invokeMethod(
@@ -551,6 +560,98 @@ class ProviderTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(qAbs(grid->property("contentY").toReal() - firstCard->y() - 8) < 1,
                                  1000);
         QCOMPARE(ui.playback.time, playing);
+    }
+    void layoutPreferences() {
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("layout_preferences_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        prefs.setValue("appearance/showSidebar", false);
+        prefs.setValue("appearance/compact", true);
+        prefs.setValue("appearance/animations", false);
+        prefs.setValue("appearance/accent", "#72e0ce");
+        FakeProvider source;
+        source.hasPanels = source.hasSearch = true;
+        Interface ui(source);
+        auto &system = ui.system;
+        QCOMPARE(system.appearance()["density"].toString(), "compact");
+        QCOMPARE(system.appearance()["motion"].toString(), "off");
+        QCOMPARE(system.appearance()["accent"].value<QColor>(), QColor("#72e0ce"));
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto nav = window->findChild<QObject *>("navigation");
+        auto dock = window->findChild<QQuickItem *>("playerDock");
+        auto side = window->findChild<QQuickItem *>("sidebar");
+        auto stage = window->findChild<QQuickItem *>("stage");
+        auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto field = window->findChild<QQuickItem *>("searchField");
+        auto volume = window->findChild<QQuickItem *>("volumeSlider");
+        QVERIFY(nav && dock && side && stage && panel && field && volume);
+        field->forceActiveFocus();
+        const auto bounds = [](QQuickItem *item) {
+            return item->mapRectToScene(item->boundingRect());
+        };
+        for (int mask = 0; mask < 16; ++mask) {
+            bool fixed = mask & 1, top = mask & 2, right = mask & 4, compact = mask & 8;
+            system.setPreference("playerStyle", fixed ? "fixed" : "floating");
+            system.setPreference("playerPosition", top ? "top" : "bottom");
+            system.setPreference("sidebarPosition", right ? "right" : "left");
+            system.setPreference("density", compact ? "compact" : "standard");
+            for (auto size : {QSize(900, 580), QSize(1121, 720), QSize(1320, 820)}) {
+                window->resize(size);
+                for (int state = 0; state < 3; ++state) {
+                    nav->setProperty("outputs", state == 2);
+                    nav->setProperty("panel", state != 0);
+                    QCoreApplication::processEvents();
+                    QVERIFY(field->hasActiveFocus() && field->isVisible());
+                    QVERIFY(side->width() > 0 && dock->isVisible() && volume->isVisible());
+                    QCOMPARE(side->x() > 0, right);
+                    QCOMPARE(dock->y() < window->height() / 2, top);
+                    QCOMPARE(dock->width() == window->width(), fixed);
+                    QCOMPARE(panel->isVisible(), state != 0);
+                    QVERIFY(!bounds(side).intersects(bounds(dock)));
+                    QVERIFY(!state || !bounds(panel).intersects(bounds(dock)));
+                    QVERIFY(fixed ? !bounds(stage).intersects(bounds(dock))
+                                  : bounds(stage).contains(bounds(dock)));
+                    QTRY_VERIFY_WITH_TIMEOUT(bounds(dock).contains(bounds(volume)), 250);
+                }
+            }
+        }
+        auto effect = window->findChild<QQuickItem *>("backdropEffect");
+        auto artwork = window->findChild<QQuickItem *>("backdrop");
+        QVERIFY(artwork && effect);
+        system.setPreference("blur", false);
+        QVERIFY(!effect->property("active").toBool());
+        QVERIFY(system.appearance()["showBackdrop"].toBool());
+        system.setPreference("showBackdrop", false);
+        QVERIFY(artwork->property("source").toUrl().isEmpty());
+        System restored(source);
+        QCOMPARE(restored.appearance(), system.appearance());
+        QVERIFY(!restored.appearance()["blur"].toBool());
+        QVERIFY(!prefs.contains("appearance/showSidebar"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "settings"),
+                                          Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
+        auto page = window->findChild<QQuickItem *>("preferencesPage");
+        auto reset = window->findChild<QQuickItem *>("resetAppearance");
+        auto input = window->findChild<QQuickItem *>("input-accent");
+        auto apply = window->findChild<QQuickItem *>("apply-accent");
+        QVERIFY(page && reset && input && apply);
+        input->setProperty("text", "#ffaaee");
+        QVERIFY(QMetaObject::invokeMethod(apply, "clicked"));
+        QCOMPARE(system.appearance()["accent"].value<QColor>(), QColor("#ffaaee"));
+        QVERIFY(QMetaObject::invokeMethod(reset, "clicked"));
+        QCOMPARE(window->findChild<QQuickItem *>("preferencesPage"), page);
+        QCOMPARE(system.appearance(), Theme::read("").values);
+        System fresh(source);
+        QCOMPARE(fresh.appearance(), Theme::read("").values);
     }
     void rightPanel_data() {
         QTest::addColumn<bool>("animations");

@@ -29,9 +29,9 @@ Button {
         contentItem.alignment = Qt.AlignLeft | Qt.AlignVCenter
     background: Rectangle {
         radius: b.pill ? T.pill : T.radius
-        color: b.primary ? (b.hovered ? Qt.lighter(T.accent, 1.14) : T.accent) : b.active || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
+        color: b.primary ? T.accent : b.active || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
         border.width: b.visualFocus || b.pill && !b.primary ? T.border : 0
-        border.color: b.visualFocus ? T.focusRing : T.line
+        border.color: b.visualFocus ? (b.primary ? T.ink : T.focusRing) : T.line
         Behavior on color {
             enabled: T.fast > 0
             ColorAnimation {
