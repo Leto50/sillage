@@ -18,19 +18,27 @@ After building, run `./build/sillage`. To explore the interface with sample data
 
 Building requires CMake 3.22 or later, a C++20 compiler, Qt 6.6 or later with Quick, Quick Controls, WebSockets, D-Bus, SVG, and Shader Tools. The default build also requires Qt Test. The QML interface needs the Qt Quick Controls modules at runtime. Validation used Qt 6.12.1.
 
-On Arch Linux:
+On Arch Linux x86-64, build and install the local package from a checkout:
 
 ```sh
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats libsecret openssl ca-certificates
+sudo pacman -S --needed base-devel
+cd packaging/arch
+makepkg -si
+```
+
+The package installs Sillage in the desktop menu, brings in the audio and TLS libraries, and includes a private copy of [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1). Use a desktop session with working PipeWire or PulseAudio. The package includes Qt's Wayland plugin and uses Qt's OpenSSL backend and system CA bundle for WSS.
+
+For a user-local source install on Arch:
+
+```sh
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-websockets qt6-svg qt6-shadertools qt6-imageformats qt6-wayland noto-fonts libsecret openssl ca-certificates alsa-lib portaudio libpulse libpipewire avahi
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$HOME/.local"
 ```
 
-The desktop launcher looks for `sillage` on the graphical session's PATH. Add `~/.local/bin` if needed. Install the Qt platform plugin for your session. On Arch, add `qt6-wayland` for native Wayland. Set `QT_QPA_PLATFORM=wayland` or `QT_QPA_PLATFORM=xcb` to choose a backend explicitly.
-
-Hyprland is a priority environment. Sillage uses Qt's Wayland and XCB platform plugins. CMake installs the executable, launcher, icon, and icon license. Install Sendspin separately for playback on this PC.
+The menu launcher uses the installed executable's absolute path. CMake downloads and verifies the pinned Linux archive for x86-64 or AArch64 at configure time. For an offline build, pass `-DSILLAGE_SENDSPIN_ARCHIVE=/absolute/path/to/the/archive.tar.gz`. The library and Qt plugin dependencies come from your distribution. The Arch package targets x86-64 and AArch64 has yet to be validated.
 
 ## Connect Music Assistant
 
@@ -49,9 +57,9 @@ When Sillage encounters an untrusted HTTPS certificate, it pauses the connection
 
 ### Play on this PC
 
-Use [sendspin-cli 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1) with PipeWire or PulseAudio. Sillage prefers native PipeWire to avoid [startup crackling](docs/validation.md#startup-audio-integrity). Explicit `PULSE_SINK` or `PULSE_SERVER` settings select PulseAudio. Sillage checks beside its executable first, then the system search path. To copy it beside both the build and installed executables, pass `-DSILLAGE_SENDSPIN_CLI=/absolute/path/to/sendspin-cli` to CMake. See [validation](docs/validation.md) for Linux dependencies. Leave the standalone Sendspin service off.
+Sillage starts and stops its bundled Sendspin player with the local output. Keep any standalone Sendspin service off so TCP port 8928 is available. Sillage prefers native PipeWire to avoid [startup crackling](docs/validation.md#startup-audio-integrity). Explicit `PULSE_SINK` or `PULSE_SERVER` settings select PulseAudio.
 
-Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
+Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. If local audio fails, correct the endpoint or audio setup and select **Écouter sur ce PC** to retry, or choose another output in **Lecteurs**. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
 
 On first connection, start pairing in the **Sillage** player settings in Music Assistant. Enter the code shown in Sillage under **Réglages → Sortie audio**. Automatic selection requires a paired, ungrouped player with a single output protocol. If the request expires after 35 seconds, play the track again. The C++ client has a new identity. Existing Python data is left untouched.
 

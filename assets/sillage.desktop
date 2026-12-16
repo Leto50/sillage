@@ -3,6 +3,6 @@ Type=Application
 Name=Sillage
 GenericName=Music Player
 GenericName[fr]=Lecteur de musique
-Exec=sillage
+Exec="@sillage_exec@"
 Icon=sillage
 Categories=AudioVideo;Audio;Music;Player;

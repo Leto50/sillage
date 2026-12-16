@@ -12,6 +12,101 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. The search cases send real Qt key and mouse events to check the 300 ms debounce, Enter, focus, history, clearing, failed requests and out-of-order replies. They also check search in demo mode.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
+## Clean installation and local output (issue #1)
+
+The Arch x86-64 recipe and the CMake install both use the same SHA-256-pinned
+Sendspin archive. The package installs the CLI under `/usr/lib/sillage/` and
+the system packages provide the audio libraries, Qt's OpenSSL backend and
+the CA bundle. Sillage owns the child process. The package also installs the
+CLI and bundled library notices. For development, `SILLAGE_SENDSPIN_CLI` can
+override the build-tree executable while the installation uses the release
+archive.
+
+### Reproduce the installed playback check
+
+1. Build with `makepkg -s` in `packaging/arch` and install the resulting package
+   with `pacman -U` on clean Arch x86-64. Run
+   `/usr/lib/sillage/sendspin-cli --version`, `ldd /usr/lib/sillage/sendspin-cli`
+   and `pacman -Qkk sillage`. Confirm that all libraries resolve and the runtime
+   reports CLI 1.0.1 and SDK 0.10.0.
+2. Prepare an isolated Music Assistant 2.10.16 server with Sendspin and a
+   filesystem library containing tagged, non-silent stereo tracks. Pair a
+   second output with the server and leave it idle. Launch with the desktop
+   launcher or `gtk-launch sillage` from outside the checkout with the stock
+   session PATH. Connect to the test server using a fresh Sillage configuration.
+3. For the capture, use an isolated PipeWire-Pulse session with a dedicated
+   virtual sink, or use a PulseAudio session. Supply the sink to the
+   launcher and record its monitor. Route only the test player to that sink.
+   Stop the app before removing the sink. For example, on a PipeWire-Pulse
+   test session with `pactl` and `parec` installed:
+
+   ```sh
+   module=$(pactl load-module module-null-sink sink_name=sillage_install_test rate=48000)
+   PULSE_SINK=sillage_install_test gtk-launch sillage
+   timeout 15s parec -d sillage_install_test.monitor --raw --format=s16le --rate=48000 --channels=2 > sillage-test.pcm
+   od -An -td2 -w2 -v sillage-test.pcm | awk '
+     { n++; if ($1 > peak) peak = $1; if (-$1 > peak) peak = -$1 }
+     END { print n/2, "stereo frames, peak", peak+0; exit !(n && peak > 0) }
+   '
+   # After quitting Sillage
+   pactl unload-module "$module"
+   ```
+
+4. Request a track while the local output is unpaired. Cancel it with Pause,
+   request a different track and complete pairing before the 35-second
+   timeout. Verify that only the second request plays on **Ce PC** and that
+   the monitor capture contains its signal. Identify the Sendspin process as
+   a child of the installed Sillage instance and check its executable via
+   `/proc/PID/exe`. Quit and verify that the recorded child PID exits.
+5. Repeat with a trusted WSS audio endpoint as described below. Use the same
+   test identity and check for audible PCM again. Try the endpoint with a
+   mismatched certificate name, check for the TLS error and exit of the audio
+   child, then correct the address and retry from **Réglages → Sortie audio**.
+   Choose the remote output in **Lecteurs**, relaunch with the same test
+   configuration, and verify that playback routes to that output.
+
+### Recorded clean-install results
+
+On Arch x86-64 with Qt 6.12.1, the package built with `makepkg -f` in a fresh
+Arch container and installed with `pacman -U` in a second clean container.
+The rebased build exposed a missing Noto Serif font in the clean
+container. The recipe declares `noto-fonts` as a test dependency because
+`provider_ui` validates the example themes against installed font families.
+All five CTest suites passed with that dependency. `installed_runtime` staged a prefix containing
+spaces under DESTDIR, checked the launcher and installed CLI version, then
+ran the installed GUI smoke test. The protocol suite covered the local
+output state transitions and certificate regression cases. Its separate
+opt-in live slot was skipped in CTest. `ldd` resolved the CLI's dependencies
+and the clean package included the Qt OpenSSL TLS plugin. A separate CMake
+configuration fetched the archive directly, and configuration rejected an
+invalid local archive with a SHA-256 mismatch.
+
+The installed package was launched with `gtk-launch sillage` and
+`PATH=/usr/bin` from an Arch container attached to the Hyprland 0.57.2 Wayland
+session. The child ran from `/usr/lib/sillage/sendspin-cli`. The control API
+used an isolated Music Assistant 2.10.16 container with three tagged sine-tone
+FLAC tracks and a second paired Sendspin output. On WS, cancellation and
+replacement of a pending album request before first pairing resulted in
+only the replacement track playing. The signed 16-bit monitor capture had
+589,824 stereo frames and a peak of 6,751. On WSS, the same pairing worked
+through a local TLS proxy and a test CA added to the container's trust
+store. Its capture had 491,520 stereo frames and a peak of 7,101. The WS
+child exited on quit. The WSS child exited when the remote output was
+selected. The explicit remote selection persisted after relaunch and a
+subsequent track played there. A mismatched WSS hostname displayed the
+TLS error and left no audio child. Correcting the address in the settings
+and clicking **Écouter sur ce PC** reconnected with the existing pairing. The
+final rebased package was launched again with the remote fixture already
+available. It selected the local output and produced 294,912 stereo frames
+with a peak of 7,110 in each of the WS and WSS captures. The WSS child exited
+on quit.
+
+These captures used a dedicated PipeWire-Pulse virtual sink with explicit
+Pulse routing. AArch64, Debian-family packaging, GNOME, Plasma, standalone
+Xorg and physical audio were outside this check. Final installed restart and
+media-control validation with the implementations from #37 and #39 belongs
+in the #12 release validation.
+
 ## Background refresh (issue #3)
 
 A temporary Qt harness ran the production home screen offscreen against an isolated Music Assistant 2.10.16 server (schema 65). After the initial load, each run created two distinct built-in playlists 2.5 seconds apart via `music/playlists/create_playlist`. The trace counted incoming `media_item_added` events and the `libraryChanged`, `results` and catalog `modelReset` signals.
@@ -114,7 +209,7 @@ The original live check used an isolated Music Assistant 2.10.16 container with 
 
 A `playerctl` check confirmed title, position, pause, and resume. Music Assistant sometimes reported `idle` while paused, which MPRIS can display as Stopped. Token restoration used a helper in place of `secret-tool`. Writing to a real keyring still needs validation.
 
-To rerun the live check, prepare an isolated test server with the indexed test album, library playlists, and no other available outputs. The test replaces the queue and changes the volume. Install sendspin-cli as described in the README. Use an isolated configuration root containing a previously paired test identity under `tests/sendspin-cli/` (copy only from a dedicated Sillage test configuration while the app is stopped). The headless test does not display pairing codes. For an audible signal, retain the fixture names and replace silence with a low-level tone. Route both the player and monitor to a dedicated virtual sink. With Bash, use the test server's API and audio endpoints and supply its token on standard input.
+To rerun the live check, prepare an isolated test server with the indexed test album, library playlists, and no other available outputs. The test replaces the queue and changes the volume. Build Sillage to stage the pinned sendspin-cli in the build tree. Use an isolated configuration root containing a previously paired test identity under `tests/sendspin-cli/` (copy only from a dedicated Sillage test configuration while the app is stopped). The headless test does not display pairing codes. For an audible signal, retain the fixture names and replace silence with a low-level tone. Route both the player and monitor to a dedicated virtual sink. With Bash, use the test server's API and audio endpoints and supply its token on standard input.
 
 ```bash
 export SILLAGE_TEST_URL=http://127.0.0.1:18095
