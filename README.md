@@ -61,8 +61,8 @@ Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or 
 
 - **Ctrl+K** opens search. Press Enter to submit. **Ctrl+,** opens settings. **Alt+Left** goes back. Space toggles playback outside text fields and settings. Escape closes the panel.
 - Click artwork to open its details. Right-click a card or track for play now, play next, and add to queue. Click a queued track to jump to it.
-- Settings offer six accents, compact density, and an option to disable animations. **Accent du thème** and **Visibilité selon le thème** restore the theme’s accent and sidebar visibility.
-- Copy an example to try it. Sillage reloads the theme when the file changes. **Recharger le thème** and **Ctrl+Shift+R** also reload it. See the [theme guide](docs/themes.md).
+- Open Settings with **Ctrl+,** to choose a floating or fixed player, positions, density, colors, font, backdrop, blur and motion. **Restore defaults** returns to the built-in dark layout.
+- Copy an example and select **Custom** to try it. Sillage reloads the theme when the file changes. **Reload theme** and **Ctrl+Shift+R** also reload it. See the [theme guide](docs/themes.md).
 
 ```sh
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage"
@@ -80,7 +80,7 @@ Preferences are stored in `$XDG_CONFIG_HOME/Sillage/Sillage.conf`. Sendspin keep
 | Catalog | Home, albums, artists, tracks, playlists, details, artwork, and search | Home shows the first page. Search returns 25 results per type. Artist details list tracks. |
 | Playback | Output selection, transport, seeking, volume, shuffle, repeat, and queue actions | Displays up to 100 upcoming tracks. Controls depend on the selected output. Manual queue reordering is unavailable. |
 | Linux | Wayland and XCB backends, desktop launcher, MPRIS, keyring integration, and XDG paths | Graphical validation covered Hyprland and XWayland. GNOME, Plasma, and standalone Xorg still need testing. |
-| Appearance | JSON themes, accents, font, density, animations, and sidebar | Theme editor, custom shortcuts, and external QML execution are unavailable. Software rendering uses square artwork corners. |
+| Appearance | JSON themes, accents, font, density, animations, and sidebar | Custom shortcuts and external QML execution are unavailable. Software rendering uses square artwork corners. |
 | Sources and network | Music Assistant, token authentication, reconnects, and event updates | One active server. Server discovery, Home Assistant Ingress, offline playback, and direct playback of local files are unavailable. |
 
 [Architecture](docs/architecture.md) · [Validation](docs/validation.md) · [Lucide icon license](assets/icons/LICENSE)

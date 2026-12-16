@@ -8,5 +8,5 @@ struct Result {
     QStringList diagnostics;
 };
 
-Result read(const QString &path);
+Result read(const QString &path, const QVariantMap &preferences = {});
 } // namespace Theme

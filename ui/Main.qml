@@ -5,7 +5,9 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    // Supplied by trusted application code. JSON themes configure the host geometry.
+    readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
+    readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
+    // Supplied by trusted application code.
     property Component playbackControls: defaultPlaybackControls
     Loader {
         id: sourcePrompt
@@ -39,7 +41,7 @@ ApplicationWindow {
         sequence: "Ctrl+K"
         enabled: n.canSearch && !sourcePrompt.blocking
         onActivated: {
-            T.setSidebar(true);
+            T.showSidebar = true;
             search.forceActiveFocus();
             search.selectAll();
         }
@@ -77,7 +79,8 @@ ApplicationWindow {
         objectName: "sidebar"
         x: T.sidebarRight ? win.width - width : 0
         width: T.showSidebar ? T.railWidth : 0
-        height: parent.height
+        y: win.shellTop
+        height: win.shellHeight
         enabled: T.showSidebar
         clip: true
         Behavior on width {
@@ -195,6 +198,7 @@ ApplicationWindow {
                 onClicked: n.visit("settings")
             }
             RowLayout {
+                visible: side.height >= 540
                 Layout.leftMargin: T.gap
                 spacing: T.gap
                 Image {
@@ -222,9 +226,9 @@ ApplicationWindow {
         id: stage
         objectName: "stage"
         x: T.sidebarRight ? 0 : side.width
-        y: T.gap
+        y: win.shellTop + T.gap
         width: parent.width - side.width - T.gap - panel.reservedWidth
-        height: parent.height - y * 2
+        height: win.shellHeight - T.pad
         radius: T.radius * 1.6
         color: T.bg
         clip: true
@@ -232,13 +236,24 @@ ApplicationWindow {
                 art: "qrc:/assets/art/0.jpg"
             }) : n.page === "detail" ? n.detail : catalog.first
         Image {
+            id: artwork
+            objectName: "backdrop"
             anchors.fill: parent
+            visible: !effect.item
             source: T.artOpacity > 0 ? stage.feature.art || "" : ""
-            sourceSize: Qt.size(12, 12)
+            sourceSize: T.theme.blur ? Qt.size(128, 128) : Qt.size(768, 768)
             asynchronous: true
             smooth: true
             opacity: T.artOpacity
-            fillMode: Image.Stretch
+            fillMode: Image.PreserveAspectCrop
+        }
+        Loader {
+            id: effect
+            objectName: "backdropEffect"
+            anchors.fill: parent
+            active: T.theme.blur && artwork.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
+            source: "BackdropBlur.qml"
+            opacity: T.artOpacity
         }
         Rectangle {
             anchors.fill: parent
@@ -291,7 +306,7 @@ ApplicationWindow {
                 NumberAnimation {
                     target: pageOffset
                     property: "y"
-                    from: T.theme.pageSlide ? T.pad : 0
+                    from: T.fullMotion ? T.pad : 0
                     to: 0
                     duration: T.slow
                     easing.type: T.curve
@@ -321,7 +336,7 @@ ApplicationWindow {
                 pill: true
                 glyph: "panel-left"
                 hint: "Barre latérale"
-                onClicked: T.setSidebar(!T.showSidebar)
+                onClicked: T.showSidebar = !T.showSidebar
             }
             ActionButton {
                 pill: true
@@ -369,15 +384,6 @@ ApplicationWindow {
                 onClicked: n.showPanel(false)
             }
         }
-        Loader {
-            objectName: "playerDock"
-            visible: T.theme.showPlayer
-            height: T.dock
-            y: T.playerTop ? T.header : parent.height - height - T.pad
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - T.margin * 2
-            sourceComponent: win.playbackControls
-        }
         // Qt Quick clips children to a rectangle. Cover only the four corners
         // so scrolling doesn't require a texture the size of the whole page.
         Repeater {
@@ -415,19 +421,28 @@ ApplicationWindow {
             border.color: T.line
         }
     }
+    Loader {
+        objectName: "playerDock"
+        x: T.fixed ? 0 : stage.x + T.margin
+        y: T.fixed ? (T.playerTop ? 0 : win.height - height)
+                   : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
+        width: T.fixed ? win.width : stage.width - T.margin * 2
+        height: T.dock
+        sourceComponent: win.playbackControls
+    }
     Item {
         id: panel
         objectName: "rightPanel"
-        readonly property real fullWidth: Math.min(win.width * 0.31, T.theme.panelWidth)
+        readonly property real fullWidth: Math.min(win.width * 0.31, 310)
         property real reveal: n.panel ? 1 : 0
-        property real docked: win.width > T.theme.panelBreakpoint ? 1 : 0
+        property real docked: win.width > 1120 ? 1 : 0
         readonly property real reservedWidth: Math.round(width * Math.min(1, docked * 2))
         readonly property int playerClearance: T.playerSpace ? T.playerSpace + T.pad + 2 * T.gap : 0
         readonly property real overlayClearance: Math.min(1, (1 - docked) * 2)
         anchors.right: parent.right
         anchors.rightMargin: T.sidebarRight ? side.width : 0
-        y: T.playerTop && T.playerSpace ? Math.round((T.header + T.playerSpace + T.pad) * overlayClearance) : 0
-        height: parent.height - y - (T.playerTop ? 0 : Math.round(playerClearance * overlayClearance))
+        y: win.shellTop + (T.playerTop && T.playerSpace ? Math.round((T.header + T.playerSpace + T.pad) * overlayClearance) : 0)
+        height: win.shellHeight - (y - win.shellTop) - (T.playerTop || T.fixed ? 0 : Math.round(playerClearance * overlayClearance))
         width: Math.round(fullWidth * reveal)
         visible: width > 0
         clip: true
@@ -595,7 +610,7 @@ ApplicationWindow {
     }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: T.pad
+        y: win.shellTop + T.pad
         color: T.surface
         radius: T.radius
         border.color: T.line

@@ -1,7 +1,9 @@
 #include "system.h"
 #include "theme.h"
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QNetworkAccessManager>
+#include <QSettings>
 #include <QStandardPaths>
 QNetworkAccessManager *Provider::artworkNetwork(QObject *parent) const {
     return new QNetworkAccessManager(parent);
@@ -20,6 +22,20 @@ System::System(Provider &source)
     connect(&themeWatcher, &QFileSystemWatcher::fileChanged, this, scheduleReload);
     connect(&themeWatcher, &QFileSystemWatcher::directoryChanged, this, scheduleReload);
     connect(&reloadTimer, &QTimer::timeout, this, &System::reload);
+    QSettings settings;
+    settings.beginGroup("appearance");
+    if (settings.contains("preferences")) {
+        preferences = QJsonDocument::fromJson(settings.value("preferences").toByteArray())
+                          .toVariant()
+                          .toMap();
+    } else {
+        if (settings.value("compact").toString() == "true")
+            preferences["density"] = "compact";
+        if (settings.value("animations").toString() == "false")
+            preferences["motion"] = "off";
+        if (!settings.value("accent").toString().isEmpty())
+            preferences["accent"] = settings.value("accent");
+    }
     reload();
 }
 
@@ -43,7 +59,7 @@ void System::watchTheme() {
 void System::reload() {
     reloadTimer.stop();
     watchTheme();
-    auto next = Theme::read(themePath);
+    auto next = Theme::read(themePath, preferences);
     if (theme != next.values) {
         updatingTheme = true;
         emit updatingThemeChanged();
@@ -58,4 +74,26 @@ void System::reload() {
             qWarning().noquote() << themePath << message;
         emit themeDiagnosticsChanged();
     }
+}
+
+void System::setPreference(const QString &key, const QVariant &value) {
+    if (!theme.contains(key))
+        return;
+    if (value.toString().isEmpty())
+        preferences.remove(key);
+    else
+        preferences[key] = value;
+    QSettings settings;
+    settings.beginGroup("appearance");
+    settings.setValue("preferences",
+                      QJsonDocument::fromVariant(preferences).toJson(QJsonDocument::Compact));
+    for (const auto legacy :
+         {"animations", "compact", "showSidebar", "showPlayer", "showVolume", "accent"})
+        settings.remove(legacy);
+    reload();
+}
+
+void System::resetAppearance(bool useFile) {
+    preferences.clear();
+    setPreference("mode", useFile ? "custom" : "dark");
 }

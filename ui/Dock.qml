@@ -5,12 +5,14 @@ import QtQuick.Layouts
 Rectangle {
     id: dock
     height: T.dock
-    radius: T.radius * 1.7
+    radius: T.fixed ? 0 : T.radius * 1.7
     color: T.surface
     border.color: T.line
     border.width: T.border
     property int volume: n.demo ? n.volume : player.state.volume
     property int last: 65
+    readonly property real volumeWidth: Math.min(T.dock, width * 0.13)
+    readonly property int controlCount: 4 + Number(n.canShuffle) + Number(repeatButton.visible) + Number(n.canOutput)
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: T.gap
@@ -43,7 +45,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 0
             ActionButton {
-                visible: n.canShuffle && dock.width > 760
+                visible: n.canShuffle
                 glyph: "shuffle"
                 active: player.state.shuffle
                 hint: "Aléatoire"
@@ -69,7 +71,8 @@ Rectangle {
                 onClicked: n.cmd(Source.Next)
             }
             ActionButton {
-                visible: n.canPlay && player.supports(Source.Repeating) && dock.width > 760
+                id: repeatButton
+                visible: n.canPlay && player.supports(Source.Repeating)
                 glyph: player.state.repeat === 2 ? "repeat-1" : "repeat"
                 active: player.state.repeat !== 0
                 hint: "Répéter"
@@ -79,9 +82,9 @@ Rectangle {
                 Layout.fillWidth: true
             }
             Rectangle {
-                Layout.preferredWidth: Math.min(390, dock.width * 0.42)
+                Layout.preferredWidth: Math.min(390, dock.width * 0.42, dock.width - T.pad - dock.controlCount * T.row - dock.volumeWidth)
                 height: T.track - T.gap
-                color: T.shade
+                color: T.hover
                 radius: T.radius
                 border.color: T.line
                 border.width: T.border
@@ -91,6 +94,7 @@ Rectangle {
                     anchors.margins: T.border * 4
                     spacing: T.gap
                     Cover {
+                        visible: meta.width >= 190
                         width: T.row
                         art: n.now.art || ""
                     }
@@ -139,7 +143,7 @@ Rectangle {
                 Layout.fillWidth: true
             }
             ActionButton {
-                visible: T.theme.showVolume
+                objectName: "volumeButton"
                 glyph: dock.volume > 0 ? "volume-2" : "volume-x"
                 enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 hint: "Volume"
@@ -150,7 +154,8 @@ Rectangle {
                 }
             }
             Scrub {
-                visible: T.theme.showVolume && dock.width > 600
+                objectName: "volumeSlider"
+                Layout.preferredWidth: dock.volumeWidth
                 enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 to: 100
                 value: Math.max(0, dock.volume)

@@ -58,7 +58,7 @@ ListView {
             spacing: T.pad * 1.6
             Item {
                 objectName: "featuredCover"
-                Layout.preferredWidth: Math.min(T.theme.featureCoverSize, view.inner * 0.29, view.height * 0.33)
+                Layout.preferredWidth: Math.min((T.compact ? 220 : 265), view.inner * 0.29, view.height * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 Cover {
@@ -138,12 +138,12 @@ ListView {
             ActionButton {
                 glyph: "chevron-left"
                 enabled: !rail.atXBeginning
-                onClicked: rail.flick(1600, 0)
+                onClicked: rail.advance(-1)
             }
             ActionButton {
                 glyph: "chevron-right"
                 enabled: !rail.atXEnd
-                onClicked: rail.flick(-1600, 0)
+                onClicked: rail.advance(1)
             }
             ActionButton {
                 text: "Tout voir"
@@ -153,12 +153,19 @@ ListView {
         }
         ListView {
             id: rail
+            function advance(direction) {
+                if (T.fullMotion)
+                    flick(-direction * 1600, 0);
+                else
+                    contentX = Math.max(originX, Math.min(originX + contentWidth - width,
+                                        contentX + direction * (side + spacing)));
+            }
             visible: view.home && count > 0
             width: parent.width
             orientation: ListView.Horizontal
             clip: true
             spacing: T.pad
-            property int columns: Math.max(3, Math.floor(width / T.theme.railCellWidth))
+            property int columns: Math.max(3, Math.floor(width / (T.compact ? 132 : 154)))
             property real side: (width - (columns - 1) * spacing) / columns
             height: side + T.track
             model: albumRail

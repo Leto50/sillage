@@ -1,0 +1,37 @@
+# Apparence et disposition de Sillage
+
+[English](themes.md)
+
+Ouvrez les réglages avec **Ctrl+,**. Les modifications sont immédiates. Dans **Layout**, placez le lecteur en haut ou en bas, flottant dans la page ou fixe sur toute la largeur de la fenêtre. Choisissez le côté de la navigation et la densité standard ou compacte. Le bouton de la barre latérale la replie pour la session. Si la recherche est disponible, **Ctrl+K** la rouvre.
+
+Dans **Appearance**, choisissez le thème sombre, clair ou personnalisé. Sélectionnez un accent ou saisissez une couleur opaque comme `#72e0ce`. Pour la police, saisissez le nom d’une famille installée. Validez avec Entrée ou **Apply**. Videz le champ et cliquez sur **Use theme** pour annuler cette préférence. **Reduced** conserve de courts fondus et supprime les déplacements et changements d’échelle animés. **Off** désactive les transitions. La vitesse s’applique aux transitions actives. Le fond illustré et le flou ont des commandes distinctes. Le flou concerne uniquement l’image dans Sillage. Sans Qt Quick Effects ou accélération graphique, l’image reste visible sans effet.
+
+## Fichier facultatif et restauration
+
+Copiez [Lagune](../themes/lagune.json) ou [Papier](../themes/papier.json) dans `${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage/theme.json`. Sans choix explicite, Sillage utilise **Custom** si le fichier existe, sinon **Dark**. Le mode personnalisé applique le fichier à la palette de base. Les modes sombre et clair ignorent le fichier. Les préférences individuelles enregistrées sont prioritaires dans les trois modes, sous réserve de validation.
+
+- **Reload theme** ou **Ctrl+Maj+R** relit le fichier. La création, le remplacement, la modification et la suppression du fichier provoquent aussi un rechargement.
+- **Use file defaults** efface les préférences locales d’apparence et active le mode personnalisé.
+- **Restore defaults** rétablit le thème sombre, le lecteur flottant en bas et la navigation à gauche. Le fichier, le compte et la lecture sont préservés.
+
+## Schéma de la version 2
+
+Le fichier contient un objet JSON plat de 64 Kio maximum. Les clés facultatives respectent la casse. La première valeur indiquée est la valeur par défaut.
+
+| Clé | Valeurs acceptées |
+|---|---|
+| `version` | `2` |
+| `base` | `dark`, `light` |
+| `playerStyle` | `floating`, `fixed` |
+| `playerPosition` | `bottom`, `top` |
+| `sidebarPosition` | `left`, `right` |
+| `density` | `standard`, `compact` |
+| `motion` | `full`, `reduced`, `off` |
+| `speed` | `normal`, `fast`, `slow` |
+| `blur`, `showBackdrop` | Booléens JSON, activés par défaut |
+| `font` | Famille installée aux dimensions adaptées, 80 caractères maximum. Noto Sans ou police du système par défaut |
+| `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Couleurs Qt opaques héritées de la palette de base |
+
+Sillage vérifie le contraste du texte et de l’accent sur les surfaces et le fond illustré (4,5:1), du focus (3:1) et du texte sur l’accent (4,5:1). Il corrige les couleurs incompatibles et signale les valeurs refusées dans les réglages et sur la sortie d’erreur. Un fichier invalide ou incompatible rétablit les valeurs intégrées. Aucun thème ne peut charger de code, de QML, de fichier de police ou de ressource distante.
+
+Les fichiers de version 1 ou sans version conservent les couleurs, polices, positions et choix de fond compatibles. Un ancien fond clair sélectionne la base claire. Les dimensions, opacités, durées, courbes et clés `showSidebar`, `showPlayer` et `showVolume` sont ignorées et signalées. La première écriture des préférences reprend le mode compact, la désactivation des animations et l’accent enregistrés. Les anciens réglages de visibilité sont abandonnés. Le fichier de thème original reste intact.

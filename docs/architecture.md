@@ -26,11 +26,13 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 
 ### Rendering and themes
 
-[Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. Below 1120 px, the queue overlays the content. The backdrop enlarges a 12 × 12 artwork sample under a gradient. Rounded covers use a compiled shader and an intermediate texture for each visible cover. The software renderer omits this mask.
+[Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. At 1120 px and below, the queue overlays the content. A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels. The backdrop requests a 128 × 128 artwork sample for blur or up to 768 × 768 for clear artwork. Only the accelerated blur path loads Qt Quick Effects. Disabling the backdrop clears its image source and unloads the effect. For #9, compare idle and scrolling CPU, GPU time and memory at the same window size and scale with both player styles, blur on and off, and artwork disabled. Include panel transitions and changes of artwork. Blur adds rendering passes and intermediate textures, while the clear path requests a larger decode. Rounded covers use a compiled shader and an intermediate texture for each visible cover. The software renderer omits this mask.
+
+A preliminary #25 check used the Release demo at 1320 × 820 under Xvfb with Mesa llvmpipe and Qt 6.12.1. Each configuration ran in a fresh process for two seconds before one three-second idle sample with `python tests/measure.py PID --seconds 3`. Floating RSS was 250.5 MiB with blur and 245.5 MiB without it. Fixed RSS was 248.8 and 243.3 MiB respectively. All four samples recorded zero extra CPU ticks. These short software OpenGL runs cannot establish GPU cost, interactive performance or a desktop baseline.
 
 Library lists and grids reuse delegates and request async artwork decoding at the display size. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
 
-The [theme guide](themes.md) defines the version 1 contract, precedence, live reload, and the extension boundary for trusted components.
+The [theme guide](themes.md) defines the version 2 contract, precedence, live reload, and the extension boundary for trusted components.
 
 ### Music Assistant and Sendspin
 

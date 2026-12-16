@@ -28,7 +28,9 @@ Slider {
         radius: width
         x: (s.width - width) * s.visualPosition
         y: (s.height - height) / 2
-        opacity: s.hovered || s.pressed ? 1 : 0
+        opacity: s.hovered || s.pressed || s.visualFocus ? 1 : 0
+        border.color: T.focusRing
+        border.width: s.visualFocus ? 2 : 0
         Behavior on opacity {
             enabled: T.fast > 0
             NumberAnimation {

@@ -21,6 +21,8 @@ class System : public QObject {
     QStringList appearanceDiagnostics() const { return themeDiagnostics; }
     bool isUpdatingTheme() const { return updatingTheme; }
     Q_INVOKABLE void reload();
+    Q_INVOKABLE void setPreference(const QString &key, const QVariant &value);
+    Q_INVOKABLE void resetAppearance(bool useFile = false);
   signals:
     void themeChanged();
     void themeDiagnosticsChanged();
@@ -29,6 +31,7 @@ class System : public QObject {
   private:
     void watchTheme();
 
+    QVariantMap preferences;
     QVariantMap theme;
     const QString themePath;
     QStringList themeDiagnostics;
