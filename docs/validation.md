@@ -12,6 +12,56 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. The search cases send real Qt key and mouse events to check the 300 ms debounce, Enter, focus, history, clearing, failed requests and out-of-order replies. They also check search in demo mode.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
+## Linux build and install matrix (issue #12)
+
+The [Linux workflow](../.github/workflows/linux.yml) builds from committed files
+in a fresh tree. It runs CTest on both targets and uses the same pinned
+Sendspin CLI 1.0.1 and SDK 0.10.0 as the Arch recipe. The Arch job builds the
+package with `makepkg`, installs it in a second container and exercises the
+desktop entry over X11/Xvfb with a private D-Bus session. It uploads the
+`sillage-arch-x86_64` package after that check. Debian 13 builds against the
+distribution's Qt 6.8 and runs the staged binary over X11/Xvfb.
+
+To reproduce the jobs from a committed checkout on x86-64, use Bash and
+Docker with BuildKit. The [container file](../packaging/ci/Dockerfile) lists
+the dependencies for each distribution and pins both base images by digest.
+Distribution package updates are resolved at build time and the jobs print
+the resolved CMake, compiler, Qt and OpenSSL versions. These are clean builds
+against distribution repositories, without a bit-for-bit reproducibility guarantee.
+
+```sh
+set -o pipefail
+git archive HEAD | docker build --progress=plain --target arch-package \
+  --output type=local,dest=artifacts -f packaging/ci/Dockerfile -
+git archive HEAD | docker build --progress=plain --target debian-build \
+  -f packaging/ci/Dockerfile -
+```
+
+On Arch, extract the package artifact and pass its `.pkg.tar.zst` file to
+`sudo pacman -U`. The desktop entry launches `/usr/bin/sillage`.
+For a Debian 13 source build, install the packages listed in the Debian
+container stage and run the [source build commands](../README.md#build-and-install).
+The staged install check is also available through CTest as `installed_runtime`.
+Debian packaging is outside the distribution coverage of these jobs.
+
+| Environment | Coverage |
+| --- | --- |
+| Arch x86-64, offscreen and Xvfb | CTest, clean package install, desktop entry launch and MPRIS identity on D-Bus. |
+| Debian 13 x86-64, offscreen and Xvfb | CTest, staged install and installed demo smoke test with the XCB platform plugin. |
+| Arch x86-64, native Hyprland Wayland | Prior #1 install and launcher, WS/WSS playback through a virtual sink, TLS error recovery and output selection. See the recorded results below. |
+| Native KDE Plasma and GNOME sessions | Pending. Desktop menu launch, Secret Service persistence, resize, HiDPI, MPRIS artwork and physical media keys need session coverage. |
+| Standalone Xorg desktop | Pending. Xvfb provides X11 protocol coverage. |
+| AArch64, Ubuntu and other Linux distributions | Untested by this workflow. |
+
+Final installed validation still requires the restart and recovery cases from
+#37, the supported playlist and queue actions from #35/#36, and the MPRIS
+artwork, `playerctl` and physical key cases from #39. Record session-specific
+media key bindings where needed. For #38, cover native and Flatpak Discord
+where available, including the registered application ID and fallback artwork,
+an absent client, client restart and the minimum sandbox permissions. Verify
+that Sillage also runs without Discord. Record resize, HiDPI and credential
+persistence per real desktop session when repeating the installed WS/WSS check.
+
 ## Clean installation and local output (issue #1)
 
 The Arch x86-64 recipe and the CMake install both use the same SHA-256-pinned
