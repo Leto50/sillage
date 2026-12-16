@@ -3,20 +3,37 @@ import QtQuick.Controls
 
 Menu {
     id: menu
+    objectName: "mediaMenu"
     property var item: ({})
-    function showFor(entry) {
-        if (!n.canPlay) return;
+    readonly property var details: n.withMediaDetails(item)
+    readonly property var favorite: n.preference(item, false)
+    readonly property var dislike: n.preference(item, true)
+    function available(entry) {
+        return !!entry.key && (n.canPlay || n.canBrowse || n.canRemove(entry));
+    }
+    function showFor(entry, anchor, position) {
+        if (!available(entry))
+            return;
         item = entry;
-        popup();
+        if (!n.demo && ((details.kind === "track" && (!details.album?.key || !details.artists?.length
+                          || details.artists.some(artist => !artist.key)))
+                        || n.preference(entry, false) === undefined && n.canSetPreference(entry, false)))
+            player.resolveMedia(entry.key);
+        if (anchor) {
+            const point = anchor.mapToItem(menu.parent, position ?? Qt.point(0, anchor.height));
+            popup(point.x, point.y);
+        } else {
+            popup();
+        }
     }
     function enqueue(next) {
         if (n.demo)
-            n.alert("Démonstration · file simulée");
+            n.alert(qsTr("Demo queue"));
         else
             player.enqueue(item.key, next);
     }
     padding: T.gap
-    implicitWidth: T.railWidth + T.margin
+    implicitWidth: Math.max(T.railWidth + T.margin, implicitContentWidth + 2 * padding)
     background: Rectangle {
         color: T.surface
         radius: T.radius
@@ -28,6 +45,7 @@ Menu {
         leftPadding: T.pad
         contentItem: LabelText {
             text: parent.text
+            textFormat: Text.PlainText
         }
         background: Rectangle {
             radius: T.radius
@@ -35,18 +53,55 @@ Menu {
         }
     }
     Choice {
-        text: "Lire"
-        onTriggered: n.play(menu.item)
+        text: qsTr("Play now")
+        enabled: n.canPlay
+        onTriggered: menu.item.id ? n.playUpcoming(menu.item) : n.play(menu.item, false, false)
     }
     Choice {
-        text: "Lire ensuite"
+        text: qsTr("Play next")
         enabled: n.canQueue
         onTriggered: menu.enqueue(true)
     }
     Choice {
-        text: "Ajouter à la file"
+        text: qsTr("Add to queue")
         enabled: n.canQueue
         onTriggered: menu.enqueue(false)
+    }
+    Choice {
+        objectName: "favoriteChoice"
+        text: menu.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+        enabled: menu.favorite !== undefined && n.canSetPreference(menu.item, false)
+        onTriggered: n.setPreference(menu.item, false, !menu.favorite)
+    }
+    Choice {
+        text: menu.dislike === true ? qsTr("Undo dislike") : qsTr("Dislike")
+        enabled: menu.dislike !== undefined && n.canSetPreference(menu.item, true)
+        onTriggered: n.setPreference(menu.item, true, !menu.dislike)
+    }
+    Choice {
+        objectName: "removeChoice"
+        text: qsTr("Remove from queue")
+        visible: !!menu.item.id
+        height: visible ? implicitHeight : 0
+        enabled: n.canRemove(menu.item)
+        onTriggered: n.removeUpcoming(menu.item)
+    }
+    Choice {
+        text: qsTr("Go to album")
+        visible: n.canBrowse && !!menu.details.album?.key
+        height: visible ? implicitHeight : 0
+        onTriggered: n.open(menu.details.album)
+    }
+    Instantiator {
+        model: (menu.details.artists || []).filter(artist => artist.key)
+        delegate: Choice {
+            required property var modelData
+            text: qsTr("Go to %1").arg(modelData.title)
+            enabled: n.canBrowse
+            onTriggered: n.open(modelData)
+        }
+        onObjectAdded: (index, object) => menu.addItem(object)
+        onObjectRemoved: (index, object) => menu.removeItem(object)
     }
     enter: Transition {
         enabled: T.fast > 0

@@ -29,6 +29,9 @@ QtObject {
     }
     property var detail: ({})
     signal navigated()
+    signal restoreView(var position)
+    property var captureView: () => null
+    property var resumeView: null
     readonly property bool paginated: ["artists", "albums", "tracks", "playlists"].includes(page)
     property int serial: 0
     property int tracksTicket: -1
@@ -47,7 +50,10 @@ QtObject {
     property int volume: 65
     property var now: demo ? sample : player.state.current
     property bool playing: demo ? !paused : player.state.playing
-    property var next: demo ? Demo.list("tracks").slice(1) : player.queue
+    property var demoQueue: Demo.list("tracks").slice(1).map((item, index) =>
+        Object.assign(item, {id: "demo-entry-" + index, removable: true}))
+    property var demoFavorites: ({})
+    property var next: demo ? demoQueue : player.queue
     readonly property var labels: ({
             home: "Accueil",
             albums: "Albums",
@@ -63,17 +69,18 @@ QtObject {
         return {
             page,
             detail,
-            query
+            query,
+            position: captureView()
         };
     }
     function visit(p, item = {}, q = "") {
         navigate({page: p, detail: Object.assign({}, item), query: q});
     }
     function navigate(s) {
-        if (s.page !== page || s.detail.key !== detail.key || s.query !== query) {
-            history = history.concat([snapshot()]).slice(-25);
-            future = [];
-        }
+        if (s.page === page && s.detail.key === detail.key && s.query === query)
+            return;
+        history = history.concat([snapshot()]).slice(-25);
+        future = [];
         load(s);
     }
     function editSearch(text, immediate) {
@@ -129,6 +136,7 @@ QtObject {
         searchResultsQuery = "";
         searchFailed = false;
         more = false;
+        resumeView = s.position || null;
         catalog.clear();
         albumRail.clear();
         detail = s.detail;
@@ -139,6 +147,22 @@ QtObject {
         else
             refresh();
         navigated();
+        if (!loading)
+            restorePosition();
+    }
+    function restorePosition() {
+        if (!resumeView || (page === "home" && tracksTicket >= 0))
+            return;
+        const position = resumeView;
+        const pageTicket = serial;
+        const previousPage = page;
+        const pageKey = detail.key;
+        const previousQuery = query;
+        resumeView = null;
+        Qt.callLater(() => {
+            if (pageTicket === serial && previousPage === page && pageKey === detail.key && previousQuery === query)
+                restoreView(position);
+        });
     }
     function refresh() {
         if (searchDelay.running)
@@ -170,7 +194,7 @@ QtObject {
             return;
         }
         loading = true;
-        targetCount = paginated ? catalog.count : 0;
+        targetCount = paginated ? Math.max(catalog.count, resumeView?.count || 0) : 0;
         if (page === "home") {
             tracksTicket = ++serial;
             player.browse(tracksTicket, Source.Tracks, "", "", 0);
@@ -201,6 +225,7 @@ QtObject {
         ticket = -1;
         pendingRows = [];
         loading = false;
+        restorePosition();
         if (dirty)
             Qt.callLater(updateLibrary);
     }
@@ -208,13 +233,72 @@ QtObject {
         if (dirty && !loading)
             refresh();
     }
-    function open(item) {
-        if (item.kind === "track" || !canBrowse)
+    function withMediaDetails(item) {
+        if (item.kind !== "track" || !item.key)
+            return item;
+        const needsArtists = !item.artists?.length || item.artists.some(artist => !artist.key);
+        const needsAlbum = !item.album?.key;
+        if (!needsArtists && !needsAlbum)
+            return item;
+        player.detailsRevision;
+        const extra = player.resolvedMedia(item.key);
+        return Object.assign({}, item, {
+            artists: needsArtists && extra.artists?.some(artist => artist.key) ? extra.artists : item.artists,
+            album: needsAlbum && extra.album?.key ? extra.album : item.album
+        });
+    }
+    function preference(item, negative) {
+        if (!item.key)
+            return undefined;
+        if (demo)
+            return negative ? undefined : !!demoFavorites[item.key];
+        player.mediaRevision;
+        const state = player.preference(item.key, negative);
+        const snapshot = negative ? item.disliked : item.favorite;
+        return typeof state === "boolean" ? state : typeof snapshot === "boolean" ? snapshot : undefined;
+    }
+    function canSetPreference(item, negative) {
+        player.mediaRevision;
+        return !!item.key && (demo ? !negative : online && player.canSetPreference(item.key, negative));
+    }
+    function setPreference(item, negative, value) {
+        if (!canSetPreference(item, negative))
+            return;
+        if (demo)
+            demoFavorites = Object.assign({}, demoFavorites, {[item.key]: value});
+        else
+            player.setPreference(item.key, negative, value);
+    }
+    function canRemove(item) {
+        player.mediaRevision;
+        return !!item.id && (demo ? demoQueue.some(row => row.id === item.id)
+                                 : online && player.canRemoveUpcoming(item.output || "", item.queue || "", item.id));
+    }
+    function removeUpcoming(item) {
+        if (!canRemove(item))
+            return;
+        if (demo)
+            demoQueue = demoQueue.filter(row => row.id !== item.id);
+        else
+            player.removeUpcoming(item.output, item.queue, item.id);
+    }
+    function playUpcoming(item) {
+        if (demo)
             play(item);
         else
-            visit("detail", item);
+            player.playUpcoming(item.output || "", item.queue || "", item.id || "", item.index);
     }
-    function play(item, shuffle = false) {
+    function open(item) {
+        if (!item.key)
+            return;
+        if (item.kind === "track")
+            play(item);
+        else if (canBrowse && ["artist", "album", "playlist"].includes(item.kind))
+            visit("detail", item);
+        else
+            play(item);
+    }
+    function play(item, shuffle = false, inDetail = true) {
         if (!canPlay || (shuffle && !canShuffle)) return;
         if (demo) {
             sample = item.kind === "track" ? item : Demo.detail(item)[0];
@@ -225,7 +309,7 @@ QtObject {
             showPanel(true);
             return;
         }
-        if (page === "detail" && item.kind === "track" && detail.kind !== "artist")
+        if (inDetail && page === "detail" && item.kind === "track" && detail.kind !== "artist")
             player.play(detail.key, item.key, shuffle);
         else
             player.play(item.key, "", shuffle);
@@ -259,6 +343,8 @@ QtObject {
             if (id === n.tracksTicket) {
                 n.tracksTicket = -1;
                 homeTracks.replace(data);
+                if (!n.loading)
+                    n.restorePosition();
             } else if (id === n.playlistsTicket) {
                 n.playlistsTicket = -1;
                 sidebarPlaylists.replace(data);
@@ -282,7 +368,11 @@ QtObject {
             }
         }
         function onBrowseFailed(id) {
-            if (id === n.ticket) {
+            if (id === n.tracksTicket) {
+                n.tracksTicket = -1;
+                if (!n.loading)
+                    n.restorePosition();
+            } else if (id === n.ticket) {
                 if (n.page === "search")
                     n.searchFailed = true;
                 n.finish();

@@ -32,6 +32,8 @@ ApplicationWindow {
     title: n.demo ? "Sillage · Démonstration" : "Sillage"
     Navigation {
         id: n
+        captureView: () => content.item?.capturePosition?.() ?? null
+        onRestoreView: position => content.item?.restorePosition?.(position)
         onAlert: msg => {
             notice.text = msg;
             hide.restart();
@@ -62,8 +64,13 @@ ApplicationWindow {
         onActivated: n.back(false)
     }
     Shortcut {
+        sequence: "Alt+Right"
+        enabled: !sourcePrompt.blocking && n.future.length > 0
+        onActivated: n.back(true)
+    }
+    Shortcut {
         sequence: "Space"
-        enabled: !sourcePrompt.blocking && n.canPlay && !search.activeFocus && n.page !== "settings"
+        enabled: !sourcePrompt.blocking && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && !mediaMenu.opened && n.page !== "settings"
         onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
@@ -167,7 +174,17 @@ ApplicationWindow {
                     cellHeight: T.row
                 }
                 delegate: ItemDelegate {
+                    id: playlist
                     required property var modelData
+                    readonly property bool mediaTarget: true
+                    Accessible.name: modelData.title
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
+                            event.accepted = true;
+                            mediaMenu.showFor(modelData, playlist);
+                        }
+                    }
+                    MediaContext { entry: playlist.modelData }
                     width: ListView.view.width
                     height: T.row
                     background: Rectangle {
@@ -530,10 +547,8 @@ ApplicationWindow {
                                 width: ListView.view.width
                                 entry: modelData
                                 compact: true
-                                onClicked: if (n.demo)
-                                    n.play(entry)
-                                else
-                                    n.cmd(Source.Jump, entry.index)
+                                upcoming: true
+                                onClicked: n.playUpcoming(entry)
                             }
                             LabelText {
                                 visible: parent.count === 0

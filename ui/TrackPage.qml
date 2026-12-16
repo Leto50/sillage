@@ -22,6 +22,24 @@ ListView {
         }
     }
     property var featured: home ? catalog.first : n.detail
+    function capturePosition() {
+        const rail = headerItem?.albumList;
+        return {offset: contentY - originY, index: currentIndex, count: count,
+                railOffset: rail ? rail.contentX - rail.originX : 0};
+    }
+    function restorePosition(position) {
+        forceLayout();
+        cancelFlick();
+        currentIndex = position.index >= 0 && position.index < count ? position.index : -1;
+        contentY = originY + position.offset;
+        returnToBounds();
+        const rail = headerItem?.albumList;
+        if (home && rail) {
+            rail.forceLayout();
+            rail.contentX = rail.originX + position.railOffset;
+            rail.returnToBounds();
+        }
+    }
     leftMargin: T.margin
     rightMargin: T.margin
     topMargin: T.pageTop
@@ -46,6 +64,7 @@ ListView {
     onAtYEndChanged: if (atYEnd && !home && n.more && !n.loading)
         n.fetch()
     header: Column {
+        property alias albumList: rail
         onHeightChanged: if (view.contentY <= 0)
             view.contentY = y - view.topMargin
         onYChanged: if (view.contentY <= 0)
@@ -61,12 +80,15 @@ ListView {
                 Layout.preferredWidth: Math.min((T.compact ? 220 : 265), view.inner * 0.29, view.height * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
+                MediaContext { entry: view.featured }
                 Cover {
                     width: parent.width
                     art: view.featured.art || ""
-                    TapHandler {
-                        enabled: view.home
-                        onTapped: n.open(view.featured)
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: view.home && !!view.featured.key
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: n.open(view.featured)
                     }
                 }
             }
@@ -82,21 +104,38 @@ ListView {
                     font.letterSpacing: 1.6
                     text: view.home ? "À L’AFFICHE" : T.kind(view.featured.kind).toUpperCase()
                 }
-                LabelText {
+                Loader {
                     Layout.fillWidth: true
-                    text: view.featured.title || ""
-                    font.pixelSize: Math.min(T.title, view.inner / 18)
-                    font.weight: Font.ExtraBold
-                    font.letterSpacing: -1
-                    TapHandler {
-                        enabled: view.home
-                        onTapped: n.open(view.featured)
+                    sourceComponent: view.home ? linkedTitle : detailTitle
+                    Component {
+                        id: linkedTitle
+                        MediaLink {
+                            text: view.featured.title || ""
+                            tint: T.text
+                            font.pixelSize: Math.min(T.title, view.inner / 18)
+                            font.weight: Font.ExtraBold
+                            onClicked: n.open(view.featured)
+                        }
+                    }
+                    Component {
+                        id: detailTitle
+                        LabelText {
+                            text: view.featured.title || ""
+                            font.pixelSize: Math.min(T.title, view.inner / 18)
+                            font.weight: Font.ExtraBold
+                        }
                     }
                 }
-                LabelText {
+                MediaCredits {
                     Layout.fillWidth: true
-                    text: [view.featured.artist, view.featured.year, !view.home && catalog.count ? catalog.count + " morceaux" : ""].filter(Boolean).join("   ·   ")
-                    font.weight: Font.DemiBold
+                    entry: view.featured
+                }
+                LabelText {
+                    visible: !!text
+                    Layout.fillWidth: true
+                    text: [view.featured.year, !view.home && catalog.count ? qsTr("%1 tracks").arg(catalog.count) : ""].filter(Boolean).join("  ·  ")
+                    color: T.dim
+                    font.pixelSize: T.small
                 }
                 RowLayout {
                     Layout.topMargin: T.gap
@@ -116,12 +155,9 @@ ListView {
                         text: view.inner > 650 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
                     }
-                    ActionButton {
-                        visible: view.home
-                        pill: true
-                        glyph: "chevron-right"
-                        hint: "Voir l’album"
-                        onClicked: n.open(view.featured)
+                    MediaActions {
+                        entry: view.featured
+                        reveal: true
                     }
                 }
             }
@@ -208,7 +244,6 @@ ListView {
         number: n.page === "detail" ? index + 1 : 0
         current: entry.key === n.now.key && !!entry.key
         onClicked: n.open(entry)
-        onMenuRequested: mediaMenu.showFor(entry)
         Rectangle {
             anchors.fill: parent
             visible: view.searchReady && view.activeFocus && row.ListView.isCurrentItem

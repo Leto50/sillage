@@ -67,8 +67,10 @@ Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or 
 
 ## Use and customize
 
-- **Ctrl+K** opens search. Press Enter to submit. **Ctrl+,** opens settings. **Alt+Left** goes back. Space toggles playback outside text fields and settings. Escape closes the panel.
-- Click artwork to open its details. Right-click a card or track for play now, play next, and add to queue. Click a queued track to jump to it.
+- **Ctrl+K** opens search. Press Enter to submit. **Ctrl+,** opens settings. Use **Alt+Left** and **Alt+Right** to move back and forward. Space toggles playback when focus is outside a text field or media control. Escape closes the panel.
+- Select an artist credit, album title or album cover, or playlist title to open its page when the source provides a link. Select a track row to play it. Select the current title in the player to toggle playback.
+- Right-click media, use its overflow button, or press **Shift+F10** from a focused media row or card. The menu offers playback and favorite actions when the source and account support them. The heart indicates a favorite. Music Assistant may add an item to its library when you favorite it. Removing a favorite leaves the library item in place.
+- Use the remove button on an upcoming queue row or choose **Remove from queue** in its menu. An entry already committed to playback, such as a buffered next track, cannot be removed. Music Assistant 2.10.16 has no reversible dislike command. [Provider validation](docs/validation.md#media-actions-on-music-assistant)
 - Open Settings with **Ctrl+,** to choose a floating or fixed player, positions, density, colors, font, backdrop, blur and motion. **Restore defaults** returns to the built-in dark layout.
 - Copy an example and select **Custom** to try it. Sillage reloads the theme when the file changes. **Reload theme** and **Ctrl+Shift+R** also reload it. See the [theme guide](docs/themes.md).
 

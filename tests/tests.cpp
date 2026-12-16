@@ -326,6 +326,148 @@ class Tests : public QObject {
         QCOMPARE(m.duration, 201);
         QCOMPARE(m.art, "https://server/ma/imageproxy/abc?size=512");
     }
+    void mediaActions() {
+        QWebSocketServer server("media", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        MusicAssistant ma;
+        Playback playback(ma);
+        const QJsonObject track{
+            {"uri", "library://track/10"},
+            {"item_id", "10"},
+            {"provider", "library"},
+            {"media_type", "track"},
+            {"name", "Song"},
+            {"favorite", false},
+            {"artists",
+             QJsonArray{QJsonObject{{"provider", "one"}, {"item_id", "a"}, {"name", "Same"}},
+                        QJsonObject{{"uri", "two://artist/b"}, {"name", "Same"}},
+                        QJsonObject{{"name", "Unknown"}}}},
+            {"album", QJsonObject{{"uri", "library://album/20"}, {"name", "Album"}}},
+            {"provider_mappings",
+             QJsonArray{QJsonObject{{"provider_instance", "one"}, {"item_id", "song"}}}}};
+        const auto media = ma.media(track);
+        QCOMPARE(media.artists[0].key, "one://artist/a");
+        QCOMPARE(media.artists[1].key, "two://artist/b");
+        QCOMPARE(media.artists[0].title, media.artists[1].title);
+        QVERIFY(media.artists[2].key.isEmpty());
+        QCOMPARE(media.album.key, "library://album/20");
+
+        QWebSocket *socket = nullptr;
+        bool favorite = false, reject = false, delayRead = false;
+        int buffer = 1;
+        QString selectedQueue = "route";
+        QJsonObject deferred;
+        QJsonObject deleteArgs;
+        QStringList occurrences{"current", "buffered", "duplicate-1", "duplicate-2"};
+        const auto send = [&](QJsonObject message) {
+            socket->sendTextMessage(QJsonDocument(message).toJson());
+        };
+        const auto applyFavorite = [&](bool value) {
+            favorite = value;
+            auto data = track;
+            data["favorite"] = value;
+            send({{"event", "media_item_updated"}, {"object_id", media.key}, {"data", data}});
+        };
+        connect(&server, &QWebSocketServer::newConnection, this, [&] {
+            socket = server.nextPendingConnection();
+            socket->setParent(&server);
+            send({{"schema_version", 65}});
+            connect(socket, &QWebSocket::textMessageReceived, socket, [&](QString message) {
+                const auto request = QJsonDocument::fromJson(message.toUtf8()).object();
+                const auto cmd = request["command"].toString();
+                const auto args = request["args"].toObject();
+                QJsonObject response{{"message_id", request["message_id"]}};
+                if (cmd == "auth") {
+                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "admin"}}}};
+                } else if (cmd == "auth/scopes") {
+                    response["result"] = QJsonObject{{"admin", QJsonArray{"*"}}};
+                } else if (cmd == "players/all") {
+                    response["result"] = QJsonArray{QJsonObject{{"player_id", "output"}}};
+                } else if (cmd == "player_queues/get_active_queue") {
+                    response["result"] = QJsonObject{{"queue_id", selectedQueue},
+                                                     {"state", "playing"},
+                                                     {"current_index", 0},
+                                                     {"index_in_buffer", buffer},
+                                                     {"current_item", track}};
+                } else if (cmd == "player_queues/items") {
+                    QJsonArray items;
+                    for (const auto &id : occurrences.sliced(args["offset"].toInt()))
+                        items.append(QJsonObject{{"queue_item_id", id}, {"media_item", track}});
+                    response["result"] = items;
+                } else if (cmd == "player_queues/delete_item") {
+                    deleteArgs = args;
+                    occurrences.removeOne(args["item_id_or_index"].toString());
+                } else if (cmd == "music/get_library_item") {
+                    auto data = track;
+                    data["favorite"] = favorite;
+                    response["result"] = data;
+                    if (delayRead) {
+                        deferred = response;
+                        return;
+                    }
+                } else if (cmd == "music/favorites/add_item" && reject) {
+                    response["error_code"] = 1;
+                    response["details"] = "Denied";
+                } else if (cmd == "music/favorites/add_item") {
+                    applyFavorite(true);
+                } else if (cmd == "music/favorites/remove_item") {
+                    QCOMPARE(args["library_item_id"].toString(), "10");
+                    applyFavorite(false);
+                }
+                send(response);
+            });
+        });
+        ma.session.open(QUrl("http://127.0.0.1:" + QString::number(server.serverPort())), "secret");
+        QTRY_VERIFY(playback.canSetPreference(media.key, false));
+        QVERIFY(!playback.canSetPreference(media.key, true));
+        QVERIFY(!playback.canSetPreference("builtin://radio/other", false));
+        QTRY_COMPARE(playback.deviceModel()->count(), 1);
+        playback.choose("output");
+        QTRY_COMPARE(playback.queueModel()->count(), 3);
+        QVERIFY(!playback.canRemoveUpcoming("output", "route", "buffered"));
+        QVERIFY(!playback.canRemoveUpcoming("other", "route", "duplicate-2"));
+        QVERIFY(playback.canRemoveUpcoming("output", "route", "duplicate-2"));
+        selectedQueue = "other-route";
+        QSignalSpy failure(&playback, &Playback::failure);
+        playback.removeUpcoming("output", "route", "duplicate-2");
+        QTRY_COMPARE(failure.size(), 1);
+        QVERIFY(deleteArgs.isEmpty());
+        selectedQueue = "route";
+        buffer = 2;
+        playback.removeUpcoming("output", "route", "duplicate-1");
+        QTRY_COMPARE(failure.size(), 2);
+        QVERIFY(deleteArgs.isEmpty());
+        playback.removeUpcoming("output", "route", "duplicate-2");
+        QTRY_COMPARE(deleteArgs["item_id_or_index"].toString(), "duplicate-2");
+        QCOMPARE(deleteArgs["queue_id"].toString(), "route");
+        QTRY_COMPARE(playback.queueModel()->count(), 2);
+        QCOMPARE(occurrences, (QStringList{"current", "buffered", "duplicate-1"}));
+        QCOMPARE(playback.time.current.key, media.key);
+
+        const QString alias = "one://track/song";
+        playback.setPreference(alias, false, true);
+        QTRY_VERIFY(playback.canSetPreference(alias, false));
+        QCOMPARE(playback.preference(media.key, false), QVariant(true));
+        QCOMPARE(playback.preference(alias, false), QVariant(true));
+        playback.setPreference(alias, false, false);
+        QTRY_VERIFY(playback.canSetPreference(alias, false));
+        QCOMPARE(playback.preference(alias, false), QVariant(false));
+        reject = true;
+        playback.setPreference(alias, false, true);
+        QTRY_COMPARE(failure.size(), 3);
+        QTRY_VERIFY(playback.canSetPreference(alias, false));
+        QCOMPARE(playback.preference(alias, false), QVariant(false));
+        delayRead = true;
+        playback.resolveMedia(alias);
+        QTRY_VERIFY(!deferred.isEmpty());
+        applyFavorite(true);
+        send(deferred);
+        QTRY_COMPARE(playback.preference(alias, false), QVariant(true));
+        QTest::qWait(50);
+        QCOMPARE(playback.preference(alias, false), QVariant(true));
+        ma.session.close();
+        QTRY_VERIFY(!playback.preference(alias, false).isValid());
+    }
     void protocol() {
         QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost));
@@ -523,6 +665,82 @@ done
         check("pulse");
     }
 #endif
+    void liveMediaActions() {
+        const auto output = qEnvironmentVariable("SILLAGE_TEST_MEDIA_OUTPUT");
+        if (output.isEmpty())
+            QSKIP("Isolated Music Assistant server and disposable output required");
+        MusicAssistant ma;
+        Playback playback(ma);
+        QSignalSpy warnings(&playback, &Playback::warning);
+        QFile token;
+        QVERIFY(token.open(stdin, QIODevice::ReadOnly));
+        ma.session.open(QUrl(qEnvironmentVariable("SILLAGE_TEST_URL")),
+                        QString::fromUtf8(token.readAll()).trimmed());
+        QTRY_VERIFY(ma.session.online);
+        ma.settings.choose(output);
+        QTRY_COMPARE(playback.device.id, output);
+        QSignalSpy rows(&playback, &Playback::results);
+        playback.browse(1, Section::Search, "Silence 1", "", 0);
+        QTRY_VERIFY(!rows.empty());
+        const auto search = rows.takeFirst()[1].toList();
+        QVariantMap track;
+        for (const auto &row : search) {
+            if (row.toMap()["kind"] == "track" && row.toMap()["title"] == "Silence 1") {
+                track = row.toMap();
+                break;
+            }
+        }
+        QVERIFY(!track.isEmpty());
+        const auto key = track["key"].toString();
+        const auto album = track["album"].toMap()["key"].toString();
+        QVERIFY(!track["artists"].toList().isEmpty());
+        const auto artist = track["artists"].toList().first().toMap()["key"].toString();
+        for (const auto &parent : {album, artist}) {
+            QVERIFY(!parent.isEmpty());
+            playback.browse(2, Section::Detail, "", parent, 0);
+            QTRY_VERIFY(!rows.empty());
+            QVERIFY(!rows.takeFirst()[1].toList().isEmpty());
+        }
+        QTRY_VERIFY(playback.canSetPreference(key, false));
+        QVERIFY(!playback.canSetPreference(key, true));
+        for (bool value : {true, false}) {
+            playback.setPreference(key, false, value);
+            QTRY_COMPARE(playback.preference(key, false), QVariant(value));
+            QTRY_VERIFY(playback.canSetPreference(key, false));
+            QJsonValue stored;
+            ma.session.request("music/item_by_uri", {{"uri", key}},
+                               [&](QJsonValue data) { stored = data; });
+            QTRY_VERIFY(stored.isObject());
+            QCOMPARE(stored["favorite"].toBool(), value);
+        }
+
+        playback.play(key);
+        QTRY_COMPARE_WITH_TIMEOUT(playback.time.state, Transport::Playing, 15000);
+        for (int i = 0; i < 3; ++i) {
+            playback.enqueue(key, false);
+            QTRY_COMPARE(playback.queueModel()->count(), i + 1);
+        }
+        const auto row = [&](int index) {
+            auto *model = playback.queueModel();
+            return model->data(model->index(index), Qt::UserRole).toMap();
+        };
+        const auto retained = row(0)["id"];
+        const auto duplicate = row(1)["id"];
+        const auto target = row(2);
+        QCOMPARE(target["key"].toString(), key);
+        QCOMPARE(row(1)["key"].toString(), key);
+        QVERIFY(target["id"] != duplicate);
+        QVERIFY(target["removable"].toBool());
+        playback.removeUpcoming(output, target["queue"].toString(), target["id"].toString());
+        QTRY_COMPARE(playback.queueModel()->count(), 2);
+        QCOMPARE(row(0)["id"], retained);
+        QCOMPARE(row(1)["id"], duplicate);
+        QCOMPARE(playback.time.current.key, key);
+        QCOMPARE(playback.time.state, Transport::Playing);
+        QCOMPARE(warnings.size(), 0);
+        playback.control(Action::Stop);
+        QTRY_VERIFY(playback.time.state != Transport::Playing);
+    }
     void live() {
         if (!qEnvironmentVariableIsSet("SILLAGE_TEST_URL"))
             QSKIP("Serveur de test isolé requis");

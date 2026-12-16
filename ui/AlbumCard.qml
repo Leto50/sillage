@@ -1,10 +1,31 @@
 import QtQuick
+import QtQuick.Layouts
 
 Item {
     id: card
     required property var entry
+    readonly property bool mediaTarget: true
     signal clicked
     signal play
+    activeFocusOnTab: n.canBrowse
+    Accessible.role: Accessible.Link
+    Accessible.name: entry.title
+    Accessible.onPressAction: card.clicked()
+    Keys.onReturnPressed: card.clicked()
+    Keys.onEnterPressed: card.clicked()
+    Keys.onSpacePressed: card.clicked()
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
+            event.accepted = true;
+            mediaMenu.showFor(entry, card);
+        }
+    }
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: card.clicked()
+    }
+    MediaContext { entry: card.entry }
     Cover {
         id: cover
         width: parent.width
@@ -19,6 +40,14 @@ Item {
             }
         }
     }
+    Rectangle {
+        anchors.fill: cover
+        visible: card.activeFocus
+        color: "transparent"
+        radius: T.radius
+        border.width: T.border
+        border.color: T.focusRing
+    }
     LabelText {
         id: title
         anchors.top: cover.bottom
@@ -27,41 +56,32 @@ Item {
         text: entry.title
         font.weight: Font.DemiBold
     }
-    LabelText {
+    MediaCredits {
         anchors.top: title.bottom
         width: parent.width
-        text: entry.artist || T.kind(entry.kind)
-        color: T.dim
-        font.pixelSize: T.small
+        entry: card.entry
+        fallback: T.kind(card.entry.kind)
     }
     HoverHandler {
         id: hover
-        cursorShape: Qt.PointingHandCursor
     }
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        onTapped: mediaMenu.showFor(card.entry)
-    }
-    TapHandler {
-        enabled: !quickPlay.hovered
-        onTapped: card.clicked()
-    }
-    ActionButton {
-        id: quickPlay
+    RowLayout {
         anchors.right: cover.right
         anchors.bottom: cover.bottom
         anchors.margins: T.gap
-        pill: true
-        glyph: "play"
-        opacity: hover.hovered ? 1 : 0
-        visible: n.canPlay && opacity > 0
-        Behavior on opacity {
-            enabled: T.fast > 0
-            NumberAnimation {
-                duration: T.fast
-                easing.type: T.curve
-            }
+        spacing: T.gap
+        ActionButton {
+            property bool mediaTarget: true
+            visible: n.canPlay
+            pill: true
+            glyph: "play"
+            hint: qsTr("Play now")
+            opacity: hover.hovered || hovered || activeFocus || card.activeFocus ? 1 : 0
+            onClicked: card.play()
         }
-        onClicked: card.play()
+        MediaActions {
+            entry: card.entry
+            reveal: hover.hovered || card.activeFocus
+        }
     }
 }

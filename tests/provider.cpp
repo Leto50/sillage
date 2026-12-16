@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -652,6 +653,181 @@ class ProviderTest : public QObject {
         QCOMPARE(system.appearance(), Theme::read("").values);
         System fresh(source);
         QCOMPARE(fresh.appearance(), Theme::read("").values);
+    }
+    void mediaNavigation_data() {
+        QTest::addColumn<QString>("style");
+        QTest::addColumn<QString>("density");
+        QTest::addColumn<QSize>("size");
+        QTest::newRow("floating-wide")
+            << QString("floating") << QString("standard") << QSize(1320, 820);
+        QTest::newRow("fixed-compact") << QString("fixed") << QString("compact") << QSize(900, 600);
+    }
+    void mediaNavigation() {
+        QFETCH(QString, style);
+        QFETCH(QString, density);
+        QFETCH(QSize, size);
+        QSettings prefs;
+        const auto old = prefs.value("appearance/preferences");
+        const auto restore = qScopeGuard([&] {
+            if (old.isValid())
+                prefs.setValue("appearance/preferences", old);
+            else
+                prefs.remove("appearance/preferences");
+        });
+        QVariantMap appearance{{"playerStyle", style}, {"density", density}, {"motion", "off"}};
+        prefs.setValue("appearance/preferences", QJsonDocument::fromVariant(appearance).toJson());
+        FakeProvider source;
+        source.defer = true;
+        source.hasSearch = true;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(size);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto nav = window->findChild<QObject *>("navigation");
+        QVERIFY(nav);
+        ui.session.restore();
+        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "search"),
+                                          Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "Same")));
+        Media track{"opaque-track", "Title", "Same, Same", "", "track", 45};
+        track.artists = {{"opaque-one", "Same", "artist"}, {"opaque-two", "Same", "artist"}};
+        track.album = {"opaque-album", "Album", "album"};
+        emit source.results(source.tickets[Section::Search], {track}, false);
+        QTest::qWait(35);
+        auto view = window->findChild<QQuickItem *>("trackPage");
+        QVERIFY(view);
+        QTRY_COMPARE(view->property("count").toInt(), 1);
+        const auto findVisible = [](QQuickItem *root, const QString &name) {
+            QList<QQuickItem *> items;
+            const auto collect = [&](auto &&self, QQuickItem *item) -> void {
+                for (auto *child : item->childItems()) {
+                    if (child->isVisible() && child->objectName() == name)
+                        items.append(child);
+                    self(self, child);
+                }
+            };
+            collect(collect, root);
+            return items;
+        };
+        const auto firstRow = [&]() -> QQuickItem * {
+            const auto items = findVisible(view, "mediaRow");
+            return items.isEmpty() ? nullptr : items.first();
+        };
+        QQuickItem *row = nullptr;
+        QTRY_VERIFY((row = firstRow()));
+        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
+        auto links = findVisible(row, "mediaCredit");
+        const auto click = [window](QQuickItem *item, Qt::MouseButton button = Qt::LeftButton) {
+            QTest::mouseClick(window, button, Qt::NoModifier,
+                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+        };
+        click(links[1]);
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-two");
+        QVERIFY(source.played.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+        emit source.results(source.tickets[Section::Search], {track}, false);
+        QTest::qWait(35);
+        QTRY_VERIFY((row = firstRow()));
+        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
+        links = findVisible(row, "mediaCredit");
+        links[0]->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-one");
+        QVERIFY(source.played.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+        emit source.results(source.tickets[Section::Search], {track}, false);
+        QTest::qWait(35);
+        QTRY_VERIFY((row = firstRow()));
+        auto covers = findVisible(row, "trackCover");
+        QCOMPARE(covers.size(), 1);
+        click(covers[0]);
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
+        QVERIFY(source.played.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+        emit source.results(source.tickets[Section::Search], {track}, false);
+        QTest::qWait(35);
+        QTRY_VERIFY((row = firstRow()));
+        row->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+        auto menu = window->findChild<QObject *>("mediaMenu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(source.played.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+        QTRY_VERIFY(!menu->property("opened").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          row->mapToScene({row->width() / 2, 5}).toPoint());
+        QCOMPARE(source.played, "opaque-track");
+        Timeline playing;
+        playing.state = Transport::Playing;
+        playing.current = track;
+        emit source.timeline(playing);
+        auto dock = window->findChild<QQuickItem *>("playerDock");
+        QVERIFY(dock);
+        QTRY_COMPARE(findVisible(dock, "mediaCredit").size(), 3);
+        click(findVisible(dock, "mediaCredit")[2]);
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
+        QCOMPARE(source.actions.size(), 0);
+        QCOMPARE(ui.playback.time.state, Transport::Playing);
+    }
+    void queueMediaActions() {
+        FakeProvider source;
+        source.hasPanels = true;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, true);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto nav = window->findChild<QObject *>("navigation");
+        auto queue = window->findChild<QQuickItem *>("queueList");
+        auto menu = window->findChild<QObject *>("mediaMenu");
+        auto panel = window->findChild<QQuickItem *>("rightPanel");
+        QVERIFY(nav && queue && menu && panel);
+        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(queue->isVisible());
+        QTRY_COMPARE(panel->property("reveal").toReal(), 1);
+        const auto count = queue->property("count").toInt();
+        QVERIFY(count > 2);
+        QQuickItem *row = nullptr;
+        QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
+        const auto point = [](QQuickItem *item) {
+            return item->mapToScene({item->width() / 2, item->height() / 2}).toPoint();
+        };
+        auto shortcut = row->findChild<QQuickItem *>("removeUpcoming");
+        QVERIFY(shortcut);
+        const auto current = nav->property("now").toMap()["key"];
+        const auto atRest = row->mapToScene({0, 0});
+        QTest::mouseMove(window, point(row));
+        QTRY_COMPARE(shortcut->opacity(), 1);
+        QCOMPARE(row->mapToScene({0, 0}), atRest);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(shortcut));
+        QTRY_COMPARE(queue->property("count").toInt(), count - 1);
+        QTest::qWait(35);
+        QCOMPARE(nav->property("now").toMap()["key"], current);
+
+        QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto favorite = menu->findChild<QQuickItem *>("favoriteChoice");
+        auto remove = menu->findChild<QQuickItem *>("removeChoice");
+        QVERIFY(favorite && remove);
+        QVERIFY(favorite->isEnabled() && remove->isEnabled());
+        favorite->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        row->forceActiveFocus();
+        QTRY_VERIFY(row->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(favorite->property("text").toString(), "Remove from favorites");
+        remove->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(queue->property("count").toInt(), count - 2);
+        QCOMPARE(nav->property("now").toMap()["key"], current);
     }
     void rightPanel_data() {
         QTest::addColumn<bool>("animations");

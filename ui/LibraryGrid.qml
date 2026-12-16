@@ -4,6 +4,16 @@ import QtQuick.Controls
 GridView {
     id: grid
     objectName: "libraryGrid"
+    function capturePosition() {
+        return {offset: contentY - originY, index: currentIndex, count: count};
+    }
+    function restorePosition(position) {
+        forceLayout();
+        cancelFlick();
+        currentIndex = position.index >= 0 && position.index < count ? position.index : -1;
+        contentY = originY + position.offset;
+        returnToBounds();
+    }
     leftMargin: T.margin
     rightMargin: T.margin
     topMargin: T.pageTop

@@ -11,6 +11,7 @@ Rectangle {
     border.width: T.border
     property int volume: n.demo ? n.volume : player.state.volume
     property int last: 65
+    readonly property var details: n.withMediaDetails(n.now)
     readonly property real volumeWidth: Math.min(T.dock, width * 0.13)
     readonly property int controlCount: 4 + Number(n.canShuffle) + Number(repeatButton.visible) + Number(n.canOutput)
     ColumnLayout {
@@ -88,6 +89,8 @@ Rectangle {
                 radius: T.radius
                 border.color: T.line
                 border.width: T.border
+                HoverHandler { id: mediaHover }
+                MediaContext { entry: n.now }
                 RowLayout {
                     id: meta
                     anchors.fill: parent
@@ -97,23 +100,58 @@ Rectangle {
                         visible: meta.width >= 190
                         width: T.row
                         art: n.now.art || ""
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !!n.now.key
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: n.canBrowse && dock.details.album?.key
+                                       ? n.open(dock.details.album) : n.cmd(Source.Toggle)
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        LabelText {
+                        Loader {
+                            id: titleLoader
                             Layout.fillWidth: true
-                            text: player.state.waiting ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…") : n.now.title || "Aucune lecture"
-                            font.weight: Font.DemiBold
-                            onTextChanged: if (T.slow > 0)
+                            readonly property string title: player.state.waiting
+                                ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…")
+                                : n.now.title || "Aucune lecture"
+                            sourceComponent: n.now.key && n.canPlay && !player.state.waiting ? dockTitle : emptyTitle
+                            Component {
+                                id: dockTitle
+                                MediaLink {
+                                    text: titleLoader.title
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Toggle playback for %1").arg(text)
+                                    tint: T.text
+                                    font.pixelSize: T.body
+                                    font.weight: Font.DemiBold
+                                    onClicked: n.cmd(Source.Toggle)
+                                }
+                            }
+                            Component {
+                                id: emptyTitle
+                                LabelText {
+                                    text: titleLoader.title
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+                            onTitleChanged: if (T.slow > 0)
                                 fade.restart()
                         }
-                        LabelText {
+                        MediaCredits {
                             Layout.fillWidth: true
-                            text: player.state.waiting ? "Démarrage de la sortie locale" : n.now.artist || (player.state.local ? "Ce PC" : player.state.device) || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
-                            color: T.dim
-                            font.pixelSize: T.small
+                            entry: player.state.waiting ? ({}) : dock.details
+                            fallback: player.state.waiting ? "Démarrage de la sortie locale"
+                                : (player.state.local ? "Ce PC" : player.state.device)
+                                    || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
+                            showAlbum: true
                         }
+                    }
+                    MediaActions {
+                        entry: n.now
+                        reveal: mediaHover.hovered
                     }
                     ActionButton {
                         visible: n.canQueue
