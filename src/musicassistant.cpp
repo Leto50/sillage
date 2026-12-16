@@ -1,6 +1,7 @@
 #include "musicassistant.h"
 #include "tls.h"
 #include <QDateTime>
+#include <memory>
 namespace {
 struct MediaUri {
     QString provider, kind, id;
@@ -139,6 +140,10 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
             emit settings.failure({ErrorKind::Catalog, "Référence musicale invalide"});
             return;
         }
+        if (ref.kind == "artist") {
+            browseArtist(ticket, parent);
+            return;
+        }
         command = "music/" + ref.kind + "s/" + ref.kind + "_tracks";
         args = {{"item_id", ref.id}, {"provider_instance_id_or_domain", ref.provider}};
     } else {
@@ -180,6 +185,67 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         },
         [this, ticket] { emit browseFailed(ticket); });
 }
+void MusicAssistant::browseArtist(int ticket, const QString &key) {
+    const auto requestCredits = [this, ticket, key](const QString &resolvedKey) {
+        const auto argsFor = [](const QString &uri) {
+            const auto ref = parseMediaUri(uri);
+            return QJsonObject{{"item_id", ref.id},
+                               {"provider_instance_id_or_domain", ref.provider}};
+        };
+        struct ArtistResults {
+            QList<Media> items;
+            int remaining = 2;
+            int failures = 0;
+        };
+        const auto page = std::make_shared<ArtistResults>();
+        const auto complete = [this, ticket, page](QJsonArray items, bool failed) {
+            for (const auto &item : items)
+                page->items.append(media(item.toObject()));
+            page->failures += failed;
+            if (--page->remaining != 0)
+                return;
+            if (page->failures == 2)
+                emit browseFailed(ticket);
+            else
+                emit results(ticket, page->items, false);
+        };
+        const auto fallbackTracks = [this, key, argsFor, complete] {
+            session.request(
+                "music/artists/top_tracks", argsFor(key),
+                [complete](QJsonValue data) { complete(data.toArray(), false); },
+                [complete] { complete({}, true); });
+        };
+        const auto args = argsFor(resolvedKey);
+        session.request(
+            "music/artists/artist_tracks", args,
+            [complete, fallbackTracks](QJsonValue data) {
+                const auto tracks = data.toArray();
+                if (tracks.isEmpty())
+                    fallbackTracks();
+                else
+                    complete(tracks, false);
+            },
+            fallbackTracks);
+        session.request(
+            "music/artists/artist_albums", args,
+            [complete](QJsonValue data) { complete(data.toArray(), false); },
+            [complete] { complete({}, true); });
+    };
+    session.request(
+        "music/item_by_uri", {{"uri", key}},
+        [this, key, requestCredits](QJsonValue data) {
+            auto profile = media(data.toObject());
+            const auto ref = parseMediaUri(profile.key);
+            const auto resolvedKey = ref.valid() && ref.kind == "artist" ? profile.key : key;
+            if (!profile.key.isEmpty()) {
+                profile.key = key;
+                emit mediaResolved(profile);
+            }
+            requestCredits(resolvedKey);
+        },
+        [key, requestCredits] { requestCredits(key); });
+}
+
 void MusicAssistant::devices() {
     const int rev = ++deviceRevision;
     session.request("players/all", {{"return_unavailable", false}}, [this, rev](QJsonValue data) {

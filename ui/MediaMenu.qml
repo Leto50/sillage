@@ -26,12 +26,6 @@ Menu {
             popup();
         }
     }
-    function enqueue(next) {
-        if (n.demo)
-            n.alert(qsTr("Demo queue"));
-        else
-            player.enqueue(item.key, next);
-    }
     padding: T.gap
     implicitWidth: Math.max(T.railWidth + T.margin, implicitContentWidth + 2 * padding)
     background: Rectangle {
@@ -60,12 +54,12 @@ Menu {
     Choice {
         text: qsTr("Play next")
         enabled: n.canQueue
-        onTriggered: menu.enqueue(true)
+        onTriggered: n.enqueue(menu.item, true)
     }
     Choice {
         text: qsTr("Add to queue")
         enabled: n.canQueue
-        onTriggered: menu.enqueue(false)
+        onTriggered: n.enqueue(menu.item)
     }
     Choice {
         objectName: "favoriteChoice"

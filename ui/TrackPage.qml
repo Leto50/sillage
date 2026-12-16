@@ -21,7 +21,8 @@ ListView {
             n.open(currentItem.entry);
         }
     }
-    property var featured: home ? catalog.first : n.detail
+    readonly property bool artistPage: n.page === "detail" && n.detail.kind === "artist"
+    property var featured: home ? catalog.first : n.detailHeader()
     function capturePosition() {
         const rail = headerItem?.albumList;
         return {offset: contentY - originY, index: currentIndex, count: count,
@@ -34,7 +35,7 @@ ListView {
         contentY = originY + position.offset;
         returnToBounds();
         const rail = headerItem?.albumList;
-        if (home && rail) {
+        if ((home || artistPage) && rail) {
             rail.forceLayout();
             rail.contentX = rail.originX + position.railOffset;
             rail.returnToBounds();
@@ -84,6 +85,7 @@ ListView {
                 Cover {
                     width: parent.width
                     art: view.featured.art || ""
+                    round: view.artistPage
                     MouseArea {
                         anchors.fill: parent
                         enabled: view.home && !!view.featured.key
@@ -143,7 +145,7 @@ ListView {
                     ActionButton {
                         primary: true
                         pill: true
-                        enabled: n.canPlay
+                        enabled: n.canPlay && (!view.artistPage || view.count > 0)
                         glyph: "play"
                         text: "Lecture"
                         onClicked: n.play(view.featured)
@@ -151,6 +153,7 @@ ListView {
                     ActionButton {
                         pill: true
                         visible: n.canShuffle
+                        enabled: !view.artistPage || view.count > 0
                         glyph: "shuffle"
                         text: view.inner > 650 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
@@ -163,10 +166,10 @@ ListView {
             }
         }
         RowLayout {
-            visible: view.home && catalog.count > 1
+            visible: rail.visible
             width: parent.width
             LabelText {
-                text: "Albums"
+                text: qsTr("Albums")
                 font.pixelSize: T.heading
                 font.bold: true
                 Layout.fillWidth: true
@@ -182,6 +185,7 @@ ListView {
                 onClicked: rail.advance(1)
             }
             ActionButton {
+                visible: view.home
                 text: "Tout voir"
                 tint: T.accent
                 onClicked: n.visit("albums")
@@ -196,7 +200,7 @@ ListView {
                     contentX = Math.max(originX, Math.min(originX + contentWidth - width,
                                         contentX + direction * (side + spacing)));
             }
-            visible: view.home && count > 0
+            visible: (view.home || view.artistPage) && count > 0
             width: parent.width
             orientation: ListView.Horizontal
             clip: true

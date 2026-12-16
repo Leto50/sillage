@@ -45,6 +45,7 @@ class MusicAssistant final : public Provider {
     void actOnOccurrence(QueueOccurrence occurrence, bool remove);
     int revision = 0, deviceRevision = 0, routeRevision = 0;
     QTimer refresh, library, queueRefresh;
+    void browseArtist(int ticket, const QString &key);
     void devices();
     void sync();
     void handle(QString name, QString id, QJsonValue data);

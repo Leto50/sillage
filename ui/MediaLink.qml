@@ -10,6 +10,7 @@ Button {
     focusPolicy: actionable ? Qt.StrongFocus : Qt.NoFocus
     hoverEnabled: actionable
     padding: 0
+    implicitWidth: Math.ceil(implicitContentWidth + leftPadding + rightPadding)
     Accessible.name: label
     Accessible.role: actionable ? Accessible.Link : Accessible.StaticText
     font.family: T.family

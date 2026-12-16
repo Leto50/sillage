@@ -720,6 +720,11 @@ class ProviderTest : public QObject {
         QTRY_VERIFY((row = firstRow()));
         QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
         auto links = findVisible(row, "mediaCredit");
+        for (auto *link : links) {
+            auto *label = link->property("contentItem").value<QQuickItem *>();
+            QVERIFY(label);
+            QVERIFY(!label->property("truncated").toBool());
+        }
         const auto click = [window](QQuickItem *item, Qt::MouseButton button = Qt::LeftButton) {
             QTest::mouseClick(window, button, Qt::NoModifier,
                               item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
@@ -727,6 +732,12 @@ class ProviderTest : public QObject {
         click(links[1]);
         QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-two");
         QVERIFY(source.played.isEmpty());
+        const Media album{"opaque-album", "Artist album", "", "", "album"};
+        emit source.results(source.tickets[Section::Detail], {track, album}, false);
+        QTRY_COMPARE(ui.catalog.count(), 1);
+        QCOMPARE(ui.catalog.first()["title"].toString(), "Title");
+        QTRY_COMPARE(ui.rail.count(), 1);
+        QCOMPARE(ui.rail.first()["title"].toString(), "Artist album");
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
         emit source.results(source.tickets[Section::Search], {track}, false);
         QTest::qWait(35);
@@ -743,7 +754,8 @@ class ProviderTest : public QObject {
         QTRY_VERIFY((row = firstRow()));
         auto covers = findVisible(row, "trackCover");
         QCOMPARE(covers.size(), 1);
-        click(covers[0]);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          covers[0]->mapToScene({3, covers[0]->height() / 2}).toPoint());
         QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
         QVERIFY(source.played.isEmpty());
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
@@ -758,8 +770,11 @@ class ProviderTest : public QObject {
         QVERIFY(source.played.isEmpty());
         QVERIFY(QMetaObject::invokeMethod(menu, "close"));
         QTRY_VERIFY(!menu->property("opened").toBool());
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                          row->mapToScene({row->width() / 2, 5}).toPoint());
+        auto play = row->findChild<QQuickItem *>("trackPlayShortcut");
+        QVERIFY(play);
+        QTest::mouseMove(window, row->mapToScene({row->width() / 2, 5}).toPoint());
+        QTRY_COMPARE(play->opacity(), 1);
+        click(play);
         QCOMPARE(source.played, "opaque-track");
         Timeline playing;
         playing.state = Transport::Playing;

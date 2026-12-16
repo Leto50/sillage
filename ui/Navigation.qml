@@ -10,6 +10,7 @@ QtObject {
     readonly property bool canBrowse: online && player.supports(Source.Catalog)
     readonly property bool canSearch: online && player.supports(Source.Searchable)
     readonly property bool canPlay: online && player.supports(Source.Playback)
+    readonly property bool hasFavorites: demo || player.supports(Source.Favorites)
     readonly property bool canQueue: canPlay && player.supports(Source.Queue)
     readonly property bool canLocal: online && player.supports(Source.LocalAudio)
     readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
@@ -184,7 +185,7 @@ QtObject {
             sidebarPlaylists.replace(Demo.list("playlists"));
             homeTracks.replace(Demo.list("tracks"));
             if (page === "detail")
-                catalog.replace(Demo.detail(detail));
+                publish(Demo.detail(detail));
             else if (page === "search")
                 publish(Demo.list("albums").concat(Demo.list("tracks"), Demo.list("artists"), Demo.list("playlists")).filter(t => t.title.toLowerCase().includes(query.toLowerCase())));
             else if (paginated)
@@ -215,6 +216,11 @@ QtObject {
         requestPage(catalog.count);
     }
     function publish(items) {
+        if (page === "detail" && detail.kind === "artist") {
+            catalog.replace(items.filter(item => item.kind === "track"));
+            albumRail.replace(items.filter(item => item.kind === "album"));
+            return;
+        }
         catalog.replace(items);
         if (page === "home")
             albumRail.replace(items.slice(1));
@@ -232,6 +238,16 @@ QtObject {
     function updateLibrary() {
         if (dirty && !loading)
             refresh();
+    }
+    function detailHeader() {
+        if (detail.kind !== "artist" || !detail.key)
+            return detail;
+        player.detailsRevision;
+        const profile = player.resolvedMedia(detail.key);
+        return Object.assign({}, detail, {
+            title: profile.title || detail.title,
+            art: profile.art || detail.art
+        });
     }
     function withMediaDetails(item) {
         if (item.kind !== "track" || !item.key)
@@ -281,6 +297,14 @@ QtObject {
             demoQueue = demoQueue.filter(row => row.id !== item.id);
         else
             player.removeUpcoming(item.output, item.queue, item.id);
+    }
+    function enqueue(item, next = false) {
+        if (!canQueue)
+            return;
+        if (demo)
+            alert(qsTr("Demo queue"));
+        else
+            player.enqueue(item.key, next);
     }
     function playUpcoming(item) {
         if (demo)

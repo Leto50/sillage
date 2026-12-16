@@ -5,8 +5,9 @@ RowLayout {
     id: credits
     required property var entry
     property string fallback: ""
+    property bool showArtists: true
     property bool showAlbum: false
-    readonly property var artists: entry.artists || []
+    readonly property var artists: showArtists ? entry.artists || [] : []
     readonly property var album: entry.album || ({})
     spacing: 0
     component Credit: Loader {
@@ -15,7 +16,7 @@ RowLayout {
         property string suffix: ""
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        Layout.maximumWidth: implicitWidth
+        Layout.maximumWidth: Math.ceil(implicitWidth)
         sourceComponent: n.canBrowse && reference.key ? linked : plain
         Component {
             id: linked
@@ -46,9 +47,9 @@ RowLayout {
         }
     }
     LabelText {
-        visible: !credits.artists.length && !!text
+        visible: credits.showArtists && !credits.artists.length && !!text
         Layout.fillWidth: true
-        Layout.maximumWidth: implicitWidth
+        Layout.maximumWidth: Math.ceil(implicitWidth)
         text: credits.entry.artist || credits.fallback
         textFormat: Text.PlainText
         font.pixelSize: T.small
@@ -58,7 +59,7 @@ RowLayout {
         objectName: "albumCredit"
         visible: credits.showAlbum && !!reference.title
         reference: credits.album
-        prefix: credits.artists.length || credits.entry.artist || credits.fallback ? "  ·  " : ""
+        prefix: credits.showArtists && (credits.artists.length || credits.entry.artist || credits.fallback) ? "  ·  " : ""
     }
     Item {
         Layout.fillWidth: true

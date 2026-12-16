@@ -501,6 +501,23 @@ class Tests : public QObject {
                                                      {"repeat_mode", "all"}};
                 } else if (cmd == "player_queues/items") {
                     response["result"] = QJsonArray{QJsonObject{{"name", "Suite"}}};
+                } else if (cmd == "music/item_by_uri") {
+                    const auto key = calls[cmd]["uri"].toString();
+                    response["result"] = QJsonObject{
+                        {"uri", key.endsWith("/mapped") ? QString("library://artist/21") : key},
+                        {"name", "Artist"},
+                        {"media_type", "artist"},
+                        {"duration", 0},
+                        {"image", QJsonObject{{"proxy_id", "artist-art"}}}};
+                } else if (cmd == "music/artists/artist_tracks") {
+                    response["result"] = calls[cmd]["item_id"] == "21"
+                                             ? QJsonArray{QJsonObject{{"name", "Library track"}}}
+                                             : QJsonArray{};
+                } else if (cmd == "music/artists/top_tracks") {
+                    response["result"] = QJsonArray{QJsonObject{{"name", "Provider track"}}};
+                } else if (cmd == "music/artists/artist_albums") {
+                    response["result"] =
+                        QJsonArray{QJsonObject{{"name", "Artist album"}, {"media_type", "album"}}};
                 } else if (cmd == "music/artists/library_items") {
                     response["error_code"] = 1;
                     response["details"] = "Access denied";
@@ -531,6 +548,23 @@ class Tests : public QObject {
         p.browse(14, Section::Albums, "", "", 60);
         QTRY_COMPARE(rows.size(), 3);
         QCOMPARE(calls["music/albums/library_items"]["offset"].toInt(), 60);
+        const QString artist = "remote://artist/mapped";
+        p.browse(16, Section::Detail, "", artist, 0);
+        QTRY_COMPARE(rows.size(), 4);
+        QCOMPARE(rows.last()[0].toInt(), 16);
+        QCOMPARE(calls["music/artists/artist_tracks"]["item_id"].toString(), "21");
+        QCOMPARE(calls["music/artists/artist_tracks"]["provider_instance_id_or_domain"].toString(),
+                 "library");
+        QCOMPARE(calls["music/artists/artist_albums"]["item_id"].toString(), "21");
+        QVERIFY(!calls.contains("music/artists/top_tracks"));
+        QCOMPARE(rows.last()[1].toList().size(), 2);
+        QVERIFY(p.resolvedMedia(artist)["art"].toString().contains("artist-art"));
+
+        p.browse(17, Section::Detail, "", "remote://artist/catalog-only", 0);
+        QTRY_COMPARE(rows.size(), 5);
+        QCOMPARE(rows.last()[0].toInt(), 17);
+        QCOMPARE(calls["music/artists/top_tracks"]["item_id"].toString(), "catalog-only");
+        QCOMPARE(rows.last()[1].toList().size(), 2);
         QSignalSpy rejected(&p, &Playback::failure);
         QSignalSpy failed(&p, &Playback::browseFailed);
         p.browse(15, Section::Artists, "", "", 0);
