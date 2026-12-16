@@ -1,0 +1,483 @@
+{"event": "run", "elapsed_s": 0.0004948709974996746, "pid": 318547, "revision": "770259122b1945b66db249306f3b05c489e47202", "environment": "Same Arch Wayland host as demo; Music Assistant 2.10.16, 100 albums / 300 FLAC tracks, Sendspin 1.0.1 WS, PipeWire 1.6.12 virtual sink", "kernel": "7.3.8-arch1-1", "clock_ticks_per_s": 100, "refresh_hz": 60.0, "qt_env": {"QT_QPA_PLATFORM": "wayland"}}
+{"event": "first_frame", "elapsed_s": 0.3585405379999429, "main_to_swap_ms": 343}
+{"event": "frame", "elapsed_s": 0.35858526199808693, "main_to_swap_us": 343085}
+{"event": "frame", "elapsed_s": 0.3585951409986592, "main_to_swap_us": 343088}
+{"event": "frame", "elapsed_s": 0.4007233259981149, "main_to_swap_us": 385225}
+{"event": "frame", "elapsed_s": 0.4007780089996231, "main_to_swap_us": 385235}
+{"event": "frame", "elapsed_s": 0.40078713599723415, "main_to_swap_us": 385239}
+{"event": "frame", "elapsed_s": 0.4153949649989954, "main_to_swap_us": 399893}
+{"event": "frame", "elapsed_s": 0.4425668570002017, "main_to_swap_us": 427053}
+{"event": "frame", "elapsed_s": 0.4590954380000767, "main_to_swap_us": 443583}
+{"event": "frame", "elapsed_s": 0.47289309199913987, "main_to_swap_us": 457388}
+{"event": "frame", "elapsed_s": 0.4812004489976971, "main_to_swap_us": 465662}
+{"event": "frame", "elapsed_s": 0.49608583000008366, "main_to_swap_us": 480568}
+{"event": "frame", "elapsed_s": 0.5113035949980258, "main_to_swap_us": 495787}
+{"event": "frame", "elapsed_s": 0.5273867989999417, "main_to_swap_us": 511856}
+{"event": "frame", "elapsed_s": 0.5429796999997052, "main_to_swap_us": 527424}
+{"event": "frame", "elapsed_s": 0.5596950629987987, "main_to_swap_us": 544149}
+{"event": "frame", "elapsed_s": 0.5769226789998356, "main_to_swap_us": 561389}
+{"event": "frame", "elapsed_s": 0.5933329580002464, "main_to_swap_us": 577804}
+{"event": "frame", "elapsed_s": 0.609215423999558, "main_to_swap_us": 593678}
+{"event": "frame", "elapsed_s": 0.6257610770007886, "main_to_swap_us": 610254}
+{"event": "frame", "elapsed_s": 0.6434155869974347, "main_to_swap_us": 627867}
+{"event": "frame", "elapsed_s": 0.6593140330005554, "main_to_swap_us": 643775}
+{"event": "frame", "elapsed_s": 0.6774917660004576, "main_to_swap_us": 661980}
+{"event": "frame", "elapsed_s": 0.6934483309996722, "main_to_swap_us": 677930}
+{"event": "frame", "elapsed_s": 0.7127714599992032, "main_to_swap_us": 697262}
+{"event": "frame", "elapsed_s": 0.7256853119979496, "main_to_swap_us": 710122}
+{"event": "frame", "elapsed_s": 0.7410271709995868, "main_to_swap_us": 725524}
+{"event": "frame", "elapsed_s": 0.7576538369976333, "main_to_swap_us": 742121}
+{"event": "frame", "elapsed_s": 0.7741452879999997, "main_to_swap_us": 758618}
+{"event": "frame", "elapsed_s": 0.7905753439990804, "main_to_swap_us": 775040}
+{"event": "frame", "elapsed_s": 0.8085873460004223, "main_to_swap_us": 793079}
+{"event": "frame", "elapsed_s": 0.8240192539997224, "main_to_swap_us": 808500}
+{"event": "frame", "elapsed_s": 0.8420449919976818, "main_to_swap_us": 826524}
+{"event": "frame", "elapsed_s": 0.8582553249980265, "main_to_swap_us": 842739}
+{"event": "frame", "elapsed_s": 0.875157479000336, "main_to_swap_us": 859630}
+{"event": "frame", "elapsed_s": 0.8916083240001171, "main_to_swap_us": 876106}
+{"event": "frame", "elapsed_s": 0.9074747199992999, "main_to_swap_us": 891963}
+{"event": "frame", "elapsed_s": 0.9240586949999852, "main_to_swap_us": 908531}
+{"event": "frame", "elapsed_s": 0.9405544149994967, "main_to_swap_us": 925043}
+{"event": "frame", "elapsed_s": 0.9573074990003079, "main_to_swap_us": 941778}
+{"event": "frame", "elapsed_s": 0.97542648200033, "main_to_swap_us": 959921}
+{"event": "phase_start", "elapsed_s": 6.571977449999395, "name": "idle-connected", "requested_s": 20.0}
+{"event": "sample", "elapsed_s": 6.577240020000318, "boottime_s": 20136.143765604, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293468, "pss_kib": 108177, "uss_kib": 89888}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 3, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 7.577895097998407, "boottime_s": 20137.145084561, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293468, "pss_kib": 108177, "uss_kib": 89888}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 3, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 8.581258374000754, "boottime_s": 20138.146727541, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293468, "pss_kib": 108177, "uss_kib": 89888}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 3, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 9.581578798999544, "boottime_s": 20139.148062875, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293468, "pss_kib": 108153, "uss_kib": 89888}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 3, "rss_kib": 11036, "pss_kib": 4353, "uss_kib": 4112}]}
+{"event": "sample", "elapsed_s": 10.582868239998788, "boottime_s": 20140.149049877, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293144, "pss_kib": 107853, "uss_kib": 89564}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 4, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 11.584660478998558, "boottime_s": 20141.150763629, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293144, "pss_kib": 107853, "uss_kib": 89564}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 4, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 12.585453792999033, "boottime_s": 20142.152036906, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293144, "pss_kib": 107853, "uss_kib": 89564}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 5, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 13.586894166997808, "boottime_s": 20143.153044315, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293140, "pss_kib": 107853, "uss_kib": 89564}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 5, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 14.587613507999777, "boottime_s": 20144.154058861, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293140, "pss_kib": 107852, "uss_kib": 89564}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 5, "rss_kib": 11032, "pss_kib": 4349, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 15.588381993999064, "boottime_s": 20145.155066737, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293268, "pss_kib": 107880, "uss_kib": 89608}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 5, "rss_kib": 11032, "pss_kib": 4346, "uss_kib": 4104}]}
+{"event": "sample", "elapsed_s": 16.588467597997806, "boottime_s": 20146.156037436, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293268, "pss_kib": 107880, "uss_kib": 89608}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 5, "rss_kib": 11032, "pss_kib": 4346, "uss_kib": 4104}]}
+{"event": "sample", "elapsed_s": 17.590478977999737, "boottime_s": 20147.157273448, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293268, "pss_kib": 107880, "uss_kib": 89608}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 6, "rss_kib": 11032, "pss_kib": 4346, "uss_kib": 4104}]}
+{"event": "sample", "elapsed_s": 18.59213542299767, "boottime_s": 20148.15905073, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293268, "pss_kib": 107880, "uss_kib": 89608}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 6, "rss_kib": 11032, "pss_kib": 4346, "uss_kib": 4104}]}
+{"event": "sample", "elapsed_s": 19.592958813998848, "boottime_s": 20149.160032249, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293268, "pss_kib": 107880, "uss_kib": 89608}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 6, "rss_kib": 11032, "pss_kib": 4346, "uss_kib": 4104}]}
+{"event": "frame", "elapsed_s": 20.102220348999253, "main_to_swap_us": 20086729}
+{"event": "sample", "elapsed_s": 20.59475699199902, "boottime_s": 20150.161567562, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 48, "rss_kib": 293692, "pss_kib": 108313, "uss_kib": 90032}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 6, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 21.596570681998855, "boottime_s": 20151.163577081, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 49, "rss_kib": 293800, "pss_kib": 108421, "uss_kib": 90140}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 7, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 22.597525138997298, "boottime_s": 20152.165039423, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 49, "rss_kib": 293800, "pss_kib": 108421, "uss_kib": 90140}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 8, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 23.598933923000004, "boottime_s": 20153.166047162, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 49, "rss_kib": 293800, "pss_kib": 108421, "uss_kib": 90140}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 8, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 24.600456323998515, "boottime_s": 20154.167047591, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 49, "rss_kib": 293800, "pss_kib": 108421, "uss_kib": 90140}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 8, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 25.602360434997536, "boottime_s": 20155.168047412, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 49, "rss_kib": 293800, "pss_kib": 108421, "uss_kib": 90140}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 8, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "sample", "elapsed_s": 26.579355482997926, "boottime_s": 20156.145181882, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 49, "rss_kib": 293800, "pss_kib": 108421, "uss_kib": 90140}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 8, "rss_kib": 11032, "pss_kib": 4350, "uss_kib": 4108}]}
+{"event": "phase_summary", "elapsed_s": 26.57951821899769, "name": "idle-connected", "app_exit": null, "sample_span_s": 20.002115462997608, "cpu_s_observed": 0.06, "cpu_percent_of_one_core": 0.2999682714110687, "unique_processes": 2, "frames": 1, "rss_kib": {"samples": 21, "median": 304500, "peak": 304832}, "pss_kib": {"samples": 21, "median": 112506, "peak": 112771}, "uss_kib": {"samples": 21, "median": 93996, "peak": 94248}}
+{"event": "frame", "elapsed_s": 28.575575094997475, "main_to_swap_us": 28560081}
+{"event": "frame", "elapsed_s": 28.575642251998943, "main_to_swap_us": 28560096}
+{"event": "frame", "elapsed_s": 29.136523023000336, "main_to_swap_us": 29121006}
+{"event": "frame", "elapsed_s": 29.155132981999486, "main_to_swap_us": 29139638}
+{"event": "frame", "elapsed_s": 29.17415180899843, "main_to_swap_us": 29158633}
+{"event": "frame", "elapsed_s": 29.19080026699885, "main_to_swap_us": 29175263}
+{"event": "frame", "elapsed_s": 29.207346162998874, "main_to_swap_us": 29191828}
+{"event": "frame", "elapsed_s": 29.223795625999628, "main_to_swap_us": 29208268}
+{"event": "frame", "elapsed_s": 29.24067714299963, "main_to_swap_us": 29225154}
+{"event": "frame", "elapsed_s": 29.257541967999714, "main_to_swap_us": 29242021}
+{"event": "frame", "elapsed_s": 29.27410337299807, "main_to_swap_us": 29258584}
+{"event": "frame", "elapsed_s": 29.29067628899793, "main_to_swap_us": 29275164}
+{"event": "frame", "elapsed_s": 29.307297946998006, "main_to_swap_us": 29291748}
+{"event": "frame", "elapsed_s": 29.323739044997637, "main_to_swap_us": 29308223}
+{"event": "frame", "elapsed_s": 29.340731850999873, "main_to_swap_us": 29325202}
+{"event": "frame", "elapsed_s": 29.35760316899905, "main_to_swap_us": 29342089}
+{"event": "frame", "elapsed_s": 29.373974785998143, "main_to_swap_us": 29358468}
+{"event": "frame", "elapsed_s": 29.566873036998004, "main_to_swap_us": 29551364}
+{"event": "frame", "elapsed_s": 29.57407841099848, "main_to_swap_us": 29558570}
+{"event": "frame", "elapsed_s": 29.590445319998253, "main_to_swap_us": 29574951}
+{"event": "frame", "elapsed_s": 29.607103686998016, "main_to_swap_us": 29591591}
+{"event": "frame", "elapsed_s": 29.623975785998482, "main_to_swap_us": 29608452}
+{"event": "frame", "elapsed_s": 29.6409971159992, "main_to_swap_us": 29625503}
+{"event": "frame", "elapsed_s": 29.657425118999527, "main_to_swap_us": 29641925}
+{"event": "frame", "elapsed_s": 29.674068098000134, "main_to_swap_us": 29658556}
+{"event": "frame", "elapsed_s": 29.71846179899876, "main_to_swap_us": 29702932}
+{"event": "frame", "elapsed_s": 29.724118931000703, "main_to_swap_us": 29708602}
+{"event": "frame", "elapsed_s": 29.740807253998355, "main_to_swap_us": 29725303}
+{"event": "frame", "elapsed_s": 29.757384808999632, "main_to_swap_us": 29741861}
+{"event": "frame", "elapsed_s": 29.7739623439993, "main_to_swap_us": 29758452}
+{"event": "frame", "elapsed_s": 29.79075114599982, "main_to_swap_us": 29775239}
+{"event": "frame", "elapsed_s": 29.807527425000444, "main_to_swap_us": 29792017}
+{"event": "frame", "elapsed_s": 29.823739972998737, "main_to_swap_us": 29808232}
+{"event": "frame", "elapsed_s": 29.84068805499919, "main_to_swap_us": 29825180}
+{"event": "frame", "elapsed_s": 29.857343907999166, "main_to_swap_us": 29841816}
+{"event": "frame", "elapsed_s": 29.87411759099996, "main_to_swap_us": 29858594}
+{"event": "frame", "elapsed_s": 30.07648932399752, "main_to_swap_us": 30061002}
+{"event": "frame", "elapsed_s": 30.09089510299964, "main_to_swap_us": 30075378}
+{"event": "frame", "elapsed_s": 30.10735888400086, "main_to_swap_us": 30091853}
+{"event": "frame", "elapsed_s": 30.124124373000086, "main_to_swap_us": 30108616}
+{"event": "frame", "elapsed_s": 30.14068969499931, "main_to_swap_us": 30125168}
+{"event": "frame", "elapsed_s": 30.157607619999908, "main_to_swap_us": 30142108}
+{"event": "frame", "elapsed_s": 30.174084785998275, "main_to_swap_us": 30158580}
+{"event": "frame", "elapsed_s": 30.190487020998262, "main_to_swap_us": 30174971}
+{"event": "frame", "elapsed_s": 30.20732564699938, "main_to_swap_us": 30191814}
+{"event": "frame", "elapsed_s": 30.22396671199749, "main_to_swap_us": 30208470}
+{"event": "frame", "elapsed_s": 30.24062037999829, "main_to_swap_us": 30225098}
+{"event": "frame", "elapsed_s": 30.39688699099861, "main_to_swap_us": 30381376}
+{"event": "frame", "elapsed_s": 30.40812210600052, "main_to_swap_us": 30392611}
+{"event": "frame", "elapsed_s": 30.423794377999002, "main_to_swap_us": 30408279}
+{"event": "frame", "elapsed_s": 30.44052422999812, "main_to_swap_us": 30424990}
+{"event": "frame", "elapsed_s": 30.457209337000677, "main_to_swap_us": 30441708}
+{"event": "frame", "elapsed_s": 30.47397045699836, "main_to_swap_us": 30458447}
+{"event": "frame", "elapsed_s": 30.490541669998493, "main_to_swap_us": 30475024}
+{"event": "frame", "elapsed_s": 30.51333993699882, "main_to_swap_us": 30497836}
+{"event": "frame", "elapsed_s": 30.52417082199827, "main_to_swap_us": 30508672}
+{"event": "frame", "elapsed_s": 30.540706457999477, "main_to_swap_us": 30525188}
+{"event": "frame", "elapsed_s": 30.557151893997798, "main_to_swap_us": 30541615}
+{"event": "frame", "elapsed_s": 30.574362670999108, "main_to_swap_us": 30558816}
+{"event": "frame", "elapsed_s": 30.591473910000786, "main_to_swap_us": 30575974}
+{"event": "frame", "elapsed_s": 30.608088102999318, "main_to_swap_us": 30592572}
+{"event": "frame", "elapsed_s": 30.625367918997654, "main_to_swap_us": 30609821}
+{"event": "frame", "elapsed_s": 30.64152988299975, "main_to_swap_us": 30626003}
+{"event": "frame", "elapsed_s": 30.658480178997706, "main_to_swap_us": 30642959}
+{"event": "frame", "elapsed_s": 30.675707575999695, "main_to_swap_us": 30660172}
+{"event": "frame", "elapsed_s": 30.6916038499985, "main_to_swap_us": 30676068}
+{"event": "frame", "elapsed_s": 30.708326907999435, "main_to_swap_us": 30692816}
+{"event": "frame", "elapsed_s": 30.724961780997546, "main_to_swap_us": 30709440}
+{"event": "frame", "elapsed_s": 30.74164721899797, "main_to_swap_us": 30726086}
+{"event": "frame", "elapsed_s": 30.75819850499829, "main_to_swap_us": 30742681}
+{"event": "frame", "elapsed_s": 30.77477365499726, "main_to_swap_us": 30759260}
+{"event": "frame", "elapsed_s": 31.014546485999745, "main_to_swap_us": 30999058}
+{"event": "frame", "elapsed_s": 31.025185188998876, "main_to_swap_us": 31009676}
+{"event": "frame", "elapsed_s": 31.42991582099785, "main_to_swap_us": 31414427}
+{"event": "frame", "elapsed_s": 31.494369437998103, "main_to_swap_us": 31478860}
+{"event": "frame", "elapsed_s": 31.50774691299739, "main_to_swap_us": 31492227}
+{"event": "frame", "elapsed_s": 31.524798819998978, "main_to_swap_us": 31509273}
+{"event": "frame", "elapsed_s": 31.541220993000024, "main_to_swap_us": 31525691}
+{"event": "frame", "elapsed_s": 31.55837247800082, "main_to_swap_us": 31542833}
+{"event": "frame", "elapsed_s": 31.57505657299771, "main_to_swap_us": 31559544}
+{"event": "frame", "elapsed_s": 31.591623457999958, "main_to_swap_us": 31576098}
+{"event": "frame", "elapsed_s": 31.60787486999834, "main_to_swap_us": 31592364}
+{"event": "frame", "elapsed_s": 31.624549677999312, "main_to_swap_us": 31609030}
+{"event": "frame", "elapsed_s": 31.641221981000854, "main_to_swap_us": 31625710}
+{"event": "frame", "elapsed_s": 31.65802263599835, "main_to_swap_us": 31642502}
+{"event": "frame", "elapsed_s": 31.674742298000638, "main_to_swap_us": 31659234}
+{"event": "frame", "elapsed_s": 31.691176192998682, "main_to_swap_us": 31675663}
+{"event": "frame", "elapsed_s": 31.707913958998688, "main_to_swap_us": 31692404}
+{"event": "frame", "elapsed_s": 31.72475088200008, "main_to_swap_us": 31709243}
+{"event": "frame", "elapsed_s": 31.741614735998155, "main_to_swap_us": 31726084}
+{"event": "frame", "elapsed_s": 31.75806510199982, "main_to_swap_us": 31742548}
+{"event": "frame", "elapsed_s": 31.7749941080001, "main_to_swap_us": 31759481}
+{"event": "frame", "elapsed_s": 31.791339425999467, "main_to_swap_us": 31775813}
+{"event": "frame", "elapsed_s": 31.807873288998962, "main_to_swap_us": 31792353}
+{"event": "frame", "elapsed_s": 31.824620522998885, "main_to_swap_us": 31809096}
+{"event": "frame", "elapsed_s": 31.841152601999056, "main_to_swap_us": 31825630}
+{"event": "frame", "elapsed_s": 31.857856965998508, "main_to_swap_us": 31842325}
+{"event": "frame", "elapsed_s": 31.87480912599858, "main_to_swap_us": 31859293}
+{"event": "frame", "elapsed_s": 31.891690792999725, "main_to_swap_us": 31876186}
+{"event": "frame", "elapsed_s": 31.90811050099728, "main_to_swap_us": 31892597}
+{"event": "frame", "elapsed_s": 31.92481439399853, "main_to_swap_us": 31909307}
+{"event": "frame", "elapsed_s": 31.941241795997485, "main_to_swap_us": 31925747}
+{"event": "frame", "elapsed_s": 31.957864066000184, "main_to_swap_us": 31942370}
+{"event": "frame", "elapsed_s": 31.97462339199774, "main_to_swap_us": 31959119}
+{"event": "frame", "elapsed_s": 31.991219813000498, "main_to_swap_us": 31975720}
+{"event": "frame", "elapsed_s": 32.00829816999976, "main_to_swap_us": 31992753}
+{"event": "frame", "elapsed_s": 32.02487467299943, "main_to_swap_us": 32009357}
+{"event": "frame", "elapsed_s": 32.04144969299887, "main_to_swap_us": 32025929}
+{"event": "frame", "elapsed_s": 32.057868389998475, "main_to_swap_us": 32042355}
+{"event": "frame", "elapsed_s": 32.0746156339992, "main_to_swap_us": 32059096}
+{"event": "frame", "elapsed_s": 32.091339152997534, "main_to_swap_us": 32075822}
+{"event": "frame", "elapsed_s": 32.1083858009988, "main_to_swap_us": 32092887}
+{"event": "frame", "elapsed_s": 32.12469682399751, "main_to_swap_us": 32109199}
+{"event": "frame", "elapsed_s": 32.141436223999335, "main_to_swap_us": 32125904}
+{"event": "frame", "elapsed_s": 32.15821051899911, "main_to_swap_us": 32142712}
+{"event": "frame", "elapsed_s": 32.174806738999905, "main_to_swap_us": 32159296}
+{"event": "frame", "elapsed_s": 32.191890055997646, "main_to_swap_us": 32176375}
+{"event": "frame", "elapsed_s": 32.208495864000724, "main_to_swap_us": 32192991}
+{"event": "frame", "elapsed_s": 32.22525472000052, "main_to_swap_us": 32209726}
+{"event": "frame", "elapsed_s": 32.24186562799878, "main_to_swap_us": 32226362}
+{"event": "frame", "elapsed_s": 32.2581252050004, "main_to_swap_us": 32242623}
+{"event": "frame", "elapsed_s": 32.27486805099761, "main_to_swap_us": 32259341}
+{"event": "frame", "elapsed_s": 32.29158379599903, "main_to_swap_us": 32276064}
+{"event": "frame", "elapsed_s": 32.30824956699871, "main_to_swap_us": 32292736}
+{"event": "frame", "elapsed_s": 32.324872887998936, "main_to_swap_us": 32309351}
+{"event": "frame", "elapsed_s": 32.34152682599961, "main_to_swap_us": 32326026}
+{"event": "frame", "elapsed_s": 32.35809986299864, "main_to_swap_us": 32342586}
+{"event": "frame", "elapsed_s": 32.374744123997516, "main_to_swap_us": 32359238}
+{"event": "frame", "elapsed_s": 32.391305828998156, "main_to_swap_us": 32375787}
+{"event": "frame", "elapsed_s": 32.40794684299908, "main_to_swap_us": 32392447}
+{"event": "frame", "elapsed_s": 32.424759009998525, "main_to_swap_us": 32409265}
+{"event": "frame", "elapsed_s": 32.44150716600052, "main_to_swap_us": 32426005}
+{"event": "frame", "elapsed_s": 32.45805094699972, "main_to_swap_us": 32442543}
+{"event": "frame", "elapsed_s": 32.47485066999798, "main_to_swap_us": 32459346}
+{"event": "frame", "elapsed_s": 32.491529595998145, "main_to_swap_us": 32476020}
+{"event": "frame", "elapsed_s": 32.50810915499824, "main_to_swap_us": 32492610}
+{"event": "frame", "elapsed_s": 32.524760238000454, "main_to_swap_us": 32509258}
+{"event": "frame", "elapsed_s": 32.54128537399811, "main_to_swap_us": 32525773}
+{"event": "frame", "elapsed_s": 32.558044882000104, "main_to_swap_us": 32542544}
+{"event": "frame", "elapsed_s": 32.57471643399913, "main_to_swap_us": 32559223}
+{"event": "frame", "elapsed_s": 32.591431627999555, "main_to_swap_us": 32575935}
+{"event": "frame", "elapsed_s": 32.60822066000037, "main_to_swap_us": 32592696}
+{"event": "frame", "elapsed_s": 32.624918080997304, "main_to_swap_us": 32609403}
+{"event": "frame", "elapsed_s": 32.6417031259989, "main_to_swap_us": 32626196}
+{"event": "frame", "elapsed_s": 32.65807034599857, "main_to_swap_us": 32642570}
+{"event": "frame", "elapsed_s": 32.6748996239985, "main_to_swap_us": 32659380}
+{"event": "frame", "elapsed_s": 32.69143586199789, "main_to_swap_us": 32675926}
+{"event": "frame", "elapsed_s": 32.70863911400011, "main_to_swap_us": 32693134}
+{"event": "frame", "elapsed_s": 32.72493064099763, "main_to_swap_us": 32709416}
+{"event": "frame", "elapsed_s": 32.74154192899732, "main_to_swap_us": 32726027}
+{"event": "frame", "elapsed_s": 32.758270668997284, "main_to_swap_us": 32742763}
+{"event": "frame", "elapsed_s": 32.77509885499967, "main_to_swap_us": 32759584}
+{"event": "frame", "elapsed_s": 32.791700164998474, "main_to_swap_us": 32776195}
+{"event": "frame", "elapsed_s": 32.808486943999014, "main_to_swap_us": 32792985}
+{"event": "frame", "elapsed_s": 32.82526187999974, "main_to_swap_us": 32809749}
+{"event": "frame", "elapsed_s": 32.8418417699977, "main_to_swap_us": 32826332}
+{"event": "frame", "elapsed_s": 32.858776696997666, "main_to_swap_us": 32843278}
+{"event": "frame", "elapsed_s": 32.87529283699769, "main_to_swap_us": 32859773}
+{"event": "frame", "elapsed_s": 32.89174785099749, "main_to_swap_us": 32876238}
+{"event": "frame", "elapsed_s": 32.908553715999005, "main_to_swap_us": 32893050}
+{"event": "frame", "elapsed_s": 32.92519780599832, "main_to_swap_us": 32909685}
+{"event": "frame", "elapsed_s": 32.94194568199964, "main_to_swap_us": 32926442}
+{"event": "frame", "elapsed_s": 32.95851825700083, "main_to_swap_us": 32943019}
+{"event": "frame", "elapsed_s": 32.975348387997656, "main_to_swap_us": 32959837}
+{"event": "frame", "elapsed_s": 32.99190399099825, "main_to_swap_us": 32976386}
+{"event": "frame", "elapsed_s": 33.008669709997775, "main_to_swap_us": 32993171}
+{"event": "frame", "elapsed_s": 33.025156854997476, "main_to_swap_us": 33009645}
+{"event": "frame", "elapsed_s": 33.04170006599816, "main_to_swap_us": 33026194}
+{"event": "frame", "elapsed_s": 33.058541787999275, "main_to_swap_us": 33043046}
+{"event": "frame", "elapsed_s": 33.07520624599783, "main_to_swap_us": 33059701}
+{"event": "frame", "elapsed_s": 33.091889750998234, "main_to_swap_us": 33076387}
+{"event": "frame", "elapsed_s": 33.10855033199914, "main_to_swap_us": 33093050}
+{"event": "frame", "elapsed_s": 33.125220000998524, "main_to_swap_us": 33109719}
+{"event": "frame", "elapsed_s": 33.141711042997485, "main_to_swap_us": 33126203}
+{"event": "frame", "elapsed_s": 33.15850172899809, "main_to_swap_us": 33143000}
+{"event": "frame", "elapsed_s": 33.17505044000063, "main_to_swap_us": 33159539}
+{"event": "frame", "elapsed_s": 33.19179714299753, "main_to_swap_us": 33176292}
+{"event": "frame", "elapsed_s": 33.208406697998726, "main_to_swap_us": 33192904}
+{"event": "frame", "elapsed_s": 33.22518482099986, "main_to_swap_us": 33209687}
+{"event": "phase_start", "elapsed_s": 33.23218569999881, "name": "playing", "requested_s": 20.0}
+{"event": "sample", "elapsed_s": 33.237599885000236, "boottime_s": 20162.803986017, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 78, "rss_kib": 358548, "pss_kib": 164624, "uss_kib": 143116}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 15, "rss_kib": 14408, "pss_kib": 6808, "uss_kib": 6268}]}
+{"event": "frame", "elapsed_s": 33.24191200700079, "main_to_swap_us": 33226421}
+{"event": "frame", "elapsed_s": 33.2584498369979, "main_to_swap_us": 33242960}
+{"event": "frame", "elapsed_s": 33.27511030899768, "main_to_swap_us": 33259605}
+{"event": "frame", "elapsed_s": 33.29171697799757, "main_to_swap_us": 33276201}
+{"event": "frame", "elapsed_s": 33.30833871699724, "main_to_swap_us": 33292829}
+{"event": "frame", "elapsed_s": 33.32485158999771, "main_to_swap_us": 33309345}
+{"event": "frame", "elapsed_s": 33.34367235500031, "main_to_swap_us": 33328158}
+{"event": "frame", "elapsed_s": 33.358152353997866, "main_to_swap_us": 33342652}
+{"event": "frame", "elapsed_s": 33.374669685999834, "main_to_swap_us": 33359163}
+{"event": "frame", "elapsed_s": 33.39157616999728, "main_to_swap_us": 33376052}
+{"event": "frame", "elapsed_s": 33.408159515998705, "main_to_swap_us": 33392655}
+{"event": "frame", "elapsed_s": 33.424708596998244, "main_to_swap_us": 33409200}
+{"event": "frame", "elapsed_s": 33.44104211299782, "main_to_swap_us": 33425530}
+{"event": "frame", "elapsed_s": 33.458008841000265, "main_to_swap_us": 33442509}
+{"event": "frame", "elapsed_s": 33.47440253999957, "main_to_swap_us": 33458908}
+{"event": "frame", "elapsed_s": 33.49126025199803, "main_to_swap_us": 33475749}
+{"event": "frame", "elapsed_s": 33.508204285997635, "main_to_swap_us": 33492699}
+{"event": "frame", "elapsed_s": 33.52468137299729, "main_to_swap_us": 33509169}
+{"event": "frame", "elapsed_s": 33.54112191999957, "main_to_swap_us": 33525613}
+{"event": "frame", "elapsed_s": 33.558088776997465, "main_to_swap_us": 33542576}
+{"event": "frame", "elapsed_s": 33.5746388309999, "main_to_swap_us": 33559130}
+{"event": "frame", "elapsed_s": 33.59130292899863, "main_to_swap_us": 33575771}
+{"event": "frame", "elapsed_s": 33.60796354999911, "main_to_swap_us": 33592455}
+{"event": "frame", "elapsed_s": 33.62465516999873, "main_to_swap_us": 33609162}
+{"event": "frame", "elapsed_s": 33.6412438160005, "main_to_swap_us": 33625751}
+{"event": "frame", "elapsed_s": 33.65785406199939, "main_to_swap_us": 33642355}
+{"event": "frame", "elapsed_s": 33.67461926000033, "main_to_swap_us": 33659103}
+{"event": "frame", "elapsed_s": 33.691288657999394, "main_to_swap_us": 33675771}
+{"event": "frame", "elapsed_s": 33.70776205799848, "main_to_swap_us": 33692254}
+{"event": "frame", "elapsed_s": 33.724523608998425, "main_to_swap_us": 33709018}
+{"event": "frame", "elapsed_s": 33.74120136199781, "main_to_swap_us": 33725692}
+{"event": "frame", "elapsed_s": 33.75792351999917, "main_to_swap_us": 33742421}
+{"event": "frame", "elapsed_s": 33.7747015620007, "main_to_swap_us": 33759207}
+{"event": "frame", "elapsed_s": 33.791410865000216, "main_to_swap_us": 33775906}
+{"event": "frame", "elapsed_s": 33.80793371699838, "main_to_swap_us": 33792443}
+{"event": "frame", "elapsed_s": 33.824676312997326, "main_to_swap_us": 33809165}
+{"event": "frame", "elapsed_s": 33.841311375999794, "main_to_swap_us": 33825785}
+{"event": "frame", "elapsed_s": 33.85784149199753, "main_to_swap_us": 33842351}
+{"event": "frame", "elapsed_s": 33.8745678569976, "main_to_swap_us": 33859053}
+{"event": "frame", "elapsed_s": 33.891331000999344, "main_to_swap_us": 33875805}
+{"event": "frame", "elapsed_s": 33.9080071219978, "main_to_swap_us": 33892492}
+{"event": "frame", "elapsed_s": 33.92471375999958, "main_to_swap_us": 33909198}
+{"event": "frame", "elapsed_s": 33.94134338299773, "main_to_swap_us": 33925812}
+{"event": "frame", "elapsed_s": 33.95809357299731, "main_to_swap_us": 33942589}
+{"event": "frame", "elapsed_s": 33.974363698998786, "main_to_swap_us": 33958840}
+{"event": "frame", "elapsed_s": 33.99124617800044, "main_to_swap_us": 33975735}
+{"event": "frame", "elapsed_s": 34.007964607997565, "main_to_swap_us": 33992460}
+{"event": "frame", "elapsed_s": 34.02453777499977, "main_to_swap_us": 34009035}
+{"event": "frame", "elapsed_s": 34.04125564399874, "main_to_swap_us": 34025753}
+{"event": "frame", "elapsed_s": 34.0580757860007, "main_to_swap_us": 34042579}
+{"event": "frame", "elapsed_s": 34.074714144997415, "main_to_swap_us": 34059210}
+{"event": "frame", "elapsed_s": 34.09140458299953, "main_to_swap_us": 34075888}
+{"event": "frame", "elapsed_s": 34.108008637998864, "main_to_swap_us": 34092504}
+{"event": "frame", "elapsed_s": 34.12480725899877, "main_to_swap_us": 34109300}
+{"event": "frame", "elapsed_s": 34.14125862599758, "main_to_swap_us": 34125750}
+{"event": "frame", "elapsed_s": 34.1580539509996, "main_to_swap_us": 34142552}
+{"event": "sample", "elapsed_s": 34.238390336999146, "boottime_s": 20163.804974291, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 84, "rss_kib": 358548, "pss_kib": 164624, "uss_kib": 143116}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 16, "rss_kib": 14472, "pss_kib": 6872, "uss_kib": 6332}]}
+{"event": "frame", "elapsed_s": 34.42967565700019, "main_to_swap_us": 34414189}
+{"event": "frame", "elapsed_s": 34.6746279129984, "main_to_swap_us": 34659116}
+{"event": "frame", "elapsed_s": 34.6909680509998, "main_to_swap_us": 34675478}
+{"event": "frame", "elapsed_s": 34.707969704999414, "main_to_swap_us": 34692475}
+{"event": "frame", "elapsed_s": 34.72457565299919, "main_to_swap_us": 34709080}
+{"event": "frame", "elapsed_s": 34.74120192999908, "main_to_swap_us": 34725706}
+{"event": "frame", "elapsed_s": 34.75819716099795, "main_to_swap_us": 34742656}
+{"event": "frame", "elapsed_s": 34.77505511299751, "main_to_swap_us": 34759543}
+{"event": "frame", "elapsed_s": 34.79159336500015, "main_to_swap_us": 34776085}
+{"event": "frame", "elapsed_s": 34.808231364000676, "main_to_swap_us": 34792726}
+{"event": "frame", "elapsed_s": 34.82518331299798, "main_to_swap_us": 34809676}
+{"event": "frame", "elapsed_s": 34.841943011000694, "main_to_swap_us": 34826438}
+{"event": "frame", "elapsed_s": 34.85835077699812, "main_to_swap_us": 34842837}
+{"event": "frame", "elapsed_s": 34.875153775999934, "main_to_swap_us": 34859640}
+{"event": "frame", "elapsed_s": 34.89192079699933, "main_to_swap_us": 34876404}
+{"event": "frame", "elapsed_s": 34.908566070000234, "main_to_swap_us": 34893053}
+{"event": "frame", "elapsed_s": 34.92476973199882, "main_to_swap_us": 34909272}
+{"event": "frame", "elapsed_s": 34.94133270999737, "main_to_swap_us": 34925807}
+{"event": "frame", "elapsed_s": 34.95777143399755, "main_to_swap_us": 34942267}
+{"event": "frame", "elapsed_s": 34.97501211599956, "main_to_swap_us": 34959516}
+{"event": "frame", "elapsed_s": 34.99146588899748, "main_to_swap_us": 34975959}
+{"event": "frame", "elapsed_s": 35.00845433699942, "main_to_swap_us": 34992952}
+{"event": "frame", "elapsed_s": 35.02481627599991, "main_to_swap_us": 35009311}
+{"event": "frame", "elapsed_s": 35.04119502699905, "main_to_swap_us": 35025701}
+{"event": "frame", "elapsed_s": 35.05815628399796, "main_to_swap_us": 35042628}
+{"event": "frame", "elapsed_s": 35.07474948899835, "main_to_swap_us": 35059238}
+{"event": "frame", "elapsed_s": 35.09112246999939, "main_to_swap_us": 35075607}
+{"event": "frame", "elapsed_s": 35.10785205099819, "main_to_swap_us": 35092346}
+{"event": "frame", "elapsed_s": 35.12449799499882, "main_to_swap_us": 35108991}
+{"event": "frame", "elapsed_s": 35.14129114499883, "main_to_swap_us": 35125778}
+{"event": "frame", "elapsed_s": 35.157788218999485, "main_to_swap_us": 35142301}
+{"event": "frame", "elapsed_s": 35.1749034759996, "main_to_swap_us": 35159371}
+{"event": "frame", "elapsed_s": 35.191336268999294, "main_to_swap_us": 35175831}
+{"event": "frame", "elapsed_s": 35.2078224020006, "main_to_swap_us": 35192324}
+{"event": "frame", "elapsed_s": 35.22498314399854, "main_to_swap_us": 35209466}
+{"event": "sample", "elapsed_s": 35.24184199799856, "boottime_s": 20164.806948763, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 86, "rss_kib": 358548, "pss_kib": 164624, "uss_kib": 143116}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 16, "rss_kib": 14528, "pss_kib": 6928, "uss_kib": 6388}]}
+{"event": "frame", "elapsed_s": 35.24194477199853, "main_to_swap_us": 35226101}
+{"event": "frame", "elapsed_s": 35.25776853899879, "main_to_swap_us": 35242255}
+{"event": "frame", "elapsed_s": 35.27462748299877, "main_to_swap_us": 35259129}
+{"event": "frame", "elapsed_s": 35.29125778799789, "main_to_swap_us": 35275776}
+{"event": "frame", "elapsed_s": 35.30817657499938, "main_to_swap_us": 35292664}
+{"event": "frame", "elapsed_s": 35.324789176000195, "main_to_swap_us": 35309296}
+{"event": "frame", "elapsed_s": 35.34120855400033, "main_to_swap_us": 35325718}
+{"event": "frame", "elapsed_s": 35.35788359199796, "main_to_swap_us": 35342395}
+{"event": "frame", "elapsed_s": 35.374668366999686, "main_to_swap_us": 35359173}
+{"event": "frame", "elapsed_s": 35.39106786699995, "main_to_swap_us": 35375569}
+{"event": "frame", "elapsed_s": 35.407676200000424, "main_to_swap_us": 35392189}
+{"event": "frame", "elapsed_s": 35.42477335299918, "main_to_swap_us": 35409262}
+{"event": "frame", "elapsed_s": 35.44156542199926, "main_to_swap_us": 35426062}
+{"event": "frame", "elapsed_s": 35.458409027000016, "main_to_swap_us": 35442888}
+{"event": "frame", "elapsed_s": 35.47650508899824, "main_to_swap_us": 35461006}
+{"event": "frame", "elapsed_s": 35.49131160300021, "main_to_swap_us": 35475768}
+{"event": "frame", "elapsed_s": 35.507905848997325, "main_to_swap_us": 35492396}
+{"event": "frame", "elapsed_s": 35.524561911999626, "main_to_swap_us": 35509050}
+{"event": "frame", "elapsed_s": 35.541284259998065, "main_to_swap_us": 35525785}
+{"event": "frame", "elapsed_s": 35.55812356699971, "main_to_swap_us": 35542611}
+{"event": "frame", "elapsed_s": 35.57474676799757, "main_to_swap_us": 35559230}
+{"event": "frame", "elapsed_s": 35.591057251000166, "main_to_swap_us": 35575562}
+{"event": "frame", "elapsed_s": 35.607679220000136, "main_to_swap_us": 35592180}
+{"event": "frame", "elapsed_s": 35.62455109899747, "main_to_swap_us": 35609041}
+{"event": "frame", "elapsed_s": 35.64365522699882, "main_to_swap_us": 35628149}
+{"event": "frame", "elapsed_s": 35.65815398199993, "main_to_swap_us": 35642655}
+{"event": "frame", "elapsed_s": 35.674635455998214, "main_to_swap_us": 35659142}
+{"event": "frame", "elapsed_s": 35.691037641998264, "main_to_swap_us": 35675507}
+{"event": "frame", "elapsed_s": 35.70772632599983, "main_to_swap_us": 35692221}
+{"event": "frame", "elapsed_s": 35.724537780999526, "main_to_swap_us": 35709036}
+{"event": "frame", "elapsed_s": 35.74090863699894, "main_to_swap_us": 35725397}
+{"event": "frame", "elapsed_s": 35.75773166399813, "main_to_swap_us": 35742209}
+{"event": "frame", "elapsed_s": 35.7744948590007, "main_to_swap_us": 35758979}
+{"event": "frame", "elapsed_s": 35.79136597699835, "main_to_swap_us": 35775834}
+{"event": "frame", "elapsed_s": 35.807771637999394, "main_to_swap_us": 35792257}
+{"event": "frame", "elapsed_s": 35.8245658809974, "main_to_swap_us": 35809064}
+{"event": "frame", "elapsed_s": 35.84118787999978, "main_to_swap_us": 35825674}
+{"event": "frame", "elapsed_s": 35.85806467799921, "main_to_swap_us": 35842570}
+{"event": "frame", "elapsed_s": 35.8744384399979, "main_to_swap_us": 35858934}
+{"event": "frame", "elapsed_s": 35.89118630599842, "main_to_swap_us": 35875664}
+{"event": "frame", "elapsed_s": 35.90774686899749, "main_to_swap_us": 35892239}
+{"event": "frame", "elapsed_s": 35.92491687800066, "main_to_swap_us": 35909395}
+{"event": "frame", "elapsed_s": 35.941218474999914, "main_to_swap_us": 35925698}
+{"event": "frame", "elapsed_s": 35.95784731599997, "main_to_swap_us": 35942352}
+{"event": "frame", "elapsed_s": 35.974545447999844, "main_to_swap_us": 35959046}
+{"event": "frame", "elapsed_s": 35.9918078519986, "main_to_swap_us": 35976289}
+{"event": "frame", "elapsed_s": 36.00819329599835, "main_to_swap_us": 35992688}
+{"event": "frame", "elapsed_s": 36.024672325998836, "main_to_swap_us": 36009166}
+{"event": "frame", "elapsed_s": 36.04150628299976, "main_to_swap_us": 36025952}
+{"event": "frame", "elapsed_s": 36.057810293998045, "main_to_swap_us": 36042302}
+{"event": "frame", "elapsed_s": 36.07484967799974, "main_to_swap_us": 36059259}
+{"event": "frame", "elapsed_s": 36.09140754599866, "main_to_swap_us": 36075909}
+{"event": "frame", "elapsed_s": 36.108121527999174, "main_to_swap_us": 36092590}
+{"event": "frame", "elapsed_s": 36.12481173500055, "main_to_swap_us": 36109291}
+{"event": "frame", "elapsed_s": 36.14151723100076, "main_to_swap_us": 36126002}
+{"event": "frame", "elapsed_s": 36.15814352799862, "main_to_swap_us": 36142599}
+{"event": "frame", "elapsed_s": 36.175010987997666, "main_to_swap_us": 36159512}
+{"event": "frame", "elapsed_s": 36.19165991800037, "main_to_swap_us": 36176160}
+{"event": "frame", "elapsed_s": 36.20843687799788, "main_to_swap_us": 36192939}
+{"event": "frame", "elapsed_s": 36.22480793499926, "main_to_swap_us": 36209292}
+{"event": "sample", "elapsed_s": 36.24236581399964, "boottime_s": 20165.807700989, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 93, "rss_kib": 358548, "pss_kib": 164624, "uss_kib": 143116}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 17, "rss_kib": 14588, "pss_kib": 6988, "uss_kib": 6448}]}
+{"event": "frame", "elapsed_s": 36.2424435110006, "main_to_swap_us": 36226234}
+{"event": "frame", "elapsed_s": 36.258309998000186, "main_to_swap_us": 36242764}
+{"event": "frame", "elapsed_s": 36.27505085099983, "main_to_swap_us": 36259530}
+{"event": "frame", "elapsed_s": 36.29160188599781, "main_to_swap_us": 36276102}
+{"event": "frame", "elapsed_s": 36.30853393799771, "main_to_swap_us": 36293020}
+{"event": "frame", "elapsed_s": 36.32540656799756, "main_to_swap_us": 36309868}
+{"event": "frame", "elapsed_s": 36.34186399799728, "main_to_swap_us": 36326345}
+{"event": "frame", "elapsed_s": 36.3586941379981, "main_to_swap_us": 36343171}
+{"event": "frame", "elapsed_s": 36.37534639399746, "main_to_swap_us": 36359821}
+{"event": "frame", "elapsed_s": 36.39155571599986, "main_to_swap_us": 36376028}
+{"event": "frame", "elapsed_s": 36.40880956399997, "main_to_swap_us": 36393288}
+{"event": "frame", "elapsed_s": 36.42500301600012, "main_to_swap_us": 36409475}
+{"event": "frame", "elapsed_s": 36.44178077799734, "main_to_swap_us": 36426254}
+{"event": "frame", "elapsed_s": 36.458226534999994, "main_to_swap_us": 36442693}
+{"event": "frame", "elapsed_s": 36.4747224169987, "main_to_swap_us": 36459206}
+{"event": "frame", "elapsed_s": 36.4912589150008, "main_to_swap_us": 36475748}
+{"event": "frame", "elapsed_s": 36.508264976000646, "main_to_swap_us": 36492752}
+{"event": "frame", "elapsed_s": 36.525058457998966, "main_to_swap_us": 36509536}
+{"event": "frame", "elapsed_s": 36.54157673199734, "main_to_swap_us": 36526067}
+{"event": "frame", "elapsed_s": 36.55821373899744, "main_to_swap_us": 36542680}
+{"event": "frame", "elapsed_s": 36.574959509998735, "main_to_swap_us": 36559436}
+{"event": "frame", "elapsed_s": 36.59156728199741, "main_to_swap_us": 36576047}
+{"event": "frame", "elapsed_s": 36.60798869399878, "main_to_swap_us": 36592467}
+{"event": "frame", "elapsed_s": 36.62494209599754, "main_to_swap_us": 36609414}
+{"event": "frame", "elapsed_s": 36.93995197500044, "main_to_swap_us": 36924445}
+{"event": "frame", "elapsed_s": 36.9583434619999, "main_to_swap_us": 36942802}
+{"event": "frame", "elapsed_s": 36.97480047099816, "main_to_swap_us": 36959285}
+{"event": "frame", "elapsed_s": 36.99152190699897, "main_to_swap_us": 36976018}
+{"event": "frame", "elapsed_s": 37.008078572998784, "main_to_swap_us": 36992570}
+{"event": "frame", "elapsed_s": 37.02488421700036, "main_to_swap_us": 37009377}
+{"event": "frame", "elapsed_s": 37.0414183110006, "main_to_swap_us": 37025922}
+{"event": "frame", "elapsed_s": 37.05821412699879, "main_to_swap_us": 37042709}
+{"event": "frame", "elapsed_s": 37.07497063799747, "main_to_swap_us": 37059462}
+{"event": "frame", "elapsed_s": 37.09133249799925, "main_to_swap_us": 37075826}
+{"event": "frame", "elapsed_s": 37.10821987599775, "main_to_swap_us": 37092699}
+{"event": "frame", "elapsed_s": 37.12515295999765, "main_to_swap_us": 37109619}
+{"event": "frame", "elapsed_s": 37.14178770299986, "main_to_swap_us": 37126251}
+{"event": "sample", "elapsed_s": 37.242584789997636, "boottime_s": 20166.808785192, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 97, "rss_kib": 358548, "pss_kib": 164508, "uss_kib": 142956}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 19, "rss_kib": 14652, "pss_kib": 7052, "uss_kib": 6512}]}
+{"event": "frame", "elapsed_s": 37.42971203900015, "main_to_swap_us": 37414217}
+{"event": "frame", "elapsed_s": 37.45069025299745, "main_to_swap_us": 37435188}
+{"event": "frame", "elapsed_s": 37.45785872799752, "main_to_swap_us": 37442390}
+{"event": "frame", "elapsed_s": 37.47472887299955, "main_to_swap_us": 37459217}
+{"event": "frame", "elapsed_s": 37.52724778099946, "main_to_swap_us": 37511718}
+{"event": "frame", "elapsed_s": 37.52732595799898, "main_to_swap_us": 37511782}
+{"event": "frame", "elapsed_s": 37.52736271699905, "main_to_swap_us": 37511787}
+{"event": "frame", "elapsed_s": 37.541520119997585, "main_to_swap_us": 37526019}
+{"event": "frame", "elapsed_s": 37.558869035998214, "main_to_swap_us": 37543346}
+{"event": "frame", "elapsed_s": 37.57477542899869, "main_to_swap_us": 37559269}
+{"event": "frame", "elapsed_s": 37.59155807999923, "main_to_swap_us": 37576044}
+{"event": "frame", "elapsed_s": 37.61043050199805, "main_to_swap_us": 37594918}
+{"event": "sample", "elapsed_s": 38.243710924998595, "boottime_s": 20167.809914042, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 99, "rss_kib": 358548, "pss_kib": 164042, "uss_kib": 142536}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 19, "rss_kib": 14672, "pss_kib": 7034, "uss_kib": 6464}]}
+{"event": "frame", "elapsed_s": 38.42934121799772, "main_to_swap_us": 38413855}
+{"event": "sample", "elapsed_s": 39.24526678099937, "boottime_s": 20168.811015403, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 99, "rss_kib": 358552, "pss_kib": 164047, "uss_kib": 142540}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 20, "rss_kib": 14672, "pss_kib": 7002, "uss_kib": 6404}]}
+{"event": "frame", "elapsed_s": 39.43039133399725, "main_to_swap_us": 39414906}
+{"event": "sample", "elapsed_s": 40.245388621999155, "boottime_s": 20169.812050984, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 164035, "uss_kib": 142524}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 21, "rss_kib": 14672, "pss_kib": 7024, "uss_kib": 6444}]}
+{"event": "frame", "elapsed_s": 40.42997071499849, "main_to_swap_us": 40414468}
+{"event": "sample", "elapsed_s": 41.246308296998905, "boottime_s": 20170.813043726, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 164059, "uss_kib": 142548}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 22, "rss_kib": 14672, "pss_kib": 7025, "uss_kib": 6444}]}
+{"event": "frame", "elapsed_s": 41.429741699997976, "main_to_swap_us": 41414239}
+{"event": "sample", "elapsed_s": 42.24873138399926, "boottime_s": 20171.814387332, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 164021, "uss_kib": 142612}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 23, "rss_kib": 14672, "pss_kib": 7015, "uss_kib": 6432}]}
+{"event": "frame", "elapsed_s": 42.430895318000694, "main_to_swap_us": 42415383}
+{"event": "sample", "elapsed_s": 43.248326331999124, "boottime_s": 20172.815090064, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 160372, "uss_kib": 136144}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 23, "rss_kib": 14672, "pss_kib": 7024, "uss_kib": 6444}]}
+{"event": "frame", "elapsed_s": 43.4301490359976, "main_to_swap_us": 43414652}
+{"event": "sample", "elapsed_s": 44.25019044199871, "boottime_s": 20173.816838697, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 160389, "uss_kib": 136160}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 25, "rss_kib": 14672, "pss_kib": 7031, "uss_kib": 6456}]}
+{"event": "frame", "elapsed_s": 44.42972701599865, "main_to_swap_us": 44414221}
+{"event": "sample", "elapsed_s": 45.25208519299849, "boottime_s": 20174.818046716, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 160358, "uss_kib": 136120}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 25, "rss_kib": 14672, "pss_kib": 7028, "uss_kib": 6452}]}
+{"event": "frame", "elapsed_s": 45.430062923998776, "main_to_swap_us": 45414574}
+{"event": "sample", "elapsed_s": 46.25264148899805, "boottime_s": 20175.819045604, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 160319, "uss_kib": 136092}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 26, "rss_kib": 14672, "pss_kib": 6962, "uss_kib": 6336}]}
+{"event": "frame", "elapsed_s": 46.42999534699993, "main_to_swap_us": 46414501}
+{"event": "sample", "elapsed_s": 47.25574284499817, "boottime_s": 20176.821046871, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 100, "rss_kib": 358552, "pss_kib": 160361, "uss_kib": 136120}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 27, "rss_kib": 14672, "pss_kib": 7041, "uss_kib": 6472}]}
+{"event": "frame", "elapsed_s": 47.42982447800023, "main_to_swap_us": 47414338}
+{"event": "sample", "elapsed_s": 48.25660631400024, "boottime_s": 20177.823044524, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 101, "rss_kib": 358552, "pss_kib": 160344, "uss_kib": 136108}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 28, "rss_kib": 14672, "pss_kib": 7024, "uss_kib": 6444}]}
+{"event": "frame", "elapsed_s": 48.430161526997836, "main_to_swap_us": 48414670}
+{"event": "sample", "elapsed_s": 49.25946356699933, "boottime_s": 20178.82504262, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 101, "rss_kib": 358560, "pss_kib": 160351, "uss_kib": 136112}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 29, "rss_kib": 14672, "pss_kib": 7032, "uss_kib": 6460}]}
+{"event": "frame", "elapsed_s": 49.430329260998406, "main_to_swap_us": 49414808}
+{"event": "sample", "elapsed_s": 50.261878630000865, "boottime_s": 20179.827016574, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 101, "rss_kib": 358560, "pss_kib": 160087, "uss_kib": 135676}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 29, "rss_kib": 14672, "pss_kib": 7020, "uss_kib": 6436}]}
+{"event": "frame", "elapsed_s": 50.429675621999195, "main_to_swap_us": 50414178}
+{"event": "sample", "elapsed_s": 51.262756886000716, "boottime_s": 20180.829045083, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 101, "rss_kib": 358560, "pss_kib": 160030, "uss_kib": 135648}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 30, "rss_kib": 14672, "pss_kib": 7024, "uss_kib": 6444}]}
+{"event": "frame", "elapsed_s": 51.43028811799741, "main_to_swap_us": 51414769}
+{"event": "sample", "elapsed_s": 52.2640425699974, "boottime_s": 20181.83095938, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 101, "rss_kib": 358564, "pss_kib": 160035, "uss_kib": 135668}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 31, "rss_kib": 14672, "pss_kib": 7020, "uss_kib": 6436}]}
+{"event": "frame", "elapsed_s": 52.43001607199767, "main_to_swap_us": 52414518}
+{"event": "sample", "elapsed_s": 53.239120895999804, "boottime_s": 20182.805044467, "processes": [{"pid": 318547, "start_ticks": 2012957, "cpu_ticks": 101, "rss_kib": 358564, "pss_kib": 160059, "uss_kib": 135680}, {"pid": 318571, "start_ticks": 2012999, "cpu_ticks": 32, "rss_kib": 14672, "pss_kib": 7071, "uss_kib": 6532}]}
+{"event": "phase_summary", "elapsed_s": 53.23930806799763, "name": "playing", "app_exit": null, "sample_span_s": 20.001521010999568, "cpu_s_observed": 0.4, "cpu_percent_of_one_core": 1.9998479104665359, "unique_processes": 2, "frames": 215, "rss_kib": {"samples": 21, "median": 373224, "peak": 373236}, "pss_kib": {"samples": 21, "median": 167420, "peak": 171612}, "uss_kib": {"samples": 21, "median": 142616, "peak": 149564}, "frame_interval_ms": {"median": 16.6965, "p95": 999.569, "over_1_5_refresh_periods": 20}}

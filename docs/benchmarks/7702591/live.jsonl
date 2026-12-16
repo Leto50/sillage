@@ -1,0 +1,366 @@
+{"event": "run", "elapsed_s": 0.0004186969999864232, "pid": 322786, "revision": "770259122b1945b66db249306f3b05c489e47202", "environment": "Same Arch Wayland host as demo; Music Assistant 2.10.16, 100 albums / 300 FLAC tracks, Sendspin 1.0.1 WS, PipeWire 1.6.12 virtual sink", "kernel": "7.3.8-arch1-1", "clock_ticks_per_s": 100, "refresh_hz": 60.0, "qt_env": {"QT_QPA_PLATFORM": "wayland"}}
+{"event": "first_frame", "elapsed_s": 0.34757898000316345, "main_to_swap_ms": 331}
+{"event": "frame", "elapsed_s": 0.3476557540016074, "main_to_swap_us": 331308}
+{"event": "frame", "elapsed_s": 0.347682524999982, "main_to_swap_us": 331312}
+{"event": "frame", "elapsed_s": 0.3959476560012263, "main_to_swap_us": 379637}
+{"event": "frame", "elapsed_s": 0.39601198700256646, "main_to_swap_us": 379649}
+{"event": "frame", "elapsed_s": 0.39602417000060086, "main_to_swap_us": 379652}
+{"event": "frame", "elapsed_s": 0.4102498829997785, "main_to_swap_us": 393954}
+{"event": "frame", "elapsed_s": 0.4381384500011336, "main_to_swap_us": 421808}
+{"event": "frame", "elapsed_s": 0.4528681600022537, "main_to_swap_us": 436562}
+{"event": "frame", "elapsed_s": 0.4680586280010175, "main_to_swap_us": 451758}
+{"event": "frame", "elapsed_s": 0.47616626099988935, "main_to_swap_us": 459865}
+{"event": "frame", "elapsed_s": 0.4911243620008463, "main_to_swap_us": 474806}
+{"event": "frame", "elapsed_s": 0.506089285001508, "main_to_swap_us": 489782}
+{"event": "frame", "elapsed_s": 0.5230607440025778, "main_to_swap_us": 506753}
+{"event": "frame", "elapsed_s": 0.539375888001814, "main_to_swap_us": 523059}
+{"event": "frame", "elapsed_s": 0.5563637870000093, "main_to_swap_us": 540031}
+{"event": "frame", "elapsed_s": 0.5731520310000633, "main_to_swap_us": 556782}
+{"event": "frame", "elapsed_s": 0.5905151560000377, "main_to_swap_us": 574217}
+{"event": "frame", "elapsed_s": 0.6063676990015665, "main_to_swap_us": 590072}
+{"event": "frame", "elapsed_s": 0.6223589540022658, "main_to_swap_us": 606037}
+{"event": "frame", "elapsed_s": 0.6390155000008235, "main_to_swap_us": 622683}
+{"event": "frame", "elapsed_s": 0.6555927260014869, "main_to_swap_us": 639264}
+{"event": "frame", "elapsed_s": 0.6708419650021824, "main_to_swap_us": 654524}
+{"event": "frame", "elapsed_s": 0.6892032680007105, "main_to_swap_us": 672878}
+{"event": "frame", "elapsed_s": 0.7048594520019833, "main_to_swap_us": 688542}
+{"event": "frame", "elapsed_s": 0.7202686710006674, "main_to_swap_us": 703942}
+{"event": "frame", "elapsed_s": 0.7389855130022625, "main_to_swap_us": 722680}
+{"event": "frame", "elapsed_s": 0.7531888740013528, "main_to_swap_us": 736863}
+{"event": "frame", "elapsed_s": 0.7701195460031158, "main_to_swap_us": 753799}
+{"event": "frame", "elapsed_s": 0.7881305100017926, "main_to_swap_us": 771818}
+{"event": "frame", "elapsed_s": 0.8034042040017084, "main_to_swap_us": 787087}
+{"event": "frame", "elapsed_s": 0.8207258310030738, "main_to_swap_us": 804401}
+{"event": "frame", "elapsed_s": 0.8366682940031751, "main_to_swap_us": 820349}
+{"event": "frame", "elapsed_s": 0.8548565210003289, "main_to_swap_us": 838543}
+{"event": "frame", "elapsed_s": 0.8700981649999449, "main_to_swap_us": 853651}
+{"event": "frame", "elapsed_s": 0.8868037840002216, "main_to_swap_us": 870467}
+{"event": "frame", "elapsed_s": 0.903503511002782, "main_to_swap_us": 887193}
+{"event": "frame", "elapsed_s": 0.9201969860005192, "main_to_swap_us": 903893}
+{"event": "frame", "elapsed_s": 0.9369616360017972, "main_to_swap_us": 920665}
+{"event": "frame", "elapsed_s": 0.9539197789999889, "main_to_swap_us": 937591}
+{"event": "frame", "elapsed_s": 0.9700761640015116, "main_to_swap_us": 953719}
+{"event": "frame", "elapsed_s": 0.9875201820032089, "main_to_swap_us": 971218}
+{"event": "frame", "elapsed_s": 1.0040815390020725, "main_to_swap_us": 987759}
+{"event": "frame", "elapsed_s": 1.0199688070024422, "main_to_swap_us": 1003656}
+{"event": "frame", "elapsed_s": 1.036887246002152, "main_to_swap_us": 1020586}
+{"event": "frame", "elapsed_s": 1.0544514200009871, "main_to_swap_us": 1038082}
+{"event": "frame", "elapsed_s": 1.1054620460017759, "main_to_swap_us": 1089145}
+{"event": "frame", "elapsed_s": 1.1055364860003465, "main_to_swap_us": 1089157}
+{"event": "frame", "elapsed_s": 1.1055459240014898, "main_to_swap_us": 1089160}
+{"event": "frame", "elapsed_s": 1.120330288002151, "main_to_swap_us": 1104018}
+{"event": "frame", "elapsed_s": 1.1368444860017917, "main_to_swap_us": 1120502}
+{"event": "frame", "elapsed_s": 1.1530548330010788, "main_to_swap_us": 1136728}
+{"event": "frame", "elapsed_s": 1.1700238970006467, "main_to_swap_us": 1153707}
+{"event": "frame", "elapsed_s": 1.186633454002731, "main_to_swap_us": 1170128}
+{"event": "frame", "elapsed_s": 1.3400331150005513, "main_to_swap_us": 1323737}
+{"event": "frame", "elapsed_s": 2.3996789010016073, "main_to_swap_us": 2383375}
+{"event": "frame", "elapsed_s": 2.409498134002206, "main_to_swap_us": 2393201}
+{"event": "phase_start", "elapsed_s": 6.713974052003323, "name": "idle-connected", "requested_s": 20.0}
+{"event": "sample", "elapsed_s": 6.720369244001631, "boottime_s": 20218.941344353, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 3, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 7.7189091550026205, "boottime_s": 20219.942037806, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 3, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 8.720449954002106, "boottime_s": 20220.94304984, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 4, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 9.722469206000824, "boottime_s": 20221.944036269, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 4, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 10.721967428002245, "boottime_s": 20222.945050964, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 4, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 11.723269505000644, "boottime_s": 20223.946057155, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 5, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 12.724712641000224, "boottime_s": 20224.947686792, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 5, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 13.728032981001888, "boottime_s": 20225.949058586, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 6, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 14.729507661002572, "boottime_s": 20226.950054014, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 292936, "pss_kib": 107555, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 6, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 15.72872148100214, "boottime_s": 20227.951064504, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 107557, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 6, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 16.729985019002925, "boottime_s": 20228.952050339, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 107557, "uss_kib": 89268}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 7, "rss_kib": 14100, "pss_kib": 6525, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 17.7314163450028, "boottime_s": 20229.953062256, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 104338, "uss_kib": 83104}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 7, "rss_kib": 14100, "pss_kib": 6524, "uss_kib": 5972}]}
+{"event": "sample", "elapsed_s": 18.73346343200319, "boottime_s": 20230.954806905, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 104338, "uss_kib": 83104}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 7, "rss_kib": 14104, "pss_kib": 6528, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 19.73409951800204, "boottime_s": 20231.955043448, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 104338, "uss_kib": 83104}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 7, "rss_kib": 14104, "pss_kib": 6528, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 20.734251775000303, "boottime_s": 20232.95606462, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98179, "uss_kib": 75416}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 8, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 21.73432204100027, "boottime_s": 20233.957045499, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98130, "uss_kib": 75324}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 8, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 22.737082109000767, "boottime_s": 20234.958068109, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98125, "uss_kib": 75324}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 8, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 23.737433529000555, "boottime_s": 20235.959550577, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98125, "uss_kib": 75324}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 9, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 24.739596620001976, "boottime_s": 20236.960871493, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98125, "uss_kib": 75324}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 9, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 25.739214463999815, "boottime_s": 20237.961044472, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98337, "uss_kib": 75668}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 9, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "sample", "elapsed_s": 26.719629384002474, "boottime_s": 20238.942285425, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 49, "rss_kib": 293064, "pss_kib": 98162, "uss_kib": 75384}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 9, "rss_kib": 14104, "pss_kib": 6527, "uss_kib": 5976}]}
+{"event": "phase_summary", "elapsed_s": 26.719759428000543, "name": "idle-connected", "app_exit": null, "sample_span_s": 19.999260140000843, "cpu_s_observed": 0.06, "cpu_percent_of_one_core": 0.3000110983105472, "unique_processes": 2, "frames": 0, "rss_kib": {"samples": 21, "median": 307164, "peak": 307168}, "pss_kib": {"samples": 21, "median": 114080, "peak": 114082}, "uss_kib": {"samples": 21, "median": 95240, "peak": 95240}}
+{"event": "frame", "elapsed_s": 26.940665293001075, "main_to_swap_us": 26924363}
+{"event": "frame", "elapsed_s": 26.956409002999862, "main_to_swap_us": 26940078}
+{"event": "frame", "elapsed_s": 27.24427704900154, "main_to_swap_us": 27227941}
+{"event": "frame", "elapsed_s": 28.274539433001337, "main_to_swap_us": 28258228}
+{"event": "frame", "elapsed_s": 29.274809223003103, "main_to_swap_us": 29258491}
+{"event": "frame", "elapsed_s": 30.274560450001445, "main_to_swap_us": 30258243}
+{"event": "frame", "elapsed_s": 31.279003917003138, "main_to_swap_us": 31262698}
+{"event": "frame", "elapsed_s": 32.274662760002684, "main_to_swap_us": 32258354}
+{"event": "phase_start", "elapsed_s": 33.208262557000126, "name": "playing", "requested_s": 20.0}
+{"event": "sample", "elapsed_s": 33.21277220200136, "boottime_s": 20245.435634061, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 51, "rss_kib": 293100, "pss_kib": 98167, "uss_kib": 75376}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 16, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 33.27425449400107, "main_to_swap_us": 33257947}
+{"event": "sample", "elapsed_s": 34.2134881230013, "boottime_s": 20246.436079052, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 51, "rss_kib": 293100, "pss_kib": 98167, "uss_kib": 75376}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 17, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 34.27432716500334, "main_to_swap_us": 34258033}
+{"event": "sample", "elapsed_s": 35.214745626002696, "boottime_s": 20247.437675954, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 51, "rss_kib": 293100, "pss_kib": 98167, "uss_kib": 75376}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 17, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 35.27497519100143, "main_to_swap_us": 35258635}
+{"event": "sample", "elapsed_s": 36.216758913000376, "boottime_s": 20248.439043496, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 51, "rss_kib": 293100, "pss_kib": 98181, "uss_kib": 75376}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 18, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 36.27483393500006, "main_to_swap_us": 36258517}
+{"event": "sample", "elapsed_s": 37.21706589200039, "boottime_s": 20249.440051103, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 51, "rss_kib": 293104, "pss_kib": 98185, "uss_kib": 75380}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 19, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 37.27450158100328, "main_to_swap_us": 37258191}
+{"event": "sample", "elapsed_s": 38.22109142000045, "boottime_s": 20250.441918932, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 52, "rss_kib": 293104, "pss_kib": 98184, "uss_kib": 75380}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 19, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 38.274681324000994, "main_to_swap_us": 38258375}
+{"event": "sample", "elapsed_s": 39.220244874002674, "boottime_s": 20251.443062971, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 52, "rss_kib": 293104, "pss_kib": 98184, "uss_kib": 75380}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 21, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 39.27526093100096, "main_to_swap_us": 39258954}
+{"event": "sample", "elapsed_s": 40.22306694300278, "boottime_s": 20252.444445391, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 98177, "uss_kib": 75380}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 21, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 40.274294091999764, "main_to_swap_us": 40257988}
+{"event": "sample", "elapsed_s": 41.22335964500235, "boottime_s": 20253.44606523, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107597, "uss_kib": 89308}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 23, "rss_kib": 14748, "pss_kib": 7171, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 41.274785768000584, "main_to_swap_us": 41258475}
+{"event": "sample", "elapsed_s": 42.22651164900162, "boottime_s": 20254.448052953, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107597, "uss_kib": 89308}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 23, "rss_kib": 14748, "pss_kib": 7171, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 42.27526163800212, "main_to_swap_us": 42258943}
+{"event": "sample", "elapsed_s": 43.228119340001285, "boottime_s": 20255.45006207, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107597, "uss_kib": 89308}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 23, "rss_kib": 14748, "pss_kib": 7171, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 43.274753438003245, "main_to_swap_us": 43258433}
+{"event": "sample", "elapsed_s": 44.230094624999765, "boottime_s": 20256.452039328, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107597, "uss_kib": 89308}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 25, "rss_kib": 14748, "pss_kib": 7171, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 44.27520113900027, "main_to_swap_us": 44258901}
+{"event": "sample", "elapsed_s": 45.23090241600221, "boottime_s": 20257.454034774, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107597, "uss_kib": 89308}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 26, "rss_kib": 14748, "pss_kib": 7171, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 45.27554645000055, "main_to_swap_us": 45259233}
+{"event": "sample", "elapsed_s": 46.23342197000238, "boottime_s": 20258.456038677, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107555, "uss_kib": 89292}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 26, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 46.274952586001746, "main_to_swap_us": 46258635}
+{"event": "sample", "elapsed_s": 47.236315179001394, "boottime_s": 20259.458057712, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107555, "uss_kib": 89292}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 28, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 47.274732819001656, "main_to_swap_us": 47258417}
+{"event": "sample", "elapsed_s": 48.23641472500094, "boottime_s": 20260.459292373, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107555, "uss_kib": 89292}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 28, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 48.27477936500145, "main_to_swap_us": 48258474}
+{"event": "sample", "elapsed_s": 49.23995841299984, "boottime_s": 20261.462046816, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293104, "pss_kib": 107555, "uss_kib": 89292}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 30, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 49.27462874200137, "main_to_swap_us": 49258325}
+{"event": "sample", "elapsed_s": 50.24017715700029, "boottime_s": 20262.463055677, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293108, "pss_kib": 107556, "uss_kib": 89296}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 30, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 50.274640286999784, "main_to_swap_us": 50258335}
+{"event": "sample", "elapsed_s": 51.24220536900248, "boottime_s": 20263.46504714, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 53, "rss_kib": 293108, "pss_kib": 107564, "uss_kib": 89296}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 30, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 51.27493374500045, "main_to_swap_us": 51258644}
+{"event": "sample", "elapsed_s": 52.24305160900258, "boottime_s": 20264.466041739, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 54, "rss_kib": 293108, "pss_kib": 107564, "uss_kib": 89296}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 32, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "frame", "elapsed_s": 52.275468298001215, "main_to_swap_us": 52259162}
+{"event": "sample", "elapsed_s": 53.21406321900213, "boottime_s": 20265.436835359, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 54, "rss_kib": 293108, "pss_kib": 107564, "uss_kib": 89296}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 32, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "phase_summary", "elapsed_s": 53.214186100001825, "name": "playing", "app_exit": null, "sample_span_s": 20.001291017000767, "cpu_s_observed": 0.19, "cpu_percent_of_one_core": 0.9499386806506797, "unique_processes": 2, "frames": 20, "rss_kib": {"samples": 21, "median": 307852, "peak": 307856}, "pss_kib": {"samples": 21, "median": 114724, "peak": 114768}, "uss_kib": {"samples": 21, "median": 95908, "peak": 95924}, "frame_interval_ms": {"median": 1000.086, "p95": 1000.602, "over_1_5_refresh_periods": 19}}
+{"event": "phase_start", "elapsed_s": 54.22623055400254, "name": "playing-hidden", "requested_s": 20.0}
+{"event": "sample", "elapsed_s": 54.23037047300022, "boottime_s": 20266.453605143, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 54, "rss_kib": 293116, "pss_kib": 107572, "uss_kib": 89304}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 33, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 55.23122062699986, "boottime_s": 20267.454032271, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 55, "rss_kib": 293116, "pss_kib": 107572, "uss_kib": 89304}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 34, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 56.231936100000894, "boottime_s": 20268.455040575, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293116, "pss_kib": 107572, "uss_kib": 89304}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 35, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 57.23356591600168, "boottime_s": 20269.456046427, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293116, "pss_kib": 107572, "uss_kib": 89304}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 36, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 58.23519018400111, "boottime_s": 20270.457883005, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293120, "pss_kib": 107576, "uss_kib": 89308}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 36, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 59.23640275000071, "boottime_s": 20271.459081905, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293468, "pss_kib": 107924, "uss_kib": 89656}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 37, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 60.239069834002294, "boottime_s": 20272.460801777, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293468, "pss_kib": 107381, "uss_kib": 89100}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 38, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 61.23994239500098, "boottime_s": 20273.462065213, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293468, "pss_kib": 107381, "uss_kib": 89100}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 39, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 62.24134234000303, "boottime_s": 20274.463057241, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293468, "pss_kib": 107381, "uss_kib": 89100}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 40, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 63.24224091400174, "boottime_s": 20275.464132357, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293468, "pss_kib": 107374, "uss_kib": 89100}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 41, "rss_kib": 14748, "pss_kib": 7169, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 64.24305429000015, "boottime_s": 20276.465642143, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293468, "pss_kib": 104169, "uss_kib": 82940}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 41, "rss_kib": 14748, "pss_kib": 7168, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 65.24443796200285, "boottime_s": 20277.467035233, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 56, "rss_kib": 293472, "pss_kib": 100531, "uss_kib": 76588}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 43, "rss_kib": 14748, "pss_kib": 7168, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 66.24584814600166, "boottime_s": 20278.468060793, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 100471, "uss_kib": 76492}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 43, "rss_kib": 14748, "pss_kib": 7168, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 67.24737795700275, "boottime_s": 20279.469118616, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 96884, "uss_kib": 75728}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 43, "rss_kib": 14748, "pss_kib": 7168, "uss_kib": 6616}]}
+{"event": "sample", "elapsed_s": 68.24790697700155, "boottime_s": 20280.47008033, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 96878, "uss_kib": 75728}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 45, "rss_kib": 14752, "pss_kib": 7172, "uss_kib": 6620}]}
+{"event": "sample", "elapsed_s": 69.24863702800212, "boottime_s": 20281.47107028, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 96934, "uss_kib": 75236}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 45, "rss_kib": 14752, "pss_kib": 7172, "uss_kib": 6620}]}
+{"event": "sample", "elapsed_s": 70.25028693200147, "boottime_s": 20282.473042641, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 96932, "uss_kib": 75232}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 46, "rss_kib": 14752, "pss_kib": 7172, "uss_kib": 6620}]}
+{"event": "sample", "elapsed_s": 71.2518234449999, "boottime_s": 20283.474415455, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 103658, "uss_kib": 82596}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 48, "rss_kib": 14752, "pss_kib": 7173, "uss_kib": 6620}]}
+{"event": "sample", "elapsed_s": 72.25277864600139, "boottime_s": 20284.47603156, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 103658, "uss_kib": 82596}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 48, "rss_kib": 14752, "pss_kib": 7173, "uss_kib": 6620}]}
+{"event": "sample", "elapsed_s": 73.25468007000018, "boottime_s": 20285.477039002, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 103371, "uss_kib": 82132}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 49, "rss_kib": 14752, "pss_kib": 7173, "uss_kib": 6620}]}
+{"event": "sample", "elapsed_s": 74.23202077600217, "boottime_s": 20286.455048877, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 57, "rss_kib": 293472, "pss_kib": 103362, "uss_kib": 82132}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 49, "rss_kib": 14752, "pss_kib": 7173, "uss_kib": 6620}]}
+{"event": "phase_summary", "elapsed_s": 74.23215015900132, "name": "playing-hidden", "app_exit": null, "sample_span_s": 20.001650303001952, "cpu_s_observed": 0.19, "cpu_percent_of_one_core": 0.9499216170751861, "unique_processes": 2, "frames": 0, "rss_kib": {"samples": 21, "median": 308216, "peak": 308224}, "pss_kib": {"samples": 21, "median": 111337, "peak": 115093}, "uss_kib": {"samples": 21, "median": 89556, "peak": 96272}}
+{"event": "frame", "elapsed_s": 74.27430208700025, "main_to_swap_us": 74257986}
+{"event": "frame", "elapsed_s": 74.27440257600028, "main_to_swap_us": 74258045}
+{"event": "frame", "elapsed_s": 74.29231196200271, "main_to_swap_us": 74275995}
+{"event": "frame", "elapsed_s": 74.30708109000261, "main_to_swap_us": 74290788}
+{"event": "frame", "elapsed_s": 74.32465731900083, "main_to_swap_us": 74308338}
+{"event": "frame", "elapsed_s": 74.34082205300001, "main_to_swap_us": 74324521}
+{"event": "frame", "elapsed_s": 74.35830289300065, "main_to_swap_us": 74342001}
+{"event": "frame", "elapsed_s": 74.37475575900316, "main_to_swap_us": 74358441}
+{"event": "frame", "elapsed_s": 74.391776673001, "main_to_swap_us": 74375439}
+{"event": "frame", "elapsed_s": 74.4083383540019, "main_to_swap_us": 74392006}
+{"event": "frame", "elapsed_s": 74.42536480900162, "main_to_swap_us": 74409024}
+{"event": "phase_start", "elapsed_s": 74.42924782400223, "name": "restore", "requested_s": 5.0}
+{"event": "sample", "elapsed_s": 74.43434761000026, "boottime_s": 20286.656620861, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 58, "rss_kib": 293484, "pss_kib": 103374, "uss_kib": 82144}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 50, "rss_kib": 14752, "pss_kib": 7175, "uss_kib": 6624}]}
+{"event": "frame", "elapsed_s": 74.44187621400124, "main_to_swap_us": 74425550}
+{"event": "frame", "elapsed_s": 74.45874676600215, "main_to_swap_us": 74442402}
+{"event": "frame", "elapsed_s": 74.475382386001, "main_to_swap_us": 74459070}
+{"event": "frame", "elapsed_s": 74.49253410600068, "main_to_swap_us": 74476200}
+{"event": "frame", "elapsed_s": 74.50948247400083, "main_to_swap_us": 74493150}
+{"event": "frame", "elapsed_s": 74.52605150900126, "main_to_swap_us": 74509701}
+{"event": "frame", "elapsed_s": 74.54242036600044, "main_to_swap_us": 74526066}
+{"event": "frame", "elapsed_s": 74.55897193800047, "main_to_swap_us": 74542657}
+{"event": "frame", "elapsed_s": 74.57517745800214, "main_to_swap_us": 74558876}
+{"event": "frame", "elapsed_s": 74.59248681500321, "main_to_swap_us": 74576165}
+{"event": "frame", "elapsed_s": 74.60881530700135, "main_to_swap_us": 74592493}
+{"event": "frame", "elapsed_s": 74.62522869800159, "main_to_swap_us": 74608877}
+{"event": "frame", "elapsed_s": 74.64139680800145, "main_to_swap_us": 74625090}
+{"event": "frame", "elapsed_s": 74.65734766000242, "main_to_swap_us": 74641046}
+{"event": "frame", "elapsed_s": 74.67412337300266, "main_to_swap_us": 74657829}
+{"event": "frame", "elapsed_s": 74.6907194580017, "main_to_swap_us": 74674415}
+{"event": "frame", "elapsed_s": 74.70744648000255, "main_to_swap_us": 74691147}
+{"event": "frame", "elapsed_s": 74.72393511300106, "main_to_swap_us": 74707635}
+{"event": "frame", "elapsed_s": 74.74154076700142, "main_to_swap_us": 74725198}
+{"event": "frame", "elapsed_s": 74.75757557700126, "main_to_swap_us": 74741262}
+{"event": "frame", "elapsed_s": 74.77449712400266, "main_to_swap_us": 74758186}
+{"event": "frame", "elapsed_s": 74.7913513650019, "main_to_swap_us": 74775030}
+{"event": "frame", "elapsed_s": 74.80845268100165, "main_to_swap_us": 74792151}
+{"event": "frame", "elapsed_s": 74.82394061100058, "main_to_swap_us": 74807640}
+{"event": "frame", "elapsed_s": 74.84276339600183, "main_to_swap_us": 74826431}
+{"event": "frame", "elapsed_s": 74.8571861820019, "main_to_swap_us": 74840872}
+{"event": "frame", "elapsed_s": 74.87365674100147, "main_to_swap_us": 74857347}
+{"event": "frame", "elapsed_s": 74.89046721900013, "main_to_swap_us": 74874149}
+{"event": "frame", "elapsed_s": 74.90721309700166, "main_to_swap_us": 74890888}
+{"event": "frame", "elapsed_s": 74.92457178699988, "main_to_swap_us": 74908264}
+{"event": "frame", "elapsed_s": 74.94081375600217, "main_to_swap_us": 74924500}
+{"event": "frame", "elapsed_s": 74.95785479800179, "main_to_swap_us": 74941540}
+{"event": "frame", "elapsed_s": 74.97483145900333, "main_to_swap_us": 74958524}
+{"event": "frame", "elapsed_s": 74.99123095500181, "main_to_swap_us": 74974923}
+{"event": "frame", "elapsed_s": 75.00716585600094, "main_to_swap_us": 74990839}
+{"event": "frame", "elapsed_s": 75.0232677210006, "main_to_swap_us": 75006950}
+{"event": "frame", "elapsed_s": 75.04043332800211, "main_to_swap_us": 75024101}
+{"event": "frame", "elapsed_s": 75.05697902900283, "main_to_swap_us": 75040659}
+{"event": "frame", "elapsed_s": 75.0737790580024, "main_to_swap_us": 75057475}
+{"event": "frame", "elapsed_s": 75.09070240800065, "main_to_swap_us": 75074362}
+{"event": "frame", "elapsed_s": 75.10684420899997, "main_to_swap_us": 75090537}
+{"event": "frame", "elapsed_s": 75.137587833, "main_to_swap_us": 75121271}
+{"event": "frame", "elapsed_s": 75.15007655000227, "main_to_swap_us": 75133768}
+{"event": "frame", "elapsed_s": 75.16447389800305, "main_to_swap_us": 75148173}
+{"event": "frame", "elapsed_s": 75.17717268100023, "main_to_swap_us": 75160842}
+{"event": "frame", "elapsed_s": 75.19038265500058, "main_to_swap_us": 75174088}
+{"event": "frame", "elapsed_s": 75.20691892800096, "main_to_swap_us": 75190592}
+{"event": "frame", "elapsed_s": 75.23285149000003, "main_to_swap_us": 75216541}
+{"event": "frame", "elapsed_s": 75.24642284400034, "main_to_swap_us": 75230108}
+{"event": "frame", "elapsed_s": 75.25760058400192, "main_to_swap_us": 75241286}
+{"event": "frame", "elapsed_s": 75.27394825200099, "main_to_swap_us": 75257641}
+{"event": "frame", "elapsed_s": 75.2907136060021, "main_to_swap_us": 75274387}
+{"event": "frame", "elapsed_s": 75.30738686699988, "main_to_swap_us": 75291061}
+{"event": "frame", "elapsed_s": 75.32367364000311, "main_to_swap_us": 75307367}
+{"event": "frame", "elapsed_s": 75.34020760800195, "main_to_swap_us": 75323892}
+{"event": "frame", "elapsed_s": 75.35711299500326, "main_to_swap_us": 75340780}
+{"event": "frame", "elapsed_s": 75.37357532900205, "main_to_swap_us": 75357243}
+{"event": "frame", "elapsed_s": 75.39024640500065, "main_to_swap_us": 75373931}
+{"event": "frame", "elapsed_s": 75.40701610700125, "main_to_swap_us": 75390695}
+{"event": "frame", "elapsed_s": 75.42368570100007, "main_to_swap_us": 75407383}
+{"event": "sample", "elapsed_s": 75.43464157400012, "boottime_s": 20287.657187468, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 65, "rss_kib": 293492, "pss_kib": 103381, "uss_kib": 82152}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 51, "rss_kib": 14752, "pss_kib": 7175, "uss_kib": 6624}]}
+{"event": "frame", "elapsed_s": 75.43991662900225, "main_to_swap_us": 75423615}
+{"event": "frame", "elapsed_s": 75.45683174400256, "main_to_swap_us": 75440511}
+{"event": "frame", "elapsed_s": 75.47332304200245, "main_to_swap_us": 75456983}
+{"event": "frame", "elapsed_s": 75.4902798760013, "main_to_swap_us": 75473961}
+{"event": "frame", "elapsed_s": 75.50695509100115, "main_to_swap_us": 75490625}
+{"event": "frame", "elapsed_s": 75.52352392500325, "main_to_swap_us": 75507211}
+{"event": "frame", "elapsed_s": 75.54008243900171, "main_to_swap_us": 75523772}
+{"event": "frame", "elapsed_s": 75.55686288100333, "main_to_swap_us": 75540527}
+{"event": "frame", "elapsed_s": 75.57378198400329, "main_to_swap_us": 75557432}
+{"event": "frame", "elapsed_s": 75.58989444899998, "main_to_swap_us": 75573569}
+{"event": "frame", "elapsed_s": 75.6066591020026, "main_to_swap_us": 75590303}
+{"event": "frame", "elapsed_s": 75.62331243500012, "main_to_swap_us": 75606995}
+{"event": "frame", "elapsed_s": 75.64018441900043, "main_to_swap_us": 75623847}
+{"event": "frame", "elapsed_s": 75.65717191100339, "main_to_swap_us": 75640858}
+{"event": "frame", "elapsed_s": 75.67338461500185, "main_to_swap_us": 75657064}
+{"event": "frame", "elapsed_s": 75.69034897300298, "main_to_swap_us": 75674026}
+{"event": "frame", "elapsed_s": 75.70691081400219, "main_to_swap_us": 75690591}
+{"event": "frame", "elapsed_s": 75.72357179100072, "main_to_swap_us": 75707235}
+{"event": "frame", "elapsed_s": 75.74014227800217, "main_to_swap_us": 75723827}
+{"event": "frame", "elapsed_s": 75.75702499300314, "main_to_swap_us": 75740730}
+{"event": "frame", "elapsed_s": 75.77380916200127, "main_to_swap_us": 75757487}
+{"event": "frame", "elapsed_s": 75.78994373900059, "main_to_swap_us": 75773641}
+{"event": "frame", "elapsed_s": 75.80673820700031, "main_to_swap_us": 75790429}
+{"event": "frame", "elapsed_s": 75.8236131670019, "main_to_swap_us": 75807299}
+{"event": "frame", "elapsed_s": 75.84044225100297, "main_to_swap_us": 75824104}
+{"event": "frame", "elapsed_s": 75.85734823900202, "main_to_swap_us": 75841011}
+{"event": "frame", "elapsed_s": 75.87352959400232, "main_to_swap_us": 75857213}
+{"event": "frame", "elapsed_s": 75.89231159200062, "main_to_swap_us": 75876007}
+{"event": "frame", "elapsed_s": 75.90650661000109, "main_to_swap_us": 75890201}
+{"event": "frame", "elapsed_s": 75.92323882100027, "main_to_swap_us": 75906923}
+{"event": "frame", "elapsed_s": 75.94005851700058, "main_to_swap_us": 75923708}
+{"event": "frame", "elapsed_s": 75.95675587300138, "main_to_swap_us": 75940413}
+{"event": "frame", "elapsed_s": 75.97377685800166, "main_to_swap_us": 75957444}
+{"event": "frame", "elapsed_s": 75.99019170200336, "main_to_swap_us": 75973858}
+{"event": "frame", "elapsed_s": 76.00722250500257, "main_to_swap_us": 75990764}
+{"event": "frame", "elapsed_s": 76.02400610300174, "main_to_swap_us": 76007678}
+{"event": "frame", "elapsed_s": 76.04071553200265, "main_to_swap_us": 76024346}
+{"event": "frame", "elapsed_s": 76.05668124100339, "main_to_swap_us": 76040359}
+{"event": "frame", "elapsed_s": 76.07441689100233, "main_to_swap_us": 76058089}
+{"event": "frame", "elapsed_s": 76.09094737200212, "main_to_swap_us": 76074628}
+{"event": "frame", "elapsed_s": 76.10772993800128, "main_to_swap_us": 76091397}
+{"event": "frame", "elapsed_s": 76.1246464169999, "main_to_swap_us": 76108288}
+{"event": "frame", "elapsed_s": 76.14070129399988, "main_to_swap_us": 76124394}
+{"event": "frame", "elapsed_s": 76.15753700000278, "main_to_swap_us": 76141200}
+{"event": "frame", "elapsed_s": 76.17419528200116, "main_to_swap_us": 76157879}
+{"event": "frame", "elapsed_s": 76.19100325600084, "main_to_swap_us": 76174664}
+{"event": "frame", "elapsed_s": 76.20772213200325, "main_to_swap_us": 76191391}
+{"event": "frame", "elapsed_s": 76.2243593350031, "main_to_swap_us": 76208020}
+{"event": "frame", "elapsed_s": 76.24112323600275, "main_to_swap_us": 76224779}
+{"event": "frame", "elapsed_s": 76.25796041500143, "main_to_swap_us": 76241614}
+{"event": "frame", "elapsed_s": 76.27421063900329, "main_to_swap_us": 76257840}
+{"event": "frame", "elapsed_s": 76.29124804500316, "main_to_swap_us": 76274929}
+{"event": "frame", "elapsed_s": 76.30737730200053, "main_to_swap_us": 76291068}
+{"event": "frame", "elapsed_s": 76.3243117940001, "main_to_swap_us": 76307992}
+{"event": "frame", "elapsed_s": 76.34089326200046, "main_to_swap_us": 76324573}
+{"event": "frame", "elapsed_s": 76.35799578000297, "main_to_swap_us": 76341671}
+{"event": "frame", "elapsed_s": 76.37472361300024, "main_to_swap_us": 76358416}
+{"event": "frame", "elapsed_s": 76.39106836500287, "main_to_swap_us": 76374750}
+{"event": "frame", "elapsed_s": 76.4081371100001, "main_to_swap_us": 76391791}
+{"event": "frame", "elapsed_s": 76.42416105900338, "main_to_swap_us": 76407867}
+{"event": "sample", "elapsed_s": 76.43572245100222, "boottime_s": 20288.657625666, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 71, "rss_kib": 293452, "pss_kib": 103342, "uss_kib": 82112}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 51, "rss_kib": 14752, "pss_kib": 7175, "uss_kib": 6624}]}
+{"event": "frame", "elapsed_s": 76.44166606400177, "main_to_swap_us": 76425363}
+{"event": "frame", "elapsed_s": 76.45867299200108, "main_to_swap_us": 76442363}
+{"event": "frame", "elapsed_s": 76.47371718800059, "main_to_swap_us": 76457398}
+{"event": "frame", "elapsed_s": 76.4910544480008, "main_to_swap_us": 76474756}
+{"event": "frame", "elapsed_s": 76.50764648500262, "main_to_swap_us": 76491350}
+{"event": "frame", "elapsed_s": 76.52435713600062, "main_to_swap_us": 76508054}
+{"event": "frame", "elapsed_s": 76.5405798790016, "main_to_swap_us": 76524248}
+{"event": "frame", "elapsed_s": 76.5576262909999, "main_to_swap_us": 76541310}
+{"event": "frame", "elapsed_s": 76.57383706200199, "main_to_swap_us": 76557542}
+{"event": "frame", "elapsed_s": 76.59035063200281, "main_to_swap_us": 76574040}
+{"event": "frame", "elapsed_s": 76.60750612000265, "main_to_swap_us": 76591188}
+{"event": "frame", "elapsed_s": 76.62412618000235, "main_to_swap_us": 76607805}
+{"event": "frame", "elapsed_s": 76.64080982000087, "main_to_swap_us": 76624516}
+{"event": "frame", "elapsed_s": 76.65776983000251, "main_to_swap_us": 76641466}
+{"event": "frame", "elapsed_s": 76.67412112500097, "main_to_swap_us": 76657820}
+{"event": "frame", "elapsed_s": 76.69080610700257, "main_to_swap_us": 76674480}
+{"event": "frame", "elapsed_s": 76.70807000900095, "main_to_swap_us": 76691741}
+{"event": "sample", "elapsed_s": 77.43693044000247, "boottime_s": 20289.659072063, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 73, "rss_kib": 293452, "pss_kib": 107938, "uss_kib": 89644}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 51, "rss_kib": 14752, "pss_kib": 7176, "uss_kib": 6624}]}
+{"event": "sample", "elapsed_s": 78.4372612110019, "boottime_s": 20290.66009158, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 73, "rss_kib": 293452, "pss_kib": 107938, "uss_kib": 89644}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 51, "rss_kib": 14752, "pss_kib": 7177, "uss_kib": 6624}]}
+{"event": "sample", "elapsed_s": 79.43610734000322, "boottime_s": 20291.657695422, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 73, "rss_kib": 293452, "pss_kib": 107938, "uss_kib": 89644}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 51, "rss_kib": 14752, "pss_kib": 7176, "uss_kib": 6624}]}
+{"event": "phase_summary", "elapsed_s": 79.43622601300012, "name": "restore", "app_exit": null, "sample_span_s": 5.001759730002959, "cpu_s_observed": 0.16, "cpu_percent_of_one_core": 3.1988741690298133, "unique_processes": 2, "frames": 137, "rss_kib": {"samples": 6, "median": 308204.0, "peak": 308244}, "pss_kib": {"samples": 6, "median": 112835.0, "peak": 115115}, "uss_kib": {"samples": 6, "median": 92522.0, "peak": 96268}, "frame_interval_ms": {"median": 16.689999999999998, "p95": 17.496, "over_1_5_refresh_periods": 2}}
+{"event": "phase_start", "elapsed_s": 79.43632845600223, "name": "reconnect", "requested_s": 40.0}
+{"event": "sample", "elapsed_s": 79.44064006800181, "boottime_s": 20291.663653973, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 73, "rss_kib": 293452, "pss_kib": 107938, "uss_kib": 89644}, {"pid": 322871, "start_ticks": 2021264, "cpu_ticks": 51, "rss_kib": 14752, "pss_kib": 7176, "uss_kib": 6624}]}
+{"event": "frame", "elapsed_s": 79.7602260470012, "main_to_swap_us": 79743929}
+{"event": "frame", "elapsed_s": 79.77449684700332, "main_to_swap_us": 79758197}
+{"event": "frame", "elapsed_s": 79.79094592600086, "main_to_swap_us": 79774623}
+{"event": "frame", "elapsed_s": 79.80750162500044, "main_to_swap_us": 79791181}
+{"event": "frame", "elapsed_s": 79.82421568300197, "main_to_swap_us": 79807900}
+{"event": "frame", "elapsed_s": 79.84096799200051, "main_to_swap_us": 79824649}
+{"event": "frame", "elapsed_s": 79.85776030600027, "main_to_swap_us": 79841444}
+{"event": "frame", "elapsed_s": 79.87380925199977, "main_to_swap_us": 79857447}
+{"event": "frame", "elapsed_s": 79.89089010000316, "main_to_swap_us": 79874566}
+{"event": "frame", "elapsed_s": 79.90728282300188, "main_to_swap_us": 79890980}
+{"event": "frame", "elapsed_s": 79.92418382200049, "main_to_swap_us": 79907852}
+{"event": "frame", "elapsed_s": 79.9405165720018, "main_to_swap_us": 79924201}
+{"event": "frame", "elapsed_s": 79.95771790600338, "main_to_swap_us": 79941386}
+{"event": "frame", "elapsed_s": 79.97433571200236, "main_to_swap_us": 79958022}
+{"event": "frame", "elapsed_s": 79.99058685900309, "main_to_swap_us": 79974273}
+{"event": "frame", "elapsed_s": 80.00742824600093, "main_to_swap_us": 79991116}
+{"event": "frame", "elapsed_s": 80.02383904300223, "main_to_swap_us": 80007533}
+{"event": "sample", "elapsed_s": 80.44366669600277, "boottime_s": 20292.665677873, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 75, "rss_kib": 293472, "pss_kib": 107959, "uss_kib": 89664}]}
+{"event": "frame", "elapsed_s": 80.77857456300262, "main_to_swap_us": 80762255}
+{"event": "sample", "elapsed_s": 81.44301576600265, "boottime_s": 20293.666049978, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107958, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 82.44364969600065, "boottime_s": 20294.667033426, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107958, "uss_kib": 89664}]}
+{"event": "frame", "elapsed_s": 82.77677717400002, "main_to_swap_us": 82760483}
+{"event": "sample", "elapsed_s": 83.44457594800042, "boottime_s": 20295.667847307, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107946, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 84.44442041700313, "boottime_s": 20296.668033468, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107958, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 85.44619985800091, "boottime_s": 20297.669042921, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107959, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 86.44723403000171, "boottime_s": 20298.670073056, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107959, "uss_kib": 89664}]}
+{"event": "frame", "elapsed_s": 86.77729488200202, "main_to_swap_us": 86760955}
+{"event": "sample", "elapsed_s": 87.44758424700194, "boottime_s": 20299.671047167, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107959, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 88.44897590600158, "boottime_s": 20300.672045235, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107959, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 89.44975955300106, "boottime_s": 20301.673042884, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107959, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 90.45052341500195, "boottime_s": 20302.674042159, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 76, "rss_kib": 293472, "pss_kib": 107953, "uss_kib": 89664}]}
+{"event": "sample", "elapsed_s": 91.45177743200111, "boottime_s": 20303.675046677, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 77, "rss_kib": 293476, "pss_kib": 107950, "uss_kib": 89668}]}
+{"event": "sample", "elapsed_s": 92.45342327800245, "boottime_s": 20304.676059511, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 77, "rss_kib": 293476, "pss_kib": 107950, "uss_kib": 89668}]}
+{"event": "sample", "elapsed_s": 93.4549041350001, "boottime_s": 20305.677084191, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 77, "rss_kib": 293476, "pss_kib": 107963, "uss_kib": 89668}]}
+{"event": "sample", "elapsed_s": 94.45449030000236, "boottime_s": 20306.678034272, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 77, "rss_kib": 293476, "pss_kib": 107963, "uss_kib": 89668}]}
+{"event": "sample", "elapsed_s": 95.45541186000264, "boottime_s": 20307.679048135, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 78, "rss_kib": 293476, "pss_kib": 107963, "uss_kib": 89668}]}
+{"event": "frame", "elapsed_s": 96.33466879600019, "main_to_swap_us": 96318320}
+{"event": "frame", "elapsed_s": 96.33479120600168, "main_to_swap_us": 96318353}
+{"event": "frame", "elapsed_s": 96.43962153800021, "main_to_swap_us": 96423329}
+{"event": "sample", "elapsed_s": 96.45791324400125, "boottime_s": 20308.681054258, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 78, "rss_kib": 293476, "pss_kib": 107941, "uss_kib": 89668}]}
+{"event": "frame", "elapsed_s": 96.47771990100227, "main_to_swap_us": 96461385}
+{"event": "sample", "elapsed_s": 97.45953204000034, "boottime_s": 20309.682044471, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107958, "uss_kib": 89668}]}
+{"event": "sample", "elapsed_s": 98.46015718900162, "boottime_s": 20310.683075212, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107957, "uss_kib": 89656}]}
+{"event": "frame", "elapsed_s": 99.37971561900122, "main_to_swap_us": 99363364}
+{"event": "frame", "elapsed_s": 99.38063898700057, "main_to_swap_us": 99364370}
+{"event": "sample", "elapsed_s": 99.461021299001, "boottime_s": 20311.684101017, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107613, "uss_kib": 89064}]}
+{"event": "sample", "elapsed_s": 100.46285709900258, "boottime_s": 20312.68541708, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107601, "uss_kib": 89064}]}
+{"event": "sample", "elapsed_s": 101.46407414799978, "boottime_s": 20313.687088092, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107574, "uss_kib": 89064}]}
+{"event": "sample", "elapsed_s": 102.46546703000058, "boottime_s": 20314.688488197, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107571, "uss_kib": 89064}]}
+{"event": "sample", "elapsed_s": 103.46612749500127, "boottime_s": 20315.68904077, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107565, "uss_kib": 89064}]}
+{"event": "sample", "elapsed_s": 104.46673764800289, "boottime_s": 20316.690040346, "processes": [{"pid": 322786, "start_ticks": 2021222, "cpu_ticks": 79, "rss_kib": 293476, "pss_kib": 107540, "uss_kib": 89024}]}
+{"event": "frame", "elapsed_s": 104.46681153700047, "main_to_swap_us": 104450425}
+{"event": "frame", "elapsed_s": 104.47718757100301, "main_to_swap_us": 104460879}
