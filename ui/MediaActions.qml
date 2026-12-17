@@ -7,7 +7,6 @@ RowLayout {
     property bool reveal: false
     property bool showEnqueue: false
     property bool alwaysShowMenu: false
-    property bool showFavoriteIndicator: true
     property string duration: ""
     spacing: 0
 
@@ -33,16 +32,11 @@ RowLayout {
         id: overflow
         objectName: "mediaOverflow"
         property bool mediaTarget: true
-        readonly property bool favorite: n.preference(actions.entry, false) === true
-        readonly property bool disliked: n.preference(actions.entry, true) === true
-        readonly property bool favoriteIndicator: favorite && actions.showFavoriteIndicator
         visible: mediaMenu.available(actions.entry)
-        opacity: actions.alwaysShowMenu || actions.reveal || favoriteIndicator || disliked || hovered || activeFocus ? 1 : 0
-        text: disliked ? "−" : favoriteIndicator ? "♥" : "⋯"
+        opacity: actions.alwaysShowMenu || actions.reveal || hovered || activeFocus ? 1 : 0
+        text: "⋯"
         implicitWidth: T.row
-        tint: favoriteIndicator ? T.accent : T.text
-        hint: disliked ? qsTr("Disliked · Media actions")
-            : favorite ? qsTr("In favorites · Media actions") : qsTr("Media actions")
+        hint: qsTr("Media actions")
         onClicked: mediaMenu.showFor(actions.entry, overflow)
     }
 }

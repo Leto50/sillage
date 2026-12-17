@@ -17,7 +17,7 @@ Rectangle {
     readonly property bool wide: !compact && isTrack && width >= 700
     readonly property bool revealActions: hover.hovered || activeFocus
     readonly property var details: n.withMediaDetails(entry)
-    readonly property var favorite: n.preference(entry, false)
+    readonly property var favorite: compact ? undefined : n.preference(entry, false)
     readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
     readonly property real textWidth: Math.max(0, width - T.gap * 7 - T.row
         - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
@@ -50,7 +50,10 @@ Rectangle {
             easing.type: T.curve
         }
     }
-    HoverHandler { id: hover }
+    HoverHandler {
+        id: hover
+        cursorShape: r.actionable ? Qt.PointingHandCursor : undefined
+    }
     MouseArea {
         anchors.fill: parent
         enabled: r.actionable
@@ -118,18 +121,37 @@ Rectangle {
                 onClicked: r.clicked()
             }
             ActionButton {
+                id: remove
                 objectName: "removeUpcoming"
                 property bool mediaTarget: true
-                x: -T.border * 2
+                x: -T.border * 4
                 y: x
-                width: T.icon
+                width: T.icon + T.border * 4
                 height: width
-                size: T.icon * 0.65
-                pill: true
                 visible: r.upcoming && n.canRemove(r.entry)
                 opacity: r.revealActions || hovered || activeFocus ? 1 : 0
-                glyph: "x"
                 hint: qsTr("Remove from queue")
+                readonly property bool emphasized: hovered || visualFocus
+                contentItem: Item {
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: Math.round(T.icon / 2)
+                        height: T.border * 2
+                        radius: height / 2
+                        color: remove.emphasized ? T.ink : T.bg
+                    }
+                }
+                background: Item {
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: T.icon
+                        height: width
+                        radius: width / 2
+                        color: remove.emphasized ? T.accent : T.text
+                        border.color: T.focusRing
+                        border.width: remove.visualFocus ? T.border : 0
+                    }
+                }
                 onClicked: n.removeUpcoming(r.entry)
             }
         }
@@ -237,7 +259,6 @@ Rectangle {
             reveal: r.revealActions
             showEnqueue: !r.compact && r.isTrack
             alwaysShowMenu: !r.compact
-            showFavoriteIndicator: r.compact
             duration: !r.compact && r.isTrack ? T.clock(r.entry.duration) : ""
         }
     }

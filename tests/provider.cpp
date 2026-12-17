@@ -729,6 +729,10 @@ class ProviderTest : public QObject {
             QTest::mouseClick(window, button, Qt::NoModifier,
                               item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
         };
+        QTest::mouseMove(
+            window,
+            links[1]->mapToScene({links[1]->width() / 2, links[1]->height() / 2}).toPoint());
+        QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
         click(links[1]);
         QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-two");
         QVERIFY(source.played.isEmpty());
@@ -815,8 +819,9 @@ class ProviderTest : public QObject {
         QVERIFY(shortcut);
         const auto current = nav->property("now").toMap()["key"];
         const auto atRest = row->mapToScene({0, 0});
-        QTest::mouseMove(window, point(row));
+        QTest::mouseMove(window, point(shortcut));
         QTRY_COMPARE(shortcut->opacity(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
         QCOMPARE(row->mapToScene({0, 0}), atRest);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(shortcut));
         QTRY_COMPARE(queue->property("count").toInt(), count - 1);
@@ -826,6 +831,17 @@ class ProviderTest : public QObject {
         QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
         QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        auto overflow = row->findChild<QQuickItem *>("mediaOverflow");
+        QVERIFY(overflow);
+        QCOMPARE(overflow->property("text").toString(), "⋯");
+        QTest::mouseMove(window, point(overflow));
+        QTRY_COMPARE(overflow->opacity(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
+        QTRY_VERIFY(menu->property("opened").toBool());
         auto favorite = menu->findChild<QQuickItem *>("favoriteChoice");
         auto remove = menu->findChild<QQuickItem *>("removeChoice");
         QVERIFY(favorite && remove);
@@ -833,6 +849,9 @@ class ProviderTest : public QObject {
         favorite->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(overflow->property("text").toString(), "⋯");
+        auto favoriteShortcut = row->findChild<QQuickItem *>("favoriteShortcut");
+        QVERIFY(favoriteShortcut && !favoriteShortcut->isVisible());
         row->forceActiveFocus();
         QTRY_VERIFY(row->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);

@@ -7,6 +7,7 @@ Slider {
     implicitHeight: T.pad
     implicitWidth: T.dock
     signal commit(real number)
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
     onPressedChanged: if (!pressed)
         commit(Math.round(value))
     background: Rectangle {

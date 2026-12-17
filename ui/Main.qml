@@ -189,6 +189,7 @@ ApplicationWindow {
                         }
                     }
                     MediaContext { entry: playlist.modelData }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                     width: ListView.view.width
                     height: T.row
                     background: Rectangle {

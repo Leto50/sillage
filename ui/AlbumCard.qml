@@ -73,6 +73,7 @@ Item {
     }
     HoverHandler {
         id: hover
+        cursorShape: Qt.PointingHandCursor
     }
     RowLayout {
         anchors.right: cover.right

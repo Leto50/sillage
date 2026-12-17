@@ -35,6 +35,7 @@ Menu {
         border.width: T.border
     }
     component Choice: MenuItem {
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         implicitHeight: T.row
         leftPadding: T.pad
         contentItem: LabelText {

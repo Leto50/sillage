@@ -54,6 +54,7 @@ Button {
     ToolTip.delay: T.tooltipDelay
     Accessible.name: hint || text
     HoverHandler {
+        enabled: b.enabled
         cursorShape: Qt.PointingHandCursor
     }
 }
