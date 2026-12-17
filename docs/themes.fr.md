@@ -2,7 +2,7 @@
 
 [English](themes.md)
 
-Ouvrez les réglages avec **Ctrl+,**. Les modifications sont immédiates. Dans **Layout**, placez le lecteur en haut ou en bas, flottant dans la page ou fixe sur toute la largeur de la fenêtre. Choisissez le côté de la navigation et la densité standard ou compacte. Le bouton de la barre latérale la replie pour la session. Si la recherche est disponible, **Ctrl+K** la rouvre.
+Ouvrez les réglages avec **Ctrl+,**. Les modifications sont immédiates. Dans **Layout**, placez le lecteur en haut ou en bas, flottant dans la page ou fixe sur toute la largeur de la fenêtre. Choisissez le côté de la navigation et la densité standard ou compacte. Faites glisser le bord intérieur de la navigation pour l’élargir, jusqu’à la largeur du panneau de droite. Sillage retient cette largeur. Un double-clic sur le bord ou **Restore defaults** rétablit la largeur par défaut. Le bouton de la barre latérale la replie pour la session. Si la recherche est disponible, **Ctrl+K** la rouvre.
 
 Dans **Appearance**, choisissez le thème sombre, clair ou personnalisé. Sélectionnez un accent ou saisissez une couleur opaque comme `#72e0ce`. Pour la police, saisissez le nom d’une famille installée. Validez avec Entrée ou **Apply**. Videz le champ et cliquez sur **Use theme** pour annuler cette préférence. **Reduced** conserve de courts fondus et supprime les déplacements et changements d’échelle animés. **Off** désactive les transitions. La vitesse s’applique aux transitions actives. Le fond illustré et le flou ont des commandes distinctes. Le flou concerne uniquement l’image dans Sillage. Sans Qt Quick Effects ou accélération graphique, l’image reste visible sans effet.
 

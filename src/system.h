@@ -14,12 +14,17 @@ class System : public QObject {
     Q_PROPERTY(QString sourceId MEMBER sourceId CONSTANT)
     Q_PROPERTY(QUrl settingsPage MEMBER settingsPage CONSTANT)
     Q_PROPERTY(QUrl promptPage MEMBER promptPage CONSTANT)
+    // Requested navigation width in pixels. 0 keeps the default; QML clamps it to the layout.
+    Q_PROPERTY(
+        int sidebarWidth READ navigationWidth WRITE setSidebarWidth NOTIFY sidebarWidthChanged)
   public:
     explicit System(Provider &source);
     QVariantMap appearance() const { return theme; }
     QString appearancePath() const { return themePath; }
     QStringList appearanceDiagnostics() const { return themeDiagnostics; }
     bool isUpdatingTheme() const { return updatingTheme; }
+    int navigationWidth() const { return sidebarWidth; }
+    void setSidebarWidth(int width);
     Q_INVOKABLE void reload();
     Q_INVOKABLE void setPreference(const QString &key, const QVariant &value);
     Q_INVOKABLE void resetAppearance(bool useFile = false);
@@ -27,6 +32,7 @@ class System : public QObject {
     void themeChanged();
     void themeDiagnosticsChanged();
     void updatingThemeChanged();
+    void sidebarWidthChanged();
 
   private:
     void watchTheme();
@@ -38,6 +44,7 @@ class System : public QObject {
     QFileSystemWatcher themeWatcher;
     QTimer reloadTimer;
     bool updatingTheme = false;
+    int sidebarWidth = 0;
     QString sourceName, sourceId;
     QUrl settingsPage, promptPage;
 };
