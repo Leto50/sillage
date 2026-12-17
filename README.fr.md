@@ -38,6 +38,8 @@ cmake --install build --prefix "$HOME/.local"
 
 Le lanceur du menu utilise le chemin absolu de l’exécutable installé. CMake télécharge et vérifie l’archive Linux de la version prévue pour x86-64 ou AArch64 lors de la configuration. Pour compiler hors ligne, indiquez `-DSILLAGE_SENDSPIN_ARCHIVE=/chemin/absolu/vers/archive.tar.gz`. Votre distribution fournit les bibliothèques et les greffons Qt requis. Le paquet Arch cible x86-64. AArch64 reste à valider.
 
+L’intégration continue compile aussi Sillage et prépare une installation sur Debian 13 x86-64. La [matrice de validation Linux](docs/validation.md#linux-build-and-install-matrix-issue-12) indique les dépendances, les paquets produits et les environnements testés.
+
 ## Connecter Music Assistant
 
 1. Dans l’interface de Music Assistant, ouvrez **Réglages → Profil**, puis créez un jeton de longue durée selon le [guide officiel](https://www.music-assistant.io/api/). Le compte doit pouvoir consulter la bibliothèque et piloter le lecteur et sa file.
