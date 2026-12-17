@@ -303,6 +303,32 @@ void MusicAssistant::browseArtist(int ticket, const QString &key) {
         [key, requestCredits] { requestCredits(key); });
 }
 
+QString MusicAssistant::sendspinPeer(const QJsonObject &p) {
+    const auto id = p.value("player_id").toString();
+    // A grouped or merged player may route the first track to another speaker.
+    const auto protocols = p.value("output_protocols").toArray();
+    const auto members = p.value("group_members").toArray();
+    const bool standalone = p.value("synced_to").toString().isEmpty() &&
+                            (members.isEmpty() || (members.size() == 1 && members.first() == id));
+    if (!standalone)
+        return {};
+    if (protocols.isEmpty())
+        return p.value("provider") == "sendspin" ? id : QString();
+    const auto output = protocols.first();
+    if (protocols.size() != 1 || output["protocol_domain"] != "sendspin" ||
+        !output["available"].toBool(true))
+        return {};
+    const auto outputId = output["output_protocol_id"].toString();
+    if (outputId != "native")
+        return outputId;
+    // Since 2.11, a native output is named "native" and its client id moved to `protocols`.
+    for (const QJsonValue protocol : p.value("protocols").toArray())
+        if (protocol["role"] == "native" && protocol["domain"] == "sendspin" &&
+            protocol["available"].toBool(true))
+            return protocol["protocol_id"].toString();
+    return {};
+}
+
 void MusicAssistant::devices() {
     const int rev = ++deviceRevision;
     session.request("players/all", {{"return_unavailable", false}}, [this, rev](QJsonValue data) {
@@ -318,19 +344,8 @@ void MusicAssistant::devices() {
                 features.contains("volume_set") && p["volume_control"].toString() != "none";
             Output output{p["player_id"].toString(), p["name"].toString(),
                           volume ? p["volume_level"].toInt(-1) : -1, features.contains("pause")};
-            // A grouped or merged player may route the first track to another speaker.
-            const auto protocols = p["output_protocols"].toArray();
-            const auto members = p["group_members"].toArray();
-            const bool standalone =
-                p["synced_to"].toString().isEmpty() &&
-                (members.isEmpty() || (members.size() == 1 && members.first() == output.id));
-            if (standalone && protocols.size() == 1) {
-                const auto protocol = protocols.first();
-                if (protocol["protocol_domain"] == "sendspin" && protocol["available"].toBool(true))
-                    routes.insert(protocol["output_protocol_id"].toString(), output.id);
-            } else if (standalone && protocols.isEmpty() && p["provider"] == "sendspin") {
-                routes.insert(output.id, output.id);
-            }
+            if (const auto peer = sendspinPeer(p.toObject()); !peer.isEmpty())
+                routes.insert(peer, output.id);
             list << output;
         }
         settings.updateRoutes(routes);

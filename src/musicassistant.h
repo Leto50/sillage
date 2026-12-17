@@ -28,6 +28,8 @@ class MusicAssistant final : public Provider {
     bool canEnqueue() const override;
     void control(Action, int) override;
     Media media(QJsonObject item) const;
+    // Sendspin client id that plays a standalone player directly, or empty.
+    static QString sendspinPeer(const QJsonObject &player);
     bool canSetPreference(Preference kind, const QString &key) const override;
     void setPreference(Preference, QString key, bool value) override;
     void removeUpcoming(QueueOccurrence occurrence) override;
