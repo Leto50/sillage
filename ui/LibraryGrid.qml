@@ -4,12 +4,21 @@ import QtQuick.Controls
 GridView {
     id: grid
     objectName: "libraryGrid"
+    function capturePosition() {
+        return {offset: contentY - originY, index: currentIndex, count: count};
+    }
+    function restorePosition(position) {
+        forceLayout();
+        cancelFlick();
+        currentIndex = position.index >= 0 && position.index < count ? position.index : -1;
+        contentY = originY + position.offset;
+        returnToBounds();
+    }
     leftMargin: T.margin
     rightMargin: T.margin
-    topMargin: T.pageTop
     bottomMargin: T.pageBottom
-    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / (T.compact ? 146 : 174)))
-    cellHeight: cellWidth + T.row
+    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
+    cellHeight: cellWidth - T.pad + T.cardCaptionHeight
     model: catalog
     clip: true
     reuseItems: true
@@ -19,6 +28,7 @@ GridView {
         grid: true
         cellHeight: grid.cellHeight
     }
+    Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
     Connections {

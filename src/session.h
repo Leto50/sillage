@@ -1,6 +1,7 @@
 #pragma once
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 #include <QTimer>
 #include <QWebSocket>
 #include <functional>
@@ -16,6 +17,8 @@ class Session : public QObject {
     void request(QString command, QJsonObject args = {}, Callback done = {},
                  std::function<void()> failed = {});
     bool online = false;
+    QString role;
+    QSet<QString> playerFilter;
     QUrl base, internalUrl;
   signals:
     void ready();

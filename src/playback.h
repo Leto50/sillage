@@ -1,6 +1,7 @@
 #pragma once
 #include "catalog.h"
 #include "provider.h"
+#include <QCache>
 #include <QElapsedTimer>
 #include <QTimer>
 
@@ -9,6 +10,8 @@ class Playback : public QObject {
     Q_PROPERTY(QVariantMap state READ state NOTIFY changed)
     Q_PROPERTY(Catalog *devices READ deviceModel CONSTANT)
     Q_PROPERTY(Catalog *queue READ queueModel CONSTANT)
+    Q_PROPERTY(int detailsRevision READ detailsRevision NOTIFY mediaDetailsChanged)
+    Q_PROPERTY(int mediaRevision READ mediaRevision NOTIFY mediaActionsChanged)
     Q_PROPERTY(int position READ position NOTIFY tick)
   public:
     explicit Playback(Provider &source);
@@ -24,7 +27,18 @@ class Playback : public QObject {
     bool canPlay() const;
     bool canPause() const { return canPlay() && (!needsOutput() || device.canPause); }
     Q_INVOKABLE void play(QString key, QString start = "", bool random = false);
+    Q_INVOKABLE bool canEnqueue() const;
     Q_INVOKABLE void enqueue(QString key, bool next);
+    int mediaRevision() const { return revision; }
+    int detailsRevision() const { return resolvedRevision; }
+    Q_INVOKABLE QVariant preference(QString key, bool negative) const;
+    Q_INVOKABLE bool canSetPreference(QString key, bool negative) const;
+    Q_INVOKABLE void setPreference(QString key, bool negative, bool value);
+    Q_INVOKABLE bool canRemoveUpcoming(QString output, QString queueId, QString id) const;
+    Q_INVOKABLE void removeUpcoming(QString output, QString queueId, QString id);
+    Q_INVOKABLE void playUpcoming(QString output, QString queueId, QString id, int index);
+    Q_INVOKABLE void resolveMedia(QString key, bool relationships = true);
+    Q_INVOKABLE QVariantMap resolvedMedia(QString key) const;
     Q_INVOKABLE void setVisible(bool visible);
     Q_INVOKABLE void control(Provider::Action action, int value = 0);
     Q_INVOKABLE void browse(int ticket, Provider::Section category, QString query, QString parent,
@@ -37,6 +51,8 @@ class Playback : public QObject {
     void browseFailed(int ticket);
     void results(int ticket, QVariantList rows, bool more);
     void libraryChanged();
+    void mediaActionsChanged();
+    void mediaDetailsChanged();
     void failure(ProviderError error);
     void warning(QString message);
 
@@ -60,5 +76,10 @@ class Playback : public QObject {
     QString pendingKey, pendingStart, localOutputId;
     bool pendingRandom = false;
     void resolveOutput();
+    QList<QueueItem> upcoming;
+    QHash<QString, bool> favorites, dislikes;
+    QCache<QString, Media> resolved{64};
+    int revision = 0, resolvedRevision = 0;
+    void updateMediaActions();
     bool visible = true;
 };

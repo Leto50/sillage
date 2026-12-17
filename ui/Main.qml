@@ -7,6 +7,7 @@ ApplicationWindow {
     id: win
     readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
+    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking
     // Supplied by trusted application code.
     property Component playbackControls: defaultPlaybackControls
     Loader {
@@ -17,7 +18,10 @@ ApplicationWindow {
     onVisibilityChanged: player.setVisible(win.visible && win.visibility !== Window.Minimized)
     MediaMenu {
         id: mediaMenu
+        windowContent: win.contentItem
     }
+    onActiveChanged: if (!active && mediaMenu.visible)
+        mediaMenu.close()
     visible: true
     width: 1320
     height: 820
@@ -32,6 +36,9 @@ ApplicationWindow {
     title: n.demo ? "Sillage · Démonstration" : "Sillage"
     Navigation {
         id: n
+        onNavigated: mediaMenu.close()
+        captureView: () => content.item?.capturePosition?.() ?? null
+        onRestoreView: position => content.item?.restorePosition?.(position)
         onAlert: msg => {
             notice.text = msg;
             hide.restart();
@@ -39,7 +46,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+K"
-        enabled: n.canSearch && !sourcePrompt.blocking
+        enabled: n.canSearch && win.windowShortcutsEnabled
         onActivated: {
             T.showSidebar = true;
             search.forceActiveFocus();
@@ -48,27 +55,32 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+,"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: n.visit("settings")
     }
     Shortcut {
         sequence: "Ctrl+Shift+R"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: systemApp.reload()
     }
     Shortcut {
         sequence: "Alt+Left"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: n.back(false)
     }
     Shortcut {
+        sequence: "Alt+Right"
+        enabled: win.windowShortcutsEnabled && n.future.length > 0
+        onActivated: n.back(true)
+    }
+    Shortcut {
         sequence: "Space"
-        enabled: !sourcePrompt.blocking && n.canPlay && !search.activeFocus && n.page !== "settings"
+        enabled: win.windowShortcutsEnabled && !mediaMenu.visible && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
         onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled && !mediaMenu.visible
         onActivated: {
             n.panel = false;
             stage.forceActiveFocus();
@@ -158,6 +170,7 @@ ApplicationWindow {
             }
             ListView {
                 id: playlistList
+                objectName: "sidebarPlaylistList"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -167,22 +180,45 @@ ApplicationWindow {
                     cellHeight: T.row
                 }
                 delegate: ItemDelegate {
+                    id: playlist
                     required property var modelData
+                    readonly property int coverSize: T.row - T.gap
+                    readonly property bool mediaTarget: true
+                    readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
+                    Accessible.name: modelData.title
+                    ToolTip.visible: hovered && playlistTitle.truncated
+                    ToolTip.text: modelData.title
+                    ToolTip.delay: T.tooltipDelay
+                    Keys.forwardTo: [playlistContext]
+                    MediaContext {
+                        id: playlistContext
+                        entry: playlist.modelData
+                    }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                     width: ListView.view.width
                     height: T.row
+                    verticalPadding: (height - coverSize) / 2
                     background: Rectangle {
-                        color: parent.hovered ? T.hover : "transparent"
+                        color: playlist.selected ? Qt.alpha(T.accent, 0.16) : playlist.hovered ? T.hover : "transparent"
                         radius: T.radius
+                        border.width: playlist.visualFocus ? T.border : 0
+                        border.color: T.focusRing
                     }
                     contentItem: RowLayout {
                         spacing: T.gap
                         Cover {
-                            width: T.row - T.gap
+                            objectName: "sidebarPlaylistCover"
+                            Layout.preferredWidth: playlist.coverSize
+                            Layout.preferredHeight: playlist.coverSize
                             art: modelData.art
                         }
                         LabelText {
+                            id: playlistTitle
+                            objectName: "sidebarPlaylistTitle"
                             Layout.fillWidth: true
                             text: modelData.title
+                            color: playlist.selected ? T.accent : T.text
+                            textFormat: Text.PlainText
                             font.pixelSize: T.body - 1
                         }
                     }
@@ -232,9 +268,11 @@ ApplicationWindow {
         radius: T.radius * 1.6
         color: T.bg
         clip: true
+        readonly property bool playlistBackdrop: n.page === "detail" && n.detail.kind === "playlist"
+            && T.theme.blur && !!feature.art
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
-            }) : n.page === "detail" ? n.detail : catalog.first
+            }) : n.page === "detail" ? n.detailHeader() : catalog.first
         Image {
             id: artwork
             objectName: "backdrop"
@@ -244,7 +282,7 @@ ApplicationWindow {
             sourceSize: T.theme.blur ? Qt.size(128, 128) : Qt.size(768, 768)
             asynchronous: true
             smooth: true
-            opacity: T.artOpacity
+            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
             fillMode: Image.PreserveAspectCrop
         }
         Loader {
@@ -253,7 +291,7 @@ ApplicationWindow {
             anchors.fill: parent
             active: T.theme.blur && artwork.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
             source: "BackdropBlur.qml"
-            opacity: T.artOpacity
+            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
         }
         Rectangle {
             anchors.fill: parent
@@ -261,7 +299,7 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: T.artShade
+                    color: stage.playlistBackdrop ? Qt.alpha(T.accent, 0.20) : T.artShade
                 }
                 GradientStop {
                     position: T.artFade
@@ -273,7 +311,10 @@ ApplicationWindow {
             id: content
             objectName: "pageContent"
             anchors.fill: parent
-            sourceComponent: n.page === "settings" ? preferences : ["albums", "artists", "playlists"].includes(n.page) ? grid : tracks
+            anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
+            sourceComponent: n.page === "settings" ? preferences
+                : n.page === "home" ? homePage
+                : ["albums", "artists", "playlists"].includes(n.page) ? grid : tracks
             onLoaded: animateEntry()
             function animateEntry() {
                 if (T.slow > 0)
@@ -527,13 +568,13 @@ ApplicationWindow {
                             }
                             delegate: Track {
                                 required property var modelData
+                                required property int index
                                 width: ListView.view.width
                                 entry: modelData
+                                number: entry.index >= 0 ? entry.index + 1 : index + 1
                                 compact: true
-                                onClicked: if (n.demo)
-                                    n.play(entry)
-                                else
-                                    n.cmd(Source.Jump, entry.index)
+                                upcoming: true
+                                onClicked: n.playUpcoming(entry)
                             }
                             LabelText {
                                 visible: parent.count === 0
@@ -599,6 +640,11 @@ ApplicationWindow {
     Component {
         id: grid
         LibraryGrid {}
+    }
+    // Keep reused rows scoped to their model when entering or leaving Home.
+    Component {
+        id: homePage
+        TrackPage { home: true }
     }
     Component {
         id: tracks

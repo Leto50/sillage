@@ -281,6 +281,47 @@ unset token SILLAGE_TEST_URL SILLAGE_TEST_SPIN
 
 The live case skips when `SILLAGE_TEST_URL` is unset. The original installation check used a temporary prefix. Graphical launches reported a duplicate XDG portal registration warning and the window remained functional.
 
+## Media actions on Music Assistant
+
+Music Assistant Server 2.10.16 advertises API schema 65. It exposes `music/favorites/add_item`, `music/favorites/remove_item` and `music/get_library_item`. Writes require `library.write`; removal uses the library item ID. The server persists favorites in its library and emits `media_item_updated`. The library may sync favorites to an underlying service when that service supports it. [Music controller at 2.10.16](https://github.com/music-assistant/server/blob/2.10.16/music_assistant/controllers/music/controller.py)
+
+The queue uses `player_queues/get_active_queue`, `player_queues/items` and `player_queues/delete_item`. The delete command accepts an occurrence ID and protects items committed to playback. The client exposes removal for future entries in manual queues within the account's output permissions. [Queue controller at 2.10.16](https://github.com/music-assistant/server/blob/2.10.16/music_assistant/controllers/player_queues/controller.py)
+
+The 2.10.16 server has no WebSocket command for a persistent, reversible negative preference. Its negative feedback in individual integrations does not expose a general media mutation and state. Sillage leaves **Dislike** unavailable with this provider. The issue #27 criterion remains open until Music Assistant exposes an appropriate API. [Music Assistant Server 2.10.16](https://github.com/music-assistant/server/tree/2.10.16)
+
+With three local FLAC fixtures and a paired Sendspin 1.0.1 null output, the live Qt test found a track via search, browsed its linked artist and album, and verified the stored favorite after each toggle. It enqueued three copies of the playing track and removed the last occurrence by ID. The other two IDs and the playing track were preserved. The run did not measure audio or test mutations on an underlying streaming service.
+
+To repeat, use a disposable server, a paired test output, and a fixture track named `Silence 1` with an indexed artist and album. The test changes favorites and replaces the selected queue.
+
+```bash
+export SILLAGE_TEST_URL=http://127.0.0.1:18097
+export SILLAGE_TEST_MEDIA_OUTPUT='<disposable output ID>'
+read -rs -p "Isolated server token: " token
+printf '%s' "$token" | XDG_CONFIG_HOME="$(mktemp -d)" ./build/test-bin/tests liveMediaActions
+unset token SILLAGE_TEST_URL SILLAGE_TEST_MEDIA_OUTPUT
+```
+
+A follow-up check against Music Assistant 2.10.16 with Apple Music found a provider-scoped artist credit for which `artist_tracks` returned zero rows. The server resolved the credit through `music/item_by_uri` to an indexed artist with 46 tracks and 10 albums. Artist details now use the server-resolved identity and display the associated albums. When the source has no full track listing, the adapter requests its top tracks once. In the live Wayland window, artist links were exercised from the player and from a playlist. The playlist hover check showed the artwork play button, the favorite and queue shortcuts, and the overflow menu in place.
+
+A layout follow-up compared the same playlist and queue in Cider and Sillage on the desktop. The revised Sillage preview at the same window size used long titles, albums and multiple artist credits. It showed the favorite beside the title at rest, its action in the number column on hover, playback directly on the artwork, and queue removal in the artwork corner. The two-line track and card labels and separate compact queue credits were checked in that preview.
+
+The Release build passed all five CTest suites with Qt 6.12.1. The dedicated media navigation and queue action cases also passed with `QT_QPA_PLATFORM=wayland ./build/provider_test mediaNavigation queueMediaActions` on Hyprland 0.57.2. They exercise the floating and fixed styles, standard and compact densities, same-name artist links, nested pointer targets, keyboard menus, and the queue hover action. The standard CTest run skips the live cases unless explicitly configured.
+
+Two short pairs used `tests/benchmark.py --phase transitions=6 --interval 0.5 --allow-exit` with the Release demo's `--smoke` scene on the same 60 Hz native Wayland desktop. Compared with `main` at `5c95fea`, the candidate used an additional 2.2 to 4.0 percentage points of one CPU core and 4 to 7 MiB of median PSS. Frame intervals varied across runs. These are brief demo transitions. The live interaction workloads and the final V1 resource comparison remain part of #9. Issue #26 integration is pending.
+
+The technical review repeated `liveMediaActions` on Music Assistant 2.10.16, schema 65, with the paired Sendspin 1.0.1 null output. The case passed artist and album browsing from search, stored favorite and unlike, and removal of one duplicate without changing the playing occurrence. Protocol fixtures exercised delayed and failed metadata responses, coalescing, a newer favorite event, and a queue change between display and removal.
+
+For the desktop regression checks, run the matching cases under a Wayland compositor:
+
+```bash
+QT_QPA_PLATFORM=wayland ./build/provider_test mediaNavigation:floating-wide queueMediaActions:floating-wide
+QT_QPA_PLATFORM=wayland ./build/provider_test mediaNavigation:fixed-compact queueMediaActions:fixed-compact
+```
+
+These passed with Qt 6.12.1 and isolated Weston 15.0.1 outputs at 1440 × 940 and 900 × 600. The rendered application was inspected in both player styles and density modes, including the light theme, the queue overlay and the current search results. The nested Hyprland 0.57.2 attempt was blocked by the parent compositor's `wl_compositor` version. The review used a null audio output and the existing search. The #26 search selector and dedicated results remain outside this validation.
+
+Two short 60 Hz OpenGL smoke runs per revision on the isolated Weston setup measured 16.5–17.7% of one CPU core on main, 24.2–25.2% on the previous PR head, and about 24.7% after the review. Median PSS ranged from 138 to 150 MiB across the six runs. These are demo transition workloads. Live resource measurements remain part of #9.
+
 ## Recorded measurements
 
 See the [resource benchmark](resource-benchmark.md) for the repeatable issue #9 workloads and baseline on the native Sendspin build.

@@ -1,6 +1,8 @@
 #pragma once
 #include "masession.h"
 #include "provider.h"
+#include <QHash>
+#include <QQueue>
 class MusicAssistant final : public Provider {
   public:
     MusicAssistant();
@@ -9,9 +11,9 @@ class MusicAssistant final : public Provider {
                 QUrl("qrc:/ui/CertificatePrompt.qml")};
     }
     QSet<Feature> capabilities() const override {
-        return {Feature::Catalog,   Feature::Searchable, Feature::Playback, Feature::Queue,
-                Feature::Outputs,   Feature::LocalAudio, Feature::Seeking,  Feature::VolumeControl,
-                Feature::Shuffling, Feature::Repeating};
+        return {Feature::Catalog,   Feature::Searchable, Feature::Playback,  Feature::Queue,
+                Feature::Outputs,   Feature::LocalAudio, Feature::Seeking,   Feature::VolumeControl,
+                Feature::Shuffling, Feature::Repeating,  Feature::Favorites, Feature::QueueRemoval};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
@@ -21,13 +23,36 @@ class MusicAssistant final : public Provider {
     void select(QString) override;
     void play(QString, QString, bool) override;
     void enqueue(QString, bool) override;
+    bool canEnqueue() const override;
     void control(Action, int) override;
     Media media(QJsonObject item) const;
+    bool canSetPreference(Preference kind, const QString &key) const override;
+    void setPreference(Preference, QString key, bool value) override;
+    void removeUpcoming(QueueOccurrence occurrence) override;
+    void playUpcoming(QueueOccurrence occurrence, int fallbackIndex) override;
+    void resolveMedia(QString key, bool relationships) override;
 
   private:
     QString player, queue;
-    int revision = 0, deviceRevision = 0;
+    bool libraryWrite = false, queueControl = false, preferencePending = false;
+    struct Resolution {
+        QString key;
+        bool details;
+    };
+    QQueue<Resolution> resolutions;
+    QString currentLookup;
+    void queueResolution(QString key, bool details);
+    void resolveNext();
+    QHash<QString, quint64> favoriteEvents;
+    quint64 eventSerial = 0;
+    void readFavorite(QString key, std::function<void(QJsonValue)> done,
+                      std::function<void()> failed = {});
+    void publishFavorite(QJsonObject item, QString key, quint64 since);
+    bool canEditQueue(const QString &id) const;
+    void actOnOccurrence(QueueOccurrence occurrence, bool remove);
+    int revision = 0, deviceRevision = 0, routeRevision = 0;
     QTimer refresh, library, queueRefresh;
+    void browseArtist(int ticket, const QString &key);
     void devices();
     void sync();
     void handle(QString name, QString id, QJsonValue data);

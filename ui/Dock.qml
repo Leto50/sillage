@@ -11,6 +11,7 @@ Rectangle {
     border.width: T.border
     property int volume: n.demo ? n.volume : player.state.volume
     property int last: 65
+    readonly property var details: n.withMediaDetails(n.now)
     readonly property real volumeWidth: Math.min(T.dock, width * 0.13)
     readonly property int controlCount: 4 + Number(n.canShuffle) + Number(repeatButton.visible) + Number(n.canOutput)
     ColumnLayout {
@@ -82,12 +83,14 @@ Rectangle {
                 Layout.fillWidth: true
             }
             Rectangle {
-                Layout.preferredWidth: Math.min(390, dock.width * 0.42, dock.width - T.pad - dock.controlCount * T.row - dock.volumeWidth)
+                Layout.preferredWidth: Math.min(dock.width * 0.53,
+                    dock.width - T.pad - dock.controlCount * T.row - dock.volumeWidth)
                 height: T.track - T.gap
                 color: T.hover
                 radius: T.radius
                 border.color: T.line
                 border.width: T.border
+                MediaContext { entry: n.now }
                 RowLayout {
                     id: meta
                     anchors.fill: parent
@@ -97,45 +100,63 @@ Rectangle {
                         visible: meta.width >= 190
                         width: T.row
                         art: n.now.art || ""
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !!n.now.key && (n.canPlay || n.canBrowse && !!dock.details.album?.key)
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: n.canBrowse && dock.details.album?.key
+                                       ? n.open(dock.details.album) : n.cmd(Source.Toggle)
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         spacing: 0
-                        LabelText {
+                        Loader {
+                            id: titleLoader
                             Layout.fillWidth: true
-                            text: player.state.waiting ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…") : n.now.title || "Aucune lecture"
-                            font.weight: Font.DemiBold
-                            onTextChanged: if (T.slow > 0)
-                                fade.restart()
+                            readonly property string title: player.state.waiting
+                                ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…")
+                                : n.now.title || "Aucune lecture"
+                            sourceComponent: n.now.key && n.canPlay && !player.state.waiting ? dockTitle : emptyTitle
+                            Component {
+                                id: dockTitle
+                                MediaLink {
+                                    text: titleLoader.title
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Toggle playback for %1").arg(text)
+                                    tint: T.text
+                                    font.pixelSize: T.body
+                                    font.weight: Font.DemiBold
+                                    onClicked: n.cmd(Source.Toggle)
+                                }
+                            }
+                            Component {
+                                id: emptyTitle
+                                LabelText {
+                                    text: titleLoader.title
+                                    font.weight: Font.DemiBold
+                                }
+                            }
                         }
-                        LabelText {
+                        MediaCredits {
                             Layout.fillWidth: true
-                            text: player.state.waiting ? "Démarrage de la sortie locale" : n.now.artist || (player.state.local ? "Ce PC" : player.state.device) || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
-                            color: T.dim
-                            font.pixelSize: T.small
+                            entry: player.state.waiting ? ({}) : dock.details
+                            fallback: player.state.waiting ? "Démarrage de la sortie locale"
+                                : (player.state.local ? "Ce PC" : player.state.device)
+                                    || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
+                            showAlbum: true
                         }
+                    }
+                    MediaActions {
+                        entry: n.now
+                        alwaysShowMenu: true
                     }
                     ActionButton {
                         visible: n.canQueue
                         glyph: "audio-lines"
                         hint: "File d’attente"
                         onClicked: n.showPanel(false)
-                    }
-                    NumberAnimation {
-                        id: fade
-                        target: meta
-                        property: "opacity"
-                        from: 0
-                        to: 1
-                        duration: T.slow
-                        easing.type: T.curve
-                    }
-                    Connections {
-                        target: T
-                        function onSlowChanged() {
-                            if (T.slow === 0 && fade.running)
-                                fade.complete();
-                        }
                     }
                 }
             }

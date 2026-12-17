@@ -1,72 +1,268 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
-Rectangle {
+Control {
     id: r
+    objectName: "mediaRow"
     required property var entry
     property int number: 0
+    property bool alternate: false
     property bool current: false
     property bool compact: false
+    property bool upcoming: false
+    readonly property bool mediaTarget: true
+    readonly property bool isTrack: entry.kind === "track"
+    readonly property bool actionable: !!entry.key && (isTrack ? n.canPlay && entry.playable !== false : n.canBrowse)
+    readonly property bool wide: !compact && isTrack && width >= 700
+    readonly property bool revealActions: hover.hovered || context.focusWithin
+    readonly property var details: n.withMediaDetails(entry)
+    readonly property var favorite: compact ? undefined : n.preference(entry, false)
+    readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
+    readonly property real textWidth: Math.max(0, width - T.gap * 7 - T.row
+        - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
     signal clicked
-    signal menuRequested
+
     height: T.track
-    radius: T.radius
-    color: mouse.containsMouse ? T.hover : current ? T.hover : "transparent"
-    Behavior on color {
-        enabled: T.fast > 0
-        ColorAnimation {
-            duration: T.fast
-            easing.type: T.curve
+    padding: 0
+    focusPolicy: actionable || context.enabled ? Qt.TabFocus : Qt.NoFocus
+    background: Rectangle {
+        radius: T.radius
+        color: r.revealActions ? Qt.alpha(T.text, 0.10)
+            : r.current ? Qt.alpha(T.accent, 0.12)
+            : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
+        border.width: r.visualFocus ? T.border : 0
+        border.color: T.focusRing
+        Behavior on color {
+            enabled: T.fast > 0
+            ColorAnimation {
+                duration: T.fast
+                easing.type: T.curve
+            }
         }
     }
+    Accessible.role: isTrack ? Accessible.Button : Accessible.Link
+    Accessible.name: entry.title || ""
+    Accessible.onPressAction: if (actionable) r.clicked()
+    Keys.onReturnPressed: if (actionable) r.clicked()
+    Keys.onEnterPressed: if (actionable) r.clicked()
+    Keys.onSpacePressed: if (actionable) r.clicked()
+    Keys.forwardTo: [context]
+    HoverHandler {
+        id: hover
+        cursorShape: r.actionable ? Qt.PointingHandCursor : undefined
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: r.actionable
+        cursorShape: Qt.PointingHandCursor
+        onClicked: r.clicked()
+    }
+    MediaContext {
+        id: context
+        entry: r.entry
+        playInDetail: !r.compact
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: T.gap
         anchors.rightMargin: T.gap
-        spacing: T.gap
-        LabelText {
-            visible: number > 0
-            Layout.preferredWidth: T.pad * 1.5
-            text: number
-            color: T.dim
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: T.small
+        spacing: r.compact ? T.gap / 2 : T.gap
+
+        Item {
+            id: gutter
+            visible: r.number > 0 || !r.compact && r.isTrack && n.hasFavorites
+            implicitWidth: r.compact ? T.row / 2 : T.row - T.gap
+            implicitHeight: T.row
+            LabelText {
+                anchors.fill: parent
+                visible: !favoriteButton.visible
+                text: r.number > 0 ? r.number : ""
+                color: T.dim
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: T.small
+            }
+            ActionButton {
+                id: favoriteButton
+                objectName: "favoriteShortcut"
+                property bool mediaTarget: true
+                anchors.fill: parent
+                visible: r.favoriteAvailable && (r.revealActions || activeFocus)
+                enabled: n.canSetPreference(r.entry, false)
+                focusPolicy: Qt.TabFocus
+                text: r.favorite === true ? "♥" : "♡"
+                tint: r.favorite === true ? T.accent : T.dim
+                hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+                onClicked: n.setPreference(r.entry, false, r.favorite !== true)
+            }
         }
-        Cover {
-            width: T.row
-            art: r.entry.art || ""
+        Item {
+            Layout.preferredWidth: T.row
+            Layout.preferredHeight: T.row
+            Cover {
+                width: parent.width
+                art: r.entry.art || ""
+            }
+            ActionButton {
+                objectName: "trackPlayShortcut"
+                property bool mediaTarget: true
+                anchors.fill: parent
+                size: T.icon
+                visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
+                focusPolicy: Qt.TabFocus
+                glyph: r.compact && r.current && n.playing ? "pause" : "play"
+                hint: glyph === "pause" ? qsTr("Pause") : qsTr("Play track")
+                tint: "white"
+                background: Rectangle {
+                    radius: Math.min(T.radius, width / 6)
+                    color: Qt.rgba(0, 0, 0, 0.52)
+                    border.width: parent.visualFocus ? T.border : 0
+                    border.color: T.focusRing
+                }
+                onClicked: r.clicked()
+            }
+            ActionButton {
+                id: remove
+                objectName: "removeUpcoming"
+                property bool mediaTarget: true
+                width: T.icon + T.border * 6
+                height: width
+                x: T.border * 2 - width / 2
+                y: (parent.height - r.height) / 2
+                visible: r.upcoming && n.canRemove(r.entry) && (r.revealActions || activeFocus)
+                focusPolicy: Qt.TabFocus
+                hint: qsTr("Remove from queue")
+                background: Item {
+                    Rectangle {
+                        id: badge
+                        objectName: "removeBadge"
+                        anchors.centerIn: parent
+                        width: T.icon - T.border * 2
+                        height: width
+                        radius: width / 2
+                        color: remove.hovered ? "#c92d28" : "#e43f38"
+                        border.color: remove.visualFocus ? T.focusRing : "white"
+                        border.width: T.border
+                        Rectangle {
+                            objectName: "removeGlyph"
+                            anchors.centerIn: badge
+                            width: Math.floor(badge.width / 4) * 2
+                            height: T.border * 2
+                            radius: height / 2
+                            color: "white"
+                        }
+                    }
+                }
+                onClicked: n.removeUpcoming(r.entry)
+            }
         }
+
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             spacing: 0
-            LabelText {
+            RowLayout {
                 Layout.fillWidth: true
-                text: r.entry.title || "Sans titre"
-                color: r.current ? T.accent : T.text
-                font.weight: Font.DemiBold
-                font.pixelSize: r.compact ? T.small : T.body
+                spacing: T.gap / 2
+                LabelText {
+                    id: trackTitle
+                    objectName: "trackTitle"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    text: r.entry.title || qsTr("Untitled")
+                    textFormat: Text.PlainText
+                    color: r.current ? T.accent : T.text
+                    font.weight: Font.DemiBold
+                    font.pixelSize: r.compact ? T.small + 1 : T.body
+                    wrapMode: r.wide ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: r.wide ? 2 : 1
+                    HoverHandler { id: titleHover }
+                    ToolTip.visible: truncated && (titleHover.hovered || r.activeFocus)
+                    ToolTip.text: text
+                    ToolTip.delay: T.tooltipDelay
+                }
+                LabelText {
+                    visible: !r.compact && r.favorite === true
+                    opacity: favoriteButton.visible ? 0 : 1
+                    text: "♥"
+                    color: T.accent
+                    font.pixelSize: T.small
+                }
+                Item { Layout.fillWidth: true }
             }
-            LabelText {
+            Loader {
                 Layout.fillWidth: true
-                text: r.entry.artist || T.kind(r.entry.kind)
-                font.pixelSize: T.small
-                color: T.dim
+                visible: !r.wide
+                active: visible
+                sourceComponent: MediaCredits {
+                    entry: r.details
+                    fallback: T.kind(r.entry.kind)
+                }
+            }
+            Loader {
+                Layout.fillWidth: true
+                visible: !r.wide && !!r.details.album?.title
+                active: visible
+                sourceComponent: MediaCredits {
+                    entry: r.details
+                    showArtists: false
+                    showAlbum: true
+                }
+            }
+        }
+        Loader {
+            Layout.preferredWidth: Math.round(r.textWidth * 0.26)
+            Layout.minimumWidth: 0
+            visible: r.wide
+            active: visible
+            sourceComponent: ColumnLayout {
+                readonly property var artistLinks: r.details.artists || []
+                spacing: 0
+                MediaCredits {
+                    Layout.fillWidth: true
+                    entry: r.details
+                    artistCredits: parent.artistLinks.slice(0, 1)
+                    lines: parent.artistLinks.length > 1 ? 1 : 2
+                    fontSize: T.body - 1
+                }
+                MediaCredits {
+                    Layout.fillWidth: true
+                    visible: parent.artistLinks.length > 1
+                    entry: r.details
+                    artistCredits: visible ? parent.artistLinks.slice(1) : []
+                    fontSize: T.body - 1
+                }
+            }
+        }
+        Loader {
+            Layout.preferredWidth: Math.round(r.textWidth * 0.32)
+            Layout.minimumWidth: 0
+            visible: r.wide
+            active: visible
+            sourceComponent: MediaCredits {
+                entry: r.details
+                showArtists: false
+                showAlbum: true
+                lines: 2
+                fontSize: T.body - 1
             }
         }
         LabelText {
-            visible: !compact
-            text: r.entry.kind === "track" ? T.clock(r.entry.duration) : T.kind(r.entry.kind)
+            visible: !r.compact && !r.isTrack
+            text: T.kind(r.entry.kind)
             font.pixelSize: T.small
             color: T.dim
         }
-    }
-    MouseArea {
-        id: mouse
-        enabled: n.canPlay || (n.canBrowse && r.entry.kind !== "track")
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: compact ? Qt.LeftButton : Qt.LeftButton | Qt.RightButton
-        onClicked: event => event.button === Qt.RightButton ? r.menuRequested() : r.clicked()
+        MediaActions {
+            id: trailing
+            entry: r.entry
+            playInDetail: !r.compact
+            reveal: r.revealActions
+            showEnqueue: !r.compact && r.isTrack
+            alwaysShowMenu: !r.compact
+            duration: !r.compact && r.isTrack ? T.clock(r.entry.duration) : ""
+        }
     }
 }

@@ -1,4 +1,5 @@
 #include "playback.h"
+#include <algorithm>
 #include <utility>
 Playback::Playback(Provider &source) : source(source), features(source.capabilities()) {
     auto &session = source.sessionState();
@@ -16,6 +17,15 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
             time = {};
             timer.stop();
             queue.clear();
+            upcoming.clear();
+            favorites.clear();
+            dislikes.clear();
+            if (!resolved.isEmpty()) {
+                resolved.clear();
+                ++resolvedRevision;
+                emit mediaDetailsChanged();
+            }
+            updateMediaActions();
             emit tick();
         }
         emit changed();
@@ -35,6 +45,20 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
         emit results(ticket, rows, more);
     });
     connect(&source, &Provider::libraryChanged, this, &Playback::libraryChanged);
+    connect(&source, &Provider::mediaActionsChanged, this, &Playback::updateMediaActions);
+    connect(&source, &Provider::preferenceChanged, this,
+            [this](Preference kind, const QStringList &keys, bool value) {
+                auto &states = kind == Preference::Favorite ? favorites : dislikes;
+                for (const auto &key : keys)
+                    states.insert(key, value);
+                updateMediaActions();
+            });
+    connect(&source, &Provider::mediaResolved, this, [this](Media item) {
+        const auto key = item.key;
+        resolved.insert(key, new Media(std::move(item)));
+        ++resolvedRevision;
+        emit mediaDetailsChanged();
+    });
     connect(&source, &Provider::outputs, this, [this](QList<Output> list) {
         if (outputs == list)
             return;
@@ -62,15 +86,23 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
         emit tick();
     });
     connect(&source, &Provider::upcoming, this, [this](QList<QueueItem> items) {
+        if (items == upcoming)
+            return;
+        upcoming = std::move(items);
         QVariantList rows;
-        for (const auto &item : items) {
+        for (const auto &item : std::as_const(upcoming)) {
             auto row = item.media.view();
             row["index"] = item.index;
+            row["output"] = item.output;
+            row["queue"] = item.queue;
+            row["playable"] = item.playable;
+            row["removable"] = item.removable && item.occurrence().valid();
             if (!item.id.isEmpty())
                 row["id"] = item.id;
             rows << row;
         }
         queue.replace(rows);
+        updateMediaActions();
     });
     connect(&timer, &QTimer::timeout, this, &Playback::tick);
 }
@@ -238,11 +270,18 @@ void Playback::browse(int ticket, Section category, QString query, QString paren
     }
     source.browse(ticket, category, query, parent, offset);
 }
+bool Playback::canEnqueue() const {
+    return supports(Feature::Queue) && canPlay() && source.canEnqueue();
+}
 void Playback::enqueue(QString key, bool next) {
     if (!require(Feature::Queue))
         return;
     if (needsOutput() && device.id.isEmpty()) {
         emit failure({ErrorKind::Playback, "Sélectionnez un lecteur"});
+        return;
+    }
+    if (!source.canEnqueue()) {
+        emit failure({ErrorKind::Unsupported, tr("Adding to this queue is unavailable.")});
         return;
     }
     if (!key.isEmpty())
@@ -256,4 +295,56 @@ void Playback::setVisible(bool shown) {
         timer.start(1000);
         emit tick();
     }
+}
+
+void Playback::updateMediaActions() {
+    ++revision;
+    emit mediaActionsChanged();
+}
+QVariant Playback::preference(QString key, bool negative) const {
+    const auto &states = negative ? dislikes : favorites;
+    const auto state = states.constFind(key);
+    return state == states.cend() ? QVariant() : QVariant(*state);
+}
+bool Playback::canSetPreference(QString key, bool negative) const {
+    const auto feature = negative ? Feature::NegativePreference : Feature::Favorites;
+    const auto kind = negative ? Preference::Disliked : Preference::Favorite;
+    return supports(feature) && source.sessionState().connected() &&
+           source.canSetPreference(kind, key);
+}
+void Playback::setPreference(QString key, bool negative, bool value) {
+    if (canSetPreference(key, negative))
+        source.setPreference(negative ? Preference::Disliked : Preference::Favorite, key, value);
+}
+bool Playback::canRemoveUpcoming(QString output, QString queueId, QString id) const {
+    const QueueOccurrence occurrence{output, queueId, id};
+    if (!supports(Feature::QueueRemoval) || !source.sessionState().connected() ||
+        !occurrence.valid() || output != device.id)
+        return false;
+    return std::ranges::any_of(upcoming, [&](const QueueItem &item) {
+        return item.occurrence() == occurrence && item.removable;
+    });
+}
+void Playback::removeUpcoming(QString output, QString queueId, QString id) {
+    if (canRemoveUpcoming(output, queueId, id))
+        source.removeUpcoming({output, queueId, id});
+}
+void Playback::playUpcoming(QString output, QString queueId, QString id, int index) {
+    if (!require(Feature::Queue) || !canPlay())
+        return;
+    const QueueOccurrence occurrence{output, queueId, id};
+    if (occurrence.valid() &&
+        (output != device.id || !std::ranges::any_of(upcoming, [&](const QueueItem &item) {
+             return item.playable && item.occurrence() == occurrence;
+         })))
+        return;
+    source.playUpcoming(occurrence, index);
+}
+void Playback::resolveMedia(QString key, bool relationships) {
+    if (!key.isEmpty() && source.sessionState().connected())
+        source.resolveMedia(key, relationships);
+}
+QVariantMap Playback::resolvedMedia(QString key) const {
+    const auto item = resolved.object(key);
+    return item ? item->view() : QVariantMap();
 }

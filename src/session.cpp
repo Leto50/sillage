@@ -43,6 +43,8 @@ Session::Session() {
         deadline.stop();
         pending.clear();
         online = false;
+        role.clear();
+        playerFilter.clear();
         emit lost();
         if (!pendingCert.isNull()) {
             emit certificateRequested(
@@ -73,6 +75,8 @@ void Session::close() {
     socket.abort();
     pending.clear();
     online = false;
+    role.clear();
+    playerFilter.clear();
     secret.clear();
 }
 void Session::open(QUrl url, QString token) {
@@ -130,7 +134,10 @@ void Session::receive(QString text) {
         if (obj["schema_version"].toInt() < 65 || obj["min_supported_schema_version"].toInt() > 65)
             return reject("Serveur incompatible · schéma 65 requis");
         internalUrl = QUrl(obj["internal_url"].toString());
-        request("auth", {{"token", secret}}, [this](QJsonValue) {
+        request("auth", {{"token", secret}}, [this](QJsonValue auth) {
+            role = auth["user"]["role"].toString();
+            for (QJsonValue id : auth["user"]["player_filter"].toArray())
+                playerFilter.insert(id.toString());
             deadline.stop();
             online = true;
             delay = 1000;

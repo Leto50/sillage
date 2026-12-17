@@ -109,6 +109,7 @@ Flickable {
                 model: T.swatches
                 Button {
                     required property string modelData
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                     width: T.row
                     height: width
                     Accessible.name: qsTr("Accent %1").arg(modelData)

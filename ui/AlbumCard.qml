@@ -1,10 +1,31 @@
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
-Item {
+Control {
     id: card
     required property var entry
+    readonly property bool mediaTarget: true
     signal clicked
     signal play
+    padding: 0
+    focusPolicy: n.canBrowse || context.enabled ? Qt.TabFocus : Qt.NoFocus
+    Accessible.role: Accessible.Link
+    Accessible.name: entry.title
+    Accessible.onPressAction: card.clicked()
+    Keys.onReturnPressed: card.clicked()
+    Keys.onEnterPressed: card.clicked()
+    Keys.onSpacePressed: card.clicked()
+    Keys.forwardTo: [context]
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: card.clicked()
+    }
+    MediaContext {
+        id: context
+        entry: card.entry
+    }
     Cover {
         id: cover
         width: parent.width
@@ -19,49 +40,57 @@ Item {
             }
         }
     }
+    Rectangle {
+        anchors.fill: cover
+        visible: card.visualFocus
+        color: "transparent"
+        radius: T.radius
+        border.width: T.border
+        border.color: T.focusRing
+    }
     LabelText {
         id: title
         anchors.top: cover.bottom
         anchors.topMargin: T.gap
         width: parent.width
         text: entry.title
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
         font.weight: Font.DemiBold
+        ToolTip.visible: truncated && titleHover.hovered
+        ToolTip.text: text
+        ToolTip.delay: T.tooltipDelay
+        HoverHandler { id: titleHover }
     }
-    LabelText {
+    MediaCredits {
         anchors.top: title.bottom
         width: parent.width
-        text: entry.artist || T.kind(entry.kind)
-        color: T.dim
-        font.pixelSize: T.small
+        entry: card.entry
+        lines: 2
+        fallback: T.kind(card.entry.kind)
     }
     HoverHandler {
         id: hover
         cursorShape: Qt.PointingHandCursor
     }
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        onTapped: mediaMenu.showFor(card.entry)
-    }
-    TapHandler {
-        enabled: !quickPlay.hovered
-        onTapped: card.clicked()
-    }
-    ActionButton {
-        id: quickPlay
+    RowLayout {
         anchors.right: cover.right
         anchors.bottom: cover.bottom
         anchors.margins: T.gap
-        pill: true
-        glyph: "play"
-        opacity: hover.hovered ? 1 : 0
-        visible: n.canPlay && opacity > 0
-        Behavior on opacity {
-            enabled: T.fast > 0
-            NumberAnimation {
-                duration: T.fast
-                easing.type: T.curve
-            }
+        spacing: T.gap
+        ActionButton {
+            property bool mediaTarget: true
+            visible: n.canPlay && (hover.hovered || context.focusWithin || activeFocus)
+            focusPolicy: Qt.TabFocus
+            pill: true
+            glyph: "play"
+            hint: qsTr("Play now")
+            onClicked: card.play()
         }
-        onClicked: card.play()
+        MediaActions {
+            entry: card.entry
+            reveal: hover.hovered || context.focusWithin
+        }
     }
 }

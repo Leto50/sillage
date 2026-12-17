@@ -1,0 +1,79 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+RowLayout {
+    id: credits
+    required property var entry
+    property string fallback: ""
+    property bool showArtists: true
+    property bool showAlbum: false
+    property int lines: 1
+    property int fontSize: T.small
+    property var artistCredits: entry.artists || []
+    readonly property var artists: showArtists ? artistCredits : []
+    readonly property var album: entry.album || ({})
+    spacing: 0
+    component PlainCredit: LabelText {
+        id: plainText
+        textFormat: Text.PlainText
+        wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
+        maximumLineCount: credits.lines
+        font.pixelSize: credits.fontSize
+        color: T.dim
+        HoverHandler { id: plainHover }
+        ToolTip.visible: plainText.truncated && plainHover.hovered
+        ToolTip.text: plainText.text
+        ToolTip.delay: T.tooltipDelay
+    }
+    component Credit: Loader {
+        required property var reference
+        property string prefix: ""
+        property string suffix: ""
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.maximumWidth: Math.ceil(implicitWidth)
+        sourceComponent: n.canBrowse && reference.key ? linked : plain
+        Component {
+            id: linked
+            MediaLink {
+                objectName: "mediaCredit"
+                text: prefix + reference.title + suffix
+                label: reference.title
+                lines: credits.lines
+                font.pixelSize: credits.fontSize
+                onClicked: n.open(reference)
+            }
+        }
+        Component {
+            id: plain
+            PlainCredit {
+                text: prefix + reference.title + suffix
+            }
+        }
+    }
+    Repeater {
+        model: credits.artists
+        delegate: Credit {
+            required property var modelData
+            required property int index
+            reference: modelData
+            suffix: index + 1 < credits.artists.length ? ", " : ""
+        }
+    }
+    PlainCredit {
+        visible: credits.showArtists && !credits.artists.length && !!text
+        Layout.fillWidth: true
+        Layout.maximumWidth: Math.ceil(implicitWidth)
+        text: credits.entry.artist || credits.fallback
+    }
+    Credit {
+        objectName: "albumCredit"
+        visible: credits.showAlbum && !!reference.title
+        reference: credits.album
+        prefix: credits.showArtists && (credits.artists.length || credits.entry.artist || credits.fallback) ? "  ·  " : ""
+    }
+    Item {
+        Layout.fillWidth: true
+    }
+}

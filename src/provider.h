@@ -3,13 +3,37 @@
 #include <QSet>
 #include <QUrl>
 #include <QVariant>
+#include <optional>
+struct MediaLink {
+    QString key, title, kind;
+    bool operator==(const MediaLink &) const = default;
+    QVariantMap view() const { return {{"key", key}, {"title", title}, {"kind", kind}}; }
+};
+enum class Preference { Favorite, Disliked };
+Q_DECLARE_METATYPE(Preference)
+
 struct Media {
     QString key, title, artist, art, kind;
     int duration = 0, year = 0;
+    QList<MediaLink> artists;
+    MediaLink album;
+    std::optional<bool> favorite, disliked;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
-        return {{"key", key},   {"title", title},       {"artist", artist}, {"art", art},
-                {"kind", kind}, {"duration", duration}, {"year", year}};
+        QVariantList credits;
+        for (const auto &credit : artists)
+            credits.append(credit.view());
+        return {{"key", key},
+                {"title", title},
+                {"artist", artist},
+                {"art", art},
+                {"kind", kind},
+                {"duration", duration},
+                {"year", year},
+                {"artists", credits},
+                {"album", album.view()},
+                {"favorite", favorite ? QVariant(*favorite) : QVariant()},
+                {"disliked", disliked ? QVariant(*disliked) : QVariant()}};
     }
 };
 struct Output {
@@ -28,10 +52,20 @@ struct Timeline {
     Media current;
     bool operator==(const Timeline &) const = default;
 };
+struct QueueOccurrence {
+    QString output, queue, id;
+    bool valid() const { return !output.isEmpty() && !queue.isEmpty() && !id.isEmpty(); }
+    bool operator==(const QueueOccurrence &) const = default;
+};
 struct QueueItem {
     Media media;
     int index;
     QString id;
+    QString output, queue;
+    bool removable = false;
+    bool playable = true;
+    bool operator==(const QueueItem &) const = default;
+    QueueOccurrence occurrence() const { return {output, queue, id}; }
 };
 enum class Connection { Offline, Connecting, Attention, Ready, Failed };
 enum class ErrorKind { Connection, Catalog, Playback, Configuration, LocalAudio, Unsupported };
@@ -92,7 +126,10 @@ class Provider : public QObject {
         Seeking,
         VolumeControl,
         Shuffling,
-        Repeating
+        Repeating,
+        Favorites,
+        NegativePreference,
+        QueueRemoval
     };
     Q_ENUM(Feature)
     struct Identity {
@@ -109,6 +146,15 @@ class Provider : public QObject {
     virtual void play(QString key, QString start, bool shuffle) = 0;
     virtual void enqueue(QString key, bool next) = 0;
     virtual void control(Action action, int value) = 0;
+    virtual bool canEnqueue() const { return true; }
+    virtual bool canSetPreference(Preference, const QString &) const { return false; }
+    virtual void setPreference(Preference, QString, bool) {}
+    virtual void removeUpcoming(QueueOccurrence) {}
+    virtual void playUpcoming(QueueOccurrence, int fallbackIndex) {
+        control(Action::Jump, fallbackIndex);
+    }
+    virtual void resolveMedia(QString, bool) {}
+
   signals:
     void browseFailed(int ticket);
     void results(int ticket, QList<Media> rows, bool more);
@@ -117,6 +163,9 @@ class Provider : public QObject {
     void elapsed(int seconds);
     void upcoming(QList<QueueItem> rows);
     void libraryChanged();
+    void mediaActionsChanged();
+    void preferenceChanged(Preference, QStringList keys, bool value);
+    void mediaResolved(Media media);
 };
 using Action = Provider::Action;
 using Section = Provider::Section;
