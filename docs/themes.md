@@ -2,7 +2,7 @@
 
 [Français](themes.fr.md)
 
-Open Settings with **Ctrl+,**. Changes apply immediately. Layout places the player above or below the library, either floating inside the page or fixed across the full window. Navigation can sit on either side. Standard and Compact adapt the grids and controls together. The sidebar button collapses navigation for this session. **Ctrl+K** reopens it for search when supported.
+Open Settings with **Ctrl+,**. Changes apply immediately. Layout places the player above or below the library, either floating inside the page or fixed across the full window. Navigation can sit on either side. Standard and Compact adapt the grids and controls together. Drag the inner edge of navigation to widen it, up to the width of the right panel. Sillage remembers the width, and a double-click on the edge or **Restore defaults** returns to the default. The sidebar button collapses navigation for this session. **Ctrl+K** reopens it for search when supported.
 
 Appearance offers Dark, Light and Custom. Choose an accent or enter an opaque color such as `#72e0ce` in a color field. Enter the installed font family name, then press Enter or Apply. An empty field and Use theme clear that override. Reduced keeps short fades and skips sliding, scaling and animated panel movement. Off skips transitions. Speed affects enabled transitions. Artwork and blur have separate switches. Blur applies to the artwork inside Sillage. It needs Qt Quick Effects and an accelerated renderer. Otherwise artwork is displayed without the effect.
 

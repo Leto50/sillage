@@ -5,6 +5,12 @@
 #include <QNetworkAccessManager>
 #include <QSettings>
 #include <QStandardPaths>
+#include <algorithm>
+
+namespace {
+// Upper bound for a stored value. The layout applies the real limit.
+constexpr int MaxSidebarWidth = 1000;
+} // namespace
 QNetworkAccessManager *Provider::artworkNetwork(QObject *parent) const {
     return new QNetworkAccessManager(parent);
 }
@@ -24,6 +30,7 @@ System::System(Provider &source)
     connect(&reloadTimer, &QTimer::timeout, this, &System::reload);
     QSettings settings;
     settings.beginGroup("appearance");
+    sidebarWidth = std::clamp(settings.value("sidebarWidth").toInt(), 0, MaxSidebarWidth);
     if (settings.contains("preferences")) {
         preferences = QJsonDocument::fromJson(settings.value("preferences").toByteArray())
                           .toVariant()
@@ -93,7 +100,21 @@ void System::setPreference(const QString &key, const QVariant &value) {
     reload();
 }
 
+void System::setSidebarWidth(int width) {
+    width = std::clamp(width, 0, MaxSidebarWidth);
+    if (width == sidebarWidth)
+        return;
+    sidebarWidth = width;
+    QSettings settings;
+    if (width)
+        settings.setValue("appearance/sidebarWidth", width);
+    else
+        settings.remove("appearance/sidebarWidth");
+    emit sidebarWidthChanged();
+}
+
 void System::resetAppearance(bool useFile) {
+    setSidebarWidth(0);
     preferences.clear();
     setPreference("mode", useFile ? "custom" : "dark");
 }

@@ -105,21 +105,76 @@ ApplicationWindow {
     Item {
         id: side
         objectName: "sidebar"
+        // The user can widen navigation from its default up to the width of the right panel.
+        readonly property int minimumWidth: T.railWidth
+        readonly property int maximumWidth: Math.max(minimumWidth, Math.round(panel.fullWidth))
+        property real dragWidth: -1
+        readonly property int railWidth: Math.round(Math.max(minimumWidth, Math.min(maximumWidth,
+            dragWidth >= 0 ? dragWidth : systemApp.sidebarWidth)))
+        property real reveal: T.showSidebar ? 1 : 0
         x: T.sidebarRight ? win.width - width : 0
-        width: T.showSidebar ? T.railWidth : 0
+        width: Math.round(railWidth * reveal)
         y: win.shellTop
         height: win.shellHeight
         enabled: T.showSidebar
         clip: true
-        Behavior on width {
+        Behavior on reveal {
             enabled: T.slow > 0 && !systemApp.updatingTheme
             NumberAnimation {
                 duration: T.slow
                 easing.type: T.curve
             }
         }
+        MouseArea {
+            id: sideResizer
+            objectName: "sidebarResizer"
+            property real pressX
+            property real pressWidth
+            x: T.sidebarRight ? 0 : side.width - width
+            width: T.gap
+            height: parent.height
+            z: 1
+            enabled: side.maximumWidth > side.minimumWidth
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: Qt.SizeHorCursor
+            Accessible.role: Accessible.Separator
+            Accessible.name: qsTr("Resize navigation")
+            onPressed: mouse => {
+                pressX = mapToItem(null, mouse.x, 0).x;
+                pressWidth = side.railWidth;
+                side.dragWidth = pressWidth;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed)
+                    return;
+                const delta = mapToItem(null, mouse.x, 0).x - pressX;
+                side.dragWidth = pressWidth + (T.sidebarRight ? -delta : delta);
+            }
+            onReleased: {
+                systemApp.sidebarWidth = side.railWidth > side.minimumWidth ? side.railWidth : 0;
+                side.dragWidth = -1;
+            }
+            onCanceled: side.dragWidth = -1
+            // The release that follows commits the default width.
+            onDoubleClicked: side.dragWidth = side.minimumWidth
+            Rectangle {
+                x: Math.round((parent.width - width) / 2)
+                width: 2
+                height: parent.height
+                radius: 1
+                color: sideResizer.pressed ? T.accent : T.line
+                opacity: sideResizer.pressed || sideResizer.containsMouse ? 1 : 0
+                Behavior on opacity {
+                    enabled: T.fast > 0
+                    NumberAnimation {
+                        duration: T.fast
+                    }
+                }
+            }
+        }
         ColumnLayout {
-            width: T.railWidth - 2 * T.gap
+            width: side.railWidth - 2 * T.gap
             x: T.gap
             y: T.pad
             height: parent.height - 2 * y
@@ -252,7 +307,7 @@ ApplicationWindow {
                         font.bold: true
                     }
                     LabelText {
-                        Layout.maximumWidth: Math.max(0, T.railWidth - T.row - T.margin)
+                        Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
                         text: n.demo ? "Démonstration" : sourceSession.status
                         color: T.dim
                         font.pixelSize: T.small

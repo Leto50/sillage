@@ -1005,6 +1005,99 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.playback.time, playing);
         QVERIFY(source.actions.isEmpty());
     }
+    void sidebarResize_data() {
+        QTest::addColumn<QString>("position");
+        QTest::newRow("left") << "left";
+        QTest::newRow("right") << "right";
+    }
+    void sidebarResize() {
+        QFETCH(QString, position);
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("sidebar_resize_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        source.hasPanels = source.hasSearch = true;
+        Interface ui(source);
+        ui.system.setPreference("sidebarPosition", position);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        window->resize(1320, 820);
+        ui.session.restore();
+        auto side = window->findChild<QQuickItem *>("sidebar");
+        auto handle = window->findChild<QQuickItem *>("sidebarResizer");
+        auto stage = window->findChild<QQuickItem *>("stage");
+        auto panel = window->findChild<QQuickItem *>("rightPanel");
+        QVERIFY(side && handle && stage && panel);
+        const int minimum = side->property("minimumWidth").toInt();
+        QTRY_COMPARE(side->width(), minimum);
+        const int maximum = qRound(panel->property("fullWidth").toReal());
+        QCOMPARE(side->property("maximumWidth").toInt(), maximum);
+        QVERIFY(maximum > minimum + 60);
+        // Positive distances widen navigation whichever side it is on.
+        const int outward = position == "right" ? -1 : 1;
+        const auto drag = [&](int distance) {
+            const QPoint start =
+                handle->mapToScene({handle->width() / 2, handle->height() / 2}).toPoint();
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+            for (int step = 1; step <= 4; ++step)
+                QTest::mouseMove(window, start + QPoint(outward * distance * step / 4, 0));
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier,
+                                start + QPoint(outward * distance, 0));
+        };
+        const auto checkLayout = [&] {
+            const auto sideBounds = side->mapRectToScene(side->boundingRect());
+            const auto stageBounds = stage->mapRectToScene(stage->boundingRect());
+            return position == "right" ? stageBounds.right() <= sideBounds.left()
+                                       : stageBounds.left() >= sideBounds.right();
+        };
+
+        drag(40);
+        QTRY_COMPARE(side->width(), minimum + 40);
+        QCOMPARE(ui.system.navigationWidth(), minimum + 40);
+        QCOMPARE(prefs.value("appearance/sidebarWidth").toInt(), minimum + 40);
+        QVERIFY(checkLayout());
+
+        drag(300);
+        QTRY_COMPARE(side->width(), maximum);
+        QCOMPARE(ui.system.navigationWidth(), maximum);
+        QVERIFY(checkLayout());
+
+        drag(-300);
+        QTRY_COMPARE(side->width(), minimum);
+        QCOMPARE(ui.system.navigationWidth(), 0);
+        QVERIFY(!prefs.contains("appearance/sidebarWidth"));
+
+        // Double-click restores the default width.
+        drag(50);
+        QTRY_COMPARE(side->width(), minimum + 50);
+        QTest::mouseDClick(
+            window, Qt::LeftButton, Qt::NoModifier,
+            handle->mapToScene({handle->width() / 2, handle->height() / 2}).toPoint());
+        QTRY_COMPARE(side->width(), minimum);
+        QCOMPARE(ui.system.navigationWidth(), 0);
+
+        // A narrower window clamps the stored width without forgetting it.
+        ui.system.setSidebarWidth(minimum + 80);
+        QTRY_COMPARE(side->width(), minimum + 80);
+        window->resize(900, 600);
+        QTRY_COMPARE(side->width(), side->property("maximumWidth").toInt());
+        QVERIFY(side->width() < minimum + 80);
+        window->resize(1320, 820);
+        QTRY_COMPARE(side->width(), minimum + 80);
+
+        // Restore defaults also resets navigation.
+        ui.system.resetAppearance(false);
+        QTRY_COMPARE(side->width(), minimum);
+        QVERIFY(!prefs.contains("appearance/sidebarWidth"));
+    }
     void lyricsPanel_data() {
         QTest::addColumn<QString>("style");
         QTest::newRow("floating") << QString("floating");
