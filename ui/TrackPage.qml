@@ -65,6 +65,12 @@ ListView {
         property alias albumList: rail
         width: view.inner
         spacing: T.pad
+        Loader {
+            width: parent.width
+            active: view.searching
+            visible: active
+            sourceComponent: SearchHeader {}
+        }
         RowLayout {
             visible: !!view.featured.title
             width: parent.width
@@ -221,20 +227,11 @@ ListView {
             }
         }
         LabelText {
+            visible: !view.searching
             width: parent.width
             font.pixelSize: T.heading
             font.bold: true
-            text: view.home ? "Morceaux" : view.searching && n.searchResultsQuery ? "Résultats pour « " + n.searchResultsQuery + " »" : n.page === "detail" ? "Titres" : n.labels[n.page] || ""
-        }
-        LabelText {
-            visible: view.searching && !!text
-            width: parent.width
-            height: T.track
-            color: T.dim
-            text: !n.query ? "Saisissez une recherche." :
-                n.loading ? "Recherche de « " + n.query + " »…" :
-                n.searchFailed ? "La recherche a échoué. Appuyez sur Entrée pour réessayer." :
-                view.count ? "" : "Aucun résultat"
+            text: view.home ? "Morceaux" : n.page === "detail" ? "Titres" : n.labels[n.page] || ""
         }
         Item {
             width: parent.width

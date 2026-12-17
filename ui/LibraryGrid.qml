@@ -7,6 +7,13 @@ GridView {
     function capturePosition() {
         return {offset: contentY - originY, index: currentIndex, count: count};
     }
+    function focusSearchResults() {
+        if (!count)
+            return;
+        currentIndex = Math.max(0, currentIndex);
+        positionViewAtIndex(currentIndex, GridView.Contain);
+        currentItem?.card.forceActiveFocus(Qt.TabFocusReason);
+    }
     function restorePosition(position) {
         forceLayout();
         cancelFlick();
@@ -37,17 +44,32 @@ GridView {
             Qt.callLater(grid.positionViewAtBeginning);
         }
     }
-    header: LabelText {
-        text: n.labels[n.page] || ""
-        font.pixelSize: T.title
-        font.bold: true
-        height: T.dock
+    header: Loader {
+        width: grid.width - 2 * T.margin
+        sourceComponent: n.page === "search" ? searchHeading : heading
+    }
+    Component {
+        id: searchHeading
+        SearchHeader {
+            bottomPadding: T.pad
+        }
+    }
+    Component {
+        id: heading
+        LabelText {
+            text: n.labels[n.page] || ""
+            font.pixelSize: T.title
+            font.bold: true
+            height: T.dock
+        }
     }
     delegate: Item {
         required property var modelData
+        readonly property alias card: media
         width: grid.cellWidth
         height: grid.cellHeight
         AlbumCard {
+            id: media
             width: parent.width - T.pad
             height: parent.height
             entry: modelData
@@ -56,7 +78,7 @@ GridView {
         }
     }
     footer: LabelText {
-        text: n.loading ? "Chargement…" : grid.count ? "" : "Aucun élément"
+        text: n.page === "search" ? "" : n.loading ? "Chargement…" : grid.count ? "" : "Aucun élément"
         color: T.dim
     }
 }

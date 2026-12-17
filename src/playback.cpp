@@ -1,7 +1,8 @@
 #include "playback.h"
 #include <algorithm>
 #include <utility>
-Playback::Playback(Provider &source) : source(source), features(source.capabilities()) {
+Playback::Playback(Provider &source)
+    : source(source), features(source.capabilities()), scope(source.searchScope()) {
     auto &session = source.sessionState();
     connect(this, &Playback::failure, this, [this](ProviderError e) { emit warning(e.message); });
     connect(&session, &ProviderSession::failure, this, &Playback::failure);

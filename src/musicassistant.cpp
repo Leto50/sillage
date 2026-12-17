@@ -32,10 +32,15 @@ bool favoriteKind(const QString &kind) {
 int committedIndex(QJsonValue queue) {
     return qMax(queue["current_index"].toInt(-1), queue["index_in_buffer"].toInt(-1));
 }
+constexpr int searchLimit = 25;
 } // namespace
 
 QNetworkAccessManager *MusicAssistant::artworkNetwork(QObject *parent) const {
     return new ArtworkNetwork(parent);
+}
+
+SearchScope MusicAssistant::searchScope() const {
+    return {{"track", "artist", "album", "playlist"}, searchLimit};
 }
 
 MusicAssistant::MusicAssistant() {
@@ -131,7 +136,7 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         command = "music/search";
         args = {{"search_query", query},
                 {"media_types", QJsonArray{"album", "track", "artist", "playlist"}},
-                {"limit", 25}};
+                {"limit", searchLimit}};
     } else if (category == Section::Detail) {
         const auto ref = parseMediaUri(parent);
         if (!ref.valid() ||
