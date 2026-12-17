@@ -56,6 +56,7 @@ int main(int argc, char **argv) {
             QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/mpris-artwork",
             &ui.playback);
         new Mpris(ui.playback, window, artwork);
+        ui.discord.start();
         ui.session.restore();
     }
     if (smoke || args.contains("--measure")) {

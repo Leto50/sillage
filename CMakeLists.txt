@@ -2,11 +2,17 @@ cmake_minimum_required(VERSION 3.22)
 project(Sillage VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 6.6 REQUIRED COMPONENTS Quick QuickControls2 WebSockets DBus Svg ShaderTools)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets DBus Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.6)
-add_library(core STATIC src/playback.cpp src/lyrics.cpp src/lyricsengine.cpp src/system.cpp src/theme.cpp src/mpris.cpp src/artwork.cpp src/provider.h src/catalog.h)
+add_library(core STATIC src/playback.cpp src/lyrics.cpp src/lyricsengine.cpp src/system.cpp src/theme.cpp src/mpris.cpp src/artwork.cpp
+  src/discordipc.cpp src/presence.cpp src/discord.cpp src/provider.h src/catalog.h)
 target_include_directories(core PUBLIC src)
-target_link_libraries(core PUBLIC Qt6::DBus Qt6::Quick)
+target_link_libraries(core PUBLIC Qt6::DBus Qt6::Network Qt6::Quick)
+# The application identifier is public. It names Sillage in the Discord profile.
+set(SILLAGE_DISCORD_APPLICATION_ID "1583117443138846884" CACHE STRING
+  "Discord application ID used for Rich Presence")
+set_property(SOURCE src/discord.cpp PROPERTY COMPILE_DEFINITIONS
+  "SILLAGE_DISCORD_APPLICATION_ID=\"${SILLAGE_DISCORD_APPLICATION_ID}\"")
 add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
 target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
@@ -61,6 +67,11 @@ if(BUILD_TESTING)
   else()
     message(WARNING "dbus-run-session was not found: the mpris test is skipped")
   endif()
+  qt_add_executable(discord_test tests/discord.cpp)
+  target_link_libraries(discord_test PRIVATE core Qt6::Test)
+  add_test(NAME discord COMMAND discord_test)
+  set_tests_properties(discord PROPERTIES
+    ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-discord" TIMEOUT 60)
   add_test(NAME ui COMMAND sillage --smoke)
   set_tests_properties(ui provider_ui search_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config" TIMEOUT 15 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
   # Drives a live window through many layouts.

@@ -108,6 +108,18 @@ Pour privilégier Sillage dès qu’il a quelque chose à lire, utilisez plutôt
 
 Lecture/pause suit le bouton du lecteur. Quand la sortie ne sait pas se mettre en pause, comme Ce PC avec Music Assistant 2.10.16, la lecture s’arrête et Lecture reprend à la position enregistrée. MPRIS indique alors `Stopped` et `CanPause=false`. Les contrôles du bureau reçoivent la pochette sous forme de fichier local dans `$XDG_CACHE_HOME/Sillage/Sillage/mpris-artwork`. Sillage la télécharge avec les mêmes décisions de certificat que l’interface, conserve au plus 32 images et ne place jamais d’identifiants du serveur dans l’adresse. [Validation et limites](docs/validation.md#mpris-and-media-keys-issue-39)
 
+### Discord Rich Presence
+
+Sillage peut afficher le morceau en cours sur votre profil Discord, sous **Écoute Sillage**. La fonction est désactivée par défaut. Activez-la dans **Réglages → Integrations → Discord**. Elle dialogue avec l’application Discord installée sur le même ordinateur, sans clé d’API, jeton ni compte supplémentaire. Ce sont vos réglages Discord qui décident qui voit votre activité.
+
+- Choisissez ce qui est partagé : titre, artiste, album, pochette et temps de lecture. Les deux lignes de texte acceptent les variables `{title}`, `{artist}` et `{album}`. Un champ masqué disparaît aussi de ces lignes.
+- Un morceau en pause est masqué par défaut. **Show as paused** le conserve sans chronomètre.
+- Une pochette n’est envoyée que si son original provient d’un hébergeur d’images public connu, comme Cover Art Archive, TheAudioDB ou un catalogue de streaming. Les pochettes stockées sur votre serveur ne sont jamais envoyées : Sillage ne les téléverse pas et affiche son icône à la place.
+- **Public track link** ajoute un bouton vers le morceau sur un catalogue de streaming public. Discord ne montre en général les boutons qu’aux autres personnes.
+- Les emplacements de socket natifs, Flatpak et Snap de Discord et Vesktop sont examinés. Sillage n’est pas isolé dans un bac à sable et ne demande aucune permission supplémentaire.
+
+Les builds utilisent l’identifiant d’application public du projet Sillage. Pour tester une autre application Discord, définissez `SILLAGE_DISCORD_APPLICATION_ID` à l’exécution ou comme variable de cache CMake. Son nom apparaît sur le profil, et l’icône de repli demande une ressource graphique de clé `sillage`. [Validation et limites (anglais)](docs/validation.md#discord-rich-presence-issue-38)
+
 ## État de la V1
 
 | Domaine | Disponible | Limites |

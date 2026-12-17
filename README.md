@@ -113,6 +113,18 @@ To prefer Sillage whenever it has something to play, use `-p sillage,%any` inste
 
 Play/pause follows the player button. When the output cannot pause, such as Ce PC on Music Assistant 2.10.16, it stops playback and Play resumes at the saved position. MPRIS then reports `Stopped` and `CanPause=false`. Desktop controls receive the artwork as a local file in `$XDG_CACHE_HOME/Sillage/Sillage/mpris-artwork`. Sillage downloads it with the same certificate decisions as the interface, keeps at most 32 images, and never puts server credentials in the address. [Validation and limits](docs/validation.md#mpris-and-media-keys-issue-39)
 
+### Discord Rich Presence
+
+Sillage can show the current track in your Discord profile as **Listening to Sillage**. It is off by default. Turn it on in **Settings → Integrations → Discord**. It talks to the Discord desktop app on the same computer and needs no API key, token or extra account. Your Discord settings decide who sees your activity.
+
+- Choose which of the title, artist, album, artwork and playback time are shared. The two text lines accept the `{title}`, `{artist}` and `{album}` placeholders. A hidden field is also removed from the lines.
+- A paused track is hidden by default. **Show as paused** keeps it without a timer.
+- A cover is sent only when its original comes from a known public image host, such as the Cover Art Archive, TheAudioDB or a streaming catalog. Covers stored on your server are never sent: Sillage does not upload them, so its icon is shown instead.
+- **Public track link** adds a button to the track on a public streaming catalog. Discord usually shows buttons to other people only.
+- Native, Flatpak and Snap socket locations of Discord and Vesktop are searched. Sillage itself is not sandboxed and needs no extra permission.
+
+Builds use the public application ID of the Sillage project. To test another Discord application, set `SILLAGE_DISCORD_APPLICATION_ID` at run time or as a CMake cache variable. Its name appears in the profile, and the icon fallback needs an art asset with the key `sillage`. [Validation and limits](docs/validation.md#discord-rich-presence-issue-38)
+
 ## V1 status
 
 | Area | Available | Limits |

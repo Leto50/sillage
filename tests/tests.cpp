@@ -326,6 +326,37 @@ class Tests : public QObject {
         QCOMPARE(m.artist, "Zoé");
         QCOMPARE(m.duration, 201);
         QCOMPARE(m.art, "https://server/ma/imageproxy/abc?size=512");
+        QVERIFY(m.publicArt.isEmpty() && m.publicLink.isEmpty());
+
+        // Only the remote original of a proxied image and public catalog pages may be shared.
+        QJsonObject image{{"proxy_id", "abc"},
+                          {"path", "https://i.scdn.co/image/x"},
+                          {"remotely_accessible", true}};
+        const QJsonArray mappings{QJsonObject{{"url", "https://music.myhome.net/track/1"}},
+                                  QJsonObject{{"url", QJsonValue()}},
+                                  QJsonObject{{"url", "https://open.spotify.com/track/1"}}};
+        const QJsonObject item{{"name", "Song"}, {"image", image}, {"provider_mappings", mappings}};
+        m = ma.media(item);
+        QCOMPARE(m.art, "https://server/ma/imageproxy/abc?size=512");
+        QCOMPARE(m.publicArt, "https://i.scdn.co/image/x");
+        QCOMPARE(m.publicLink, "https://open.spotify.com/track/1");
+        // A public address outside the known image hosts may belong to the user's own server.
+        image["path"] = "https://music.myhome.net/cover.jpg";
+        m = ma.media({{"name", "Song"}, {"image", image}});
+        QCOMPARE(m.art, "https://server/ma/imageproxy/abc?size=512");
+        QVERIFY(m.publicArt.isEmpty());
+
+        // A local cover does not prevent sharing a public one of the same album.
+        image["path"] = "/music/cover.jpg";
+        image["remotely_accessible"] = false;
+        const QJsonObject remote{{"type", "thumb"},
+                                 {"path", "https://coverartarchive.org/release/x/front"},
+                                 {"remotely_accessible", true}};
+        const QJsonObject album{{"metadata", QJsonObject{{"images", QJsonArray{remote}}}}};
+        m = ma.media({{"name", "Song"}, {"image", image}, {"album", album}});
+        QCOMPARE(m.publicArt, "https://coverartarchive.org/release/x/front");
+        m = ma.media({{"name", "Song"}, {"image", image}});
+        QVERIFY(m.publicArt.isEmpty());
     }
     void mediaActions() {
         QWebSocketServer server("media", QWebSocketServer::NonSecureMode);

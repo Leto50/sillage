@@ -471,6 +471,60 @@ class ProviderTest : public QObject {
         System fresh(source);
         QCOMPARE(fresh.appearance(), Theme::read("").values);
     }
+    void discordSettings() {
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("discord_settings_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        // Never started, so the test cannot reach the desktop's Discord client.
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        const std::function<QQuickItem *(QQuickItem *, const QString &)> find =
+            [&](QQuickItem *item, const QString &name) -> QQuickItem * {
+            if (item->objectName() == name)
+                return item;
+            for (auto *child : item->childItems())
+                if (auto *match = find(child, name))
+                    return match;
+            return nullptr;
+        };
+        const auto item = [&](const char *name) { return find(window->contentItem(), name); };
+        const auto click = [&](const char *name) {
+            auto *button = item(name);
+            return button && QMetaObject::invokeMethod(button, "clicked");
+        };
+        QTRY_VERIFY(item("discordStatus"));
+        QVERIFY(item("discordStatus")->property("text").toString().contains("Disabled"));
+        QVERIFY(click("enabled-true"));
+        QVERIFY(ui.discord.settings()["enabled"].toBool());
+        QVERIFY(item("enabled-true")->property("active").toBool());
+        QVERIFY(click("album-false"));
+        QVERIFY(!ui.discord.settings()["album"].toBool());
+        QVERIFY(click("discord-preset-1"));
+        QCOMPARE(ui.discord.settings()["details"].toString(), "{artist} - {title}");
+        auto *input = item("discord-input-details");
+        QVERIFY(input);
+        QCOMPARE(input->property("text").toString(), "{artist} - {title}");
+        input->setProperty("text", "{nothing}");
+        QVERIFY(click("discord-apply-details"));
+        QCOMPARE(ui.discord.settings()["details"].toString(), "{artist} - {title}");
+        input->setProperty("text", "Now: {title}");
+        QVERIFY(click("discord-apply-details"));
+        QCOMPARE(item("discordPreviewDetails")->property("text").toString(), "Now: Song title");
+        QVERIFY(click("discordReset"));
+        QCOMPARE(input->property("text").toString(), "{title}");
+        QVERIFY(item("album-true")->property("active").toBool());
+        QVERIFY(ui.discord.settings()["enabled"].toBool());
+    }
     void mediaNavigation_data() {
         QTest::addColumn<QString>("style");
         QTest::addColumn<QString>("density");

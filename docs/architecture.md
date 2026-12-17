@@ -24,6 +24,9 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
 | `src/mpris.*` | Exposes MPRIS 2.2 metadata, capabilities, changed properties, `Seeked`, and commands on D-Bus. Checks commands before they reach `Playback`. |
 | `src/artwork.*` | Copies the current artwork into a private, bounded cache so that desktop clients read a local file without provider credentials or certificate decisions. |
+| `src/discordipc.*` | Finds the local Discord socket, checks that its owner is the current user, frames messages and reconnects with a backoff from 1 to 60 seconds. |
+| `src/presence.*` | Builds the activity from the timeline and the user's choices: templates, field limits and the public address filter. |
+| `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
@@ -53,6 +56,12 @@ The offset applies to the current track for the session, between -10 and +10 s. 
 
 Demo mode calls `preview()` with synthetic LRC from `ui/Demo.js` and a fixed position. Sillage contacts no lyrics service itself. Sources and privacy are covered in the [validation notes](validation.md#synchronized-lyrics-issue-32).
 
+### Discord Rich Presence
+
+`DiscordPresence` consumes the same `Playback` signals as MPRIS and owns no timer while nothing changes. Only `main.cpp` calls `start()`, so demo mode and tests never contact Discord. A position that agrees with the clock within 2 seconds sends nothing. One of the five slots per window is kept for settings changes. When a change that hides data finds no slot, the connection is dropped so that Discord forgets the old activity.
+
+Providers set `Media::publicArt` and `Media::publicLink` only for addresses anyone may open. The core filter then accepts plain HTTPS addresses of public hosts without credentials, ports, queries or fragments. The Music Assistant adapter restricts both to known public catalogs and image hosts, because a self-hosted server may have a public name of its own.
+
 ### Rendering and themes
 
 [Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. At 1120 px and below, the queue overlays the content. A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels. The backdrop requests a 128 × 128 artwork sample for blur or up to 768 × 768 for clear artwork. Only the accelerated blur path loads Qt Quick Effects. Disabling the backdrop clears its image source and unloads the effect. For #9, compare idle and scrolling CPU, GPU time and memory at the same window size and scale with both player styles, blur on and off, and artwork disabled. Include panel transitions and changes of artwork. Blur adds rendering passes and intermediate textures, while the clear path requests a larger decode. Rounded covers use a compiled shader and an intermediate texture for each visible cover. The software renderer omits this mask.
@@ -73,9 +82,9 @@ Media credits carry provider-scoped keys and labels. Shared QML components open 
 
 The adapter uses identifiers from catalog and queue responses. It checks incomplete current-track details on track changes and other missing relationships on demand from the menu. A single queue serializes lookups, coalesces requests for the same key and clears pending work on disconnect. The playback layer caches resolved details by opaque key and retains the browse ticket for each catalog request.
 
-Favorite and dislike are independent provider capabilities. The adapter checks write scopes and reconciles mutations from library events and authoritative reads.
+Favorite and dislike are independent provider capabilities. The adapter checks write scopes and reconciles mutations from library events and authoritative reads. Removing a favorite resolves the stable library item first. Queue removal carries the output, active queue, and occurrence IDs. The adapter revalidates the route and checks the playback boundary before sending the occurrence ID to Music Assistant.
 
-Lyrics come from `music/item_by_uri`, whose metadata carries `lyrics` and `lrc_lyrics`. Without either, the adapter sends `metadata/get_track_lyrics`, which asks the track's provider and the server's enabled lyrics providers. That command can wait for a rate-limited provider. Sillage gives up after 30 s, as for other commands, but keeps the session open. A rejection or timeout means no lyrics. `media_item_updated` emits `lyricsChanged`. Removing a favorite resolves the stable library item first. Queue removal carries the output, active queue, and occurrence IDs. The adapter revalidates the route and checks the playback boundary before sending the occurrence ID to Music Assistant.
+Lyrics come from `music/item_by_uri`, whose metadata carries `lyrics` and `lrc_lyrics`. Without either, the adapter sends `metadata/get_track_lyrics`, which asks the track's provider and the server's enabled lyrics providers. That command can wait for a rate-limited provider. Sillage gives up after 30 s, as for other commands, but keeps the session open. A rejection or timeout means no lyrics. `media_item_updated` emits `lyricsChanged`.
 
 The audio endpoint is independent of the control WebSocket. Sillage runs sendspin-cli 1.0.1 in the foreground with a private state directory, a temporary control socket and an empty configuration. It reads version 1 of `status-kv` until connected and paired, then matches `client_id` against available standalone Sendspin routes. Grouped and multi-protocol outputs require explicit selection. Display names and logs never identify the device. A pending playback request expires after 35 seconds. Disconnecting, switching outputs or exiting stops the child. Linux also kills the child if the parent dies unexpectedly.
 

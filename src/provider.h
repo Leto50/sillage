@@ -19,6 +19,8 @@ struct Media {
     QList<MediaLink> artists;
     MediaLink album;
     std::optional<bool> favorite, disliked;
+    // Addresses that anyone may open, for sharing outside this computer. Empty when unknown.
+    QString publicArt, publicLink;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
         QVariantList credits;
