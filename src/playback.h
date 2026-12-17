@@ -13,10 +13,14 @@ class Playback : public QObject {
     Q_PROPERTY(int detailsRevision READ detailsRevision NOTIFY mediaDetailsChanged)
     Q_PROPERTY(int mediaRevision READ mediaRevision NOTIFY mediaActionsChanged)
     Q_PROPERTY(int position READ position NOTIFY tick)
+    Q_PROPERTY(QStringList searchKinds READ searchKinds CONSTANT)
+    Q_PROPERTY(int searchLimit READ searchLimit CONSTANT)
   public:
     explicit Playback(Provider &source);
     Catalog *deviceModel() { return &devices; }
     Catalog *queueModel() { return &queue; }
+    QStringList searchKinds() const { return scope.kinds; }
+    int searchLimit() const { return scope.limit; }
     QVariantMap state() const;
     int position() const;
     Q_INVOKABLE bool supports(Provider::Feature feature) const {
@@ -66,6 +70,7 @@ class Playback : public QObject {
 
     Provider &source;
     const QSet<Feature> features;
+    const SearchScope scope;
     bool require(Feature feature);
     bool needsOutput() const { return supports(Feature::Outputs) || supports(Feature::LocalAudio); }
     QList<Output> outputs;

@@ -69,7 +69,9 @@ Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or 
 
 ## Use and customize
 
-- **Ctrl+K** opens search. Press Enter to submit. **Ctrl+,** opens settings. Use **Alt+Left** and **Alt+Right** to move back and forward. Space toggles playback when focus is outside a text field or media control. Escape closes the panel.
+- **Ctrl+K** opens search. Typing shows up to six suggestions under the field without leaving the page. Use the arrow keys to pick one and Enter to open an artist, album or playlist, or to play a track. Enter without a highlighted suggestion, or **Show all results**, opens the results page. Escape or a click outside closes the suggestions.
+- The results page keeps the submitted query while you type a new one. Filter it by **Tracks**, **Artists**, **Albums** or **Playlists**. **All** shows a sample of each kind and, when a title equals or starts with the query, that closest match. Back and Forward restore the query, filter and scroll position.
+- **Ctrl+,** opens settings. Use **Alt+Left** and **Alt+Right** to move back and forward. Space toggles playback when focus is outside a text field or media control. Escape closes the panel.
 - Select an artist credit, album title or album cover, or playlist title to open its page when the source provides a link. Select a track row to play it. Select the current title in the player to toggle playback.
 - Artist pages show tracks and albums when available. In wide lists, artist and album credits have their own columns. Hover a track or focus its controls to reveal playback on the artwork, favorites in the row number slot, and adding to the queue beside the duration. Supported upcoming entries expose removal at the corner of the artwork.
 - Right-click media, use its overflow button, or press **Shift+F10** from a focused media row or card. Use the arrow keys to select an action and Enter to activate it. Escape or a click outside dismisses the menu. The menu offers playback and favorite actions when the source and account support them. The heart indicates a favorite. Music Assistant may add an item to its library when you favorite it. Removing a favorite leaves the library item in place.
@@ -114,7 +116,7 @@ Play/pause follows the player button. When the output cannot pause, such as Ce P
 
 | Area | Available | Limits |
 |---|---|---|
-| Catalog | Home, albums, artists, tracks, playlists, details, artwork, and search | Home shows the first page. Search returns 25 results per type. Artist details list tracks. |
+| Catalog | Home, albums, artists, tracks, playlists, details, artwork, and search | Home shows the first page. Search returns at most 25 results per type, without pagination. Artist details list tracks. |
 | Playback | Output selection, transport, seeking, volume, shuffle, repeat, and queue actions | Displays up to 100 upcoming tracks. Controls depend on the selected output. Manual queue reordering is unavailable. |
 | Linux | Wayland and XCB backends, desktop launcher, MPRIS, keyring integration, and XDG paths | Graphical validation covered Hyprland and XWayland. GNOME, Plasma, and standalone Xorg still need testing. |
 | Appearance | JSON themes, accents, font, density, animations, and sidebar | Custom shortcuts and external QML execution are unavailable. Software rendering uses square artwork corners. |

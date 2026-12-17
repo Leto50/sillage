@@ -23,7 +23,18 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/mpris.*` | Exposes MPRIS 2.2 metadata, capabilities, changed properties, `Seeked`, and commands on D-Bus. Checks commands before they reach `Playback`. |
 | `src/artwork.*` | Copies the current artwork into a private, bounded cache so that desktop clients read a local file without provider credentials or certificate decisions. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
+| `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
+
+### Search
+
+The text in the search field is a draft. `Navigation.query` and `Navigation.category` hold the committed search, which changes only on submission or a filter change. Both add history entries. Typing never does.
+
+`SearchStore` keeps the eight most recent replies, keyed by query, for the selector and the results page. A draft waits 300 ms. Submitting it reuses the pending or answered request. A reply can only fill the entry of its own ticket, so a late reply never replaces newer results. A library change or disconnection drops the cache. The committed results then refresh in place.
+
+`Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters and says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
+
+Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Nothing is highlighted when no title qualifies. Suggestions list that match first, then take up to six results in turn from each kind.
 
 ### Rendering and themes
 
@@ -59,7 +70,7 @@ The executable selects one source at startup in `defaultSource()`. Its stable ID
 
 1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`.
 2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, seeking, volume, shuffle and repeat are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
-3. Translate `Section` and `Action` in the adapter. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply stable related-entity keys when available. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
+3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply stable related-entity keys when available. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
 4. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
 5. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
 

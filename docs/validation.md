@@ -9,7 +9,8 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 Run `ctest --test-dir build --output-on-failure` after building.
 
 - **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
-- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. The search cases send real Qt key and mouse events to check the 300 ms debounce, Enter, focus, history, clearing, failed requests and out-of-order replies. They also check search in demo mode.
+- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
+- **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
@@ -392,6 +393,14 @@ QT_QPA_PLATFORM=wayland ./build/provider_test mediaNavigation:fixed-compact queu
 These passed with Qt 6.12.1 and isolated Weston 15.0.1 outputs at 1440 × 940 and 900 × 600. The rendered application was inspected in both player styles and density modes, including the light theme, the queue overlay and the current search results. The nested Hyprland 0.57.2 attempt was blocked by the parent compositor's `wl_compositor` version. The review used a null audio output and the existing search. The #26 search selector and dedicated results remain outside this validation.
 
 Two short 60 Hz OpenGL smoke runs per revision on the isolated Weston setup measured 16.5–17.7% of one CPU core on main, 24.2–25.2% on the previous PR head, and about 24.7% after the review. Median PSS ranged from 138 to 150 MiB across the six runs. These are demo transition workloads. Live resource measurements remain part of #9.
+
+## Search suggestions and results (issue #26)
+
+The six CTest suites passed with Qt 6.12.1, and in a Debian 13 container with Qt 6.8.2. `provider_ui` and `search_ui` also passed on XCB under Xvfb with Mesa software OpenGL. The demo selector and results pages were inspected at 1320 × 820 and 900 × 580.
+
+A temporary Qt test drove the window against a disposable Music Assistant 2.10.16 server, schema 65, with three silent FLAC tracks. Typing `silence` with 35 ms between keystrokes issued one search, and Enter reused its reply. A second draft left the committed results in place. Opening an album suggestion and going back restored the query and the All filter. The fixtures cover no playlist or artist match for this query. Playback from suggestions was checked only with the scripted source.
+
+Native Wayland under Hyprland, other desktops, a real streaming catalog, screen readers and resource use were not validated for this change.
 
 ## Recorded measurements
 
