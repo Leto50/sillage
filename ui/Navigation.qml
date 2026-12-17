@@ -79,7 +79,8 @@ QtObject {
             playlists: "Playlists",
             search: "Recherche",
             settings: "Réglages",
-            detail: detail.title || ""
+            detail: detail.title || "",
+            track: detail.title || ""
         })
     signal alert(string msg)
     function snapshot() {
@@ -208,6 +209,12 @@ QtObject {
         if (page === "search") {
             if (canSearch && query)
                 searches.request(query, true);
+            return;
+        }
+        if (page === "track") {
+            // The page starts from the row that opened it and completes it from the source.
+            if (!demo)
+                player.resolveMedia(detail.key, true);
             return;
         }
         if (page === "settings" || !canBrowse)
@@ -369,6 +376,16 @@ QtObject {
             visit("detail", item);
         else
             play(item);
+    }
+    readonly property bool canShowTrack: online
+    function showTrack(item) {
+        if (!canShowTrack || !item.key || item.kind !== "track")
+            return;
+        // The page shows the media, not a queue entry that may move or be removed.
+        const media = Object.assign({}, item);
+        for (const field of ["id", "queue", "output", "index"])
+            delete media[field];
+        visit("track", media);
     }
     function play(item, shuffle = false, inDetail = true) {
         if (!canPlay || (shuffle && !canShuffle)) return;

@@ -162,6 +162,100 @@ class AnalysisUiTest : public QObject {
         QVERIFY(note->isVisible());
         QVERIFY(!note->property("text").toString().contains("BPM"));
     }
+    void trackPage() {
+        isolateSettings();
+        FakeProvider source;
+        source.defer = true;
+        source.hasSeeking = source.hasAnalysis = source.hasWaveform = true;
+        Interface ui(source);
+        ui.system.setPreference("progressStyle", "waveform");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto nav = window->findChild<QObject *>("navigation");
+        QVERIFY(nav);
+        emit source.timeline(playing("one", 200, 40));
+        QTRY_COMPARE(source.waveformTickets.size(), 1);
+
+        // Opening another track asks only for that track, completes it from the source and
+        // keeps the dock on the current track.
+        const QVariantMap row{{"key", "two"},
+                              {"title", "Deux"},
+                              {"kind", "track"},
+                              {"duration", 180},
+                              {"artist", "Artiste"}};
+        QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, row)));
+        QTRY_VERIFY(window->findChild<QQuickItem *>("trackDetail"));
+        QCOMPARE(source.resolved, QStringList{"two"});
+        QTRY_COMPARE(source.analysisTickets.size(), 1);
+        QCOMPARE(source.waveformTickets.size(), 2);
+        QCOMPARE(ui.trackAnalysis.subject(), "two");
+        QCOMPARE(ui.analysis.subject(), "one");
+
+        Media full{"two", "Deux", "Artiste", "", "track", 180, 2024};
+        full.sources = {{"Local files", "flac", 96000, 24, 0, true, true},
+                        {"Stream", "aac", 0, 0, 256, false, false}};
+        emit source.mediaResolved(full);
+        TrackAnalysis facts;
+        facts.bpm = 98;
+        facts.key = MusicalKey::parse(u"Bb major");
+        facts.source = "Test";
+        emit source.analysisFound(source.analysisTickets.last(), facts);
+        emit source.waveformFound(source.waveformTickets.last(), envelope(180000));
+
+        auto tempo = window->findChild<QQuickItem *>("tempoFact");
+        auto key = window->findChild<QQuickItem *>("keyFact");
+        auto camelot = window->findChild<QQuickItem *>("camelotFact");
+        QVERIFY(tempo && key && camelot);
+        QTRY_COMPARE(tempo->property("value").toString(), "98 BPM");
+        QCOMPARE(key->property("value").toString(), "B♭ major");
+        QCOMPARE(camelot->property("value").toString(), "6B");
+
+        // Another track only previews its waveform.
+        auto preview = window->findChild<QQuickItem *>("trackWaveformPreview");
+        auto seek = window->findChild<QQuickItem *>("trackWaveform");
+        QVERIFY(preview && seek);
+        QTRY_VERIFY(preview->isVisible());
+        QVERIFY(!seek->isVisible());
+        QTRY_VERIFY(!preview->property("values").toList().isEmpty());
+
+        // Repeater rows belong to the visual tree only.
+        const auto rows = [window] {
+            QList<QQuickItem *> found, pending{window->contentItem()};
+            while (!pending.isEmpty()) {
+                auto item = pending.takeFirst();
+                if (item->objectName() == "trackSource" && item->isVisible())
+                    found << item;
+                pending << item->childItems();
+            }
+            return found;
+        };
+        QTRY_COMPARE(rows().size(), 2);
+        auto quality = rows().first()->childItems().value(1);
+        QVERIFY(quality);
+        QCOMPARE(quality->property("text").toString(), "FLAC · 24 bit · 96 kHz");
+
+        // Playing it makes the waveform seekable on the page.
+        source.actions.clear();
+        emit source.timeline(playing("two", 180, 10));
+        QTRY_VERIFY(seek->isVisible());
+        QCOMPARE(ui.analysis.subject(), "two");
+        // Both views share answers: no new request for the current track.
+        QCOMPARE(source.analysisTickets.size(), 1);
+        QCOMPARE(source.waveformTickets.size(), 2);
+        const QPoint middle = seek->mapToScene({seek->width() / 2, seek->height() / 2}).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, middle);
+        QCOMPARE(source.actions, QList<Action>{Action::Seek});
+        QVERIFY(qAbs(source.values.last() - 90) <= 2);
+
+        // Leaving the page releases its subject.
+        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(!window->findChild<QQuickItem *>("trackDetail"));
+        QTRY_VERIFY(ui.trackAnalysis.subject().isEmpty());
+    }
 };
 QTEST_MAIN(AnalysisUiTest)
 #include "analysis_ui.moc"

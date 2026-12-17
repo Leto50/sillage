@@ -562,9 +562,17 @@ The release build then ran unmodified under Xvfb at 1320 × 820 with xcb, a priv
 
 The demo was also captured offscreen at scale factor 2 with the fixed player and compact density. The bars stayed sharp and the dock kept its height.
 
+### Track page
+
+![Track page with tempo, key, Camelot, waveform and sources in demo mode](screenshots/track.png)
+
+**Track details** in the media menu of any track, or Ctrl+I for the current track, opens a page with the cover, credits, year and duration, playback and lyrics actions, tempo, key and Camelot tiles, the waveform and the editions the source can play with their format and quality. While the track plays, its waveform seeks like the progress bar. Otherwise it is a preview with a hint to play the track. The page completes the row that opened it with one `music/item_by_uri` read through the existing media resolution.
+
+`tests/analysis_ui.cpp` opens the page for another track than the current one and checks that it requests only that track, keeps the dock on the current track, shows the tiles, the preview and the sources, becomes seekable when the track plays without a new request, and releases its subject when leaving. `tests/analysis.cpp` checks the editions parsed from Music Assistant mappings. The release build was checked in demo mode under Xvfb at 1400 × 900 through the dock menu. The page was not yet checked against a live server.
+
 ### Requests and resource impact
 
-With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
+With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. The track page reads its track once and asks analysis and envelope for it once, shared with the dock when it shows the current track. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
 
 In single 10-second samples with `tests/measure.py` during the live playback above, on the home page under Xvfb, Sillage used 3.1 % of one core and 298.8 MiB RSS with the waveform, and 3.2 % and 296.4 MiB with the standard bar. An earlier waveform sample before visiting Settings used 2.8 % and 281.1 MiB. The difference is within the noise of these short software-rendered runs. An envelope takes about 7 KiB, and at most 12 are cached.
 
@@ -572,6 +580,7 @@ In single 10-second samples with `tests/measure.py` during the live playback abo
 
 - Only tracks that the server has analyzed show data. Streaming items depend on the server's own analysis, which only scans local files in the background.
 - A track repeated by itself keeps the first answer until another track plays.
+- The track page was only checked in demo mode and offscreen tests, not against a live server.
 - Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
 - The immersive view of #33 can reuse `analysis.peaks()` with the same timeline. The envelope is not suitable for beat-synchronized effects.
 
@@ -595,6 +604,18 @@ The new strings are English. French translations for #7:
 | Tempo %1 beats per minute | Tempo de %1 battements par minute |
 | Key %1 / Camelot %1 | Tonalité %1 / Camelot %1 |
 | Synthetic demo analysis | Analyse de démonstration synthétique |
+| Track details | Détails du morceau |
+| Audio analysis | Analyse audio |
+| Tempo / Key / Camelot | Tempo / Tonalité / Camelot |
+| Lyrics / Pause | Paroles / Pause |
+| Click the waveform to seek | Cliquez sur la forme d’onde pour vous déplacer |
+| Play the track to seek in its waveform | Lancez le morceau pour vous déplacer dans sa forme d’onde |
+| Loading the waveform… | Chargement de la forme d’onde… |
+| No waveform from the source for this track. | La source ne fournit pas de forme d’onde pour ce morceau. |
+| The waveform could not be loaded. | Impossible de charger la forme d’onde. |
+| Sources / Unavailable / unknown | Sources / Indisponible / inconnu |
+| %1 bit / %1 kHz / %1 kbps | %1 bits / %1 kHz / %1 kb/s |
+| Local files / Network share | Fichiers locaux / Partage réseau |
 
 ## Recorded measurements
 

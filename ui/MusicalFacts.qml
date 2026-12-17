@@ -2,26 +2,29 @@ import Sillage 1.0
 import QtQuick
 import QtQuick.Layouts
 
-// Tempo and key of the current track, as the source analyzed them.
+// Tempo and key of a track, as the source analyzed them.
 ColumnLayout {
     id: facts
     objectName: "musicalFacts"
     spacing: 2
-    readonly property bool ready: analysis.status === Analysis.Ready
+    property Analysis engine: analysis
+    // Pages that show the values elsewhere keep only the note.
+    property bool showSummary: true
+    readonly property bool ready: engine.status === Analysis.Ready
     readonly property string summary: {
         const parts = [];
-        if (analysis.tempo)
-            parts.push(qsTr("%1 BPM").arg(analysis.tempo));
-        if (analysis.keyName)
-            parts.push(analysis.keyName);
-        if (analysis.camelot)
-            parts.push(analysis.camelot);
+        if (facts.engine.tempo)
+            parts.push(qsTr("%1 BPM").arg(facts.engine.tempo));
+        if (facts.engine.keyName)
+            parts.push(facts.engine.keyName);
+        if (facts.engine.camelot)
+            parts.push(facts.engine.camelot);
         return parts.join(" · ");
     }
     readonly property string note: {
-        switch (analysis.status) {
+        switch (facts.engine.status) {
         case Analysis.Ready:
-            return qsTr("Analysis from %1").arg(analysis.source);
+            return qsTr("Analysis from %1").arg(facts.engine.source);
         case Analysis.Unavailable:
             return qsTr("No tempo or key from the source for this track.");
         case Analysis.Failed:
@@ -30,15 +33,15 @@ ColumnLayout {
             return "";
         }
     }
-    visible: !!summary || !!note
+    visible: showSummary && !!summary || !!note
     Accessible.role: Accessible.StaticText
-    Accessible.name: ready ? [analysis.tempo ? qsTr("Tempo %1 beats per minute").arg(analysis.tempo) : "",
-                              analysis.keyName ? qsTr("Key %1").arg(analysis.keyName) : "",
-                              analysis.camelot ? qsTr("Camelot %1").arg(analysis.camelot) : ""]
+    Accessible.name: ready ? [facts.engine.tempo ? qsTr("Tempo %1 beats per minute").arg(facts.engine.tempo) : "",
+                              facts.engine.keyName ? qsTr("Key %1").arg(facts.engine.keyName) : "",
+                              facts.engine.camelot ? qsTr("Camelot %1").arg(facts.engine.camelot) : ""]
                              .filter(Boolean).join(", ") : note
     LabelText {
         objectName: "musicalSummary"
-        visible: facts.ready && !!facts.summary
+        visible: facts.showSummary && facts.ready && !!facts.summary
         Layout.fillWidth: true
         text: facts.summary
         elide: Text.ElideRight

@@ -60,3 +60,9 @@ function analysis(track){
  }
  return {energy:energy,bpm:[118,96.5,124,88,140,102][seed%6],key:keys[seed%keys.length]}
 }
+// Editions shown on the demo track page. They describe no real service or file.
+function sources(track){
+ const seed=(parseInt(String(track.key||"").replace(/\D/g,""))||0)%3
+ return [{provider:"Bibliothèque de démonstration",format:"flac",sampleRate:[44100,48000,96000][seed],bitDepth:seed?24:16,bitRate:0,lossless:true,available:true},
+  {provider:"Service de démonstration",format:"aac",sampleRate:0,bitDepth:0,bitRate:256,lossless:false,available:seed!==2}]
+}

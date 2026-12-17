@@ -1,8 +1,10 @@
 #include "musicassistant.h"
 #include "tls.h"
+#include <QCoreApplication>
 #include <QDateTime>
 #include <algorithm>
 #include <memory>
+#include <tuple>
 #include <utility>
 namespace {
 struct MediaUri {
@@ -83,6 +85,72 @@ QString publicCover(const QJsonValue &displayed, const QJsonValue &item) {
             return url;
     }
     return {};
+}
+// Names of the music providers that Music Assistant ships, for editions of a track.
+QString providerName(const QString &domain) {
+    static const QHash<QString, QString> names{
+        {"filesystem_local", QCoreApplication::translate("MusicAssistant", "Local files")},
+        {"filesystem_smb", QCoreApplication::translate("MusicAssistant", "Network share")},
+        {"filesystem_nfs", QCoreApplication::translate("MusicAssistant", "Network share")},
+        {"spotify", "Spotify"},
+        {"apple_music", "Apple Music"},
+        {"tidal", "Tidal"},
+        {"qobuz", "Qobuz"},
+        {"deezer", "Deezer"},
+        {"ytmusic", "YouTube Music"},
+        {"soundcloud", "SoundCloud"},
+        {"opensubsonic", "Subsonic"},
+        {"jellyfin", "Jellyfin"},
+        {"plex", "Plex"},
+        {"bandcamp", "Bandcamp"},
+        {"tunein", "TuneIn"},
+        {"radiobrowser", "Radio Browser"}};
+    if (const auto name = names.value(domain); !name.isEmpty())
+        return name;
+    // An unknown domain still reads as words: "my_provider" becomes "My provider".
+    auto words = QString(domain).replace('_', ' ').trimmed();
+    if (!words.isEmpty())
+        words[0] = words[0].toUpper();
+    return words;
+}
+bool losslessFormat(const QString &format) {
+    static const QStringList lossless{"flac", "alac",    "wav", "aiff",
+                                      "ape",  "wavpack", "dsf", "dff"};
+    static const QStringList pcm{"pcm", "s16", "s24", "s32", "f32", "f64"};
+    return lossless.contains(format) || std::ranges::any_of(pcm, [&](const QString &prefix) {
+               return format.startsWith(prefix);
+           });
+}
+// Playable editions behind an item, available first, then by quality.
+QList<MediaSource> editions(const QJsonValue &mappings) {
+    QList<MediaSource> result;
+    for (const auto &value : mappings.toArray()) {
+        const auto mapping = value.toObject();
+        const auto domain = mapping["provider_domain"].toString();
+        if (domain.isEmpty() || domain == "library")
+            continue;
+        const auto format = mapping["audio_format"].toObject();
+        MediaSource edition;
+        edition.provider = providerName(domain);
+        const auto type = format["content_type"].toString().toLower();
+        if (type != "?" && type != "unknown")
+            edition.format = type;
+        edition.lossless = losslessFormat(edition.format);
+        // Music Assistant fills sample rate and bit depth with defaults for lossy formats.
+        if (edition.lossless) {
+            edition.sampleRate = qMax(0, format["sample_rate"].toInt());
+            edition.bitDepth = qMax(0, format["bit_depth"].toInt());
+        }
+        edition.bitRate = qMax(0, format["bit_rate"].toInt());
+        edition.available = mapping["available"].toBool(true);
+        result.append(edition);
+    }
+    const auto score = [](const MediaSource &edition) {
+        return std::tuple(edition.available, edition.lossless,
+                          qint64(edition.sampleRate) * edition.bitDepth, edition.bitRate);
+    };
+    std::ranges::stable_sort(result, std::greater{}, score);
+    return result;
 }
 } // namespace
 
@@ -180,6 +248,8 @@ Media MusicAssistant::media(QJsonObject item) const {
     result.artists = artists;
     result.publicArt = publicCover(image, obj);
     result.publicLink = catalogLink(obj["provider_mappings"]);
+    if (result.kind == "track")
+        result.sources = editions(obj["provider_mappings"]);
     const QJsonValue album = obj["album"];
     result.album = {itemUri(album, "album"), album["name"].toString(), "album"};
     if (!item["queue_item_id"].isString() && obj["provider"] == "library" &&

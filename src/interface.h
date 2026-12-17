@@ -11,8 +11,9 @@
 class Interface {
   public:
     explicit Interface(Provider &source)
-        : playback(source), lyrics(playback, source), analysis(playback, source), system(source),
-          discord(playback), session(source.sessionState()) {}
+        : playback(source), lyrics(playback, source), analyses(playback, source),
+          analysis(playback, analyses, true), trackAnalysis(playback, analyses, false),
+          system(source), discord(playback), session(source.sessionState()) {}
     void load(QQmlApplicationEngine &engine, bool demo) {
         qmlRegisterUncreatableType<LyricsEngine>("Sillage", 1, 0, "Lyrics",
                                                  "Lyrics is provided by the application");
@@ -28,13 +29,16 @@ class Interface {
         context->setContextProperty("player", &playback);
         context->setContextProperty("lyrics", &lyrics);
         context->setContextProperty("analysis", &analysis);
+        context->setContextProperty("trackAnalysis", &trackAnalysis);
         context->setContextProperty("discord", &discord);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
     }
     Playback playback;
     LyricsEngine lyrics;
-    AnalysisEngine analysis;
+    // The current track and the track that a page inspects share requests and answers.
+    AnalysisStore analyses;
+    AnalysisEngine analysis, trackAnalysis;
     System system;
     DiscordPresence discord;
     Catalog catalog, tracks, playlists, rail;

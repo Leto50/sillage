@@ -79,6 +79,8 @@ class FakeProvider final : public Provider {
         values << value;
     }
     QList<int> values;
+    QStringList resolved;
+    void resolveMedia(QString key, bool) override { resolved << key; }
     void requestLyrics(int ticket, QString) override { lyricTickets << ticket; }
     void requestAnalysis(int ticket, QString) override { analysisTickets << ticket; }
     void requestWaveform(int ticket, QString) override { waveformTickets << ticket; }

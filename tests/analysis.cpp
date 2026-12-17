@@ -223,25 +223,50 @@ class AnalysisTest : public QObject {
         QCOMPARE(engine.tempo(), "140");
         QCOMPARE(engine.waveformStatus(), AnalysisEngine::Status::Ready);
 
-        // Returning to an answered track uses the cache.
-        source.track("one");
+        // A late answer is kept for its own track, so returning to it uses the cache.
         const auto requests = source.analyses.size();
+        source.track("one");
+        QCOMPARE(source.analyses.size(), requests);
+        QCOMPARE(engine.tempo(), "90");
+        QCOMPARE(engine.waveformStatus(), AnalysisEngine::Status::Ready);
+
+        source.track("three");
         emit source.analysisFound(source.analyses.last().first, {});
         QCOMPARE(engine.status(), AnalysisEngine::Status::Unavailable);
         QVERIFY(engine.bpm().isNull() && engine.keyName().isEmpty());
         source.track("two", 180);
-        QCOMPARE(source.analyses.size(), requests);
+        QCOMPARE(source.analyses.size(), requests + 1);
         QCOMPARE(engine.keyName(), "A minor");
         QCOMPARE(engine.waveformStatus(), AnalysisEngine::Status::Ready);
 
         // An empty answer is asked again when its track returns: it may be analyzed by then.
-        source.track("one");
-        QCOMPARE(source.analyses.size(), requests + 1);
+        source.track("three");
+        QCOMPARE(source.analyses.size(), requests + 2);
 
         // Disconnection forgets everything.
         source.session.drop();
         source.session.restore();
         source.track("two", 180);
+        QCOMPARE(engine.status(), AnalysisEngine::Status::Loading);
+    }
+    void forgetsLateFailuresOfTracksLeft() {
+        Source source;
+        Playback playback(source);
+        AnalysisEngine engine(playback, source);
+        source.session.restore();
+        engine.setDetailsEnabled(true);
+        engine.setWaveformEnabled(true);
+        source.track("one");
+        const int factsTicket = source.analyses.last().first;
+        const int waveTicket = source.waveforms.last().first;
+        source.track("two", 180);
+        // Answers that arrive once nothing shows "one" any more are not kept against it.
+        emit source.analysisFailed(factsTicket);
+        emit source.waveformFound(waveTicket, {});
+        source.track("one");
+        QCOMPARE(source.analyses.last().second, "one");
+        QCOMPARE(source.analyses.size(), 3);
+        QCOMPARE(source.waveforms.size(), 3);
         QCOMPARE(engine.status(), AnalysisEngine::Status::Loading);
     }
     void gatesUnsupportedAndUnalignedData() {
@@ -316,6 +341,14 @@ class AnalysisTest : public QObject {
                                {"provider_instance", instance},
                                {"available", available}};
         };
+        const auto withFormat = [](QJsonObject mapping, const QString &type, int rate, int depth,
+                                   int bitRate) {
+            mapping["audio_format"] = QJsonObject{{"content_type", type},
+                                                  {"sample_rate", rate},
+                                                  {"bit_depth", depth},
+                                                  {"bit_rate", bitRate}};
+            return mapping;
+        };
         // Shapes from Music Assistant 2.10.16: audio_metadata is an object or null.
         const QHash<QString, QJsonObject> tracks{
             {"library://track/1",
@@ -325,9 +358,12 @@ class AnalysisTest : public QObject {
               {"audio_metadata",
                QJsonObject{{"bpm", 127.5}, {"musical_key", "F# minor"}, {"loudness", -9}}},
               {"provider_mappings",
-               QJsonArray{mapping("spotify", "spotify", "sp1"),
-                          mapping("filesystem_local", "filesystem_local--abc", "files/1.flac"),
-                          mapping("tidal", "tidal--x", "t1", false)}}}},
+               QJsonArray{
+                   withFormat(mapping("spotify", "spotify", "sp1"), "ogg", 44100, 16, 320),
+                   withFormat(mapping("filesystem_local", "filesystem_local--abc", "files/1.flac"),
+                              "flac", 96000, 24, 0),
+                   withFormat(mapping("tidal", "tidal--x", "t1", false), "flac", 44100, 16, 0),
+                   mapping("my_cloud", "my_cloud--1", "c1")}}}},
             {"library://track/2",
              {{"uri", "library://track/2"},
               {"media_type", "track"},
@@ -477,6 +513,27 @@ class AnalysisTest : public QObject {
         QTRY_COMPARE(failed.size(), 1);
         // Only the failed catalog read is reported; the rejected envelope stays silent.
         QTRY_COMPARE(failure.size(), 1);
+
+        // Track details list playable editions, available first and then by quality. Music
+        // Assistant gives lossy formats a default sample rate, which is not shown.
+        QSignalSpy resolved(&ma, &Provider::mediaResolved);
+        ma.resolveMedia("library://track/1", true);
+        QTRY_COMPARE(resolved.size(), 1);
+        const auto editions = resolved.first()[0].value<Media>().sources;
+        QCOMPARE(editions.size(), 4);
+        QCOMPARE(editions[0].provider, "Local files");
+        QVERIFY(editions[0].lossless && editions[0].available);
+        QCOMPARE(editions[0].sampleRate, 96000);
+        QCOMPARE(editions[0].bitDepth, 24);
+        QCOMPARE(editions[1].provider, "Spotify");
+        QCOMPARE(editions[1].format, "ogg");
+        QVERIFY(!editions[1].lossless);
+        QCOMPARE(editions[1].sampleRate, 0);
+        QCOMPARE(editions[1].bitRate, 320);
+        QCOMPARE(editions[2].provider, "My cloud");
+        QVERIFY(editions[2].format.isEmpty());
+        QCOMPARE(editions[3].provider, "Tidal");
+        QVERIFY(!editions[3].available);
 
         // Requests pending at disconnection fail instead of waiting forever.
         ma.requestWaveform(10, "library://track/1");

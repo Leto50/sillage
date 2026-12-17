@@ -80,6 +80,11 @@ ApplicationWindow {
         onActivated: n.showLyrics()
     }
     Shortcut {
+        sequence: "Ctrl+I"
+        enabled: n.canShowTrack && !!n.now.key && n.now.kind === "track" && win.windowShortcutsEnabled
+        onActivated: n.showTrack(n.withMediaDetails(n.now))
+    }
+    Shortcut {
         sequence: "Ctrl+,"
         enabled: win.windowShortcutsEnabled
         onActivated: n.visit("settings")
@@ -344,7 +349,7 @@ ApplicationWindow {
             && T.theme.blur && !!feature.art
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
-            }) : n.page === "detail" ? n.detailHeader() : catalog.first
+            }) : n.page === "detail" ? n.detailHeader() : n.page === "track" ? n.detail : catalog.first
         Image {
             id: artwork
             objectName: "backdrop"
@@ -386,6 +391,7 @@ ApplicationWindow {
             anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
             sourceComponent: n.page === "settings" ? preferences
                 : n.page === "home" ? homePage
+                : n.page === "track" ? trackDetail
                 : n.page === "search" && n.category === "all" ? overview
                 : ["albums", "artists", "playlists"].includes(n.page)
                     || n.page === "search" && n.category !== "track" ? grid : tracks
@@ -741,6 +747,10 @@ ApplicationWindow {
     Component {
         id: tracks
         TrackPage {}
+    }
+    Component {
+        id: trackDetail
+        TrackDetail {}
     }
     Component {
         id: defaultPlaybackControls
