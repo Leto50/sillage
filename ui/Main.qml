@@ -177,7 +177,11 @@ ApplicationWindow {
                     id: playlist
                     required property var modelData
                     readonly property bool mediaTarget: true
+                    readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
                     Accessible.name: modelData.title
+                    ToolTip.visible: hovered && playlistTitle.truncated
+                    ToolTip.text: modelData.title
+                    ToolTip.delay: T.tooltipDelay
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
                             event.accepted = true;
@@ -188,7 +192,7 @@ ApplicationWindow {
                     width: ListView.view.width
                     height: T.row
                     background: Rectangle {
-                        color: parent.hovered ? T.hover : "transparent"
+                        color: playlist.selected ? Qt.alpha(T.accent, 0.16) : playlist.hovered ? T.hover : "transparent"
                         radius: T.radius
                     }
                     contentItem: RowLayout {
@@ -198,8 +202,11 @@ ApplicationWindow {
                             art: modelData.art
                         }
                         LabelText {
+                            id: playlistTitle
                             Layout.fillWidth: true
                             text: modelData.title
+                            color: playlist.selected ? T.accent : T.text
+                            textFormat: Text.PlainText
                             font.pixelSize: T.body - 1
                         }
                     }
@@ -249,9 +256,11 @@ ApplicationWindow {
         radius: T.radius * 1.6
         color: T.bg
         clip: true
+        readonly property bool playlistBackdrop: n.page === "detail" && n.detail.kind === "playlist"
+            && T.theme.blur && !!feature.art
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
-            }) : n.page === "detail" ? n.detail : catalog.first
+            }) : n.page === "detail" ? n.detailHeader() : catalog.first
         Image {
             id: artwork
             objectName: "backdrop"
@@ -261,7 +270,7 @@ ApplicationWindow {
             sourceSize: T.theme.blur ? Qt.size(128, 128) : Qt.size(768, 768)
             asynchronous: true
             smooth: true
-            opacity: T.artOpacity
+            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
             fillMode: Image.PreserveAspectCrop
         }
         Loader {
@@ -270,7 +279,7 @@ ApplicationWindow {
             anchors.fill: parent
             active: T.theme.blur && artwork.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
             source: "BackdropBlur.qml"
-            opacity: T.artOpacity
+            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
         }
         Rectangle {
             anchors.fill: parent
@@ -278,7 +287,7 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: T.artShade
+                    color: stage.playlistBackdrop ? Qt.alpha(T.accent, 0.20) : T.artShade
                 }
                 GradientStop {
                     position: T.artFade
@@ -544,8 +553,10 @@ ApplicationWindow {
                             }
                             delegate: Track {
                                 required property var modelData
+                                required property int index
                                 width: ListView.view.width
                                 entry: modelData
+                                number: entry.index >= 0 ? entry.index + 1 : index + 1
                                 compact: true
                                 upcoming: true
                                 onClicked: n.playUpcoming(entry)

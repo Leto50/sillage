@@ -6,6 +6,7 @@ Button {
     property color tint: T.dim
     property string label: text
     property bool actionable: true
+    property int lines: 1
     readonly property bool mediaTarget: actionable
     focusPolicy: actionable ? Qt.StrongFocus : Qt.NoFocus
     hoverEnabled: actionable
@@ -20,6 +21,8 @@ Button {
         text: link.text
         textFormat: Text.PlainText
         font: link.font
+        wrapMode: link.lines > 1 ? Text.Wrap : Text.NoWrap
+        maximumLineCount: link.lines
         color: link.actionable && (link.hovered || link.activeFocus) ? T.accent : link.tint
     }
     background: Rectangle {

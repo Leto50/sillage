@@ -18,8 +18,8 @@ GridView {
     rightMargin: T.margin
     topMargin: T.pageTop
     bottomMargin: T.pageBottom
-    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / (T.compact ? 146 : 174)))
-    cellHeight: cellWidth + T.row
+    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
+    cellHeight: cellWidth - T.pad + T.cardCaptionHeight
     model: catalog
     clip: true
     reuseItems: true

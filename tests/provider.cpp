@@ -752,10 +752,9 @@ class ProviderTest : public QObject {
         emit source.results(source.tickets[Section::Search], {track}, false);
         QTest::qWait(35);
         QTRY_VERIFY((row = firstRow()));
-        auto covers = findVisible(row, "trackCover");
-        QCOMPARE(covers.size(), 1);
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                          covers[0]->mapToScene({3, covers[0]->height() / 2}).toPoint());
+        links = findVisible(row, "mediaCredit");
+        QCOMPARE(links.size(), 3);
+        click(links[2]);
         QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
         QVERIFY(source.played.isEmpty());
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));

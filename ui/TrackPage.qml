@@ -21,6 +21,7 @@ ListView {
             n.open(currentItem.entry);
         }
     }
+    readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
     readonly property bool artistPage: n.page === "detail" && n.detail.kind === "artist"
     property var featured: home ? catalog.first : n.detailHeader()
     function capturePosition() {
@@ -78,7 +79,9 @@ ListView {
             spacing: T.pad * 1.6
             Item {
                 objectName: "featuredCover"
-                Layout.preferredWidth: Math.min((T.compact ? 220 : 265), view.inner * 0.29, view.height * 0.33)
+                Layout.preferredWidth: view.playlistPage
+                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, view.height * 0.37)
+                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, view.height * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 MediaContext { entry: view.featured }
@@ -100,6 +103,7 @@ ListView {
                 Layout.alignment: Qt.AlignBottom
                 spacing: T.gap
                 LabelText {
+                    visible: !view.playlistPage
                     color: T.text
                     font.pixelSize: T.small
                     font.weight: Font.Bold
@@ -113,6 +117,7 @@ ListView {
                         id: linkedTitle
                         MediaLink {
                             text: view.featured.title || ""
+                            lines: 2
                             tint: T.text
                             font.pixelSize: Math.min(T.title, view.inner / 18)
                             font.weight: Font.ExtraBold
@@ -123,19 +128,24 @@ ListView {
                         id: detailTitle
                         LabelText {
                             text: view.featured.title || ""
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
                             font.pixelSize: Math.min(T.title, view.inner / 18)
                             font.weight: Font.ExtraBold
                         }
                     }
                 }
                 MediaCredits {
+                    visible: !view.playlistPage
                     Layout.fillWidth: true
                     entry: view.featured
                 }
                 LabelText {
                     visible: !!text
                     Layout.fillWidth: true
-                    text: [view.featured.year, !view.home && catalog.count ? qsTr("%1 tracks").arg(catalog.count) : ""].filter(Boolean).join("  ·  ")
+                    text: [!view.home && catalog.count ? qsTr("%1 tracks").arg(catalog.count) : "",
+                           view.playlistPage ? view.featured.artist : view.featured.year].filter(Boolean).join("  ·  ")
                     color: T.dim
                     font.pixelSize: T.small
                 }
@@ -205,9 +215,9 @@ ListView {
             orientation: ListView.Horizontal
             clip: true
             spacing: T.pad
-            property int columns: Math.max(3, Math.floor(width / (T.compact ? 132 : 154)))
+            property int columns: Math.max(3, Math.floor((width + spacing) / T.cardMinWidth))
             property real side: (width - (columns - 1) * spacing) / columns
-            height: side + T.track
+            height: side + T.cardCaptionHeight
             model: albumRail
             delegate: AlbumCard {
                 required property var modelData
@@ -245,7 +255,8 @@ ListView {
         required property int index
         entry: modelData
         width: view.inner
-        number: n.page === "detail" ? index + 1 : 0
+        number: entry.kind === "track" && !view.searching ? index + 1 : 0
+        alternate: index % 2 === 0
         current: entry.key === n.now.key && !!entry.key
         onClicked: n.open(entry)
         Rectangle {

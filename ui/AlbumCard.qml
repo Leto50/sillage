@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 Item {
@@ -54,12 +55,20 @@ Item {
         anchors.topMargin: T.gap
         width: parent.width
         text: entry.title
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
         font.weight: Font.DemiBold
+        ToolTip.visible: truncated && titleHover.hovered
+        ToolTip.text: text
+        ToolTip.delay: T.tooltipDelay
+        HoverHandler { id: titleHover }
     }
     MediaCredits {
         anchors.top: title.bottom
         width: parent.width
         entry: card.entry
+        lines: 2
         fallback: T.kind(card.entry.kind)
     }
     HoverHandler {

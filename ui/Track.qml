@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
@@ -6,22 +7,31 @@ Rectangle {
     objectName: "mediaRow"
     required property var entry
     property int number: 0
+    property bool alternate: false
     property bool current: false
     property bool compact: false
     property bool upcoming: false
     readonly property bool mediaTarget: true
-    readonly property bool actionable: n.canPlay || n.canBrowse && entry.kind !== "track"
-    readonly property bool showCreditsInColumns: !compact && entry.kind === "track" && width >= 700
+    readonly property bool isTrack: entry.kind === "track"
+    readonly property bool actionable: n.canPlay || n.canBrowse && !isTrack
+    readonly property bool wide: !compact && isTrack && width >= 700
     readonly property bool revealActions: hover.hovered || activeFocus
     readonly property var details: n.withMediaDetails(entry)
+    readonly property var favorite: n.preference(entry, false)
+    readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
+    readonly property real textWidth: Math.max(0, width - T.gap * 7 - T.row
+        - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
     signal clicked
+
     height: T.track
     radius: T.radius
-    color: hover.hovered || current ? T.hover : "transparent"
+    color: revealActions ? Qt.alpha(T.text, 0.10)
+        : current ? Qt.alpha(T.accent, 0.12)
+        : alternate && !compact ? Qt.alpha(T.text, 0.035) : "transparent"
     border.width: activeFocus ? T.border : 0
     border.color: T.focusRing
     activeFocusOnTab: actionable
-    Accessible.role: entry.kind === "track" ? Accessible.Button : Accessible.Link
+    Accessible.role: isTrack ? Accessible.Button : Accessible.Link
     Accessible.name: entry.title || ""
     Accessible.onPressAction: if (actionable) r.clicked()
     Keys.onReturnPressed: if (actionable) r.clicked()
@@ -40,9 +50,7 @@ Rectangle {
             easing.type: T.curve
         }
     }
-    HoverHandler {
-        id: hover
-    }
+    HoverHandler { id: hover }
     MouseArea {
         anchors.fill: parent
         enabled: r.actionable
@@ -50,18 +58,39 @@ Rectangle {
         onClicked: r.clicked()
     }
     MediaContext { entry: r.entry }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: T.gap
         anchors.rightMargin: T.gap
-        spacing: T.gap
-        LabelText {
-            visible: r.number > 0
-            Layout.preferredWidth: T.pad * 1.5
-            text: r.number
-            color: T.dim
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: T.small
+        spacing: r.compact ? T.gap / 2 : T.gap
+
+        Item {
+            id: gutter
+            visible: r.number > 0 || r.favoriteAvailable
+            implicitWidth: r.compact ? T.row / 2 : T.row - T.gap
+            implicitHeight: T.row
+            LabelText {
+                anchors.fill: parent
+                opacity: favoriteButton.enabled && (r.revealActions || favoriteButton.activeFocus) ? 0 : 1
+                text: r.number > 0 ? r.number : ""
+                color: T.dim
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: T.small
+            }
+            ActionButton {
+                id: favoriteButton
+                objectName: "favoriteShortcut"
+                property bool mediaTarget: true
+                anchors.fill: parent
+                visible: r.favoriteAvailable
+                enabled: visible && n.canSetPreference(r.entry, false)
+                opacity: enabled && (r.revealActions || hovered || activeFocus) ? 1 : 0
+                text: r.favorite === true ? "♥" : "♡"
+                tint: r.favorite === true ? T.accent : T.dim
+                hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+                onClicked: n.setPreference(r.entry, false, r.favorite !== true)
+            }
         }
         Item {
             Layout.preferredWidth: T.row
@@ -70,86 +99,146 @@ Rectangle {
                 width: parent.width
                 art: r.entry.art || ""
             }
-            MouseArea {
-                objectName: "trackCover"
-                anchors.fill: parent
-                enabled: n.canBrowse && !!r.details.album?.key
-                cursorShape: Qt.PointingHandCursor
-                onClicked: n.open(r.details.album)
-            }
             ActionButton {
                 objectName: "trackPlayShortcut"
                 property bool mediaTarget: true
-                anchors.centerIn: parent
-                width: T.row * 0.66
-                height: width
-                size: Math.max(12, T.icon - 3)
-                visible: n.canPlay && r.entry.kind === "track"
+                anchors.fill: parent
+                size: T.icon
+                visible: n.canPlay && r.isTrack
                 opacity: r.revealActions || hovered || activeFocus ? 1 : 0
-                pill: true
-                glyph: "play"
-                hint: qsTr("Play track")
+                glyph: r.compact && r.current && n.playing ? "pause" : "play"
+                hint: glyph === "pause" ? qsTr("Pause") : qsTr("Play track")
+                tint: "white"
+                background: Rectangle {
+                    radius: Math.min(T.radius, width / 6)
+                    color: Qt.rgba(0, 0, 0, 0.52)
+                    border.width: parent.visualFocus ? T.border : 0
+                    border.color: T.focusRing
+                }
                 onClicked: r.clicked()
             }
+            ActionButton {
+                objectName: "removeUpcoming"
+                property bool mediaTarget: true
+                x: -T.border * 2
+                y: x
+                width: T.icon
+                height: width
+                size: T.icon * 0.65
+                pill: true
+                visible: r.upcoming && n.canRemove(r.entry)
+                opacity: r.revealActions || hovered || activeFocus ? 1 : 0
+                glyph: "x"
+                hint: qsTr("Remove from queue")
+                onClicked: n.removeUpcoming(r.entry)
+            }
         }
+
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.preferredWidth: r.showCreditsInColumns ? r.width * 0.30 : implicitWidth
             spacing: 0
-            LabelText {
+            RowLayout {
                 Layout.fillWidth: true
-                text: r.entry.title || qsTr("Untitled")
-                color: r.current ? T.accent : T.text
-                font.weight: Font.DemiBold
-                font.pixelSize: r.compact ? T.small : T.body
+                spacing: T.gap / 2
+                LabelText {
+                    id: trackTitle
+                    objectName: "trackTitle"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    text: r.entry.title || qsTr("Untitled")
+                    textFormat: Text.PlainText
+                    color: r.current ? T.accent : T.text
+                    font.weight: Font.DemiBold
+                    font.pixelSize: r.compact ? T.small + 1 : T.body
+                    wrapMode: r.wide ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: r.wide ? 2 : 1
+                    HoverHandler { id: titleHover }
+                    ToolTip.visible: truncated && (titleHover.hovered || r.activeFocus)
+                    ToolTip.text: text
+                    ToolTip.delay: T.tooltipDelay
+                }
+                LabelText {
+                    visible: !r.compact && r.favorite === true
+                    opacity: r.revealActions && favoriteButton.enabled ? 0 : 1
+                    text: "♥"
+                    color: T.accent
+                    font.pixelSize: T.small
+                }
+                Item { Layout.fillWidth: true }
             }
             Loader {
                 Layout.fillWidth: true
-                visible: !r.showCreditsInColumns
+                visible: !r.wide
                 active: visible
                 sourceComponent: MediaCredits {
                     entry: r.details
                     fallback: T.kind(r.entry.kind)
+                }
+            }
+            Loader {
+                Layout.fillWidth: true
+                visible: !r.wide && !!r.details.album?.title
+                active: visible
+                sourceComponent: MediaCredits {
+                    entry: r.details
+                    showArtists: false
                     showAlbum: true
                 }
             }
         }
         Loader {
-            Layout.fillWidth: true
-            Layout.preferredWidth: r.width * 0.21
+            Layout.preferredWidth: Math.round(r.textWidth * 0.26)
             Layout.minimumWidth: 0
-            visible: r.showCreditsInColumns
+            visible: r.wide
             active: visible
-            sourceComponent: MediaCredits { entry: r.details }
+            sourceComponent: ColumnLayout {
+                readonly property var artistLinks: r.details.artists || []
+                spacing: 0
+                MediaCredits {
+                    Layout.fillWidth: true
+                    entry: r.details
+                    artistCredits: parent.artistLinks.slice(0, 1)
+                    lines: parent.artistLinks.length > 1 ? 1 : 2
+                    fontSize: T.body - 1
+                }
+                MediaCredits {
+                    Layout.fillWidth: true
+                    visible: parent.artistLinks.length > 1
+                    entry: r.details
+                    artistCredits: visible ? parent.artistLinks.slice(1) : []
+                    fontSize: T.body - 1
+                }
+            }
         }
         Loader {
-            Layout.fillWidth: true
-            Layout.preferredWidth: r.width * 0.23
+            Layout.preferredWidth: Math.round(r.textWidth * 0.32)
             Layout.minimumWidth: 0
-            visible: r.showCreditsInColumns
+            visible: r.wide
             active: visible
             sourceComponent: MediaCredits {
                 entry: r.details
                 showArtists: false
                 showAlbum: true
+                lines: 2
+                fontSize: T.body - 1
             }
         }
         LabelText {
-            visible: !r.compact
-            Layout.preferredWidth: r.entry.kind === "track" ? T.row : implicitWidth
-            horizontalAlignment: Text.AlignRight
-            text: r.entry.kind === "track" ? T.clock(r.entry.duration) : T.kind(r.entry.kind)
+            visible: !r.compact && !r.isTrack
+            text: T.kind(r.entry.kind)
             font.pixelSize: T.small
             color: T.dim
         }
         MediaActions {
+            id: trailing
             entry: r.entry
             reveal: r.revealActions
-            remove: r.upcoming && n.canRemove(r.entry)
-            showFavorite: !r.compact && r.entry.kind === "track" && n.hasFavorites
-            showEnqueue: !r.compact && r.entry.kind === "track"
+            showEnqueue: !r.compact && r.isTrack
             alwaysShowMenu: !r.compact
+            showFavoriteIndicator: r.compact
+            duration: !r.compact && r.isTrack ? T.clock(r.entry.duration) : ""
         }
     }
 }

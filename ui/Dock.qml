@@ -83,7 +83,8 @@ Rectangle {
                 Layout.fillWidth: true
             }
             Rectangle {
-                Layout.preferredWidth: Math.min(390, dock.width * 0.42, dock.width - T.pad - dock.controlCount * T.row - dock.volumeWidth)
+                Layout.preferredWidth: Math.min(dock.width * 0.53,
+                    dock.width - T.pad - dock.controlCount * T.row - dock.volumeWidth)
                 height: T.track - T.gap
                 color: T.hover
                 radius: T.radius
@@ -110,6 +111,7 @@ Rectangle {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         spacing: 0
                         Loader {
                             id: titleLoader
