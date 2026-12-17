@@ -33,6 +33,56 @@ int committedIndex(QJsonValue queue) {
     return qMax(queue["current_index"].toInt(-1), queue["index_in_buffer"].toInt(-1));
 }
 constexpr int searchLimit = 25;
+// Only public catalogs and their image hosts: a self-hosted library must never show its own
+// address to other people, even when it has a public one.
+QString catalogLink(const QJsonValue &mappings) {
+    static const QStringList catalogs{"open.spotify.com", "tidal.com",      "listen.tidal.com",
+                                      "music.apple.com",  "www.deezer.com", "open.qobuz.com",
+                                      "music.youtube.com"};
+    for (const auto &mapping : mappings.toArray()) {
+        const QUrl url(mapping.toObject()["url"].toString());
+        if (url.scheme() == "https" && catalogs.contains(url.host()))
+            return url.toString();
+    }
+    return {};
+}
+QString catalogImage(const QJsonValue &image) {
+    static const QStringList hosts{"coverartarchive.org",
+                                   "theaudiodb.com",
+                                   "fanart.tv",
+                                   "scdn.co",
+                                   "spotifycdn.com",
+                                   "mzstatic.com",
+                                   "resources.tidal.com",
+                                   "dzcdn.net",
+                                   "static.qobuz.com",
+                                   "ytimg.com",
+                                   "yt3.ggpht.com",
+                                   "lh3.googleusercontent.com",
+                                   "yt3.googleusercontent.com",
+                                   "sndcdn.com"};
+    if (!image["remotely_accessible"].toBool())
+        return {};
+    const QUrl url(image["path"].toString());
+    const bool known = std::ranges::any_of(hosts, [host = url.host()](const QString &domain) {
+        return host == domain || host.endsWith('.' + domain);
+    });
+    return url.scheme() == "https" && known ? url.toString() : QString();
+}
+// The displayed image may be a local file while another cover of the same release is public.
+QString publicCover(const QJsonValue &displayed, const QJsonValue &item) {
+    if (const auto url = catalogImage(displayed); !url.isEmpty())
+        return url;
+    for (const auto &source : {item, item["album"]}) {
+        for (const auto &image : source["metadata"]["images"].toArray())
+            if (image.toObject()["type"] == "thumb")
+                if (const auto url = catalogImage(image); !url.isEmpty())
+                    return url;
+        if (const auto url = catalogImage(source["image"]); !url.isEmpty())
+            return url;
+    }
+    return {};
+}
 } // namespace
 
 QNetworkAccessManager *MusicAssistant::artworkNetwork(QObject *parent) const {
@@ -120,6 +170,8 @@ Media MusicAssistant::media(QJsonObject item) const {
                  obj["duration"].toInt(item["duration"].toInt()),
                  obj["year"].toInt()};
     result.artists = artists;
+    result.publicArt = publicCover(image, obj);
+    result.publicLink = catalogLink(obj["provider_mappings"]);
     const QJsonValue album = obj["album"];
     result.album = {itemUri(album, "album"), album["name"].toString(), "album"};
     if (!item["queue_item_id"].isString() && obj["provider"] == "library" &&
