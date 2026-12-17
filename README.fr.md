@@ -81,6 +81,30 @@ cp themes/lagune.json "$dir/theme.json"
 
 Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les données propres à Sendspin dans le dossier du thème sous `sendspin-cli/`, les images dans `$XDG_CACHE_HOME/Sillage/Sillage/images`. Par défaut, les racines sont `~/.config` et `~/.cache`.
 
+### Touches multimédias et contrôles du bureau
+
+Sillage publie sa lecture par MPRIS sous le nom `org.mpris.MediaPlayer2.sillage`. Une deuxième instance utilise `org.mpris.MediaPlayer2.sillage.instance<PID>`. Les widgets du bureau, `playerctl` et les touches multimédias pilotent la sortie sélectionnée. Sillage ne capture aucun raccourci global : c’est le bureau ou le compositeur qui associe les touches.
+
+```sh
+playerctl -l                  # sillage doit apparaître
+playerctl -p sillage status
+playerctl -p sillage metadata
+playerctl -p sillage play-pause
+```
+
+Sans `-p`, `playerctl` envoie la commande au premier lecteur listé qui l’accepte, par exemple une autre application de musique ou un navigateur ouvert. Sous Hyprland, associez les touches au dernier lecteur actif grâce à `playerctld`, que D-Bus démarre à la demande :
+
+```ini
+bindl = , XF86AudioPlay, exec, playerctl -p playerctld play-pause
+bindl = , XF86AudioPause, exec, playerctl -p playerctld play-pause
+bindl = , XF86AudioNext, exec, playerctl -p playerctld next
+bindl = , XF86AudioPrev, exec, playerctl -p playerctld previous
+```
+
+Pour privilégier Sillage dès qu’il a quelque chose à lire, utilisez plutôt `-p sillage,%any`. `hyprctl binds` liste les associations actives. Si `playerctl -p sillage play-pause` fonctionne mais pas la touche, vérifiez l’association du compositeur.
+
+Lecture/pause suit le bouton du lecteur. Quand la sortie ne sait pas se mettre en pause, comme Ce PC avec Music Assistant 2.10.16, la lecture s’arrête et Lecture reprend à la position enregistrée. MPRIS indique alors `Stopped` et `CanPause=false`. Les contrôles du bureau reçoivent la pochette sous forme de fichier local dans `$XDG_CACHE_HOME/Sillage/Sillage/mpris-artwork`. Sillage la télécharge avec les mêmes décisions de certificat que l’interface, conserve au plus 32 images et ne place jamais d’identifiants du serveur dans l’adresse. [Validation et limites](docs/validation.md#mpris-and-media-keys-issue-39)
+
 ## État de la V1
 
 | Domaine | Disponible | Limites |

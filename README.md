@@ -86,6 +86,30 @@ cp themes/lagune.json "$dir/theme.json"
 
 Preferences are stored in `$XDG_CONFIG_HOME/Sillage/Sillage.conf`. Sendspin keeps its data in the `sendspin-cli/` subdirectory next to `theme.json`. The artwork cache is in `$XDG_CACHE_HOME/Sillage/Sillage/images`. The default roots are `~/.config` and `~/.cache`.
 
+### Media keys and desktop controls
+
+Sillage publishes its playback through MPRIS as `org.mpris.MediaPlayer2.sillage`. A second instance uses `org.mpris.MediaPlayer2.sillage.instance<PID>`. Desktop widgets, `playerctl` and media keys control the selected output. Sillage does not capture global shortcuts. Your desktop or compositor binds the keys.
+
+```sh
+playerctl -l                  # sillage must be listed
+playerctl -p sillage status
+playerctl -p sillage metadata
+playerctl -p sillage play-pause
+```
+
+Without `-p`, `playerctl` sends the command to the first listed player that accepts it, such as another open music app or browser. On Hyprland, bind the keys to the most recently active player through `playerctld`, which D-Bus starts on demand:
+
+```ini
+bindl = , XF86AudioPlay, exec, playerctl -p playerctld play-pause
+bindl = , XF86AudioPause, exec, playerctl -p playerctld play-pause
+bindl = , XF86AudioNext, exec, playerctl -p playerctld next
+bindl = , XF86AudioPrev, exec, playerctl -p playerctld previous
+```
+
+To prefer Sillage whenever it has something to play, use `-p sillage,%any` instead. `hyprctl binds` lists the active bindings. If `playerctl -p sillage play-pause` works and the key does not, check the compositor binding.
+
+Play/pause follows the player button. When the output cannot pause, such as Ce PC on Music Assistant 2.10.16, it stops playback and Play resumes at the saved position. MPRIS then reports `Stopped` and `CanPause=false`. Desktop controls receive the artwork as a local file in `$XDG_CACHE_HOME/Sillage/Sillage/mpris-artwork`. Sillage downloads it with the same certificate decisions as the interface, keeps at most 32 images, and never puts server credentials in the address. [Validation and limits](docs/validation.md#mpris-and-media-keys-issue-39)
+
 ## V1 status
 
 | Area | Available | Limits |
