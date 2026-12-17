@@ -67,7 +67,9 @@ Sendspin utilise l’appairage Noise dans les deux modes. Sur un réseau local d
 
 ## Utilisation et personnalisation
 
-- **Ctrl+K** ouvre la recherche. Validez avec Entrée. **Ctrl+,** ouvre les réglages. **Alt+Gauche** revient à la page précédente. Espace bascule la lecture hors saisie et réglages. Échap ferme le panneau.
+- **Ctrl+K** ouvre la recherche. La saisie affiche jusqu’à six suggestions sous le champ, sans quitter la page. Les flèches en choisissent une et Entrée ouvre l’artiste, l’album ou la playlist, ou lance le morceau. Entrée sans suggestion surlignée, ou **Show all results**, ouvre la page de résultats. Échap ou un clic à l’extérieur ferme les suggestions.
+- La page de résultats conserve la recherche validée pendant que vous en saisissez une autre. Elle se filtre par **Tracks**, **Artists**, **Albums** ou **Playlists**. **All** montre un aperçu de chaque type et, lorsqu’un titre est égal à la recherche ou commence par elle, ce résultat le plus proche. Précédent et Suivant restaurent la recherche, le filtre et le défilement.
+- **Ctrl+,** ouvre les réglages. **Alt+Gauche** revient à la page précédente. Espace bascule la lecture hors saisie et réglages. Échap ferme le panneau.
 - Cliquez sur une pochette pour ouvrir sa fiche. Le clic droit sur une carte ou un titre propose la lecture immédiate, la lecture suivante et l’ajout en fin de file. Un clic sur une piste de la file y passe directement.
 - Ouvrez les réglages avec **Ctrl+,** pour choisir le lecteur flottant ou fixe, les positions, la densité, les couleurs, la police, le fond, le flou et les animations. **Restore defaults** rétablit la disposition sombre intégrée.
 - Copiez un exemple et sélectionnez **Custom** pour l’essayer. Sillage recharge le thème quand le fichier change. **Reload theme** et **Ctrl+Maj+R** déclenchent aussi le rechargement. Consultez le [guide des thèmes](docs/themes.fr.md).
@@ -85,7 +87,7 @@ Les préférences se trouvent dans `$XDG_CONFIG_HOME/Sillage/Sillage.conf`, les 
 
 | Domaine | Disponible | Limites |
 |---|---|---|
-| Catalogue | Accueil, albums, artistes, morceaux, playlists, fiches, pochettes, recherche | Accueil limité à la première page, recherche à 25 résultats par type. La fiche artiste liste ses titres. |
+| Catalogue | Accueil, albums, artistes, morceaux, playlists, fiches, pochettes, recherche | Accueil limité à la première page, recherche limitée à 25 résultats par type, sans pagination. La fiche artiste liste ses titres. |
 | Lecture | Sélection de sortie, lecture, pause, reprise, précédent, suivant, position, volume, aléatoire, répétition, ajout à la file | Affichage des 100 prochains titres. Fonctions tributaires du lecteur. Pas de réorganisation manuelle. |
 | Linux | Wayland et XCB, bureau, MPRIS, trousseau, configuration XDG | Tests graphiques sous Hyprland et XWayland. GNOME, Plasma et une session Xorg autonome restent à valider. |
 | Apparence | Thème JSON, accents, police, densité, animations et barre latérale | Pas de raccourcis personnalisés ni d’exécution de QML externe. Les coins des pochettes restent carrés en rendu logiciel Qt Quick. |

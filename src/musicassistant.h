@@ -18,6 +18,7 @@ class MusicAssistant final : public Provider {
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
     QNetworkAccessManager *artworkNetwork(QObject *parent) const override;
+    SearchScope searchScope() const override;
     Session &session = settings.transport;
     void browse(int, Section, QString, QString, int) override;
     void select(QString) override;

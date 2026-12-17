@@ -51,6 +51,7 @@ ApplicationWindow {
             T.showSidebar = true;
             search.forceActiveFocus();
             search.selectAll();
+            search.suggest();
         }
     }
     Shortcut {
@@ -82,6 +83,10 @@ ApplicationWindow {
         sequence: "Escape"
         enabled: win.windowShortcutsEnabled && !mediaMenu.visible
         onActivated: {
+            if (search.suggesting) {
+                search.dismiss();
+                return;
+            }
             n.panel = false;
             stage.forceActiveFocus();
         }
@@ -108,30 +113,17 @@ ApplicationWindow {
             y: T.pad
             height: parent.height - 2 * y
             spacing: T.gap
-            Field {
+            SearchBox {
                 id: search
                 objectName: "searchField"
                 visible: n.canSearch
+                enabled: n.canSearch && T.showSidebar
                 Layout.fillWidth: true
-                placeholderText: "Rechercher"
-                leftPadding: T.row
-                ActionButton {
-                    glyph: "search"
-                    size: T.icon - 2
-                    tint: T.dim
-                    onClicked: search.forceActiveFocus()
-                }
-                onTextEdited: n.editSearch(text, false)
-                onAccepted: n.editSearch(text, true)
-                Keys.onDownPressed: if (n.page === "search")
-                    content.item.focusSearchResults()
-                Connections {
-                    target: n
-                    function onNavigated() {
-                        if (n.page !== "search" || search.text.trim() !== n.query)
-                            search.text = n.query;
-                    }
-                }
+                // Stop above the player when it sits at the bottom.
+                selectorHeight: win.shellHeight - T.pad - height - 2 * T.gap
+                    - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
+                onResultsRequested: content.item?.focusSearchResults?.()
+                onEntityOpened: stage.forceActiveFocus()
             }
             Repeater {
                 model: [["home", "house"], ["albums", "disc-3"], ["artists", "users-round"], ["tracks", "music-2"], ["playlists", "list-music"]]
@@ -314,7 +306,9 @@ ApplicationWindow {
             anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
             sourceComponent: n.page === "settings" ? preferences
                 : n.page === "home" ? homePage
-                : ["albums", "artists", "playlists"].includes(n.page) ? grid : tracks
+                : n.page === "search" && n.category === "all" ? overview
+                : ["albums", "artists", "playlists"].includes(n.page)
+                    || n.page === "search" && n.category !== "track" ? grid : tracks
             onLoaded: animateEntry()
             function animateEntry() {
                 if (T.slow > 0)
@@ -640,6 +634,10 @@ ApplicationWindow {
     Component {
         id: grid
         LibraryGrid {}
+    }
+    Component {
+        id: overview
+        SearchOverview {}
     }
     // Keep reused rows scoped to their model when entering or leaving Home.
     Component {

@@ -96,6 +96,12 @@ class ProviderSession : public QObject {
     void failure(ProviderError error);
 };
 
+// Entity kinds that Section::Search returns, and the most rows per kind (0 when unknown).
+struct SearchScope {
+    QStringList kinds;
+    int limit = 0;
+};
+
 class QNetworkAccessManager;
 class Provider : public QObject {
     Q_OBJECT
@@ -140,6 +146,7 @@ class Provider : public QObject {
     virtual QSet<Feature> capabilities() const = 0;
     virtual ProviderSession &sessionState() = 0;
     virtual QNetworkAccessManager *artworkNetwork(QObject *parent) const;
+    virtual SearchScope searchScope() const { return {{"track", "artist", "album", "playlist"}}; }
     virtual void browse(int ticket, Section category, QString query, QString parent,
                         int offset) = 0;
     virtual void select(QString id) = 0;
