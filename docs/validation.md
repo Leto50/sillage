@@ -8,10 +8,11 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 
 Run `ctest --test-dir build --output-on-failure` after building.
 
-- **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
-- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
+- **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
+- **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
 ## Linux build and install matrix (issue #12)
@@ -444,6 +445,88 @@ The six CTest suites passed with Qt 6.12.1, and in a Debian 13 container with Qt
 A temporary Qt test drove the window against a disposable Music Assistant 2.10.16 server, schema 65, with three silent FLAC tracks. Typing `silence` with 35 ms between keystrokes issued one search, and Enter reused its reply. A second draft left the committed results in place. Opening an album suggestion and going back restored the query and the All filter. The fixtures cover no playlist or artist match for this query. Playback from suggestions was checked only with the scripted source.
 
 Native Wayland under Hyprland, other desktops, a real streaming catalog, screen readers and resource use were not validated for this change.
+
+## Synchronized lyrics (issue #32)
+
+![Lyrics panel synced to Music Assistant playback](screenshots/lyrics.png)
+
+### Music Assistant 2.10.16
+
+Checked in the server source at tag 2.10.16 and on a live server.
+
+- `MediaItemMetadata` has `lyrics` (plain text) and `lrc_lyrics` (LRC). `music/item_by_uri` returns them for a track. Library listings omit them, so Sillage requests the track once when lyrics are shown.
+- `metadata/get_track_lyrics` returns `[lyrics, lrc_lyrics]`. It asks the track's provider, then the enabled metadata providers with lyrics support. Sillage uses it only when the track metadata has neither field.
+- The filesystem provider reads a sidecar `.lrc` file with the same base name and the lyrics tag. ID3 `SYLT` frames become LRC with centisecond times. Sillage looks for timestamps in both fields.
+- The server normalizes LRC before storing it. It removes ID tags such as `[ar:]`, `[ti:]` and `[la:]`, removes enhanced `<mm:ss.xx>` word tags, expands lines with several timestamps and sorts the result. With this server, word timing and the language never reach Sillage. The parser still supports them for other sources.
+- Precision follows the source: centiseconds for the sidecar and `SYLT`, milliseconds for a millisecond LRC tag. Sillage keeps the precision it receives.
+- The position comes from `queue_time_updated` and `elapsed_time` in seconds, and a seek takes whole seconds. Output latency is not reported, so Sillage cannot compensate for it.
+- LRCLIB is a built-in metadata provider of the server. Its throttle allows about one request every 30 s, so `get_track_lyrics` can wait. The server administrator can disable it.
+
+### Source policy and privacy
+
+Sillage sends no request to a lyrics service. It asks only the active source, which already knows the track. Music Assistant decides which lyrics providers to query from its own configuration.
+
+LRCLIB needs no key or account and was evaluated as a client-side fallback. It was not added because every lookup would send the title, artist, album and duration of the current track from the desktop to a third party, outside the source's configuration. Its lyrics are contributed by users, so their rights belong to the original rights holders. Users who accept these terms can keep the LRCLIB provider enabled on their Music Assistant server. Lyrics stay in memory for at most 24 tracks and are never written to disk. Test lyrics are synthetic.
+
+Local files and Navidrome are future providers. They will implement `requestLyrics` and reuse `LyricsFormat`. Navidrome's OpenSubsonic `getLyricsBySongId` already returns structured lines with millisecond times.
+
+### Behavior and limits
+
+- States: idle, loading, unsupported source, unavailable, plain, synced and failed. A failure is retried once after 10 s, and **Try again** retries on demand.
+- Plain lyrics are shown as text without highlighting or seeking. When synced lyrics end more than 5 s after the track, or `[length:]` disagrees with it, they are shown as plain text with a note.
+- The offset applies to the current track until Sillage exits, in 250 ms steps between -10 and +10 s.
+- Clicking a line, or Enter on the focused line, seeks to its start rounded to a whole second. Seeking is disabled when the source cannot seek.
+- The panel follows the current line until the user scrolls with the wheel, touchpad, a drag, or Up and Down, which move a focus through the lines. **Back to current line** returns to it. Scrolling is animated only with full motion.
+- Ctrl+L, the microphone button in the top bar and the one in the player open the panel in both player styles.
+- The panel highlights lines, not words. The engine already exposes progress within the line and the time remaining for the immersive view of #33.
+- Accuracy depends on the position estimate, which uses whole-second reports from the server. The #39 notes describe a temporary overshoot after seeks and track changes. The lyrics follow the same estimate.
+
+### Live validation
+
+On 17 December 2026, a disposable Music Assistant 2.10.16 container used the four synthetic FLAC tracks from `tests/lyrics-fixture.sh` with the filesystem provider, LRCLIB disabled and a paired sendspin-cli 1.0.1 null output. The server stored the sidecar LRC with centisecond times, without word tags or `[la:]` and with the repeated chorus expanded. It stored the tagged LRC in both fields with millisecond times, the plain lyrics in `lyrics` and nothing for the last track.
+
+```bash
+tests/lyrics-fixture.sh "$MUSIC_DIR"   # index this folder with the filesystem provider
+export SILLAGE_TEST_URL=http://127.0.0.1:18095
+export SILLAGE_TEST_LYRICS_OUTPUT='<disposable output ID>'
+read -rs -p "Isolated server token: " token
+printf '%s' "$token" | XDG_CONFIG_HOME="$(mktemp -d)" ./build/test-bin/tests liveLyrics
+unset token SILLAGE_TEST_URL SILLAGE_TEST_LYRICS_OUTPUT
+```
+
+`liveLyrics` passed in three runs of about 24 s. It plays the sidecar track and checks 10 lines, centisecond precision, Unicode and the absence of word timing. Line changes followed the estimated position by 1 to 8 ms. The estimate stayed within 1 ms of the server position read at the same moment. The run then seeks from a line, pauses, applies and removes an offset, seeks from the server side, resumes, and changes track to the millisecond LRC, the plain lyrics and the track without lyrics.
+
+In the application, the panel opened from the floating player at 1320 × 820 under the offscreen platform showed the synced lyrics at 0:24 with the line after the gap highlighted, as in the screenshot. The fixed player is covered by `provider_ui`.
+
+On 17 December 2026, the owner ran the branch build on Hyprland against their own Music Assistant server and reported that the lyrics panel worked with Apple Music tracks streamed through Music Assistant. Click-to-seek, manual scrolling with **Back to current line**, both player styles and disabled animations behaved as expected. Lyrics appeared slightly early, by the same amount in the Music Assistant web interface, so the advance comes from the server data or the uncompensated output latency, not from Sillage. The **−** and **+** offset compensates it per track. Plain and missing lyrics were not checked on that server. HiDPI scaling, screen readers and output latency were not checked.
+
+### Resource impact
+
+The panel adds no polling. The engine sends no request and runs no timer unless the panel is open and the window visible. While playing, it wakes once per line and once per playback tick. In two 15-second samples per case with `tests/measure.py`, offscreen with the software renderer during playback, Sillage used 0.13% of one core and about 118 MiB RSS with the panel closed, and 0.40% and about 127 MiB with it open. These short runs give an order of magnitude, not a GPU measurement.
+
+### Interface strings
+
+The new strings are English. French translations for #7:
+
+| English | Français |
+|---|---|
+| Lyrics | Paroles |
+| Loading lyrics… | Chargement des paroles… |
+| This source does not provide lyrics. | Cette source ne fournit pas de paroles. |
+| No lyrics are available for this track. | Aucune parole n’est disponible pour ce morceau. |
+| Lyrics could not be loaded. | Impossible de charger les paroles. |
+| Lyrics appear here when a track is playing. | Les paroles s’affichent ici pendant la lecture d’un morceau. |
+| Try again | Réessayer |
+| On time | À l’heure |
+| %1 s later / %1 s earlier | %1 s plus tard / %1 s plus tôt |
+| Show lyrics earlier / later | Afficher les paroles plus tôt / plus tard |
+| Reset lyrics timing | Réinitialiser le décalage |
+| These lyrics are not synchronized. | Ces paroles ne sont pas synchronisées. |
+| The source timing does not match this recording, so these lyrics are not synchronized. | Le minutage de la source ne correspond pas à cet enregistrement : ces paroles ne sont pas synchronisées. |
+| Back to current line | Revenir à la ligne en cours |
+| Play from this line | Lire à partir de cette ligne |
+| Instrumental | Instrumental |
+| Source: %1 | Source : %1 |
 
 ## Recorded measurements
 

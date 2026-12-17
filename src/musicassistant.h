@@ -13,7 +13,8 @@ class MusicAssistant final : public Provider {
     QSet<Feature> capabilities() const override {
         return {Feature::Catalog,   Feature::Searchable, Feature::Playback,  Feature::Queue,
                 Feature::Outputs,   Feature::LocalAudio, Feature::Seeking,   Feature::VolumeControl,
-                Feature::Shuffling, Feature::Repeating,  Feature::Favorites, Feature::QueueRemoval};
+                Feature::Shuffling, Feature::Repeating,  Feature::Favorites, Feature::QueueRemoval,
+                Feature::Lyrics};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
@@ -32,6 +33,7 @@ class MusicAssistant final : public Provider {
     void removeUpcoming(QueueOccurrence occurrence) override;
     void playUpcoming(QueueOccurrence occurrence, int fallbackIndex) override;
     void resolveMedia(QString key, bool relationships) override;
+    void requestLyrics(int ticket, QString key) override;
 
   private:
     QString player, queue;

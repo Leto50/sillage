@@ -23,6 +23,10 @@ class Playback : public QObject {
     int searchLimit() const { return scope.limit; }
     QVariantMap state() const;
     int position() const;
+    // Estimated playback position, from the latest report plus monotonic time while playing.
+    qint64 elapsedMs() const;
+    bool advancing() const { return time.state == Transport::Playing; }
+    bool online() const { return source.sessionState().connected(); }
     Q_INVOKABLE bool supports(Provider::Feature feature) const {
         return features.contains(feature);
     }

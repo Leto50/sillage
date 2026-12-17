@@ -16,6 +16,12 @@ ApplicationWindow {
         readonly property bool blocking: !!item && item.visible
     }
     onVisibilityChanged: player.setVisible(win.visible && win.visibility !== Window.Minimized)
+    // Lyrics load and follow playback only while a view shows them.
+    Binding {
+        target: lyrics
+        property: "enabled"
+        value: n.panel && n.lyricsPanel && win.visible && win.visibility !== Window.Minimized
+    }
     MediaMenu {
         id: mediaMenu
         windowContent: win.contentItem
@@ -53,6 +59,11 @@ ApplicationWindow {
             search.selectAll();
             search.suggest();
         }
+    }
+    Shortcut {
+        sequence: "Ctrl+L"
+        enabled: n.canLyrics && win.windowShortcutsEnabled
+        onActivated: n.showLyrics()
     }
     Shortcut {
         sequence: "Ctrl+,"
@@ -406,7 +417,7 @@ ApplicationWindow {
                 visible: n.canOutput
                 glyph: "monitor"
                 hint: "Lecteurs"
-                active: n.panel && n.outputs
+                active: n.panel && n.outputs && !n.lyricsPanel
                 onClicked: n.showPanel(true)
             }
             ActionButton {
@@ -415,8 +426,17 @@ ApplicationWindow {
                 visible: n.canQueue
                 glyph: "list-end"
                 hint: "File d’attente"
-                active: n.panel && !n.outputs
+                active: n.panel && !n.outputs && !n.lyricsPanel
                 onClicked: n.showPanel(false)
+            }
+            ActionButton {
+                objectName: "toggleLyrics"
+                pill: true
+                visible: n.canLyrics
+                glyph: "mic-vocal"
+                hint: qsTr("Lyrics")
+                active: n.panel && n.lyricsPanel
+                onClicked: n.showLyrics()
             }
         }
         // Qt Quick clips children to a rectangle. Cover only the four corners
@@ -513,7 +533,7 @@ ApplicationWindow {
                 RowLayout {
                     LabelText {
                         Layout.fillWidth: true
-                        text: n.outputs ? "Lecteurs" : "File d’attente"
+                        text: n.lyricsPanel ? qsTr("Lyrics") : n.outputs ? "Lecteurs" : "File d’attente"
                         font.pixelSize: T.heading
                         font.bold: true
                     }
@@ -527,7 +547,7 @@ ApplicationWindow {
                 StackLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    currentIndex: n.outputs ? 1 : 0
+                    currentIndex: n.lyricsPanel ? 2 : n.outputs ? 1 : 0
                     ColumnLayout {
                         spacing: T.gap
                         LabelText {
@@ -623,6 +643,7 @@ ApplicationWindow {
                             }
                         }
                     }
+                    LyricsPanel {}
                 }
             }
         }
@@ -700,6 +721,12 @@ ApplicationWindow {
                 break;
             case 9:
                 n.visit("tracks");
+                break;
+            case 10:
+                n.showLyrics();
+                break;
+            case 11:
+                n.showPanel(false);
                 break;
             case 5:
                 n.visit("search", {}, "a");

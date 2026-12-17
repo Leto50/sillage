@@ -36,3 +36,13 @@ function detail(item){
  return t
  })
 }
+// Synthetic lyrics written for the demo. They exercise timing, a gap and background vocals.
+function lyrics(track){
+ const stamp=s=>"["+String(Math.floor(s/60)).padStart(2,"0")+":"+(s%60).toFixed(2).padStart(5,"0")+"]"
+ const lines=[[0,""],[14.2,"Le jour se lève sur "+(track.title||"Sillage")],[20.8,"Les rues gardent nos pas d’hier"],
+  [27.5,"On garde le rythme, le cœur ouvert"],[34.1,"Et la ville répond tout bas"],[41,""],
+  [49.6,"Rien que des mots écrits pour la démo"],[55.3,"Une ligne suit la lecture"],
+  [61,"Pas de chronomètre à part"],[-1,"[bg: (tout bas, en écho)]"],[67.4,"Juste le temps de la chanson"],
+  [74,""],[88.5,"Dernier couplet, dernière note"],[95,"Le sillage reste derrière nous"],[102,""]]
+ return lines.map(([s,text])=>s<0?text:stamp(s)+text).join("\n")
+}

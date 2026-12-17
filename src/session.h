@@ -14,8 +14,9 @@ class Session : public QObject {
     void open(QUrl base, QString token);
     void close();
     void decideCertificate(bool accept, bool remember);
+    // A patient request may legitimately take long, so its timeout fails only that request.
     void request(QString command, QJsonObject args = {}, Callback done = {},
-                 std::function<void()> failed = {});
+                 std::function<void()> failed = {}, bool patient = false);
     bool online = false;
     QString role;
     QSet<QString> playerFilter;

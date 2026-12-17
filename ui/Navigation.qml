@@ -21,6 +21,7 @@ QtObject {
     readonly property bool canLocal: online && player.supports(Source.LocalAudio)
     readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
     readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
+    readonly property bool canLyrics: online && (demo || player.supports(Source.Lyrics))
     readonly property var sections: ({home: Source.Albums, albums: Source.Albums, artists: Source.Artists,
         tracks: Source.Tracks, playlists: Source.Playlists, search: Source.Search, detail: Source.Detail})
 
@@ -59,6 +60,8 @@ QtObject {
     property bool more: false
     property bool panel: false
     property bool outputs: false
+    // The right panel shows lyrics instead of the queue or outputs.
+    property bool lyricsPanel: false
     property var sample: Demo.make("track", 0)
     property bool paused: true
     property int volume: 65
@@ -403,9 +406,21 @@ QtObject {
     }
     function showPanel(devices) {
         if (devices ? !canOutput : !canQueue) return;
-        panel = !panel || devices !== outputs;
+        panel = !panel || devices !== outputs || lyricsPanel;
         outputs = devices;
+        lyricsPanel = false;
     }
+    function showLyrics() {
+        if (!canLyrics) return;
+        panel = !panel || !lyricsPanel;
+        lyricsPanel = true;
+    }
+    // Demo mode has no provider, so it previews synthetic lyrics at the demo position.
+    function previewLyrics() {
+        if (demo)
+            lyrics.preview(now.key, Demo.lyrics(now), now.duration, 62);
+    }
+    onNowChanged: previewLyrics()
     property Connections backend: Connections {
         target: player
         function onResults(id, data, canContinue) {
@@ -491,6 +506,7 @@ QtObject {
         }
     }
     Component.onCompleted: {
+        previewLyrics();
         session.wasConnected = sourceSession.connected;
         refresh();
     }

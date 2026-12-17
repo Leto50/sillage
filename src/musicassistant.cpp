@@ -401,7 +401,7 @@ void MusicAssistant::sync() {
                            repeat == "one"   ? Repeat::One
                            : repeat == "all" ? Repeat::All
                                              : Repeat::Off,
-                           q["shuffle_enabled"].toBool(), index, int(elapsed), current});
+                           q["shuffle_enabled"].toBool(), index, elapsed, current});
             session.request(
                 "player_queues/items", {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
                 [this, rev, index, boundary, removable, playable](QJsonValue items) {
@@ -420,11 +420,13 @@ void MusicAssistant::sync() {
 void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
     if (name == "queue_time_updated") {
         if (id == queue)
-            emit elapsed(int(data.toDouble()));
+            emit elapsed(data.toDouble());
         return;
     }
     if (name.startsWith("player_") && !refresh.isActive())
         refresh.start(150);
+    if (name == "media_item_updated")
+        emit lyricsChanged(id);
     if (name == "media_item_added" || name == "media_item_updated" ||
         name == "media_item_deleted") {
         if (!library.isActive())
@@ -633,6 +635,41 @@ void MusicAssistant::resolveNext() {
             refreshFavorite();
         },
         refreshFavorite);
+}
+void MusicAssistant::requestLyrics(int ticket, QString key) {
+    if (parseMediaUri(key).kind != "track") {
+        emit lyricsFound(ticket, {});
+        return;
+    }
+    const auto failed = [this, ticket] { emit lyricsFailed(ticket); };
+    session.request(
+        "music/item_by_uri", {{"uri", key}},
+        [this, ticket, failed](QJsonValue data) {
+            const auto track = data.toObject();
+            const qint64 duration = track["duration"].toInt() * 1000LL;
+            const auto publish = [this, ticket, duration](QString plain, QString synced) {
+                auto lyrics = LyricsFormat::choose(synced, plain, duration);
+                lyrics.source = "Music Assistant";
+                emit lyricsFound(ticket, lyrics);
+            };
+            const auto metadata = track["metadata"].toObject();
+            const auto plain = metadata["lyrics"].toString();
+            const auto synced = metadata["lrc_lyrics"].toString();
+            if (!plain.isEmpty() || !synced.isEmpty()) {
+                publish(plain, synced);
+                return;
+            }
+            // The server asks the track's provider and its enabled lyrics providers. It can wait
+            // for their rate limits. Rejection means that this server offers no lookup.
+            session.request(
+                "metadata/get_track_lyrics", {{"track", track}},
+                [publish](QJsonValue found) {
+                    const auto pair = found.toArray();
+                    publish(pair.at(0).toString(), pair.at(1).toString());
+                },
+                [publish] { publish({}, {}); }, true);
+        },
+        failed);
 }
 bool MusicAssistant::canEditQueue(const QString &id) const {
     return queueControl && (session.playerFilter.isEmpty() || session.playerFilter.contains(id));

@@ -38,8 +38,9 @@ MaSession::MaSession() {
         }
     });
     connect(&transport, &Session::commandRejected, this, [this](QString command, QString message) {
-        if (command == "music/search")
-            return; // The ticketed browse failure is handled by the search page.
+        // Search and lyrics report failures through their own tickets.
+        if (command == "music/search" || command == "metadata/get_track_lyrics")
+            return;
         emit failure(
             {command.startsWith("music/") ? ErrorKind::Catalog : ErrorKind::Playback, message});
     });

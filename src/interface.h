@@ -1,6 +1,7 @@
 #pragma once
 #include "catalog.h"
 #include "discord.h"
+#include "lyricsengine.h"
 #include "playback.h"
 #include "system.h"
 #include <QQmlApplicationEngine>
@@ -9,8 +10,11 @@
 class Interface {
   public:
     explicit Interface(Provider &source)
-        : playback(source), system(source), discord(playback), session(source.sessionState()) {}
+        : playback(source), lyrics(playback, source), system(source), discord(playback),
+          session(source.sessionState()) {}
     void load(QQmlApplicationEngine &engine, bool demo) {
+        qmlRegisterUncreatableType<LyricsEngine>("Sillage", 1, 0, "Lyrics",
+                                                 "Lyrics is provided by the application");
         auto context = engine.rootContext();
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
@@ -19,11 +23,13 @@ class Interface {
         context->setContextProperty("sidebarPlaylists", &playlists);
         context->setContextProperty("albumRail", &rail);
         context->setContextProperty("player", &playback);
+        context->setContextProperty("lyrics", &lyrics);
         context->setContextProperty("discord", &discord);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
     }
     Playback playback;
+    LyricsEngine lyrics;
     System system;
     DiscordPresence discord;
     Catalog catalog, tracks, playlists, rail;
