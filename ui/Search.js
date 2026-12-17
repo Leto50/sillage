@@ -47,7 +47,9 @@ function bestMatch(rows, query) {
 // The best match first, then a balanced sample in source order, grouped by kind.
 function suggestions(rows, query, limit) {
     const best = bestMatch(rows, query)
-    const lanes = kinds.map(kind => ofKind(rows, kind).filter(row => row !== best))
+    // Compare fields: Qt 6.8 can hand out a new object each time it reads a row.
+    const lanes = kinds.map(kind => ofKind(rows, kind)
+        .filter(row => !best || row.kind !== best.kind || row.key !== best.key))
     const taken = lanes.map(() => 0)
     let remaining = limit - (best ? 1 : 0)
     for (let depth = 0; remaining > 0 && lanes.some(lane => depth < lane.length); ++depth) {

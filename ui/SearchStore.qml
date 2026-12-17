@@ -47,7 +47,7 @@ QtObject {
         if (!query)
             return;
         queued = "";
-        if (replaced === idle)
+        if (replaced.status === idle.status)
             drop(query);
         else
             put(query, replaced);

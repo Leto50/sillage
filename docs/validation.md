@@ -325,7 +325,7 @@ Two short 60 Hz OpenGL smoke runs per revision on the isolated Weston setup meas
 
 ## Search suggestions and results (issue #26)
 
-The six CTest suites passed with Qt 6.12.1. `provider_ui` and `search_ui` also passed on XCB under Xvfb with Mesa software OpenGL. The demo selector and results pages were inspected at 1320 × 820 and 900 × 580.
+The six CTest suites passed with Qt 6.12.1, and in a Debian 13 container with Qt 6.8.2. `provider_ui` and `search_ui` also passed on XCB under Xvfb with Mesa software OpenGL. The demo selector and results pages were inspected at 1320 × 820 and 900 × 580.
 
 A temporary Qt test drove the window against a disposable Music Assistant 2.10.16 server, schema 65, with three silent FLAC tracks. Typing `silence` with 35 ms between keystrokes issued one search, and Enter reused its reply. A second draft left the committed results in place. Opening an album suggestion and going back restored the query and the All filter. The fixtures cover no playlist or artist match for this query. Playback from suggestions was checked only with the scripted source.
 
