@@ -420,7 +420,18 @@ QtObject {
         if (demo)
             lyrics.preview(now.key, Demo.lyrics(now), now.duration, 62);
     }
-    onNowChanged: previewLyrics()
+    // Demo analysis is generated, so it is labelled as synthetic wherever it appears.
+    function previewAnalysis() {
+        if (!demo)
+            return;
+        const sample = Demo.analysis(now);
+        analysis.preview(now.key, sample.energy, now.duration, sample.bpm, sample.key,
+                         qsTr("Synthetic demo analysis"));
+    }
+    onNowChanged: {
+        previewLyrics();
+        previewAnalysis();
+    }
     property Connections backend: Connections {
         target: player
         function onResults(id, data, canContinue) {
@@ -507,6 +518,7 @@ QtObject {
     }
     Component.onCompleted: {
         previewLyrics();
+        previewAnalysis();
         session.wasConnected = sourceSession.connected;
         refresh();
     }

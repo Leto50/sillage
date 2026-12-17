@@ -46,3 +46,17 @@ function lyrics(track){
   [74,""],[88.5,"Dernier couplet, dernière note"],[95,"Le sillage reste derrière nous"],[102,""]]
  return lines.map(([s,text])=>s<0?text:stamp(s)+text).join("\n")
 }
+// Synthetic analysis for the demo. The envelope is generated, not measured from any audio.
+function analysis(track){
+ const seed=(parseInt(String(track.key||"").replace(/\D/g,""))||0)%12
+ const keys=["A minor","F# minor","C major","Bb major","E minor","D major"]
+ const energy=[]
+ for(let i=0;i<600;i++){
+  const t=i/600
+  const sections=0.55+0.35*Math.sin(t*Math.PI*(3+seed%3))
+  const pulse=0.5+0.5*Math.abs(Math.sin(i*0.9+seed))
+  const fade=Math.min(1,t*12,(1-t)*10)
+  energy.push(Math.max(0,Math.min(1,sections*pulse*fade)))
+ }
+ return {energy:energy,bpm:[118,96.5,124,88,140,102][seed%6],key:keys[seed%keys.length]}
+}

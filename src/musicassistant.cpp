@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <algorithm>
 #include <memory>
+#include <utility>
 namespace {
 struct MediaUri {
     QString provider, kind, id;
@@ -117,6 +118,13 @@ MusicAssistant::MusicAssistant() {
         favoriteEvents.clear();
         resolutions.clear();
         currentLookup.clear();
+        // The session drops interrupted commands without answering them.
+        // Callbacks may request again, so they run on a detached copy.
+        const auto interrupted = std::exchange(trackReads, {});
+        for (const auto &reads : interrupted)
+            for (const auto &read : reads)
+                if (read.failed)
+                    read.failed();
         ++deviceRevision;
         refresh.stop();
         library.stop();
@@ -641,11 +649,9 @@ void MusicAssistant::requestLyrics(int ticket, QString key) {
         emit lyricsFound(ticket, {});
         return;
     }
-    const auto failed = [this, ticket] { emit lyricsFailed(ticket); };
-    session.request(
-        "music/item_by_uri", {{"uri", key}},
-        [this, ticket, failed](QJsonValue data) {
-            const auto track = data.toObject();
+    readTrack(
+        key,
+        [this, ticket](QJsonObject track) {
             const qint64 duration = track["duration"].toInt() * 1000LL;
             const auto publish = [this, ticket, duration](QString plain, QString synced) {
                 auto lyrics = LyricsFormat::choose(synced, plain, duration);
@@ -669,7 +675,122 @@ void MusicAssistant::requestLyrics(int ticket, QString key) {
                 },
                 [publish] { publish({}, {}); }, true);
         },
-        failed);
+        [this, ticket] { emit lyricsFailed(ticket); });
+}
+void MusicAssistant::readTrack(const QString &key, std::function<void(QJsonObject)> done,
+                               std::function<void()> failed) {
+    if (!session.online) {
+        if (failed)
+            failed();
+        return;
+    }
+    auto &waiting = trackReads[key];
+    waiting.append({std::move(done), std::move(failed)});
+    if (waiting.size() > 1)
+        return;
+    session.request(
+        "music/item_by_uri", {{"uri", key}},
+        [this, key](QJsonValue data) {
+            const auto track = data.toObject();
+            for (const auto &read : trackReads.take(key))
+                read.done(track);
+        },
+        [this, key] {
+            for (const auto &read : trackReads.take(key))
+                if (read.failed)
+                    read.failed();
+        });
+}
+void MusicAssistant::requestAnalysis(int ticket, QString key) {
+    if (parseMediaUri(key).kind != "track") {
+        emit analysisFound(ticket, {});
+        return;
+    }
+    readTrack(
+        key,
+        [this, ticket](QJsonObject track) {
+            // Music Assistant 2.10.16 fills audio_metadata from stored analysis, or sends null.
+            TrackAnalysis analysis;
+            const auto metadata = track["audio_metadata"].toObject();
+            for (auto field = metadata.begin(); field != metadata.end(); ++field) {
+                if (field.key() == "bpm" && (analysis.bpm = AnalysisFormat::bpm(*field)))
+                    continue;
+                if (field.key() == "musical_key" &&
+                    (analysis.key = MusicalKey::parse(field->toString())))
+                    continue;
+                if (!field->isNull())
+                    analysis.extra.insert(field.key(), field->toVariant());
+            }
+            if (!analysis.empty())
+                analysis.source = "Music Assistant";
+            emit analysisFound(ticket, analysis);
+        },
+        [this, ticket] { emit analysisFailed(ticket); });
+}
+void MusicAssistant::requestWaveform(int ticket, QString key) {
+    if (parseMediaUri(key).kind != "track") {
+        emit waveformFound(ticket, {});
+        return;
+    }
+    readTrack(
+        key,
+        [this, ticket](QJsonObject track) {
+            // The server stores analysis per provider item, never under the library ID.
+            QList<QJsonObject> mappings;
+            for (const auto &mapping : track["provider_mappings"].toArray()) {
+                const auto object = mapping.toObject();
+                if (!object["item_id"].toString().isEmpty() &&
+                    !object["provider_instance"].toString().isEmpty())
+                    mappings.append(object);
+            }
+            // Like the server's own order: available files first, which are analyzed on play.
+            const auto rank = [](const QJsonObject &mapping) {
+                return int(mapping["available"].toBool(true)) * 2 +
+                       int(mapping["provider_domain"].toString().startsWith("filesystem_"));
+            };
+            std::ranges::stable_sort(mappings, [&](const QJsonObject &a, const QJsonObject &b) {
+                return rank(a) > rank(b);
+            });
+            constexpr int attempts = 3;
+            if (mappings.size() > attempts)
+                mappings.resize(attempts);
+            requestEnvelope(ticket, mappings, track["duration"].toInt() * 1000LL,
+                            mappings.isEmpty());
+        },
+        [this, ticket] { emit waveformFailed(ticket); });
+}
+void MusicAssistant::requestEnvelope(int ticket, QList<QJsonObject> mappings, qint64 duration,
+                                     bool answered) {
+    // A null answer means "not analyzed". Only rejections from every mapping are a failure.
+    if (mappings.isEmpty()) {
+        if (answered)
+            emit waveformFound(ticket, {});
+        else
+            emit waveformFailed(ticket);
+        return;
+    }
+    const auto mapping = mappings.takeFirst();
+    const auto instance = mapping["provider_instance"].toString();
+    const auto id = mapping["item_id"].toString();
+    // Patient: a slow database read must not be mistaken for a lost connection.
+    session.request(
+        "audio_analysis/wave_form", {{"item_id", id}, {"provider_instance_id_or_domain", instance}},
+        [this, ticket, mappings, duration, instance, id](QJsonValue data) {
+            const auto energy = AnalysisFormat::envelope(data);
+            if (!energy)
+                return requestEnvelope(ticket, mappings, duration, true);
+            Waveform waveform;
+            waveform.energy = *energy;
+            waveform.duration = duration;
+            waveform.edition = mediaUri(instance, "track", id);
+            waveform.source = "Music Assistant";
+            emit waveformFound(ticket, waveform);
+        },
+        [this, ticket, mappings, duration, answered] {
+            // A mapping whose provider is gone is rejected; the next one may still answer.
+            requestEnvelope(ticket, mappings, duration, answered);
+        },
+        true);
 }
 bool MusicAssistant::canEditQueue(const QString &id) const {
     return queueControl && (session.playerFilter.isEmpty() || session.playerFilter.contains(id));

@@ -19,6 +19,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
 | `src/lyrics.*` | Parses LRC and plain text into the provider-neutral `Lyrics` document. See [lyrics](#lyrics). |
 | `src/lyricsengine.*` | Requests lyrics for the current track, caches them and follows the `Playback` timeline. Published to QML as `lyrics`. |
+| `src/analysis.*` | Provider-neutral tempo, musical key and loudness envelope, with validation and Camelot notation. See [audio analysis](#audio-analysis). |
+| `src/analysisengine.*` | Requests analysis of the current track only for the views that show it, caches it and ignores stale answers. Published to QML as `analysis`. |
 | `src/system.*` and `src/theme.*` | Expose source identity and optional QML component URLs, validate the theme, and publish live appearance updates. |
 | `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and local routing. |
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
@@ -29,6 +31,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
+| `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
 | `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
@@ -55,6 +58,18 @@ The engine keeps no clock of its own. It reads `Playback::elapsedMs()`, the same
 The offset applies to the current track for the session, between -10 and +10 s. A positive value shows lyrics later. `seekTo(line)` adds the offset and rounds up to a whole second, or down when rounding up would skip the line. It is available only when the source supports seeking. The panel follows the current line until the user scrolls. Scrolling never seeks. **Back to current line** resumes following.
 
 Demo mode calls `preview()` with synthetic LRC from `ui/Demo.js` and a fixed position. Sillage contacts no lyrics service itself. Sources and privacy are covered in the [validation notes](validation.md#synchronized-lyrics-issue-32).
+
+### Audio analysis
+
+`src/analysis.h` defines `TrackAnalysis` and `Waveform`. A `TrackAnalysis` carries an optional tempo in beats per minute, an optional `MusicalKey`, its source, its origin and the source fields that Sillage does not interpret. Unknown values stay empty: a tempo is never zero and a key without a mode never becomes major. `AnalysisOrigin` distinguishes provider results from future tags and local estimates. V1 sources only relay provider results.
+
+`MusicalKey::parse()` accepts a pitch class with `#`, `b`, `♯` or `♭` and an optional `major`, `minor`, `maj`, `min` or `m`. `camelot()` returns the Camelot code only when the mode is known. `AnalysisFormat::bpm()` keeps finite numbers between 1 and 999. `AnalysisFormat::envelope()` accepts 2 to 16384 finite values between 0 and 1 and rejects the whole envelope otherwise.
+
+A `Waveform` is a precalculated loudness envelope whose bins evenly cover the recording. It is neither PCM, a spectrum nor beat timing, and nothing in Sillage reacts to the audio itself. It records the duration it covers and the analyzed edition. `AnalysisFormat::aligned()` refuses an envelope whose duration differs from the playing item by more than 2 s, because it would place the progress wrongly.
+
+`AnalysisEngine` follows the current track like the lyrics engine. `detailsEnabled` is set while the queue panel shows the current track, and `waveformEnabled` while the waveform progress bar is selected. While a flag is off or the source is offline, the matching request is not sent, so the standard bar never fetches an envelope. Each track change bumps the ticket and drops answers for the previous track. The last 64 analyses and 12 envelopes are cached. An empty answer is forgotten when its track stops being current, so a track that the server analyzes in the meantime is asked again the next time it plays. A failure is not retried automatically, only when the view is shown again or the track changes. Disconnection clears both caches. `peaks(count)` returns the maximum of each slice, so short peaks remain visible at any width.
+
+`Scrub` draws the envelope with `WaveformBars` when given one and keeps the standard bar otherwise, including while loading, for unanalyzed tracks and with unsupported sources. Each color is painted once per size or data change, and progress moves a clip. Keyboard steps seek by 5 s. Demo mode calls `preview()` with generated values labeled as synthetic.
 
 ### Discord Rich Presence
 
@@ -84,6 +99,8 @@ The adapter uses identifiers from catalog and queue responses. It checks incompl
 
 Favorite and dislike are independent provider capabilities. The adapter checks write scopes and reconciles mutations from library events and authoritative reads. Removing a favorite resolves the stable library item first. Queue removal carries the output, active queue, and occurrence IDs. The adapter revalidates the route and checks the playback boundary before sending the occurrence ID to Music Assistant.
 
+Tempo and key come from the `audio_metadata` of `music/item_by_uri`, which Music Assistant 2.10.16 fills from stored analysis as `{"bpm": 120.0, "musical_key": "E minor"}` or sends as null. The envelope comes from `audio_analysis/wave_form`, which needs a provider item ID and provider instance, never a library ID. The adapter tries at most three provider mappings, available local files first, and moves on when one returns null, an invalid envelope or a rejection. Rejections from every mapping are a failure, a null answer means not analyzed. Concurrent lyrics, analysis and envelope requests for the same track share one `music/item_by_uri` request. Reads pending at disconnection fail instead of waiting. A rejected envelope command is not reported as an error, so older servers simply keep the standard bar.
+
 Lyrics come from `music/item_by_uri`, whose metadata carries `lyrics` and `lrc_lyrics`. Without either, the adapter sends `metadata/get_track_lyrics`, which asks the track's provider and the server's enabled lyrics providers. That command can wait for a rate-limited provider. Sillage gives up after 30 s, as for other commands, but keeps the session open. A rejection or timeout means no lyrics. `media_item_updated` emits `lyricsChanged`.
 
 The audio endpoint is independent of the control WebSocket. Sillage runs sendspin-cli 1.0.1 in the foreground with a private state directory, a temporary control socket and an empty configuration. It reads version 1 of `status-kv` until connected and paired, then matches `client_id` against available standalone Sendspin routes. Grouped and multi-protocol outputs require explicit selection. Display names and logs never identify the device. A pending playback request expires after 35 seconds. Disconnecting, switching outputs or exiting stops the child. Linux also kills the child if the parent dies unexpectedly.
@@ -100,8 +117,9 @@ The executable selects one source at startup in `defaultSource()`. Its stable ID
 2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, seeking, volume, shuffle, repeat and lyrics are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
 3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply stable related-entity keys when available. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. The position may carry a fraction. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
 4. With `Feature::Lyrics`, implement `requestLyrics(ticket, key)` and answer with `lyricsFound(ticket, lyrics)`, using empty lyrics when the track has none, or `lyricsFailed(ticket)` when the request fails. Build the value with `LyricsFormat`, set its source name and never invent word timings. Emit `lyricsChanged(key)` when the source learns new lyrics for a track.
-5. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
-6. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
+5. With `Feature::Analysis` or `Feature::Waveform`, implement `requestAnalysis(ticket, key)` or `requestWaveform(ticket, key)`. Answer with `analysisFound` or `waveformFound`, using an empty value when the item was not analyzed, or with the matching failure signal. Validate values with `AnalysisFormat`, set the source name, and never compute, estimate or invent analysis in the adapter.
+6. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
+7. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
 
 Existing installations retain their QSettings keys, keyring lookup, certificate decisions and audio configuration. No data migration is required. The Music Assistant settings and certificate prompt load only when selected by the adapter.
 

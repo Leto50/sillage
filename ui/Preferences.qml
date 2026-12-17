@@ -53,6 +53,20 @@ Flickable {
             options: [["floating", qsTr("Floating")], ["fixed", qsTr("Fixed")]]
         }
         Choice {
+            label: qsTr("Progress bar")
+            key: "progressStyle"
+            options: [["bar", qsTr("Standard")], ["waveform", qsTr("Waveform")]]
+        }
+        LabelText {
+            visible: T.theme.progressStyle === "waveform"
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: T.dim
+            font.pixelSize: T.small
+            text: qsTr("The waveform shows the loudness envelope that the source has already "
+                + "analyzed. Other tracks keep the standard bar.")
+        }
+        Choice {
             label: qsTr("Player position")
             key: "playerPosition"
             options: [["top", qsTr("Top")], ["bottom", qsTr("Bottom")]]

@@ -22,6 +22,20 @@ ApplicationWindow {
         property: "enabled"
         value: n.panel && n.lyricsPanel && win.visible && win.visibility !== Window.Minimized
     }
+    // Analysis is requested only for what a view shows: tempo and key in the queue panel, the
+    // envelope when the waveform progress bar is selected.
+    Binding {
+        target: analysis
+        property: "detailsEnabled"
+        value: n.panel && !n.outputs && !n.lyricsPanel && win.visible
+               && win.visibility !== Window.Minimized
+    }
+    Binding {
+        target: analysis
+        property: "waveformEnabled"
+        value: T.theme.progressStyle === "waveform" && win.visible
+               && win.visibility !== Window.Minimized
+    }
     MediaMenu {
         id: mediaMenu
         windowContent: win.contentItem
@@ -618,6 +632,10 @@ ApplicationWindow {
                             compact: true
                             current: true
                             onClicked: n.cmd(Source.Toggle)
+                        }
+                        MusicalFacts {
+                            visible: !!n.now.title && (!!summary || !!note)
+                            Layout.fillWidth: true
                         }
                         LabelText {
                             text: "À suivre"

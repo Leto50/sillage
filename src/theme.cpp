@@ -22,6 +22,7 @@ const QMap<QString, QStringList> choices{
     {"playerStyle", {"floating", "fixed"}}, {"playerPosition", {"bottom", "top"}},
     {"sidebarPosition", {"left", "right"}}, {"density", {"standard", "compact"}},
     {"motion", {"full", "reduced", "off"}}, {"speed", {"normal", "fast", "slow"}},
+    {"progressStyle", {"bar", "waveform"}},
 };
 using Palette = QMap<QString, QColor>;
 const Palette dark{{"background", "#000000"}, {"sidebar", "#030303"}, {"surface", "#161b22"},

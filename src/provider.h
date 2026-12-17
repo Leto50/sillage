@@ -1,4 +1,5 @@
 #pragma once
+#include "analysis.h"
 #include "lyrics.h"
 #include <QObject>
 #include <QSet>
@@ -141,7 +142,9 @@ class Provider : public QObject {
         Favorites,
         NegativePreference,
         QueueRemoval,
-        Lyrics
+        Lyrics,
+        Analysis,
+        Waveform
     };
     Q_ENUM(Feature)
     struct Identity {
@@ -170,6 +173,12 @@ class Provider : public QObject {
     // Answer with lyricsFound(ticket, ...) or lyricsFailed(ticket). An empty result means that the
     // source has no lyrics for this item. Sources declare Feature::Lyrics.
     virtual void requestLyrics(int, QString) {}
+    // Answer with analysisFound(ticket, ...) or analysisFailed(ticket). An empty result means
+    // that the source has no tempo or key for this item. Sources declare Feature::Analysis.
+    virtual void requestAnalysis(int, QString) {}
+    // Answer with waveformFound(ticket, ...) or waveformFailed(ticket). An empty result means
+    // that the source has no energy envelope for this item. Sources declare Feature::Waveform.
+    virtual void requestWaveform(int, QString) {}
 
   signals:
     void browseFailed(int ticket);
@@ -186,6 +195,10 @@ class Provider : public QObject {
     void lyricsFailed(int ticket);
     // Lyrics for this media key may have changed at the source.
     void lyricsChanged(QString key);
+    void analysisFound(int ticket, TrackAnalysis analysis);
+    void analysisFailed(int ticket);
+    void waveformFound(int ticket, Waveform waveform);
+    void waveformFailed(int ticket);
 };
 using Action = Provider::Action;
 using Section = Provider::Section;

@@ -14,7 +14,7 @@ class MusicAssistant final : public Provider {
         return {Feature::Catalog,   Feature::Searchable, Feature::Playback,  Feature::Queue,
                 Feature::Outputs,   Feature::LocalAudio, Feature::Seeking,   Feature::VolumeControl,
                 Feature::Shuffling, Feature::Repeating,  Feature::Favorites, Feature::QueueRemoval,
-                Feature::Lyrics};
+                Feature::Lyrics,    Feature::Analysis,   Feature::Waveform};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
@@ -34,6 +34,8 @@ class MusicAssistant final : public Provider {
     void playUpcoming(QueueOccurrence occurrence, int fallbackIndex) override;
     void resolveMedia(QString key, bool relationships) override;
     void requestLyrics(int ticket, QString key) override;
+    void requestAnalysis(int ticket, QString key) override;
+    void requestWaveform(int ticket, QString key) override;
 
   private:
     QString player, queue;
@@ -44,6 +46,15 @@ class MusicAssistant final : public Provider {
     };
     QQueue<Resolution> resolutions;
     QString currentLookup;
+    struct TrackRead {
+        std::function<void(QJsonObject)> done;
+        std::function<void()> failed;
+    };
+    // Concurrent reads of the same track share one music/item_by_uri request.
+    QHash<QString, QList<TrackRead>> trackReads;
+    void readTrack(const QString &key, std::function<void(QJsonObject)> done,
+                   std::function<void()> failed);
+    void requestEnvelope(int ticket, QList<QJsonObject> mappings, qint64 duration, bool answered);
     void queueResolution(QString key, bool details);
     void resolveNext();
     QHash<QString, quint64> favoriteEvents;

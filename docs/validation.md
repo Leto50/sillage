@@ -528,6 +528,74 @@ The new strings are English. French translations for #7:
 | Instrumental | Instrumental |
 | Source: %1 | Source : %1 |
 
+## Audio analysis and waveform seeking (issue #40)
+
+![Tempo, key and waveform from Music Assistant analysis](screenshots/analysis.png)
+
+### Music Assistant 2.10.16
+
+Sillage reads analysis that the server has already stored. It never starts an analysis, decodes audio or contacts another service. Music Assistant stores Smart Fades results per provider item. `music/item_by_uri` returns them for a track as `audio_metadata` (`bpm` and `musical_key`, such as `"F# minor"`), or null. `audio_analysis/wave_form` returns 1800 RMS energy bins between 0 and 1 covering the track, or null, for a provider item ID and provider instance. Any authenticated user may call both. Beat, downbeat, vocal and spectral data are not exposed through the public API and are not used.
+
+### Live validation
+
+On 17 December 2026, a disposable Music Assistant 2.10.16 container, bound to the loopback interface, indexed three synthetic 44.1 kHz FLAC files with the filesystem provider. Smart Fades was enabled by default in that image. Two files carried a low pulse at 120 and 90 beats per minute over chord tones. The first alternated quiet and loud 10-second sections, the second faded in over 20 seconds, and a third was a steady 440 Hz tone added after the first scan.
+
+Before analysis, `audio_metadata` was null and `audio_analysis/wave_form` returned null for both the provider item and the library ID. After `tasks/run audio_analysis_background_scan`, the server returned 120.0 BPM and E minor for the first file, 90.0214 BPM and F minor for the second, and 1800 bins for each. The first envelope averaged 0.19 and 0.75 over alternating 5-second blocks, as in the fixture. The keys reflect the server's model on synthetic tones, not music theory. Sillage reports them as received. The library ID always returned null, which confirms that provider mappings are required.
+
+```bash
+export SILLAGE_TEST_URL=http://127.0.0.1:18140
+export SILLAGE_TEST_ANALYZED_TRACK=library://track/2
+read -rs -p "Isolated server token: " token
+printf '%s' "$token" | XDG_CONFIG_HOME="$(mktemp -d)" ./build/analysis_test liveAnalysis
+unset token SILLAGE_TEST_URL SILLAGE_TEST_ANALYZED_TRACK
+```
+
+`liveAnalysis` passed for both analyzed tracks: 120 BPM, E, 9A, and 90.0214 BPM, F, 4A, each with 1800 bins over 60 000 ms from the local file mapping.
+
+The release build then ran unmodified under Xvfb at 1320 × 820 with xcb, a private D-Bus session, an isolated configuration, a stand-in `secret-tool` that returned the test token, and sendspin-cli 1.0.1 paired with the disposable server and routed to a PipeWire null sink. With the waveform style selected:
+
+- Playback showed the server envelope with its 10-second sections. A click at 75 % of the bar seeked the server to 45 s. A click at 32.5 % and then the Left key moved it to 19.5 s and back by 5 s, as read from `player_queues/get_active_queue`.
+- Pause kept the waveform and position. Resume continued from the server position.
+- At the end of the track, the next one showed its own fade-in envelope and, in the queue panel, `90 BPM · F minor · 4A` with `Analysis from Music Assistant`. Repeat returned to the first track and its cached envelope without a new request.
+- The tone added after the scan kept the standard bar and showed `No tempo or key from the source for this track.` Smart Fades analyzed it while it played. Playing another track and then the tone again showed `62,6 BPM · A minor · 8A` in the French locale, and its flat envelope.
+- Switching to **Standard** in Settings showed the conventional bar and saved `progressStyle`. Switching back restored the waveform.
+
+The demo was also captured offscreen at scale factor 2 with the fixed player and compact density. The bars stayed sharp and the dock kept its height.
+
+### Requests and resource impact
+
+With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
+
+In single 10-second samples with `tests/measure.py` during the live playback above, on the home page under Xvfb, Sillage used 3.1 % of one core and 298.8 MiB RSS with the waveform, and 3.2 % and 296.4 MiB with the standard bar. An earlier waveform sample before visiting Settings used 2.8 % and 281.1 MiB. The difference is within the noise of these short software-rendered runs. An envelope takes about 7 KiB, and at most 12 are cached.
+
+### Limits
+
+- Only tracks that the server has analyzed show data. Streaming items depend on the server's own analysis, which only scans local files in the background.
+- A track repeated by itself keeps the first answer until another track plays.
+- Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
+- The immersive view of #33 can reuse `analysis.peaks()` with the same timeline. The envelope is not suitable for beat-synchronized effects.
+
+### Interface strings
+
+The new strings are English. French translations for #7:
+
+| English | Français |
+|---|---|
+| Progress bar | Barre de progression |
+| Standard / Waveform | Standard / Forme d’onde |
+| The waveform shows the loudness envelope that the source has already analyzed. Other tracks keep the standard bar. | La forme d’onde montre l’enveloppe de volume déjà analysée par la source. Les autres morceaux gardent la barre standard. |
+| Playback position | Position de lecture |
+| Loudness waveform from %1 | Forme d’onde de volume fournie par %1 |
+| Volume | Volume |
+| %1 BPM | %1 BPM |
+| %1 major / %1 minor | %1 majeur / %1 mineur |
+| Analysis from %1 | Analyse fournie par %1 |
+| No tempo or key from the source for this track. | La source ne fournit ni tempo ni tonalité pour ce morceau. |
+| Tempo and key could not be loaded. | Impossible de charger le tempo et la tonalité. |
+| Tempo %1 beats per minute | Tempo de %1 battements par minute |
+| Key %1 / Camelot %1 | Tonalité %1 / Camelot %1 |
+| Synthetic demo analysis | Analyse de démonstration synthétique |
+
 ## Recorded measurements
 
 See the [resource benchmark](resource-benchmark.md) for the repeatable issue #9 workloads and baseline on the native Sendspin build.

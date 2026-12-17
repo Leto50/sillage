@@ -24,7 +24,9 @@ class FakeProvider final : public Provider {
     bool hasSearch = false;
     bool hasLyrics = false;
     bool hasSeeking = false;
-    QList<int> lyricTickets;
+    bool hasAnalysis = false;
+    bool hasWaveform = false;
+    QList<int> lyricTickets, analysisTickets, waveformTickets;
     int lastTicket = 0, lastOffset = 0;
     int searchCap = 0;
     QHash<Section, int> tickets;
@@ -39,6 +41,10 @@ class FakeProvider final : public Provider {
             features.insert(Feature::Lyrics);
         if (hasSeeking)
             features.insert(Feature::Seeking);
+        if (hasAnalysis)
+            features.insert(Feature::Analysis);
+        if (hasWaveform)
+            features.insert(Feature::Waveform);
         return features;
     }
     ProviderSession &sessionState() override { return session; }
@@ -74,4 +80,6 @@ class FakeProvider final : public Provider {
     }
     QList<int> values;
     void requestLyrics(int ticket, QString) override { lyricTickets << ticket; }
+    void requestAnalysis(int ticket, QString) override { analysisTickets << ticket; }
+    void requestWaveform(int ticket, QString) override { waveformTickets << ticket; }
 };
