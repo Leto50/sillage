@@ -11,3 +11,8 @@ test "$(readlink "/proc/$player_pid/exe")" = /usr/bin/sillage
 gdbus call --session --dest org.mpris.MediaPlayer2.sillage \
     --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get \
     org.mpris.MediaPlayer2 Identity | grep -F Sillage
+# MPRIS clients match DesktopEntry against the installed launcher's file name.
+gdbus call --session --dest org.mpris.MediaPlayer2.sillage \
+    --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get \
+    org.mpris.MediaPlayer2 DesktopEntry | grep -Fx "(<'sillage'>,)"
+test -f /usr/share/applications/sillage.desktop

@@ -1,3 +1,4 @@
+#include "artwork.h"
 #include "interface.h"
 #include "mpris.h"
 #include "sources.h"
@@ -49,7 +50,12 @@ int main(int argc, char **argv) {
         return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!smoke && !args.contains("--demo")) {
-        new Mpris(ui.playback, window);
+        // Desktop clients receive local copies instead of provider URLs or credentials.
+        auto artwork = new ArtworkFiles(
+            source->artworkNetwork(&ui.playback),
+            QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/mpris-artwork",
+            &ui.playback);
+        new Mpris(ui.playback, window, artwork);
         ui.session.restore();
     }
     if (smoke || args.contains("--measure")) {

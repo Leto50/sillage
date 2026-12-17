@@ -9,7 +9,7 @@ depends=('qt6-base' 'qt6-declarative' 'qt6-websockets' 'qt6-svg' 'qt6-shadertool
          'qt6-imageformats' 'qt6-wayland' 'libsecret' 'openssl' 'ca-certificates'
          'alsa-lib' 'portaudio' 'libpulse' 'libpipewire' 'avahi')
 makedepends=('cmake' 'ninja')
-checkdepends=('noto-fonts')
+checkdepends=('noto-fonts' 'dbus')
 optdepends=('pipewire-audio: local PipeWire audio session'
             'pulseaudio: local PulseAudio session')
 options=('!strip')

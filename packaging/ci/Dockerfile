@@ -40,7 +40,7 @@ RUN apt-get update \
       qml6-module-qtquick-controls qml6-module-qtquick-effects \
       qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window \
       libsecret-tools libasound2t64 libportaudio2 libpulse0 libpipewire-0.3-0t64 \
-      libavahi-compat-libdnssd1 xvfb xauth \
+      libavahi-compat-libdnssd1 xvfb xauth dbus \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home builder
 COPY --chown=builder:builder . /source

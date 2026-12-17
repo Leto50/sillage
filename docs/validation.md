@@ -11,6 +11,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **protocol** covers metadata, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout.
+- **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
 ## Linux build and install matrix (issue #12)
@@ -281,6 +282,76 @@ unset token SILLAGE_TEST_URL SILLAGE_TEST_SPIN
 ```
 
 The live case skips when `SILLAGE_TEST_URL` is unset. The original installation check used a temporary prefix. Graphical launches reported a duplicate XDG portal registration warning and the window remained functional.
+
+## MPRIS and media keys (issue #39)
+
+### Diagnosis on the owner's session
+
+Recorded on 17 December 2026 on Arch Linux with Hyprland, playerctl 2.4.1 and the previous Sillage build connected to Music Assistant 2.10.16 with Ce PC selected.
+
+| Check | Observation |
+| --- | --- |
+| `playerctl -l` | `cider`, `firefox.instance_1_182`, `sillage`. Sillage was registered. |
+| `playerctl -p sillage metadata` | `mpris:artUrl` was the server's `https://…/imageproxy/…?size=512` address, the artists were one joined string, the album was missing and the track ID used the reserved `/org/mpris` namespace. |
+| `curl` on that address | HTTP 200 only with `-k`. With verification, curl failed with error 20. The image proxy needed no credentials, but the server certificate was trusted only inside Sillage through its stored fingerprint, so external clients could not load the image. |
+| `busctl --user get-property` | Sillage reported `Stopped`, `CanPause=false` and no `DesktopEntry`. Cider reported `CanPlay=true` while stopped. |
+| Hyprland bindings | `XF86AudioPlay`, `XF86AudioPause`, `XF86AudioNext` and `XF86AudioPrev` ran `playerctl` without `-p`. |
+| playerctl 2.4.1 source | Without `-p`, the CLI walks the players in bus order and stops at the first one whose `CanPlay` or `CanGoNext` allows the command. `playerctld` was running, but the CLI uses it only with `-p playerctld`. |
+| Previous `PlayPause` | Ignored while playing when `CanPause` was false, so the key could not stop Ce PC. |
+| Music Assistant 2.10.16 source | `players/cmd/pause` on a player without the pause feature stores the queue position, then stops. `players/cmd/play` from a stopped queue resumes at that position. |
+
+The artwork failure was on the Sillage side. The media keys failed for two reasons: the compositor bindings selected Cider first, and Sillage ignored play/pause during playback on Ce PC.
+
+### Behavior
+
+- The root object exports `Identity`, `DesktopEntry=sillage`, `CanQuit`, `CanRaise` and no track list. Sillage registers the object before its name and falls back to an instance name when the name is taken.
+- `CanControl` is constant. `CanPlay`, `CanGoNext` and `CanGoPrevious` require a connected source, a selected output and a current or playing track. `CanPause` also requires the output's pause support. `CanSeek` requires seeking support and a known length.
+- Metadata contains `mpris:trackid`, the length in microseconds, the title, the credited artists, the album and a local `mpris:artUrl` when available. The track ID is a hash of the opaque media key, so shuffling and queue edits keep it. Without a current track, only `/org/mpris/MediaPlayer2/TrackList/NoTrack` is published.
+- `PropertiesChanged` carries only the values that changed, never `Position`. `Seeked` is emitted after the provider reports a position that departs by at least 2 seconds from the expected one, including seeks made from another client.
+- `Seek` clamps before the start to 0 and calls `Next` past the end. `SetPosition` ignores stale track IDs and positions outside the track. Positions are rounded to whole seconds for the provider.
+- `PlayPause` sends the same toggle as the player button and returns `org.freedesktop.DBus.Error.Failed` when nothing can play. `Stop` is ignored while stopped. `OpenUri` returns `NotSupported`. Unsupported volume, loop and shuffle writes have no effect and never show interface warnings.
+- Artwork is downloaded through the provider's artwork network with the user's certificate decisions. A download is cancelled after 15 seconds or above 8 MiB. Images above 16 megapixels or needing more than 64 MiB to decode are rejected. Sillage limits the image to 1024 pixels, re-encodes it as JPEG, or PNG when the decoded image has an alpha channel, and stores it under a hashed name. The folder is created with mode 0700 and files with 0600. A new track cancels the previous download. The cache keeps the current image and up to 31 recently used ones. A failed download is retried only after the artwork changes again.
+
+### Limits
+
+- `PlayPause` deliberately differs from the MPRIS rule for `CanPause=false`: the specification asks for an error, which would leave the media key unable to stop Ce PC. The provider decides whether Play resumes the position.
+- Music Assistant can report `idle` while a queue is paused. MPRIS then shows `Stopped`.
+- Provider positions have a resolution of one second, so seeks of less than 2 seconds made outside Sillage are not announced.
+- `LoopStatus` and `Shuffle` are always exported. Sources without these features ignore writes.
+- Rate is fixed at 1.0, and setting it to 0 pauses. TrackList, Playlists, `Fullscreen` and `OpenUri` are unsupported.
+- A queue item played twice in a row keeps the same track ID, so restarting it can produce `Seeked` instead of a track change.
+- `CanGoNext` and `CanGoPrevious` stay true while a track is loaded, as MPRIS requires when the result is unknown. Music Assistant can extend the queue dynamically, so Next may have no effect on the last track.
+- Wayland compositors may refuse focus for `Raise` without an activation token.
+- The artwork file appears in metadata after its download completes. MPRIS downloads separately from the interface's HTTP cache.
+
+### Live validation
+
+Automated coverage uses a fake provider on a private bus and proves neither audio effects nor physical keys. On 17 December 2026, the branch build replaced the owner's instance on Hyprland, with the same configuration, Music Assistant 2.10.16 and Ce PC through EasyEffects. A `gdbus monitor` recorded the signals.
+
+| Command | Result |
+| --- | --- |
+| `playerctl -l`, `busctl --user introspect` | `sillage` listed with both interfaces, `DesktopEntry` `sillage`. |
+| `playerctl -p sillage metadata` | Title, two separate artists, album and `file:///home/…/.cache/Sillage/Sillage/mpris-artwork/<sha256>.jpg`. Files were 512 px JPEGs with mode 0600 in a 0700 folder. A restart reused the cached file. |
+| `play-pause` while stopped | Playing. Position advanced and the sink monitor peaked at 16212. |
+| `play-pause` while playing | Stopped, monitor silent. The next `play-pause` resumed at 1:03, where playback had stopped. |
+| `position 30`, `position 5+` | 0:32 and 0:39 three seconds later, each followed by `Seeked`. |
+| `next`, `previous` | Track, metadata and artwork changed. The cache held three files. |
+| `volume 0.4`, `volume 1.0`, `loop Playlist`, `shuffle Toggle` | Applied and announced through `PropertiesChanged`, then restored. |
+| `playerctl -p playerctld status`, `playerctl status` | Both reached Sillage. Cider was closed by then, so this does not test the choice between competing players. |
+
+A second Sillage instance started by another local test during the first attempt changed the same queue, so that attempt was discarded. The physical keys, a server disconnection and KDE Plasma and GNOME were not checked. Repeat them with the bindings above:
+
+1. With another MPRIS player open, press play/pause, next and previous and confirm that Sillage responds.
+2. Stop the server, then restart it, and check that MPRIS reports `Stopped` without metadata and then the current track again.
+
+The live run also showed two provider limits:
+
+- While stopped by the pause fallback, Music Assistant reports position 0 although Play resumes at the saved position.
+- After a seek or track change, the adapter can extrapolate from an older Music Assistant timestamp for one update. The position then overshoots by 2 to 8 seconds before the next timing event corrects it, and MPRIS emits a second `Seeked`. The interface shows the same estimate. This is outside the MPRIS change and needs a separate adapter fix.
+
+### Resource impact
+
+A track change costs one artwork download and one decode and encode. For a 512 × 450 JPEG of 90 KiB from the owner's server, the best of 20 runs took 1.79 ms on the validation machine and produced a 66 KiB file. With at most 32 files, the folder stays within a few MiB. MPRIS adds no timer or polling. It reacts to existing playback signals and emits one signal per actual change.
 
 ## Media actions on Music Assistant
 
