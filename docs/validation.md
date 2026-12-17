@@ -498,7 +498,7 @@ unset token SILLAGE_TEST_URL SILLAGE_TEST_LYRICS_OUTPUT
 
 In the application, the panel opened from the floating player at 1320 × 820 under the offscreen platform showed the synced lyrics at 0:24 with the line after the gap highlighted, as in the screenshot. The fixed player is covered by `provider_ui`.
 
-On 17 December 2026, the owner ran the branch build on Hyprland against their own Music Assistant server and reported that the lyrics panel worked with Apple Music tracks streamed through Music Assistant. The precise lyrics format, seeking and offset were not recorded for that check. HiDPI scaling, screen readers and output latency were not checked.
+On 17 December 2026, the owner ran the branch build on Hyprland against their own Music Assistant server and reported that the lyrics panel worked with Apple Music tracks streamed through Music Assistant. Click-to-seek, manual scrolling with **Back to current line**, both player styles and disabled animations behaved as expected. Lyrics appeared slightly early, by the same amount in the Music Assistant web interface, so the advance comes from the server data or the uncompensated output latency, not from Sillage. The **−** and **+** offset compensates it per track. Plain and missing lyrics were not checked on that server. HiDPI scaling, screen readers and output latency were not checked.
 
 ### Resource impact
 
