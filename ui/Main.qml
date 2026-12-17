@@ -170,6 +170,7 @@ ApplicationWindow {
             }
             ListView {
                 id: playlistList
+                objectName: "sidebarPlaylistList"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -181,6 +182,7 @@ ApplicationWindow {
                 delegate: ItemDelegate {
                     id: playlist
                     required property var modelData
+                    readonly property int coverSize: T.row - T.gap
                     readonly property bool mediaTarget: true
                     readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
                     Accessible.name: modelData.title
@@ -195,6 +197,7 @@ ApplicationWindow {
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     width: ListView.view.width
                     height: T.row
+                    verticalPadding: (height - coverSize) / 2
                     background: Rectangle {
                         color: playlist.selected ? Qt.alpha(T.accent, 0.16) : playlist.hovered ? T.hover : "transparent"
                         radius: T.radius
@@ -204,11 +207,14 @@ ApplicationWindow {
                     contentItem: RowLayout {
                         spacing: T.gap
                         Cover {
-                            width: T.row - T.gap
+                            objectName: "sidebarPlaylistCover"
+                            Layout.preferredWidth: playlist.coverSize
+                            Layout.preferredHeight: playlist.coverSize
                             art: modelData.art
                         }
                         LabelText {
                             id: playlistTitle
+                            objectName: "sidebarPlaylistTitle"
                             Layout.fillWidth: true
                             text: modelData.title
                             color: playlist.selected ? T.accent : T.text

@@ -8,6 +8,7 @@ Button {
     property int lines: 1
     readonly property bool mediaTarget: true
     focusPolicy: Qt.StrongFocus
+    hoverEnabled: true
     padding: 0
     implicitWidth: Math.ceil(implicitContentWidth + leftPadding + rightPadding)
     Accessible.name: label

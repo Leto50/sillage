@@ -701,7 +701,9 @@ class ProviderTest : public QObject {
         homeTrack.title = "Home-only track";
         emit source.results(source.tickets[Section::Tracks], {homeTrack}, false);
         const Media album{"opaque-album", "Album", "", "", "album"};
+        const Media playlist{"opaque-playlist", "Favorite Songs", "", "", "playlist"};
         emit source.results(source.tickets[Section::Albums], {album}, false);
+        emit source.results(source.tickets[Section::Playlists], {playlist}, false);
         auto *content = window->findChild<QObject *>("pageContent");
         QVERIFY(content);
         const auto trackTitle = [&] {
@@ -711,8 +713,26 @@ class ProviderTest : public QObject {
             return label ? label->property("text").toString() : QString();
         };
         QTRY_COMPARE(trackTitle(), "Home-only track");
-        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
-                                          Q_ARG(QVariant, album.view()), Q_ARG(QVariant, "")));
+        auto *playlistList = window->findChild<QQuickItem *>("sidebarPlaylistList");
+        QVERIFY(playlistList);
+        QCOMPARE(ui.playlists.count(), 1);
+        QQuickItem *playlistRow = nullptr;
+        QTRY_VERIFY((playlistRow = playlistList->property("currentItem").value<QQuickItem *>()));
+        const auto *cover = playlistRow->findChild<QQuickItem *>("sidebarPlaylistCover");
+        const auto *title = playlistRow->findChild<QQuickItem *>("sidebarPlaylistTitle");
+        QVERIFY(cover && title);
+        const auto playlistCenter = QPointF(playlistRow->width() / 2, playlistRow->height() / 2);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          playlistRow->mapToScene(playlistCenter).toPoint());
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), playlist.key);
+        QVERIFY(playlistRow->property("selected").toBool());
+        const auto verticallyCentered = [&](const QQuickItem *item) {
+            const auto bounds = item->mapRectToItem(playlistRow, item->boundingRect());
+            return bounds.top() >= 0 && bounds.bottom() <= playlistRow->height() &&
+                   qAbs(bounds.center().y() - playlistCenter.y()) <= 1;
+        };
+        QVERIFY(verticallyCentered(cover));
+        QVERIFY(verticallyCentered(title));
         emit source.results(source.tickets[Section::Detail], {track}, false);
         QTRY_COMPARE(trackTitle(), "Title");
         QVERIFY(source.played.isEmpty());
@@ -811,7 +831,7 @@ class ProviderTest : public QObject {
         QCOMPARE(window->activeFocusItem(), row);
         QTest::mouseMove(window, outsideRow);
         QTest::mouseMove(window, artistPoint);
-        QTRY_VERIFY(artistLink->property("hovered").toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(artistLink->property("hovered").toBool(), 500);
         auto play = row->findChild<QQuickItem *>("trackPlayShortcut");
         QVERIFY(play);
         QTest::mouseMove(window, outsideRow);
