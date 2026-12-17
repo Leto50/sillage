@@ -453,7 +453,9 @@ unset token SILLAGE_TEST_URL SILLAGE_TEST_LYRICS_OUTPUT
 
 `liveLyrics` passed in three runs of about 24 s. It plays the sidecar track and checks 10 lines, centisecond precision, Unicode and the absence of word timing. Line changes followed the estimated position by 1 to 8 ms. The estimate stayed within 1 ms of the server position read at the same moment. The run then seeks from a line, pauses, applies and removes an offset, seeks from the server side, resumes, and changes track to the millisecond LRC, the plain lyrics and the track without lyrics.
 
-In the application, the panel opened from the floating player at 1320 × 820 under the offscreen platform showed the synced lyrics at 0:24 with the line after the gap highlighted, as in the screenshot. The fixed player is covered by `provider_ui`. Hyprland, HiDPI scaling, screen readers, real speakers and catalog lyrics from streaming services were not checked.
+In the application, the panel opened from the floating player at 1320 × 820 under the offscreen platform showed the synced lyrics at 0:24 with the line after the gap highlighted, as in the screenshot. The fixed player is covered by `provider_ui`.
+
+On 17 December 2026, the owner ran the branch build on Hyprland against their own Music Assistant server and reported that the lyrics panel worked with Apple Music tracks streamed through Music Assistant. The precise lyrics format, seeking and offset were not recorded for that check. HiDPI scaling, screen readers and output latency were not checked.
 
 ### Resource impact
 
