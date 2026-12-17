@@ -17,7 +17,17 @@ ApplicationWindow {
     onVisibilityChanged: player.setVisible(win.visible && win.visibility !== Window.Minimized)
     MediaMenu {
         id: mediaMenu
+        windowContent: win.contentItem
     }
+    Connections {
+        target: systemApp
+        function onWindowPointerLeft() {
+            if (mediaMenu.visible)
+                mediaMenu.close();
+        }
+    }
+    onActiveChanged: if (!active && mediaMenu.visible)
+        mediaMenu.close()
     visible: true
     width: 1320
     height: 820

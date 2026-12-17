@@ -38,6 +38,6 @@ RowLayout {
         text: "⋯"
         implicitWidth: T.row
         hint: qsTr("Media actions")
-        onClicked: mediaMenu.showFor(actions.entry, overflow)
+        onClicked: mediaMenu.toggleFor(actions.entry, overflow)
     }
 }

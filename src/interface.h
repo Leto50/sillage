@@ -20,6 +20,8 @@ class Interface {
         context->setContextProperty("player", &playback);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
+        if (!engine.rootObjects().isEmpty())
+            engine.rootObjects().first()->installEventFilter(&system);
     }
     Playback playback;
     System system;

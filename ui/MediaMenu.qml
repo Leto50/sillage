@@ -4,6 +4,10 @@ import QtQuick.Controls
 Menu {
     id: menu
     objectName: "mediaMenu"
+    required property Item windowContent
+    property Item opener
+    parent: opener || windowContent
+    closePolicy: Popup.CloseOnEscape | (opener ? Popup.CloseOnPressOutsideParent : Popup.CloseOnPressOutside)
     property var item: ({})
     readonly property var details: n.withMediaDetails(item)
     readonly property var favorite: n.preference(item, false)
@@ -11,9 +15,16 @@ Menu {
     function available(entry) {
         return !!entry.key && (n.canPlay || n.canBrowse || n.canRemove(entry));
     }
-    function showFor(entry, anchor, position) {
+    function toggleFor(entry, button) {
+        if (visible && opener === button)
+            close();
+        else
+            showFor(entry, button, null, button);
+    }
+    function showFor(entry, anchor, position, button = null) {
         if (!available(entry))
             return;
+        opener = button;
         item = entry;
         if (!n.demo && ((details.kind === "track" && (!details.album?.key || !details.artists?.length
                           || details.artists.some(artist => !artist.key)))

@@ -847,7 +847,21 @@ class ProviderTest : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
         QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
+        QTRY_VERIFY_WITH_TIMEOUT(!menu->property("visible").toBool(), 1000);
+
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QEvent leaveWindow(QEvent::Leave);
+        QCoreApplication::sendEvent(window, &leaveWindow);
+        QTRY_VERIFY_WITH_TIMEOUT(!menu->property("visible").toBool(), 1000);
+
         const QPoint outsideMenu(window->width() / 2, 20);
+        QTest::mouseMove(window, outsideMenu);
+        QTest::mouseMove(window, point(overflow));
+        QTRY_COMPARE(overflow->opacity(), 1);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
+        QTRY_VERIFY(menu->property("opened").toBool());
         QTest::mouseMove(window, outsideMenu);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, outsideMenu);
         QTRY_VERIFY(!menu->property("visible").toBool());
@@ -867,6 +881,8 @@ class ProviderTest : public QObject {
         auto remove = menu->findChild<QQuickItem *>("removeChoice");
         QVERIFY(favorite && remove);
         QVERIFY(favorite->isEnabled() && remove->isEnabled());
+        QTest::mouseMove(window, point(favorite));
+        QVERIFY(menu->property("opened").toBool());
         favorite->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_VERIFY(!menu->property("visible").toBool());
