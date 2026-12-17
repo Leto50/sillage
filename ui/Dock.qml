@@ -153,6 +153,14 @@ Rectangle {
                         alwaysShowMenu: true
                     }
                     ActionButton {
+                        objectName: "dockLyrics"
+                        visible: n.canLyrics
+                        glyph: "mic-vocal"
+                        active: n.panel && n.lyricsPanel
+                        hint: qsTr("Lyrics")
+                        onClicked: n.showLyrics()
+                    }
+                    ActionButton {
                         visible: n.canQueue
                         glyph: "audio-lines"
                         hint: "File d’attente"

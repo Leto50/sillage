@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include "lyricsengine.h"
 #include "musicassistant.h"
 #include "playback.h"
 #include "tls.h"
@@ -490,6 +491,119 @@ class Tests : public QObject {
         ma.session.close();
         QTRY_VERIFY(!playback.preference(alias, false).isValid());
     }
+    void lyricsProtocol() {
+        QWebSocketServer server("lyrics", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        MusicAssistant ma;
+        Playback playback(ma);
+        QVERIFY(playback.supports(Feature::Lyrics));
+        // Synthetic lyrics in the shapes Music Assistant 2.10.16 stores.
+        const QHash<QString, QJsonObject> tracks{
+            {"library://track/1",
+             {{"uri", "library://track/1"},
+              {"media_type", "track"},
+              {"duration", 200},
+              {"metadata", QJsonObject{{"lyrics", "one\ntwo"},
+                                       {"lrc_lyrics", "[00:01.00]one\n[00:02.50]two"}}}}},
+            {"library://track/2",
+             {{"uri", "library://track/2"}, {"media_type", "track"}, {"duration", 180}}},
+            {"library://track/4",
+             {{"uri", "library://track/4"}, {"media_type", "track"}, {"duration", 90}}}};
+        QStringList lookups;
+        QWebSocket *socket = nullptr;
+        connect(&server, &QWebSocketServer::newConnection, this, [&] {
+            socket = server.nextPendingConnection();
+            socket->setParent(&server);
+            socket->sendTextMessage(QJsonDocument(QJsonObject{{"schema_version", 65}}).toJson());
+            connect(socket, &QWebSocket::textMessageReceived, socket, [&](QString message) {
+                const auto request = QJsonDocument::fromJson(message.toUtf8()).object();
+                const auto cmd = request["command"].toString();
+                const auto args = request["args"].toObject();
+                QJsonObject response{{"message_id", request["message_id"]}};
+                const auto reject = [&] {
+                    response["error_code"] = 1;
+                    response["details"] = "Unavailable";
+                };
+                if (cmd == "auth") {
+                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "admin"}}}};
+                } else if (cmd == "music/item_by_uri") {
+                    const auto uri = args["uri"].toString();
+                    if (tracks.contains(uri))
+                        response["result"] = tracks[uri];
+                    else
+                        reject();
+                } else if (cmd == "metadata/get_track_lyrics") {
+                    const auto uri = args["track"]["uri"].toString();
+                    lookups.append(uri);
+                    if (uri == "library://track/2")
+                        response["result"] = QJsonArray{"Plain only", QJsonValue()};
+                    else
+                        reject();
+                } else {
+                    response["result"] = QJsonArray{};
+                }
+                socket->sendTextMessage(QJsonDocument(response).toJson());
+            });
+        });
+        QSignalSpy found(&ma, &Provider::lyricsFound), failed(&ma, &Provider::lyricsFailed),
+            changed(&ma, &Provider::lyricsChanged), failure(&playback, &Playback::failure);
+        ma.session.open(QUrl("http://127.0.0.1:" + QString::number(server.serverPort())), "secret");
+        QTRY_VERIFY(ma.session.online);
+        const auto answer = [&](int ticket) {
+            for (const auto &args : std::as_const(found))
+                if (args[0].toInt() == ticket)
+                    return args[1].value<Lyrics>();
+            return Lyrics{};
+        };
+
+        // Stored LRC needs no extra lookup.
+        ma.requestLyrics(1, "library://track/1");
+        QTRY_COMPARE(found.size(), 1);
+        auto lyrics = answer(1);
+        QCOMPARE(lyrics.timing, LyricsTiming::Line);
+        QCOMPARE(lyrics.source, "Music Assistant");
+        QCOMPARE(lyrics.lines.size(), 2);
+        QCOMPARE(lyrics.lines[1].start, 2500);
+        QCOMPARE(lyrics.lines[1].end, 200000);
+        QVERIFY(lookups.isEmpty());
+
+        // Without stored lyrics, the server's providers are asked once.
+        ma.requestLyrics(2, "library://track/2");
+        QTRY_COMPARE(found.size(), 2);
+        QCOMPARE(lookups, QStringList{"library://track/2"});
+        lyrics = answer(2);
+        QCOMPARE(lyrics.timing, LyricsTiming::None);
+        QCOMPARE(lyrics.lines.first().text, "Plain only");
+
+        // A rejected lookup means no lyrics and stays out of the notifications.
+        const auto warnings = failure.size();
+        ma.requestLyrics(4, "library://track/4");
+        QTRY_COMPARE(found.size(), 3);
+        QVERIFY(answer(4).empty());
+        QCOMPARE(failure.size(), warnings);
+
+        // A failed track read is a failure that the engine may retry.
+        ma.requestLyrics(3, "library://track/3");
+        QTRY_COMPARE(failed.size(), 1);
+        QCOMPARE(failed.first()[0].toInt(), 3);
+
+        ma.requestLyrics(5, "library://album/1");
+        QCOMPARE(found.size(), 4);
+        QVERIFY(answer(5).empty());
+
+        socket->sendTextMessage(QJsonDocument(QJsonObject{{"event", "media_item_updated"},
+                                                          {"object_id", "library://track/2"},
+                                                          {"data", tracks["library://track/2"]}})
+                                    .toJson());
+        QTRY_COMPARE(changed.size(), 1);
+        QCOMPARE(changed.first()[0].toString(), "library://track/2");
+
+        // Position reports keep their fractional seconds.
+        emit ma.session.event("queue_time_updated", "", 12.75);
+        QCOMPARE(playback.time.position, 12.75);
+        QCOMPARE(playback.elapsedMs(), 12750);
+        ma.session.close();
+    }
     void protocol() {
         QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost));
@@ -799,6 +913,118 @@ done
         QCOMPARE(warnings.size(), 0);
         playback.control(Action::Stop);
         QTRY_VERIFY(playback.time.state != Transport::Playing);
+    }
+    // Plays tests/lyrics-fixture.sh tracks on a disposable output of an isolated server.
+    void liveLyrics() {
+        const auto output = qEnvironmentVariable("SILLAGE_TEST_LYRICS_OUTPUT");
+        if (output.isEmpty())
+            QSKIP("Isolated Music Assistant server with the lyrics fixture required");
+        MusicAssistant ma;
+        Playback playback(ma);
+        LyricsEngine lyrics(playback, ma);
+        QFile token;
+        QVERIFY(token.open(stdin, QIODevice::ReadOnly));
+        ma.session.open(QUrl(qEnvironmentVariable("SILLAGE_TEST_URL")),
+                        QString::fromUtf8(token.readAll()).trimmed());
+        QTRY_VERIFY(ma.session.online);
+        ma.settings.choose(output);
+        QTRY_COMPARE(playback.device.id, output);
+        lyrics.setEnabled(true);
+        const auto key = [&](const QString &title) {
+            QSignalSpy rows(&playback, &Playback::results);
+            playback.browse(1, Section::Search, title, "", 0);
+            if (!rows.wait(20000))
+                return QString();
+            for (const auto &row : rows.first()[1].toList())
+                if (row.toMap()["kind"] == "track" && row.toMap()["title"] == title)
+                    return row.toMap()["key"].toString();
+            return QString();
+        };
+        const auto text = [&](int index) {
+            return lyrics.lineModel()
+                ->data(lyrics.lineModel()->index(index), Qt::UserRole)
+                .toMap()["text"]
+                .toString();
+        };
+        const auto start = [&](int index) { return lyrics.document().lines.value(index).start; };
+        const auto sidecar = key("Sidecar Timing");
+        QVERIFY(!sidecar.isEmpty());
+        playback.play(sidecar);
+        QTRY_COMPARE_WITH_TIMEOUT(playback.time.current.key, sidecar, 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.status(), LyricsEngine::Status::Synced, 15000);
+        QCOMPARE(lyrics.source(), "Music Assistant");
+        QCOMPARE(lyrics.precision(), 10);
+        QVERIFY(!lyrics.wordTimed());
+        QCOMPARE(lyrics.lineModel()->count(), 10);
+        QCOMPARE(text(3), "Word tags here");
+        QCOMPARE(text(6), QString::fromUtf8("Unicode: café, 夜空, שלום, 🎶"));
+        QCOMPARE(text(7), "A repeated chorus line");
+        QTRY_COMPARE_WITH_TIMEOUT(playback.time.state, Transport::Playing, 15000);
+
+        // Each line change happens once the estimated position reaches the line.
+        QList<qint64> lags;
+        connect(&lyrics, &LyricsEngine::progressed, this, [&] {
+            if (lyrics.current() >= 0 && lyrics.running())
+                lags.append(playback.elapsedMs() - start(lyrics.current()));
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(lyrics.current() >= 3, 20000);
+        // Compare the estimate with the server's own position, read at the same moment.
+        QList<qint64> drift;
+        for (int i = 0; i < 4; ++i) {
+            QJsonObject queue;
+            ma.session.request("player_queues/get_active_queue", {{"player_id", output}},
+                               [&](QJsonValue q) { queue = q.toObject(); });
+            QTRY_VERIFY(!queue.isEmpty());
+            double server = queue["elapsed_time"].toDouble();
+            const auto stamp = queue["elapsed_time_last_updated"].toDouble();
+            server += QDateTime::currentMSecsSinceEpoch() / 1000. - stamp;
+            drift.append(playback.elapsedMs() - qRound64(server * 1000));
+            QTest::qWait(700);
+        }
+        qInfo() << "line lag ms" << lags << "estimate minus server ms" << drift;
+        for (auto lag : std::as_const(lags))
+            QVERIFY2(lag >= 0 && lag < 100, "Line changes follow the estimated position");
+        for (auto value : std::as_const(drift))
+            QVERIFY2(qAbs(value) < 1000, "Estimate stays within a second of the server");
+
+        // Click-to-seek lands in the chosen line and the engine follows the reported position.
+        lyrics.seekTo(8);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.current(), 8, 5000);
+        QVERIFY(playback.elapsedMs() >= 34000);
+        playback.control(Action::Pause);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
+        QVERIFY(!lyrics.running());
+        const int held = lyrics.current();
+        QTest::qWait(1500);
+        QCOMPARE(lyrics.current(), held);
+        lyrics.setOffset(-4000);
+        QCOMPARE(lyrics.current(), 9);
+        lyrics.setOffset(0);
+        QCOMPARE(lyrics.current(), held);
+        playback.control(Action::Seek, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.current(), 0, 10000);
+        playback.control(Action::Play);
+        QTRY_COMPARE_WITH_TIMEOUT(playback.time.state, Transport::Playing, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.current(), 1, 10000);
+
+        // Track changes replace the lyrics; precision and format come from the server.
+        const auto tagged = key("Tagged Timing");
+        playback.play(tagged);
+        QTRY_COMPARE_WITH_TIMEOUT(playback.time.current.key, tagged, 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.status(), LyricsEngine::Status::Synced, 15000);
+        QCOMPARE(lyrics.precision(), 1);
+        QCOMPARE(start(0), 1250);
+        QCOMPARE(text(0), "Tagged line one");
+        const auto plain = key("Plain Words");
+        playback.play(plain);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.status(), LyricsEngine::Status::Plain, 15000);
+        QCOMPARE(text(3), QString::fromUtf8("Second stanza, accents éàü"));
+        QVERIFY(!lyrics.canSeek());
+        const auto none = key("No Lyrics");
+        playback.play(none);
+        QTRY_COMPARE_WITH_TIMEOUT(lyrics.status(), LyricsEngine::Status::Unavailable, 35000);
+        playback.control(Action::Stop);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
     }
     void live() {
         if (!qEnvironmentVariableIsSet("SILLAGE_TEST_URL"))

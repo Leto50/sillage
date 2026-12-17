@@ -112,7 +112,7 @@ void Session::reject(QString reason) {
     emit error(reason);
 }
 void Session::request(QString command, QJsonObject args, Callback done,
-                      std::function<void()> failed) {
+                      std::function<void()> failed, bool patient) {
     if (!online && command != "auth")
         return;
     auto id = QString::number(++serial);
@@ -120,7 +120,12 @@ void Session::request(QString command, QJsonObject args, Callback done,
     socket.sendTextMessage(
         QJsonDocument(QJsonObject{{"message_id", id}, {"command", command}, {"args", args}})
             .toJson(QJsonDocument::Compact));
-    QTimer::singleShot(30000, this, [this, id] {
+    QTimer::singleShot(30000, this, [this, id, patient] {
+        if (patient) {
+            if (auto late = pending.take(id); late.failed)
+                late.failed();
+            return;
+        }
         if (pending.remove(id)) {
             emit error("Le serveur ne répond plus");
             socket.abort();

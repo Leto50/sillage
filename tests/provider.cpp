@@ -951,6 +951,137 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.playback.time, playing);
         QVERIFY(source.actions.isEmpty());
     }
+    void lyricsPanel_data() {
+        QTest::addColumn<QString>("style");
+        QTest::newRow("floating") << QString("floating");
+        QTest::newRow("fixed") << QString("fixed");
+    }
+    void lyricsPanel() {
+        QFETCH(QString, style);
+        // Keep the style preference out of the settings used by other tests.
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("lyrics_panel_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        source.defer = true;
+        source.hasLyrics = source.hasSeeking = true;
+        Interface ui(source);
+        ui.system.setPreference("playerStyle", style);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto nav = window->findChild<QObject *>("navigation");
+        auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto dock = window->findChild<QQuickItem *>("playerDock");
+        auto stage = window->findChild<QQuickItem *>("stage");
+        auto dockButton = window->findChild<QQuickItem *>("dockLyrics");
+        auto topButton = window->findChild<QQuickItem *>("toggleLyrics");
+        auto list = window->findChild<QQuickItem *>("lyricsList");
+        auto state = window->findChild<QQuickItem *>("lyricsState");
+        auto retry = window->findChild<QQuickItem *>("lyricsRetry");
+        auto follow = window->findChild<QQuickItem *>("lyricsFollow");
+        auto later = window->findChild<QQuickItem *>("lyricsLater");
+        auto reset = window->findChild<QQuickItem *>("lyricsResetTiming");
+        auto close = window->findChild<QQuickItem *>("closeRightPanel");
+        QVERIFY(nav && panel && dock && stage && dockButton && topButton && list && state);
+        QVERIFY(retry && follow && later && reset && close);
+        const auto click = [window](QQuickItem *item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+        };
+        const auto bounds = [](QQuickItem *item) {
+            return item->mapRectToScene(item->boundingRect());
+        };
+        Timeline paused;
+        paused.state = Transport::Paused;
+        paused.position = 0.5;
+        paused.current = {"song", "Titre", "Artiste", "", "track", 120};
+        emit source.timeline(paused);
+        const auto page = nav->property("page");
+        QTRY_VERIFY(dockButton->isVisible() && topButton->isVisible());
+        QVERIFY2(source.lyricTickets.isEmpty(), "Lyrics load only while shown");
+
+        click(dockButton);
+        QTRY_COMPARE(panel->width(), 310);
+        QVERIFY(ui.lyrics.enabled());
+        QCOMPARE(source.lyricTickets.size(), 1);
+        QVERIFY(state->isVisible() && !list->isVisible());
+        emit source.lyricsFailed(source.lyricTickets.last());
+        QTRY_VERIFY(retry->isVisible());
+        click(retry);
+        QCOMPARE(source.lyricTickets.size(), 2);
+        QString lrc;
+        for (int i = 0; i < 40; ++i)
+            lrc += QString("[%1:%2.00]Synthetic line %3\n")
+                       .arg(i * 2 / 60 + 0, 2, 10, QChar('0'))
+                       .arg((1 + i * 2) % 60, 2, 10, QChar('0'))
+                       .arg(i);
+        emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(lrc, 120000));
+        QTRY_COMPARE(list->property("count").toInt(), 40);
+        QVERIFY(list->isVisible() && !state->isVisible());
+        QVERIFY(!bounds(panel).intersects(bounds(dock)));
+        QVERIFY(style == "fixed" ? !bounds(stage).intersects(bounds(dock))
+                                 : bounds(stage).contains(bounds(dock)));
+
+        const auto line = [list](int index) {
+            QQuickItem *item = nullptr;
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, item),
+                                      Q_ARG(int, index));
+            return item;
+        };
+        QTRY_VERIFY(line(3));
+        click(line(3));
+        QCOMPARE(source.actions, QList<Action>{Action::Seek});
+        QCOMPARE(source.values.last(), 7);
+
+        // Dragging the lyrics scrolls them without seeking and stops following.
+        const QPoint from = list->mapToScene({list->width() / 2, list->height() * 0.8}).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+        for (int dy = 10; dy <= 200; dy += 10)
+            QTest::mouseMove(window, from - QPoint(0, dy));
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, from - QPoint(0, 200));
+        QTRY_VERIFY(list->property("contentY").toReal() > 0);
+        QCOMPARE(source.actions.size(), 1);
+        emit source.elapsed(20.5);
+        QTRY_VERIFY(follow->isVisible());
+        click(follow);
+        QTRY_VERIFY(!follow->isVisible());
+
+        // The keyboard cursor starts on the current line (line 9 at 20.5 s).
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Down);
+        QVERIFY(follow->isVisible());
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(source.actions.size(), 2);
+        QCOMPARE(source.values.last(), 21);
+
+        click(later);
+        QCOMPARE(ui.lyrics.offset(), 250);
+        click(reset);
+        QCOMPARE(ui.lyrics.offset(), 0);
+
+        click(close);
+        QTRY_COMPARE(panel->width(), 0);
+        QVERIFY(!ui.lyrics.enabled());
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
+        QTRY_COMPARE(panel->width(), 310);
+        QVERIFY(nav->property("lyricsPanel").toBool());
+        click(topButton);
+        QTRY_COMPARE(panel->width(), 0);
+        QCOMPARE(source.lyricTickets.size(), 2);
+        QCOMPARE(nav->property("page"), page);
+        QCOMPARE(ui.playback.time.state, Transport::Paused);
+        QCOMPARE(source.actions, (QList<Action>{Action::Seek, Action::Seek}));
+    }
 };
 QTEST_MAIN(ProviderTest)
 #include "provider.moc"

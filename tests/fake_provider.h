@@ -22,6 +22,9 @@ class FakeProvider final : public Provider {
     bool defer = false;
     bool hasPanels = false;
     bool hasSearch = false;
+    bool hasLyrics = false;
+    bool hasSeeking = false;
+    QList<int> lyricTickets;
     int lastTicket = 0, lastOffset = 0;
     int searchCap = 0;
     QHash<Section, int> tickets;
@@ -32,6 +35,10 @@ class FakeProvider final : public Provider {
             features.unite({Feature::Queue, Feature::Outputs});
         if (hasSearch)
             features.insert(Feature::Searchable);
+        if (hasLyrics)
+            features.insert(Feature::Lyrics);
+        if (hasSeeking)
+            features.insert(Feature::Seeking);
         return features;
     }
     ProviderSession &sessionState() override { return session; }
@@ -61,5 +68,10 @@ class FakeProvider final : public Provider {
     }
     void select(QString) override { QFAIL("Unexpected output selection"); }
     void enqueue(QString, bool) override { QFAIL("Unexpected queue command"); }
-    void control(Action action, int) override { actions << action; }
+    void control(Action action, int value) override {
+        actions << action;
+        values << value;
+    }
+    QList<int> values;
+    void requestLyrics(int ticket, QString) override { lyricTickets << ticket; }
 };

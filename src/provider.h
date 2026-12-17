@@ -1,4 +1,5 @@
 #pragma once
+#include "lyrics.h"
 #include <QObject>
 #include <QSet>
 #include <QUrl>
@@ -48,7 +49,9 @@ struct Timeline {
     Transport state = Transport::Stopped;
     Repeat repeat = Repeat::Off;
     bool shuffle = false;
-    int index = -1, position = 0;
+    int index = -1;
+    // Seconds since the start of the current item, with the precision the source reports.
+    double position = 0;
     Media current;
     bool operator==(const Timeline &) const = default;
 };
@@ -135,7 +138,8 @@ class Provider : public QObject {
         Repeating,
         Favorites,
         NegativePreference,
-        QueueRemoval
+        QueueRemoval,
+        Lyrics
     };
     Q_ENUM(Feature)
     struct Identity {
@@ -161,18 +165,25 @@ class Provider : public QObject {
         control(Action::Jump, fallbackIndex);
     }
     virtual void resolveMedia(QString, bool) {}
+    // Answer with lyricsFound(ticket, ...) or lyricsFailed(ticket). An empty result means that the
+    // source has no lyrics for this item. Sources declare Feature::Lyrics.
+    virtual void requestLyrics(int, QString) {}
 
   signals:
     void browseFailed(int ticket);
     void results(int ticket, QList<Media> rows, bool more);
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
-    void elapsed(int seconds);
+    void elapsed(double seconds);
     void upcoming(QList<QueueItem> rows);
     void libraryChanged();
     void mediaActionsChanged();
     void preferenceChanged(Preference, QStringList keys, bool value);
     void mediaResolved(Media media);
+    void lyricsFound(int ticket, Lyrics text);
+    void lyricsFailed(int ticket);
+    // Lyrics for this media key may have changed at the source.
+    void lyricsChanged(QString key);
 };
 using Action = Provider::Action;
 using Section = Provider::Section;

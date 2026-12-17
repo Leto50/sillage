@@ -81,7 +81,7 @@ Playback::Playback(Provider &source)
             emit changed();
         emit tick();
     });
-    connect(&source, &Provider::elapsed, this, [this](int s) {
+    connect(&source, &Provider::elapsed, this, [this](double s) {
         clock.start();
         time.position = s;
         emit tick();
@@ -108,9 +108,13 @@ Playback::Playback(Provider &source)
     connect(&timer, &QTimer::timeout, this, &Playback::tick);
 }
 int Playback::position() const {
-    int value =
-        time.position + (time.state == Transport::Playing ? int(clock.elapsed() / 1000) : 0);
-    return time.current.duration > 0 ? qMin(value, time.current.duration) : value;
+    return int(elapsedMs() / 1000);
+}
+qint64 Playback::elapsedMs() const {
+    qint64 value = qRound64(time.position * 1000) +
+                   (time.state == Transport::Playing && clock.isValid() ? clock.elapsed() : 0);
+    value = qMax<qint64>(0, value);
+    return time.current.duration > 0 ? qMin<qint64>(value, time.current.duration * 1000LL) : value;
 }
 QVariantMap Playback::state() const {
     return {{"current", time.current.view()},

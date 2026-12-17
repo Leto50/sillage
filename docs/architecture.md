@@ -17,6 +17,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/tls.*` | Handles certificate trust for the session and artwork requests. |
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
+| `src/lyrics.*` | Parses LRC and plain text into the provider-neutral `Lyrics` document. See [lyrics](#lyrics). |
+| `src/lyricsengine.*` | Requests lyrics for the current track, caches them and follows the `Playback` timeline. Published to QML as `lyrics`. |
 | `src/system.*` and `src/theme.*` | Expose source identity and optional QML component URLs, validate the theme, and publish live appearance updates. |
 | `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and local routing. |
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
@@ -24,6 +26,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/artwork.*` | Copies the current artwork into a private, bounded cache so that desktop clients read a local file without provider credentials or certificate decisions. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
+| `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
 ### Search
@@ -35,6 +38,20 @@ The text in the search field is a draft. `Navigation.query` and `Navigation.cate
 `Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters and says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
 
 Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Nothing is highlighted when no title qualifies. Suggestions list that match first, then take up to six results in turn from each kind.
+
+### Lyrics
+
+`src/lyrics.*` defines one document for every source. A `Lyrics` value carries its timing level (`None`, `Line` or `Word`), the lines, the source name, the language, the precision of the source timestamps in milliseconds, and whether the timing was rejected. A line has a start and end in milliseconds, its text, an optional voice, optional word timings, and a flag for background vocals. A gap is a timed line without text. Untimed lines have a start of -1.
+
+`LyricsFormat::fromLrc()` accepts `[mm:ss]`, `[mm:ss.x]` to `[mm:ss.xxx]` and `[mm:ss:xx]` stamps, several stamps on one line, `[offset:]`, `[la:]`, `[length:]`, enhanced `<mm:ss.xx>` word tags, `v1:` voice prefixes and `[bg:…]` background lines. It sorts lines stably, removes identical duplicates, merges consecutive gaps and derives each end from the next lead line. Word timings are kept only when the source supplies them. A text with fewer than half its lines timed becomes plain text. The timing is rejected, and the text kept as plain lyrics, when the last line starts more than 5 s after the track duration or when `[length:]` differs from it by more than 5 s. `choose()` prefers synced lyrics and falls back to plain text.
+
+`LyricsEngine` is the single consumer for the panel and later views such as #33. A view sets `enabled`. While disabled or offline the engine sends nothing. It requests lyrics only for `track` media, through `Provider::requestLyrics(ticket, key)`. A track or source change bumps the ticket, so late answers are ignored. A failure is retried once after 10 s. **Try again** retries on demand. The last 24 tracks are cached with their offset. Disconnection clears the cache. `Provider::lyricsChanged(key)` refetches a cached track only when it had no synced lyrics.
+
+The engine keeps no clock of its own. It reads `Playback::elapsedMs()`, the same monotonic estimate as the progress bar, on `Playback::tick` and at the next line start with one precise single-shot timer. It publishes the current line, the last line of a group of lines that start together, progress within the line and the time remaining. Background lines never become the current line. Signals fire only on line changes, on state changes and when progress drifts by more than 250 ms. The timer stops when paused, stopped, disabled or plain.
+
+The offset applies to the current track for the session, between -10 and +10 s. A positive value shows lyrics later. `seekTo(line)` adds the offset and rounds up to a whole second, or down when rounding up would skip the line. It is available only when the source supports seeking. The panel follows the current line until the user scrolls. Scrolling never seeks. **Back to current line** resumes following.
+
+Demo mode calls `preview()` with synthetic LRC from `ui/Demo.js` and a fixed position. Sillage contacts no lyrics service itself. Sources and privacy are covered in the [validation notes](validation.md#synchronized-lyrics-issue-32).
 
 ### Rendering and themes
 
@@ -56,7 +73,9 @@ Media credits carry provider-scoped keys and labels. Shared QML components open 
 
 The adapter uses identifiers from catalog and queue responses. It checks incomplete current-track details on track changes and other missing relationships on demand from the menu. A single queue serializes lookups, coalesces requests for the same key and clears pending work on disconnect. The playback layer caches resolved details by opaque key and retains the browse ticket for each catalog request.
 
-Favorite and dislike are independent provider capabilities. The adapter checks write scopes and reconciles mutations from library events and authoritative reads. Removing a favorite resolves the stable library item first. Queue removal carries the output, active queue, and occurrence IDs. The adapter revalidates the route and checks the playback boundary before sending the occurrence ID to Music Assistant.
+Favorite and dislike are independent provider capabilities. The adapter checks write scopes and reconciles mutations from library events and authoritative reads.
+
+Lyrics come from `music/item_by_uri`, whose metadata carries `lyrics` and `lrc_lyrics`. Without either, the adapter sends `metadata/get_track_lyrics`, which asks the track's provider and the server's enabled lyrics providers. That command can wait for a rate-limited provider. Sillage gives up after 30 s, as for other commands, but keeps the session open. A rejection or timeout means no lyrics. `media_item_updated` emits `lyricsChanged`. Removing a favorite resolves the stable library item first. Queue removal carries the output, active queue, and occurrence IDs. The adapter revalidates the route and checks the playback boundary before sending the occurrence ID to Music Assistant.
 
 The audio endpoint is independent of the control WebSocket. Sillage runs sendspin-cli 1.0.1 in the foreground with a private state directory, a temporary control socket and an empty configuration. It reads version 1 of `status-kv` until connected and paired, then matches `client_id` against available standalone Sendspin routes. Grouped and multi-protocol outputs require explicit selection. Display names and logs never identify the device. A pending playback request expires after 35 seconds. Disconnecting, switching outputs or exiting stops the child. Linux also kills the child if the parent dies unexpectedly.
 
@@ -69,10 +88,11 @@ A token stays in memory for reconnects. When saving is requested, Sillage passes
 The executable selects one source at startup in `defaultSource()`. Its stable ID and display name identify the integration. A media key identifies an item within that source. An output ID selects a playback destination. Switching destinations leaves the source and its catalog intact.
 
 1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`.
-2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, seeking, volume, shuffle and repeat are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
-3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply stable related-entity keys when available. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
-4. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
-5. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
+2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, seeking, volume, shuffle, repeat and lyrics are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
+3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply stable related-entity keys when available. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. The position may carry a fraction. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
+4. With `Feature::Lyrics`, implement `requestLyrics(ticket, key)` and answer with `lyricsFound(ticket, lyrics)`, using empty lyrics when the track has none, or `lyricsFailed(ticket)` when the request fails. Build the value with `LyricsFormat`, set its source name and never invent word timings. Emit `lyricsChanged(key)` when the source learns new lyrics for a track.
+5. A source with implicit playback can omit both output features. For selectable outputs, publish devices and emit `outputRequested` for the preferred ID. For managed local audio, the session starts and stops the process, reports startup and resolves the local identity to an output ID. Playback holds the latest request while waiting. The adapter owns protocol IDs and queue routing.
+6. Link a new adapter at the composition point. The `core` target has no WebSocket or Music Assistant dependency. See `tests/provider.cpp` for a source that uses the same QML and playback code without provider settings or selectable outputs.
 
 Existing installations retain their QSettings keys, keyring lookup, certificate decisions and audio configuration. No data migration is required. The Music Assistant settings and certificate prompt load only when selected by the adapter.
 
