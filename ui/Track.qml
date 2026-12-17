@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Rectangle {
+Control {
     id: r
     objectName: "mediaRow"
     required property var entry
@@ -15,7 +15,7 @@ Rectangle {
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canPlay || n.canBrowse && !isTrack
     readonly property bool wide: !compact && isTrack && width >= 700
-    readonly property bool revealActions: hover.hovered || activeFocus
+    readonly property bool revealActions: hover.hovered || visualFocus
     readonly property var details: n.withMediaDetails(entry)
     readonly property var favorite: compact ? undefined : n.preference(entry, false)
     readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
@@ -24,13 +24,23 @@ Rectangle {
     signal clicked
 
     height: T.track
-    radius: T.radius
-    color: revealActions ? Qt.alpha(T.text, 0.10)
-        : current ? Qt.alpha(T.accent, 0.12)
-        : alternate && !compact ? Qt.alpha(T.text, 0.035) : "transparent"
-    border.width: activeFocus ? T.border : 0
-    border.color: T.focusRing
-    activeFocusOnTab: actionable
+    padding: 0
+    focusPolicy: actionable ? Qt.TabFocus : Qt.NoFocus
+    background: Rectangle {
+        radius: T.radius
+        color: r.revealActions ? Qt.alpha(T.text, 0.10)
+            : r.current ? Qt.alpha(T.accent, 0.12)
+            : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
+        border.width: r.visualFocus ? T.border : 0
+        border.color: T.focusRing
+        Behavior on color {
+            enabled: T.fast > 0
+            ColorAnimation {
+                duration: T.fast
+                easing.type: T.curve
+            }
+        }
+    }
     Accessible.role: isTrack ? Accessible.Button : Accessible.Link
     Accessible.name: entry.title || ""
     Accessible.onPressAction: if (actionable) r.clicked()
@@ -41,13 +51,6 @@ Rectangle {
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
             event.accepted = true;
             mediaMenu.showFor(entry, r);
-        }
-    }
-    Behavior on color {
-        enabled: T.fast > 0
-        ColorAnimation {
-            duration: T.fast
-            easing.type: T.curve
         }
     }
     HoverHandler {
@@ -124,32 +127,32 @@ Rectangle {
                 id: remove
                 objectName: "removeUpcoming"
                 property bool mediaTarget: true
-                x: -T.border * 4
-                y: x
-                width: T.icon + T.border * 4
+                width: T.icon + T.border * 6
                 height: width
+                x: T.border * 2 - width / 2
+                y: (parent.height - r.height) / 2
                 visible: r.upcoming && n.canRemove(r.entry)
-                opacity: r.revealActions || hovered || activeFocus ? 1 : 0
+                opacity: r.revealActions || hovered || visualFocus ? 1 : 0
                 hint: qsTr("Remove from queue")
-                readonly property bool emphasized: hovered || visualFocus
-                contentItem: Item {
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: Math.round(T.icon / 2)
-                        height: T.border * 2
-                        radius: height / 2
-                        color: remove.emphasized ? T.ink : T.bg
-                    }
-                }
                 background: Item {
                     Rectangle {
+                        id: badge
+                        objectName: "removeBadge"
                         anchors.centerIn: parent
-                        width: T.icon
+                        width: T.icon - T.border * 2
                         height: width
                         radius: width / 2
-                        color: remove.emphasized ? T.accent : T.text
-                        border.color: T.focusRing
-                        border.width: remove.visualFocus ? T.border : 0
+                        color: remove.hovered ? "#c92d28" : "#e43f38"
+                        border.color: remove.visualFocus ? T.focusRing : "white"
+                        border.width: T.border
+                        Rectangle {
+                            objectName: "removeGlyph"
+                            anchors.centerIn: badge
+                            width: Math.floor(badge.width / 4) * 2
+                            height: T.border * 2
+                            radius: height / 2
+                            color: "white"
+                        }
                     }
                 }
                 onClicked: n.removeUpcoming(r.entry)

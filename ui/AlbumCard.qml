@@ -2,13 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Item {
+Control {
     id: card
     required property var entry
     readonly property bool mediaTarget: true
     signal clicked
     signal play
-    activeFocusOnTab: n.canBrowse
+    padding: 0
+    focusPolicy: n.canBrowse ? Qt.TabFocus : Qt.NoFocus
     Accessible.role: Accessible.Link
     Accessible.name: entry.title
     Accessible.onPressAction: card.clicked()
@@ -43,7 +44,7 @@ Item {
     }
     Rectangle {
         anchors.fill: cover
-        visible: card.activeFocus
+        visible: card.visualFocus
         color: "transparent"
         radius: T.radius
         border.width: T.border
@@ -86,12 +87,12 @@ Item {
             pill: true
             glyph: "play"
             hint: qsTr("Play now")
-            opacity: hover.hovered || hovered || activeFocus || card.activeFocus ? 1 : 0
+            opacity: hover.hovered || hovered || activeFocus || card.visualFocus ? 1 : 0
             onClicked: card.play()
         }
         MediaActions {
             entry: card.entry
-            reveal: hover.hovered || card.activeFocus
+            reveal: hover.hovered || card.visualFocus
         }
     }
 }

@@ -33,7 +33,8 @@ RowLayout {
         objectName: "mediaOverflow"
         property bool mediaTarget: true
         visible: mediaMenu.available(actions.entry)
-        opacity: actions.alwaysShowMenu || actions.reveal || hovered || activeFocus ? 1 : 0
+        focusPolicy: Qt.TabFocus
+        opacity: actions.alwaysShowMenu || actions.reveal || hovered || visualFocus ? 1 : 0
         text: "⋯"
         implicitWidth: T.row
         hint: qsTr("Media actions")

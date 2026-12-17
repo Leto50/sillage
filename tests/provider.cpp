@@ -772,12 +772,12 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(menu->property("opened").toBool());
         QVERIFY(source.played.isEmpty());
         QVERIFY(QMetaObject::invokeMethod(menu, "close"));
-        QTRY_VERIFY(!menu->property("opened").toBool());
+        QTRY_VERIFY(!menu->property("visible").toBool());
         auto play = row->findChild<QQuickItem *>("trackPlayShortcut");
         QVERIFY(play);
-        QTest::mouseMove(window, row->mapToScene({row->width() / 2, 5}).toPoint());
+        play->forceActiveFocus(Qt::TabFocusReason);
         QTRY_COMPARE(play->opacity(), 1);
-        click(play);
+        QTest::keyClick(window, Qt::Key_Space);
         QCOMPARE(source.played, "opaque-track");
         Timeline playing;
         playing.state = Transport::Playing;
@@ -817,6 +817,11 @@ class ProviderTest : public QObject {
         };
         auto shortcut = row->findChild<QQuickItem *>("removeUpcoming");
         QVERIFY(shortcut);
+        auto *badge = shortcut->findChild<QQuickItem *>("removeBadge");
+        auto *glyph = shortcut->findChild<QQuickItem *>("removeGlyph");
+        QVERIFY(badge && glyph);
+        QCOMPARE(glyph->mapToItem(badge, QPointF(glyph->width() / 2, glyph->height() / 2)),
+                 QPointF(badge->width() / 2, badge->height() / 2));
         const auto current = nav->property("now").toMap()["key"];
         const auto atRest = row->mapToScene({0, 0});
         QTest::mouseMove(window, point(shortcut));
@@ -840,6 +845,22 @@ class ProviderTest : public QObject {
         QTest::mouseMove(window, point(overflow));
         QTRY_COMPARE(overflow->opacity(), 1);
         QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QPoint outsideMenu(window->width() / 2, 20);
+        QTest::mouseMove(window, outsideMenu);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, outsideMenu);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTRY_COMPARE_WITH_TIMEOUT(overflow->opacity(), 0, 1000);
+        overflow->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_COMPARE(overflow->opacity(), 1);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        QTest::mouseMove(window, point(overflow));
+        QTRY_COMPARE(overflow->opacity(), 1);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
         QTRY_VERIFY(menu->property("opened").toBool());
         auto favorite = menu->findChild<QQuickItem *>("favoriteChoice");
