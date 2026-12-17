@@ -7,6 +7,7 @@ Menu {
     required property Item windowContent
     property Item opener
     parent: opener || windowContent
+    focus: true
     closePolicy: Popup.CloseOnEscape | (opener ? Popup.CloseOnPressOutsideParent : Popup.CloseOnPressOutside)
     property var item: ({})
     readonly property var details: n.withMediaDetails(item)
@@ -37,6 +38,17 @@ Menu {
             popup();
         }
     }
+    onOpened: {
+        if (currentIndex >= 0)
+            return;
+        for (let index = 0; index < count; ++index) {
+            const choice = itemAt(index);
+            if (choice?.enabled && choice.visible) {
+                currentIndex = index;
+                return;
+            }
+        }
+    }
     padding: T.gap
     implicitWidth: Math.max(T.railWidth + T.margin, implicitContentWidth + 2 * padding)
     background: Rectangle {
@@ -47,6 +59,8 @@ Menu {
     }
     component Choice: MenuItem {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Keys.onReturnPressed: if (enabled) triggered()
+        Keys.onEnterPressed: if (enabled) triggered()
         implicitHeight: T.row
         leftPadding: T.pad
         contentItem: LabelText {

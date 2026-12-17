@@ -7,6 +7,7 @@ ApplicationWindow {
     id: win
     readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
+    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !mediaMenu.visible
     // Supplied by trusted application code.
     property Component playbackControls: defaultPlaybackControls
     Loader {
@@ -51,7 +52,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+K"
-        enabled: n.canSearch && !sourcePrompt.blocking
+        enabled: n.canSearch && win.windowShortcutsEnabled
         onActivated: {
             T.showSidebar = true;
             search.forceActiveFocus();
@@ -60,32 +61,32 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+,"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: n.visit("settings")
     }
     Shortcut {
         sequence: "Ctrl+Shift+R"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: systemApp.reload()
     }
     Shortcut {
         sequence: "Alt+Left"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: n.back(false)
     }
     Shortcut {
         sequence: "Alt+Right"
-        enabled: !sourcePrompt.blocking && n.future.length > 0
+        enabled: win.windowShortcutsEnabled && n.future.length > 0
         onActivated: n.back(true)
     }
     Shortcut {
         sequence: "Space"
-        enabled: !sourcePrompt.blocking && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && !mediaMenu.opened && n.page !== "settings"
+        enabled: win.windowShortcutsEnabled && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
         onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !sourcePrompt.blocking
+        enabled: win.windowShortcutsEnabled
         onActivated: {
             n.panel = false;
             stage.forceActiveFocus();
