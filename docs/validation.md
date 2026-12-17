@@ -325,14 +325,28 @@ The artwork failure was on the Sillage side. The media keys failed for two reaso
 
 ### Live validation
 
-Automated coverage uses a fake provider on a private bus and proves neither audio effects nor physical keys. With the branch build and the same server, check:
+Automated coverage uses a fake provider on a private bus and proves neither audio effects nor physical keys. On 17 December 2026, the branch build replaced the owner's instance on Hyprland, with the same configuration, Music Assistant 2.10.16 and Ce PC through EasyEffects. A `gdbus monitor` recorded the signals.
 
-1. `playerctl -l` lists `sillage`. `busctl --user introspect org.mpris.MediaPlayer2.sillage /org/mpris/MediaPlayer2` lists both interfaces.
-2. `playerctl -p sillage metadata` shows the title, each artist, the album and a `file://` artwork URL. Open the file, change tracks, play a track without artwork, and check that the URL follows and the folder stays below 32 files.
-3. `playerctl -p sillage play-pause`, `next`, `previous`, `position 30`, `position 5+`, `volume 0.4`, `loop Playlist` and `shuffle Toggle` change the audible output and the Sillage interface. On Ce PC, play/pause stops and resumes at the same position.
-4. With Cider or a browser open, press the physical keys with the bindings above, then disconnect the server and reconnect it.
+| Command | Result |
+| --- | --- |
+| `playerctl -l`, `busctl --user introspect` | `sillage` listed with both interfaces, `DesktopEntry` `sillage`. |
+| `playerctl -p sillage metadata` | Title, two separate artists, album and `file:///home/…/.cache/Sillage/Sillage/mpris-artwork/<sha256>.jpg`. Files were 512 px JPEGs with mode 0600 in a 0700 folder. A restart reused the cached file. |
+| `play-pause` while stopped | Playing. Position advanced and the sink monitor peaked at 16212. |
+| `play-pause` while playing | Stopped, monitor silent. The next `play-pause` resumed at 1:03, where playback had stopped. |
+| `position 30`, `position 5+` | 0:32 and 0:39 three seconds later, each followed by `Seeked`. |
+| `next`, `previous` | Track, metadata and artwork changed. The cache held three files. |
+| `volume 0.4`, `volume 1.0`, `loop Playlist`, `shuffle Toggle` | Applied and announced through `PropertiesChanged`, then restored. |
+| `playerctl -p playerctld status`, `playerctl status` | Both reached Sillage. Cider was closed by then, so this does not test the choice between competing players. |
 
-Record any session-specific limitation. KDE Plasma and GNOME remain part of #12.
+A second Sillage instance started by another local test during the first attempt changed the same queue, so that attempt was discarded. The physical keys, a server disconnection and KDE Plasma and GNOME were not checked. Repeat them with the bindings above:
+
+1. With another MPRIS player open, press play/pause, next and previous and confirm that Sillage responds.
+2. Stop the server, then restart it, and check that MPRIS reports `Stopped` without metadata and then the current track again.
+
+The live run also showed two provider limits:
+
+- While stopped by the pause fallback, Music Assistant reports position 0 although Play resumes at the saved position.
+- After a seek or track change, the adapter can extrapolate from an older Music Assistant timestamp for one update. The position then overshoots by 2 to 8 seconds before the next timing event corrects it, and MPRIS emits a second `Seeked`. The interface shows the same estimate. This is outside the MPRIS change and needs a separate adapter fix.
 
 ### Resource impact
 
