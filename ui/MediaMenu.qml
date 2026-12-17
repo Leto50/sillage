@@ -7,7 +7,8 @@ Menu {
     required property Item windowContent
     parent: windowContent
     modal: true
-    dim: false
+    // Keep Qt's modal input layer transparent.
+    Overlay.modal: Item {}
     property var item: ({})
     property bool playInDetail: false
     readonly property var details: n.withMediaDetails(item)
