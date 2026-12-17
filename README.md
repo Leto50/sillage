@@ -40,6 +40,8 @@ cmake --install build --prefix "$HOME/.local"
 
 The menu launcher uses the installed executable's absolute path. CMake downloads and verifies the pinned Linux archive for x86-64 or AArch64 at configure time. For an offline build, pass `-DSILLAGE_SENDSPIN_ARCHIVE=/absolute/path/to/the/archive.tar.gz`. The library and Qt plugin dependencies come from your distribution. The Arch package targets x86-64 and AArch64 has yet to be validated.
 
+The Linux workflow also builds and stages an install on Debian 13 x86-64. See the [build and desktop validation matrix](docs/validation.md#linux-build-and-install-matrix-issue-12) for dependency lists, CI artifacts and tested environments.
+
 ## Connect Music Assistant
 
 1. In Music Assistant, open **Settings → Profile** and create a long-lived token using the [Music Assistant API guide](https://www.music-assistant.io/api/). The account needs access to the library, player, and queue.
