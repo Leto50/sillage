@@ -22,6 +22,9 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
 | `src/mpris.*` | Exposes MPRIS 2.2 metadata, capabilities, changed properties, `Seeked`, and commands on D-Bus. Checks commands before they reach `Playback`. |
 | `src/artwork.*` | Copies the current artwork into a private, bounded cache so that desktop clients read a local file without provider credentials or certificate decisions. |
+| `src/discordipc.*` | Finds the local Discord socket, checks that its owner is the current user, frames messages and reconnects with a backoff from 1 to 60 seconds. |
+| `src/presence.*` | Builds the activity from the timeline and the user's choices: templates, field limits and the public address filter. |
+| `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
@@ -35,6 +38,12 @@ The text in the search field is a draft. `Navigation.query` and `Navigation.cate
 `Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters and says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
 
 Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Nothing is highlighted when no title qualifies. Suggestions list that match first, then take up to six results in turn from each kind.
+
+### Discord Rich Presence
+
+`DiscordPresence` consumes the same `Playback` signals as MPRIS and owns no timer while nothing changes. Only `main.cpp` calls `start()`, so demo mode and tests never contact Discord. A position that agrees with the clock within 2 seconds sends nothing. One of the five slots per window is kept for settings changes. When a change that hides data finds no slot, the connection is dropped so that Discord forgets the old activity.
+
+Providers set `Media::publicArt` and `Media::publicLink` only for addresses anyone may open. The core filter then accepts plain HTTPS addresses of public hosts without credentials, ports, queries or fragments. The Music Assistant adapter restricts both to known public catalogs and image hosts, because a self-hosted server may have a public name of its own.
 
 ### Rendering and themes
 

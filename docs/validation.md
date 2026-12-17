@@ -353,6 +353,49 @@ The live run also showed two provider limits:
 
 A track change costs one artwork download and one decode and encode. For a 512 × 450 JPEG of 90 KiB from the owner's server, the best of 20 runs took 1.79 ms on the validation machine and produced a 66 KiB file. With at most 32 files, the folder stays within a few MiB. MPRIS adds no timer or polling. It reacts to existing playback signals and emits one signal per actual change.
 
+## Discord Rich Presence (issue #38)
+
+### Automated coverage
+
+The `discord` suite runs against a fake client on a temporary socket. It covers templates, the public address filter, hidden fields, Unicode and missing or long metadata, discovery of sandbox paths, partial frames, ping, an unknown application ID, a silent handshake, a client that starts late or restarts, seeks, pause, stop, output and source changes, live settings, the rate limit and the final clear. `protocol` covers the adapter's public addresses and `provider_ui` the settings page. No suite needs Discord. All eight CTest suites passed on Arch Linux with Qt 6.12.
+
+### Real client
+
+Checked on 17 December 2026 on Arch Linux with Hyprland and the native Discord client 1.0.175, using the production presence code with fictional tracks. Discord's replies to `SET_ACTIVITY` showed:
+
+| Sent | Reply |
+| --- | --- |
+| Activity type 2 with start and end in milliseconds | Accepted, type 2, name `Sillage`, same timestamps |
+| Public HTTPS cover | Accepted and rewritten to an `mp:external/…` asset |
+| Asset key `sillage` | Dropped from the reply: the application has no art asset with that key yet |
+| One button | Accepted |
+| One-character title padded with U+200B, title cut at 128 characters | Accepted |
+| Paused activity without timestamps | Accepted |
+| Request without an activity | Cleared |
+
+The maintainer then enabled the presence in the application built from this branch and reported that it worked. The report did not list the actions exercised.
+
+### Not yet verified
+
+- A step-by-step pass on a profile: progress bar, paused activity, seek, stop, output change, disable and exit.
+- Which Music Assistant covers come from a listed host.
+- The `sillage` fallback icon. The application's public asset list was still empty on 17 December 2026.
+- A Discord restart during playback with the real client.
+- Flatpak, Snap and Vesktop installations. Only their documented socket paths are covered by tests.
+- Presence removal when Sillage is killed. It relies on Discord dropping the activity of a closed connection.
+
+### Limits
+
+- The rate limit of five updates per 20 seconds is documented by Discord for gateway clients. The local protocol documents none, so Sillage applies the same one.
+- Activities without a known duration show elapsed time only.
+- An output that cannot pause, such as Ce PC on Music Assistant 2.10.16, reports a stop: the activity is removed.
+- Public image hosts are listed in the adapter. A cover from another public host falls back to the icon.
+- Settings texts are English. Their French translation belongs to #7.
+
+### Resource impact
+
+Two processes without a window played the same fictional timeline for 40 seconds against a fake client. With the integration on, the process used 0.01 s of CPU, 41.6 MB of resident memory and sent two commands. With it off, it used less than 0.01 s and 39.7 MB. This is not a measurement of the whole application, which remains part of #9.
+
 ## Media actions on Music Assistant
 
 Music Assistant Server 2.10.16 advertises API schema 65. It exposes `music/favorites/add_item`, `music/favorites/remove_item` and `music/get_library_item`. Writes require `library.write`; removal uses the library item ID. The server persists favorites in its library and emits `media_item_updated`. The library may sync favorites to an underlying service when that service supports it. [Music controller at 2.10.16](https://github.com/music-assistant/server/blob/2.10.16/music_assistant/controllers/music/controller.py)
