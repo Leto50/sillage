@@ -13,9 +13,9 @@ Control {
     property bool upcoming: false
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
-    readonly property bool actionable: n.canPlay || n.canBrowse && !isTrack
+    readonly property bool actionable: !!entry.key && (isTrack ? n.canPlay && entry.playable !== false : n.canBrowse)
     readonly property bool wide: !compact && isTrack && width >= 700
-    readonly property bool revealActions: hover.hovered || visualFocus
+    readonly property bool revealActions: hover.hovered || context.focusWithin
     readonly property var details: n.withMediaDetails(entry)
     readonly property var favorite: compact ? undefined : n.preference(entry, false)
     readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
@@ -25,7 +25,7 @@ Control {
 
     height: T.track
     padding: 0
-    focusPolicy: actionable ? Qt.TabFocus : Qt.NoFocus
+    focusPolicy: actionable || context.enabled ? Qt.TabFocus : Qt.NoFocus
     background: Rectangle {
         radius: T.radius
         color: r.revealActions ? Qt.alpha(T.text, 0.10)
@@ -47,12 +47,7 @@ Control {
     Keys.onReturnPressed: if (actionable) r.clicked()
     Keys.onEnterPressed: if (actionable) r.clicked()
     Keys.onSpacePressed: if (actionable) r.clicked()
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
-            event.accepted = true;
-            mediaMenu.showFor(entry, r);
-        }
-    }
+    Keys.forwardTo: [context]
     HoverHandler {
         id: hover
         cursorShape: r.actionable ? Qt.PointingHandCursor : undefined
@@ -63,7 +58,11 @@ Control {
         cursorShape: Qt.PointingHandCursor
         onClicked: r.clicked()
     }
-    MediaContext { entry: r.entry }
+    MediaContext {
+        id: context
+        entry: r.entry
+        playInDetail: !r.compact
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -73,12 +72,12 @@ Control {
 
         Item {
             id: gutter
-            visible: r.number > 0 || r.favoriteAvailable
+            visible: r.number > 0 || !r.compact && r.isTrack && n.hasFavorites
             implicitWidth: r.compact ? T.row / 2 : T.row - T.gap
             implicitHeight: T.row
             LabelText {
                 anchors.fill: parent
-                opacity: favoriteButton.enabled && (r.revealActions || favoriteButton.activeFocus) ? 0 : 1
+                visible: !favoriteButton.visible
                 text: r.number > 0 ? r.number : ""
                 color: T.dim
                 horizontalAlignment: Text.AlignHCenter
@@ -89,9 +88,9 @@ Control {
                 objectName: "favoriteShortcut"
                 property bool mediaTarget: true
                 anchors.fill: parent
-                visible: r.favoriteAvailable
-                enabled: visible && n.canSetPreference(r.entry, false)
-                opacity: enabled && (r.revealActions || hovered || activeFocus) ? 1 : 0
+                visible: r.favoriteAvailable && (r.revealActions || activeFocus)
+                enabled: n.canSetPreference(r.entry, false)
+                focusPolicy: Qt.TabFocus
                 text: r.favorite === true ? "♥" : "♡"
                 tint: r.favorite === true ? T.accent : T.dim
                 hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
@@ -110,8 +109,8 @@ Control {
                 property bool mediaTarget: true
                 anchors.fill: parent
                 size: T.icon
-                visible: n.canPlay && r.isTrack
-                opacity: r.revealActions || hovered || activeFocus ? 1 : 0
+                visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
+                focusPolicy: Qt.TabFocus
                 glyph: r.compact && r.current && n.playing ? "pause" : "play"
                 hint: glyph === "pause" ? qsTr("Pause") : qsTr("Play track")
                 tint: "white"
@@ -131,8 +130,8 @@ Control {
                 height: width
                 x: T.border * 2 - width / 2
                 y: (parent.height - r.height) / 2
-                visible: r.upcoming && n.canRemove(r.entry)
-                opacity: r.revealActions || hovered || visualFocus ? 1 : 0
+                visible: r.upcoming && n.canRemove(r.entry) && (r.revealActions || activeFocus)
+                focusPolicy: Qt.TabFocus
                 hint: qsTr("Remove from queue")
                 background: Item {
                     Rectangle {
@@ -186,7 +185,7 @@ Control {
                 }
                 LabelText {
                     visible: !r.compact && r.favorite === true
-                    opacity: r.revealActions && favoriteButton.enabled ? 0 : 1
+                    opacity: favoriteButton.visible ? 0 : 1
                     text: "♥"
                     color: T.accent
                     font.pixelSize: T.small
@@ -259,6 +258,7 @@ Control {
         MediaActions {
             id: trailing
             entry: r.entry
+            playInDetail: !r.compact
             reveal: r.revealActions
             showEnqueue: !r.compact && r.isTrack
             alwaysShowMenu: !r.compact

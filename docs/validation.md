@@ -249,6 +249,19 @@ The Release build passed all five CTest suites with Qt 6.12.1. The dedicated med
 
 Two short pairs used `tests/benchmark.py --phase transitions=6 --interval 0.5 --allow-exit` with the Release demo's `--smoke` scene on the same 60 Hz native Wayland desktop. Compared with `main` at `5c95fea`, the candidate used an additional 2.2 to 4.0 percentage points of one CPU core and 4 to 7 MiB of median PSS. Frame intervals varied across runs. These are brief demo transitions. The live interaction workloads and the final V1 resource comparison remain part of #9. Issue #26 integration is pending.
 
+The technical review repeated `liveMediaActions` on Music Assistant 2.10.16, schema 65, with the paired Sendspin 1.0.1 null output. The case passed artist and album browsing from search, stored favorite and unlike, and removal of one duplicate without changing the playing occurrence. Protocol fixtures exercised delayed and failed metadata responses, coalescing, a newer favorite event, and a queue change between display and removal.
+
+For the desktop regression checks, run the matching cases under a Wayland compositor:
+
+```bash
+QT_QPA_PLATFORM=wayland ./build/provider_test mediaNavigation:floating-wide queueMediaActions:floating-wide
+QT_QPA_PLATFORM=wayland ./build/provider_test mediaNavigation:fixed-compact queueMediaActions:fixed-compact
+```
+
+These passed with Qt 6.12.1 and isolated Weston 15.0.1 outputs at 1440 × 940 and 900 × 600. The rendered application was inspected in both player styles and density modes, including the light theme, the queue overlay and the current search results. The nested Hyprland 0.57.2 attempt was blocked by the parent compositor's `wl_compositor` version. The review used a null audio output and the existing search. The #26 search selector and dedicated results remain outside this validation.
+
+Two short 60 Hz OpenGL smoke runs per revision on the isolated Weston setup measured 16.5–17.7% of one CPU core on main, 24.2–25.2% on the previous PR head, and about 24.7% after the review. Median PSS ranged from 138 to 150 MiB across the six runs. These are demo transition workloads. Live resource measurements remain part of #9.
+
 ## Recorded measurements
 
 See the [resource benchmark](resource-benchmark.md) for the repeatable issue #9 workloads and baseline on the native Sendspin build.

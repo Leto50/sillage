@@ -16,7 +16,6 @@ GridView {
     }
     leftMargin: T.margin
     rightMargin: T.margin
-    topMargin: T.pageTop
     bottomMargin: T.pageBottom
     cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
     cellHeight: cellWidth - T.pad + T.cardCaptionHeight
@@ -29,6 +28,7 @@ GridView {
         grid: true
         cellHeight: grid.cellHeight
     }
+    Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
     Connections {

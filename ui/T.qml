@@ -39,9 +39,9 @@ QtObject {
     readonly property int radius: 10
     readonly property int pill: 100
     readonly property int row: compact ? 33 : 39
-    readonly property int track: row + 16
+    readonly property int track: row + 22
     readonly property int cardMinWidth: compact ? 164 : 192
-    readonly property int cardCaptionHeight: body * 2 + small * 2 + pad + gap
+    readonly property int cardCaptionHeight: 2 * (Math.ceil(body * 1.25) + Math.ceil(small * 1.25)) + gap + pad
     readonly property int railWidth: compact ? 196 : 214
     readonly property bool sidebarRight: theme.sidebarPosition === "right"
     property bool showSidebar: true

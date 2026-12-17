@@ -27,6 +27,7 @@ class Playback : public QObject {
     bool canPlay() const;
     bool canPause() const { return canPlay() && (!needsOutput() || device.canPause); }
     Q_INVOKABLE void play(QString key, QString start = "", bool random = false);
+    Q_INVOKABLE bool canEnqueue() const;
     Q_INVOKABLE void enqueue(QString key, bool next);
     int mediaRevision() const { return revision; }
     int detailsRevision() const { return resolvedRevision; }
@@ -36,7 +37,7 @@ class Playback : public QObject {
     Q_INVOKABLE bool canRemoveUpcoming(QString output, QString queueId, QString id) const;
     Q_INVOKABLE void removeUpcoming(QString output, QString queueId, QString id);
     Q_INVOKABLE void playUpcoming(QString output, QString queueId, QString id, int index);
-    Q_INVOKABLE void resolveMedia(QString key);
+    Q_INVOKABLE void resolveMedia(QString key, bool relationships = true);
     Q_INVOKABLE QVariantMap resolvedMedia(QString key) const;
     Q_INVOKABLE void setVisible(bool visible);
     Q_INVOKABLE void control(Provider::Action action, int value = 0);

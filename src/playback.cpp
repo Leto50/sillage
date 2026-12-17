@@ -95,6 +95,7 @@ Playback::Playback(Provider &source) : source(source), features(source.capabilit
             row["index"] = item.index;
             row["output"] = item.output;
             row["queue"] = item.queue;
+            row["playable"] = item.playable;
             row["removable"] = item.removable && item.occurrence().valid();
             if (!item.id.isEmpty())
                 row["id"] = item.id;
@@ -269,11 +270,18 @@ void Playback::browse(int ticket, Section category, QString query, QString paren
     }
     source.browse(ticket, category, query, parent, offset);
 }
+bool Playback::canEnqueue() const {
+    return supports(Feature::Queue) && canPlay() && source.canEnqueue();
+}
 void Playback::enqueue(QString key, bool next) {
     if (!require(Feature::Queue))
         return;
     if (needsOutput() && device.id.isEmpty()) {
         emit failure({ErrorKind::Playback, "Sélectionnez un lecteur"});
+        return;
+    }
+    if (!source.canEnqueue()) {
+        emit failure({ErrorKind::Unsupported, tr("Adding to this queue is unavailable.")});
         return;
     }
     if (!key.isEmpty())
@@ -325,13 +333,16 @@ void Playback::playUpcoming(QString output, QString queueId, QString id, int ind
     if (!require(Feature::Queue) || !canPlay())
         return;
     const QueueOccurrence occurrence{output, queueId, id};
-    if (occurrence.valid() && output != device.id)
+    if (occurrence.valid() &&
+        (output != device.id || !std::ranges::any_of(upcoming, [&](const QueueItem &item) {
+             return item.playable && item.occurrence() == occurrence;
+         })))
         return;
     source.playUpcoming(occurrence, index);
 }
-void Playback::resolveMedia(QString key) {
+void Playback::resolveMedia(QString key, bool relationships) {
     if (!key.isEmpty() && source.sessionState().connected())
-        source.resolveMedia(key);
+        source.resolveMedia(key, relationships);
 }
 QVariantMap Playback::resolvedMedia(QString key) const {
     const auto item = resolved.object(key);

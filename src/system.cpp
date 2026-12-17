@@ -1,6 +1,5 @@
 #include "system.h"
 #include "theme.h"
-#include <QEvent>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
@@ -38,12 +37,6 @@ System::System(Provider &source)
             preferences["accent"] = settings.value("accent");
     }
     reload();
-}
-
-bool System::eventFilter(QObject *watched, QEvent *event) {
-    if (event->type() == QEvent::Leave)
-        emit windowPointerLeft();
-    return QObject::eventFilter(watched, event);
 }
 
 void System::watchTheme() {

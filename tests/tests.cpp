@@ -357,6 +357,7 @@ class Tests : public QObject {
         int buffer = 1;
         QString selectedQueue = "route";
         QJsonObject deferred;
+        QList<QString> metadataReads;
         QJsonObject deleteArgs;
         QStringList occurrences{"current", "buffered", "duplicate-1", "duplicate-2"};
         const auto send = [&](QJsonObject message) {
@@ -397,6 +398,15 @@ class Tests : public QObject {
                 } else if (cmd == "player_queues/delete_item") {
                     deleteArgs = args;
                     occurrences.removeOne(args["item_id_or_index"].toString());
+                } else if (cmd == "music/item_by_uri") {
+                    const auto key = args["uri"].toString();
+                    metadataReads.append(key);
+                    if (key == "one://track/missing") {
+                        response["error_code"] = 1;
+                        response["details"] = "Unavailable";
+                    } else {
+                        response["result"] = track;
+                    }
                 } else if (cmd == "music/get_library_item") {
                     auto data = track;
                     data["favorite"] = favorite;
@@ -443,6 +453,7 @@ class Tests : public QObject {
         QTRY_COMPARE(playback.queueModel()->count(), 2);
         QCOMPARE(occurrences, (QStringList{"current", "buffered", "duplicate-1"}));
         QCOMPARE(playback.time.current.key, media.key);
+        QVERIFY(playback.canEnqueue());
 
         const QString alias = "one://track/song";
         playback.setPreference(alias, false, true);
@@ -457,13 +468,24 @@ class Tests : public QObject {
         QTRY_COMPARE(failure.size(), 3);
         QTRY_VERIFY(playback.canSetPreference(alias, false));
         QCOMPARE(playback.preference(alias, false), QVariant(false));
+        metadataReads.clear();
         delayRead = true;
+        const QString missing = "one://track/missing";
+        const QString other = "one://track/other";
         playback.resolveMedia(alias);
         QTRY_VERIFY(!deferred.isEmpty());
+        playback.resolveMedia(alias);
+        playback.resolveMedia(missing);
+        playback.resolveMedia(other);
+        playback.resolveMedia(other);
+        QCOMPARE(metadataReads, QList<QString>{alias});
         applyFavorite(true);
+        delayRead = false;
         send(deferred);
-        QTRY_COMPARE(playback.preference(alias, false), QVariant(true));
-        QTest::qWait(50);
+        QTRY_VERIFY(!playback.resolvedMedia(other).isEmpty());
+        QTRY_VERIFY(playback.preference(other, false).isValid());
+        QCOMPARE(metadataReads, (QList<QString>{alias, missing, other}));
+        QVERIFY(playback.resolvedMedia(missing).isEmpty());
         QCOMPARE(playback.preference(alias, false), QVariant(true));
         ma.session.close();
         QTRY_VERIFY(!playback.preference(alias, false).isValid());
@@ -488,7 +510,9 @@ class Tests : public QObject {
                 auto send = [&] { ws->sendTextMessage(QJsonDocument(response).toJson()); };
                 if (cmd == "auth") {
                     QCOMPARE(m["args"].toObject()["token"].toString(), "secret");
-                    response["result"] = true;
+                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "user"}}}};
+                } else if (cmd == "auth/scopes") {
+                    response["result"] = QJsonObject{{"user", QJsonArray{"queues.control"}}};
                 } else if (cmd == "players/all") {
                     response["result"] =
                         QJsonDocument::fromJson(
@@ -589,6 +613,7 @@ class Tests : public QObject {
         QCOMPARE(calls[play]["queue_id"].toString(), "active");
         QCOMPARE(calls[play]["start_item"].toString(), "track");
         QVERIFY(calls[play]["shuffle"].toBool());
+        QTRY_VERIFY(p.canEnqueue());
         p.enqueue("track", true);
         QTRY_COMPARE(calls[play]["option"].toString(), "next");
         p.enqueue("track", false);

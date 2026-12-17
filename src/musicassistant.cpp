@@ -1,6 +1,7 @@
 #include "musicassistant.h"
 #include "tls.h"
 #include <QDateTime>
+#include <algorithm>
 #include <memory>
 namespace {
 struct MediaUri {
@@ -59,9 +60,8 @@ MusicAssistant::MusicAssistant() {
     connect(&session, &Session::lost, this, [this] {
         libraryWrite = queueControl = preferencePending = false;
         favoriteEvents.clear();
-        resolving.clear();
+        resolutions.clear();
         currentLookup.clear();
-        currentDetails = {};
         ++deviceRevision;
         refresh.stop();
         library.stop();
@@ -283,11 +283,9 @@ void MusicAssistant::devices() {
 void MusicAssistant::select(QString id) {
     queueRefresh.stop();
     ++routeRevision;
-    ++currentLookupTicket;
     player = id;
     queue = id;
     currentLookup.clear();
-    currentDetails = {};
     ++revision;
     emit timeline({});
     emit upcoming({});
@@ -308,11 +306,14 @@ void MusicAssistant::sync() {
             }
             queue = route;
             if (observedQueue.isEmpty()) {
+                currentLookup.clear();
+                emit upcoming({});
                 emit timeline({});
                 return;
             }
             const auto boundary = committedIndex(q);
-            const bool removable = canEditQueue(queue) && !q["is_dynamic"].toBool();
+            const bool playable = canEditQueue(queue);
+            const bool removable = playable && !q["is_dynamic"].toBool();
             int index = q["current_index"].toInt(-1);
             auto state = q["state"].toString();
             double elapsed = q["elapsed_time"].toDouble();
@@ -323,36 +324,19 @@ void MusicAssistant::sync() {
                     elapsed += delta * q["playback_speed"].toDouble(1);
             }
             auto repeat = q["repeat_mode"].toString();
-            auto current = media(q["current_item"].toObject());
-            if (!current.key.isEmpty() && current.kind == "track") {
-                if (currentLookup != current.key) {
-                    currentLookup = current.key;
-                    const auto since = ++eventSerial;
-                    readFavorite(current.key, [this, key = current.key, since](QJsonValue data) {
-                        publishFavorite(data.toObject(), key, since);
-                    });
-                    currentDetails = {};
-                    const auto ticket = ++currentLookupTicket;
-                    if (current.album.key.isEmpty() || current.artists.isEmpty())
-                        session.request("music/item_by_uri", {{"uri", current.key}},
-                                        [this, key = current.key, ticket](QJsonValue details) {
-                                            if (currentLookupTicket != ticket)
-                                                return;
-                                            currentDetails = media(details.toObject());
-                                            currentDetails.key = key;
-                                            emit mediaResolved(currentDetails);
-                                        });
+            const auto current = media(q["current_item"].toObject());
+            if (currentLookup != current.key) {
+                currentLookup = current.key;
+                if (!current.key.isEmpty() && current.kind == "track") {
+                    const bool incomplete =
+                        current.album.key.isEmpty() || current.artists.isEmpty() ||
+                        std::ranges::any_of(current.artists, [](const MediaLink &artist) {
+                            return artist.key.isEmpty();
+                        });
+                    if (!incomplete)
+                        emit mediaResolved(current);
+                    queueResolution(current.key, incomplete);
                 }
-                if (current.key == currentDetails.key) {
-                    if (current.album.key.isEmpty())
-                        current.album = currentDetails.album;
-                    if (current.artists.isEmpty())
-                        current.artists = currentDetails.artists;
-                }
-            } else if (!currentLookup.isEmpty()) {
-                ++currentLookupTicket;
-                currentLookup.clear();
-                currentDetails = {};
             }
             emit timeline({state == "playing"  ? Transport::Playing
                            : state == "paused" ? Transport::Paused
@@ -363,14 +347,14 @@ void MusicAssistant::sync() {
                            q["shuffle_enabled"].toBool(), index, int(elapsed), current});
             session.request(
                 "player_queues/items", {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
-                [this, rev, index, boundary, removable](QJsonValue items) {
+                [this, rev, index, boundary, removable, playable](QJsonValue items) {
                     if (rev != revision)
                         return;
                     QList<QueueItem> rows;
                     for (QJsonValue i : items.toArray()) {
                         const int position = index + 1 + int(rows.size());
                         rows.append({media(i.toObject()), position, i["queue_item_id"].toString(),
-                                     player, queue, removable && position > boundary});
+                                     player, queue, removable && position > boundary, playable});
                     }
                     emit upcoming(rows);
                 });
@@ -453,6 +437,9 @@ void MusicAssistant::control(Action action, int value) {
     }
     session.request("players/cmd/" + command, args);
 }
+bool MusicAssistant::canEnqueue() const {
+    return !player.isEmpty() && !queue.isEmpty() && canEditQueue(queue);
+}
 void MusicAssistant::enqueue(QString key, bool next) {
     session.request("player_queues/play_media",
                     {{"queue_id", queue}, {"media", key}, {"option", next ? "next" : "add"}});
@@ -534,22 +521,47 @@ void MusicAssistant::setPreference(Preference kind, QString key, bool value) {
             finish);
     }
 }
-void MusicAssistant::resolveMedia(QString key) {
+void MusicAssistant::resolveMedia(QString key, bool relationships) {
     const auto ref = parseMediaUri(key);
-    if (!ref.valid() || !favoriteKind(ref.kind) || !resolving.isEmpty())
+    if (ref.valid() && favoriteKind(ref.kind))
+        queueResolution(std::move(key), relationships && ref.kind == "track");
+}
+
+void MusicAssistant::queueResolution(QString key, bool details) {
+    if (!session.online)
         return;
-    resolving = key;
-    const auto refreshFavorite = [this, key] {
+    if (std::ranges::any_of(resolutions, [&](const Resolution &request) {
+            return request.key == key && (request.details || !details);
+        }))
+        return;
+
+    resolutions.enqueue({std::move(key), details});
+    if (resolutions.size() == 1)
+        resolveNext();
+}
+
+void MusicAssistant::resolveNext() {
+    if (resolutions.isEmpty())
+        return;
+
+    const auto [key, details] = resolutions.head();
+    const auto finish = [this] {
+        if (resolutions.isEmpty())
+            return;
+        resolutions.dequeue();
+        resolveNext();
+    };
+    const auto refreshFavorite = [this, key, finish] {
         const auto since = ++eventSerial;
         readFavorite(
             key,
-            [this, key, since](QJsonValue item) {
+            [this, key, since, finish](QJsonValue item) {
                 publishFavorite(item.toObject(), key, since);
-                resolving.clear();
+                finish();
             },
-            [this] { resolving.clear(); });
+            finish);
     };
-    if (ref.kind != "track") {
+    if (!details) {
         refreshFavorite();
         return;
     }
@@ -557,8 +569,10 @@ void MusicAssistant::resolveMedia(QString key) {
         "music/item_by_uri", {{"uri", key}},
         [this, key, refreshFavorite](QJsonValue data) {
             auto result = media(data.toObject());
-            result.key = key;
-            emit mediaResolved(result);
+            if (!result.key.isEmpty() && result.kind == "track") {
+                result.key = key;
+                emit mediaResolved(result);
+            }
             refreshFavorite();
         },
         refreshFavorite);

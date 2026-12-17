@@ -2,6 +2,7 @@
 #include "masession.h"
 #include "provider.h"
 #include <QHash>
+#include <QQueue>
 class MusicAssistant final : public Provider {
   public:
     MusicAssistant();
@@ -22,20 +23,26 @@ class MusicAssistant final : public Provider {
     void select(QString) override;
     void play(QString, QString, bool) override;
     void enqueue(QString, bool) override;
+    bool canEnqueue() const override;
     void control(Action, int) override;
     Media media(QJsonObject item) const;
     bool canSetPreference(Preference kind, const QString &key) const override;
     void setPreference(Preference, QString key, bool value) override;
     void removeUpcoming(QueueOccurrence occurrence) override;
     void playUpcoming(QueueOccurrence occurrence, int fallbackIndex) override;
-    void resolveMedia(QString key) override;
+    void resolveMedia(QString key, bool relationships) override;
 
   private:
     QString player, queue;
     bool libraryWrite = false, queueControl = false, preferencePending = false;
-    QString resolving, currentLookup;
-    quint64 currentLookupTicket = 0;
-    Media currentDetails;
+    struct Resolution {
+        QString key;
+        bool details;
+    };
+    QQueue<Resolution> resolutions;
+    QString currentLookup;
+    void queueResolution(QString key, bool details);
+    void resolveNext();
     QHash<QString, quint64> favoriteEvents;
     quint64 eventSerial = 0;
     void readFavorite(QString key, std::function<void(QJsonValue)> done,

@@ -5,25 +5,23 @@ Button {
     id: link
     property color tint: T.dim
     property string label: text
-    property bool actionable: true
     property int lines: 1
-    readonly property bool mediaTarget: actionable
-    focusPolicy: actionable ? Qt.StrongFocus : Qt.NoFocus
-    hoverEnabled: actionable
+    readonly property bool mediaTarget: true
+    focusPolicy: Qt.StrongFocus
     padding: 0
     implicitWidth: Math.ceil(implicitContentWidth + leftPadding + rightPadding)
     Accessible.name: label
-    Accessible.role: actionable ? Accessible.Link : Accessible.StaticText
+    Accessible.role: Accessible.Link
     font.family: T.family
     font.pixelSize: T.small
-    font.underline: actionable && (hovered || activeFocus)
+    font.underline: hovered || activeFocus
     contentItem: LabelText {
         text: link.text
         textFormat: Text.PlainText
         font: link.font
         wrapMode: link.lines > 1 ? Text.Wrap : Text.NoWrap
         maximumLineCount: link.lines
-        color: link.actionable && (link.hovered || link.activeFocus) ? T.accent : link.tint
+        color: link.hovered || link.activeFocus ? T.accent : link.tint
     }
     background: Rectangle {
         color: "transparent"
@@ -32,12 +30,11 @@ Button {
         radius: T.radius
     }
     HoverHandler {
-        enabled: link.actionable
         cursorShape: Qt.PointingHandCursor
     }
     ToolTip.visible: hovered && contentItem.truncated
     ToolTip.text: label
     ToolTip.delay: T.tooltipDelay
-    Keys.onReturnPressed: if (actionable) clicked()
-    Keys.onEnterPressed: if (actionable) clicked()
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
 }

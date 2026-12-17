@@ -5,7 +5,7 @@ import QtQuick.Layouts
 ListView {
     id: view
     objectName: "trackPage"
-    property bool home: n.page === "home"
+    property bool home: false
     readonly property bool searching: n.page === "search"
     readonly property bool searchReady: searching && !n.loading && !n.searchFailed && count > 0
     function focusSearchResults() {
@@ -15,12 +15,9 @@ ListView {
             currentIndex = 0;
         forceActiveFocus();
     }
-    Keys.onPressed: event => {
-        if (searchReady && currentItem && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-            event.accepted = true;
-            n.open(currentItem.entry);
-        }
-    }
+    readonly property bool mediaTarget: searchReady
+    Keys.forwardTo: searchReady && currentItem && Window.window?.activeFocusItem === view
+        ? [currentItem] : []
     readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
     readonly property bool artistPage: n.page === "detail" && n.detail.kind === "artist"
     property var featured: home ? catalog.first : n.detailHeader()
@@ -44,7 +41,6 @@ ListView {
     }
     leftMargin: T.margin
     rightMargin: T.margin
-    topMargin: T.pageTop
     bottomMargin: T.pageBottom
     property real inner: width - 2 * T.margin
     model: home ? homeTracks : catalog
@@ -67,10 +63,6 @@ ListView {
         n.fetch()
     header: Column {
         property alias albumList: rail
-        onHeightChanged: if (view.contentY <= 0)
-            view.contentY = y - view.topMargin
-        onYChanged: if (view.contentY <= 0)
-            view.contentY = y - view.topMargin
         width: view.inner
         spacing: T.pad
         RowLayout {
@@ -80,8 +72,8 @@ ListView {
             Item {
                 objectName: "featuredCover"
                 Layout.preferredWidth: view.playlistPage
-                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, view.height * 0.37)
-                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, view.height * 0.33)
+                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, (view.height + T.pageTop) * 0.37)
+                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, (view.height + T.pageTop) * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 MediaContext { entry: view.featured }
@@ -170,7 +162,7 @@ ListView {
                     }
                     MediaActions {
                         entry: view.featured
-                        reveal: true
+                        alwaysShowMenu: true
                     }
                 }
             }
@@ -235,7 +227,7 @@ ListView {
             text: view.home ? "Morceaux" : view.searching && n.searchResultsQuery ? "Résultats pour « " + n.searchResultsQuery + " »" : n.page === "detail" ? "Titres" : n.labels[n.page] || ""
         }
         LabelText {
-            visible: view.searching
+            visible: view.searching && !!text
             width: parent.width
             height: T.track
             color: T.dim

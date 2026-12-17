@@ -4,20 +4,28 @@ import QtQuick.Layouts
 RowLayout {
     id: actions
     required property var entry
+    property bool playInDetail: false
     property bool reveal: false
     property bool showEnqueue: false
     property bool alwaysShowMenu: false
     property string duration: ""
     spacing: 0
 
-    ActionButton {
-        objectName: "enqueueShortcut"
-        property bool mediaTarget: true
-        visible: actions.showEnqueue && n.canQueue
-        opacity: actions.reveal || hovered || activeFocus ? 1 : 0
-        glyph: "plus"
-        hint: qsTr("Add to queue")
-        onClicked: n.enqueue(actions.entry)
+    Item {
+        visible: actions.showEnqueue && n.canEnqueue
+        implicitWidth: T.row
+        implicitHeight: T.row
+
+        ActionButton {
+            objectName: "enqueueShortcut"
+            property bool mediaTarget: true
+            anchors.fill: parent
+            visible: actions.reveal || activeFocus
+            focusPolicy: Qt.TabFocus
+            glyph: "plus"
+            hint: qsTr("Add to queue")
+            onClicked: n.enqueue(actions.entry)
+        }
     }
     LabelText {
         visible: !!actions.duration
@@ -28,16 +36,21 @@ RowLayout {
         font.pixelSize: T.small
         color: T.dim
     }
-    ActionButton {
-        id: overflow
-        objectName: "mediaOverflow"
-        property bool mediaTarget: true
+    Item {
         visible: mediaMenu.available(actions.entry)
-        focusPolicy: Qt.TabFocus
-        opacity: actions.alwaysShowMenu || actions.reveal || hovered || visualFocus ? 1 : 0
-        text: "⋯"
         implicitWidth: T.row
-        hint: qsTr("Media actions")
-        onClicked: mediaMenu.toggleFor(actions.entry, overflow)
+        implicitHeight: T.row
+
+        ActionButton {
+            id: overflow
+            objectName: "mediaOverflow"
+            property bool mediaTarget: true
+            anchors.fill: parent
+            visible: actions.alwaysShowMenu || actions.reveal || activeFocus
+            focusPolicy: Qt.TabFocus
+            text: "⋯"
+            hint: qsTr("Media actions")
+            onClicked: mediaMenu.showFor(actions.entry, overflow, null, actions.playInDetail)
+        }
     }
 }

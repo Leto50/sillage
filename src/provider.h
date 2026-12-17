@@ -63,6 +63,7 @@ struct QueueItem {
     QString id;
     QString output, queue;
     bool removable = false;
+    bool playable = true;
     bool operator==(const QueueItem &) const = default;
     QueueOccurrence occurrence() const { return {output, queue, id}; }
 };
@@ -145,13 +146,14 @@ class Provider : public QObject {
     virtual void play(QString key, QString start, bool shuffle) = 0;
     virtual void enqueue(QString key, bool next) = 0;
     virtual void control(Action action, int value) = 0;
+    virtual bool canEnqueue() const { return true; }
     virtual bool canSetPreference(Preference, const QString &) const { return false; }
     virtual void setPreference(Preference, QString, bool) {}
     virtual void removeUpcoming(QueueOccurrence) {}
     virtual void playUpcoming(QueueOccurrence, int fallbackIndex) {
         control(Action::Jump, fallbackIndex);
     }
-    virtual void resolveMedia(QString) {}
+    virtual void resolveMedia(QString, bool) {}
 
   signals:
     void browseFailed(int ticket);

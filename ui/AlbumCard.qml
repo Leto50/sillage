@@ -9,25 +9,23 @@ Control {
     signal clicked
     signal play
     padding: 0
-    focusPolicy: n.canBrowse ? Qt.TabFocus : Qt.NoFocus
+    focusPolicy: n.canBrowse || context.enabled ? Qt.TabFocus : Qt.NoFocus
     Accessible.role: Accessible.Link
     Accessible.name: entry.title
     Accessible.onPressAction: card.clicked()
     Keys.onReturnPressed: card.clicked()
     Keys.onEnterPressed: card.clicked()
     Keys.onSpacePressed: card.clicked()
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
-            event.accepted = true;
-            mediaMenu.showFor(entry, card);
-        }
-    }
+    Keys.forwardTo: [context]
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: card.clicked()
     }
-    MediaContext { entry: card.entry }
+    MediaContext {
+        id: context
+        entry: card.entry
+    }
     Cover {
         id: cover
         width: parent.width
@@ -83,16 +81,16 @@ Control {
         spacing: T.gap
         ActionButton {
             property bool mediaTarget: true
-            visible: n.canPlay
+            visible: n.canPlay && (hover.hovered || context.focusWithin || activeFocus)
+            focusPolicy: Qt.TabFocus
             pill: true
             glyph: "play"
             hint: qsTr("Play now")
-            opacity: hover.hovered || hovered || activeFocus || card.visualFocus ? 1 : 0
             onClicked: card.play()
         }
         MediaActions {
             entry: card.entry
-            reveal: hover.hovered || card.visualFocus
+            reveal: hover.hovered || context.focusWithin
         }
     }
 }

@@ -27,10 +27,6 @@ class System : public QObject {
     void themeChanged();
     void themeDiagnosticsChanged();
     void updatingThemeChanged();
-    void windowPointerLeft();
-
-  protected:
-    bool eventFilter(QObject *watched, QEvent *event) override;
 
   private:
     void watchTheme();

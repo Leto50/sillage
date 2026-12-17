@@ -12,6 +12,11 @@ QtObject {
     readonly property bool canPlay: online && player.supports(Source.Playback)
     readonly property bool hasFavorites: demo || player.supports(Source.Favorites)
     readonly property bool canQueue: canPlay && player.supports(Source.Queue)
+    readonly property bool canEnqueue: {
+        player.mediaRevision;
+        player.state.id;
+        return canQueue && (demo || player.canEnqueue());
+    }
     readonly property bool canLocal: online && player.supports(Source.LocalAudio)
     readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
     readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
@@ -263,6 +268,19 @@ QtObject {
             album: needsAlbum && extra.album?.key ? extra.album : item.album
         });
     }
+    function resolveMediaDetails(item) {
+        if (demo || !item.key)
+            return;
+        const details = withMediaDetails(item);
+        const needsRelationships = details.kind === "track" && !player.resolvedMedia(item.key).key
+            && (!details.album?.key || !details.artists?.length
+                || details.artists.some(artist => !artist.key));
+        const needsFavorite = hasFavorites && preference(item, false) === undefined;
+        const needsDislike = player.supports(Source.NegativePreference)
+            && preference(item, true) === undefined;
+        if (needsRelationships || needsFavorite || needsDislike)
+            player.resolveMedia(item.key, needsRelationships);
+    }
     function preference(item, negative) {
         if (!item.key)
             return undefined;
@@ -299,7 +317,7 @@ QtObject {
             player.removeUpcoming(item.output, item.queue, item.id);
     }
     function enqueue(item, next = false) {
-        if (!canQueue)
+        if (!canEnqueue)
             return;
         if (demo)
             alert(qsTr("Demo queue"));
@@ -307,6 +325,8 @@ QtObject {
             player.enqueue(item.key, next);
     }
     function playUpcoming(item) {
+        if (item.playable === false)
+            return;
         if (demo)
             play(item);
         else

@@ -18,7 +18,16 @@ function detail(item){
  const start=parseInt(item.key.slice(item.kind.length))
  return Array.from({length:9},(_,i)=>{
  const t=make("track",(start+i)%12)
- if(item.kind==="album"){t.album=make("album",start); t.art=item.art||t.album.art}
+ if (item.kind === "album") {
+  t.album = make("album", start)
+  t.art = item.art || t.album.art
+  t.artist = t.album.artist
+  t.artists = t.album.artists
+ } else if (item.kind === "artist") {
+  t.art = item.art || t.art
+  t.artist = item.title
+  t.artists = [{title: item.title, key: item.key, kind: "artist"}]
+ }
  return t
  })
 }

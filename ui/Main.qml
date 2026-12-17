@@ -7,7 +7,7 @@ ApplicationWindow {
     id: win
     readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
-    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !mediaMenu.visible
+    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking
     // Supplied by trusted application code.
     property Component playbackControls: defaultPlaybackControls
     Loader {
@@ -19,13 +19,6 @@ ApplicationWindow {
     MediaMenu {
         id: mediaMenu
         windowContent: win.contentItem
-    }
-    Connections {
-        target: systemApp
-        function onWindowPointerLeft() {
-            if (mediaMenu.visible)
-                mediaMenu.close();
-        }
     }
     onActiveChanged: if (!active && mediaMenu.visible)
         mediaMenu.close()
@@ -43,6 +36,7 @@ ApplicationWindow {
     title: n.demo ? "Sillage · Démonstration" : "Sillage"
     Navigation {
         id: n
+        onNavigated: mediaMenu.close()
         captureView: () => content.item?.capturePosition?.() ?? null
         onRestoreView: position => content.item?.restorePosition?.(position)
         onAlert: msg => {
@@ -81,12 +75,12 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Space"
-        enabled: win.windowShortcutsEnabled && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
+        enabled: win.windowShortcutsEnabled && !mediaMenu.visible && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
         onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
         sequence: "Escape"
-        enabled: win.windowShortcutsEnabled
+        enabled: win.windowShortcutsEnabled && !mediaMenu.visible
         onActivated: {
             n.panel = false;
             stage.forceActiveFocus();
@@ -193,19 +187,19 @@ ApplicationWindow {
                     ToolTip.visible: hovered && playlistTitle.truncated
                     ToolTip.text: modelData.title
                     ToolTip.delay: T.tooltipDelay
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
-                            event.accepted = true;
-                            mediaMenu.showFor(modelData, playlist);
-                        }
+                    Keys.forwardTo: [playlistContext]
+                    MediaContext {
+                        id: playlistContext
+                        entry: playlist.modelData
                     }
-                    MediaContext { entry: playlist.modelData }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     width: ListView.view.width
                     height: T.row
                     background: Rectangle {
                         color: playlist.selected ? Qt.alpha(T.accent, 0.16) : playlist.hovered ? T.hover : "transparent"
                         radius: T.radius
+                        border.width: playlist.visualFocus ? T.border : 0
+                        border.color: T.focusRing
                     }
                     contentItem: RowLayout {
                         spacing: T.gap
@@ -311,7 +305,10 @@ ApplicationWindow {
             id: content
             objectName: "pageContent"
             anchors.fill: parent
-            sourceComponent: n.page === "settings" ? preferences : ["albums", "artists", "playlists"].includes(n.page) ? grid : tracks
+            anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
+            sourceComponent: n.page === "settings" ? preferences
+                : n.page === "home" ? homePage
+                : ["albums", "artists", "playlists"].includes(n.page) ? grid : tracks
             onLoaded: animateEntry()
             function animateEntry() {
                 if (T.slow > 0)
@@ -637,6 +634,11 @@ ApplicationWindow {
     Component {
         id: grid
         LibraryGrid {}
+    }
+    // Keep reused rows scoped to their model when entering or leaving Home.
+    Component {
+        id: homePage
+        TrackPage { home: true }
     }
     Component {
         id: tracks

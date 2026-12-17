@@ -90,7 +90,6 @@ Rectangle {
                 radius: T.radius
                 border.color: T.line
                 border.width: T.border
-                HoverHandler { id: mediaHover }
                 MediaContext { entry: n.now }
                 RowLayout {
                     id: meta
@@ -103,7 +102,7 @@ Rectangle {
                         art: n.now.art || ""
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !!n.now.key
+                            enabled: !!n.now.key && (n.canPlay || n.canBrowse && !!dock.details.album?.key)
                             cursorShape: Qt.PointingHandCursor
                             onClicked: n.canBrowse && dock.details.album?.key
                                        ? n.open(dock.details.album) : n.cmd(Source.Toggle)
@@ -139,8 +138,6 @@ Rectangle {
                                     font.weight: Font.DemiBold
                                 }
                             }
-                            onTitleChanged: if (T.slow > 0)
-                                fade.restart()
                         }
                         MediaCredits {
                             Layout.fillWidth: true
@@ -153,29 +150,13 @@ Rectangle {
                     }
                     MediaActions {
                         entry: n.now
-                        reveal: mediaHover.hovered
+                        alwaysShowMenu: true
                     }
                     ActionButton {
                         visible: n.canQueue
                         glyph: "audio-lines"
                         hint: "File d’attente"
                         onClicked: n.showPanel(false)
-                    }
-                    NumberAnimation {
-                        id: fade
-                        target: meta
-                        property: "opacity"
-                        from: 0
-                        to: 1
-                        duration: T.slow
-                        easing.type: T.curve
-                    }
-                    Connections {
-                        target: T
-                        function onSlowChanged() {
-                            if (T.slow === 0 && fade.running)
-                                fade.complete();
-                        }
                     }
                 }
             }
