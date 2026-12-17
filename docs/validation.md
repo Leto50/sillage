@@ -347,7 +347,7 @@ A second Sillage instance started by another local test during the first attempt
 The live run also showed two provider limits:
 
 - While stopped by the pause fallback, Music Assistant reports position 0 although Play resumes at the saved position.
-- After a seek or track change, the adapter can extrapolate from an older Music Assistant timestamp for one update. The position then overshoots by 2 to 8 seconds before the next timing event corrects it, and MPRIS emits a second `Seeked`. The interface shows the same estimate. This is outside the MPRIS change and needs a separate adapter fix.
+- After a seek or track change, the reported position overshot for one update before the next timing event corrected it: 38 then 30 seconds after a seek to 30, and 5 then 0 after Next. MPRIS emitted a second `Seeked`, and the interface showed the same estimate. The cause is not established. Music Assistant 2.10.16 updates the queue position and its timestamp together, so Sillage's extrapolation is unlikely to add the gap. The server derives the queue position from the player's elapsed time plus the seek offset, so a Sendspin player that has not yet reset its elapsed time would produce this pattern. Check during final validation (#12, #13): seek on Ce PC from the Music Assistant web interface and watch its progress bar. If it also jumps, report the issue upstream. Otherwise, log the raw `elapsed_time`, `elapsed_time_last_updated` and `queue_time_updated` values that Sillage receives around a seek.
 
 ### Resource impact
 
