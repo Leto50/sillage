@@ -13,7 +13,7 @@ Control {
     property bool upcoming: false
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
-    readonly property bool actionable: !!entry.key && (isTrack ? n.canPlay && entry.playable !== false : n.canBrowse)
+    readonly property bool actionable: n.canOpen(entry)
     readonly property bool wide: !compact && isTrack && width >= 700
     readonly property bool revealActions: hover.hovered || context.focusWithin
     readonly property var details: n.withMediaDetails(entry)

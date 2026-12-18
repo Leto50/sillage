@@ -113,7 +113,9 @@ MusicAssistant::MusicAssistant() {
             });
     });
     connect(&session, &Session::lost, this, [this] {
-        libraryWrite = queueControl = preferencePending = false;
+        libraryWrite = queueControl = preferencePending = providersRead = false;
+        providerNames.clear();
+        listedItems.clear();
         favoriteEvents.clear();
         resolutions.clear();
         currentLookup.clear();
@@ -742,4 +744,106 @@ void MusicAssistant::removeUpcoming(QueueOccurrence occurrence) {
 }
 void MusicAssistant::playUpcoming(QueueOccurrence occurrence, int) {
     actOnOccurrence(occurrence, false);
+}
+
+std::optional<Media> MusicAssistant::shelfMedia(const QJsonObject &item) const {
+    const auto kind = item["media_type"].toString();
+    auto result = media(item);
+    if (result.key.isEmpty() || result.kind != kind)
+        return {};
+    if (kind == "track" || kind == "radio") {
+        result.browsable = false;
+    } else if (kind == "playlist" && item["is_dynamic"].toBool()) {
+        // Streaming services expose stations as dynamic playlists. Their track list is generated
+        // while playing, so Sillage plays them and does not open them as a fixed track list.
+        result.kind = "station";
+        result.browsable = false;
+    } else if (kind == "album" || kind == "artist" || kind == "playlist") {
+        result.browsable = true;
+    } else {
+        // Podcasts, audiobooks, genres, folders and unknown types have no supported action yet.
+        return {};
+    }
+    // ItemMapping entries report availability. Null means unknown, as for most service items.
+    result.playable = item["is_playable"].toBool(true) && item["available"].toBool(true);
+    if (!*result.playable && !*result.browsable)
+        return {};
+    return result;
+}
+
+void MusicAssistant::requestShelves(int ticket) {
+    const auto list = [this, ticket] {
+        session.request(
+            "music/recommendations", {},
+            [this, ticket](QJsonValue data) {
+                QList<Shelf> rows;
+                listedItems.clear();
+                for (const auto &value : data.toArray()) {
+                    const auto row = value.toObject();
+                    // The server hides noisier rows, such as random picks, until users opt in.
+                    if (!row["enabled_by_default"].toBool(true))
+                        continue;
+                    const auto provider = row["provider"].toString();
+                    const auto id = row["item_id"].toString();
+                    if (provider.isEmpty() || id.isEmpty())
+                        continue;
+                    Shelf shelf{provider + '/' + id, row["name"].toString(),
+                                row["subtitle"].toString(), providerNames.value(provider)};
+                    // Some services return a row with its items. Keep them for the item request.
+                    if (const auto items = row["items"].toArray(); !items.isEmpty()) {
+                        QList<Media> entries;
+                        for (const auto &item : items)
+                            if (auto entry = shelfMedia(item.toObject()))
+                                entries.append(*entry);
+                        listedItems.insert(shelf.id, entries);
+                    }
+                    rows.append(shelf);
+                }
+                emit shelves(ticket, rows);
+            },
+            [this, ticket] { emit shelvesFailed(ticket); });
+    };
+    if (providersRead) {
+        list();
+        return;
+    }
+    // Provenance is optional: an account without providers.read still gets its shelves.
+    session.request(
+        "providers", {},
+        [this, list](QJsonValue data) {
+            providersRead = true;
+            for (const auto &value : data.toArray()) {
+                const auto provider = value.toObject();
+                providerNames.insert(provider["instance_id"].toString(),
+                                     provider["name"].toString());
+            }
+            list();
+        },
+        [this, list] {
+            providersRead = true;
+            list();
+        });
+}
+
+void MusicAssistant::requestShelf(int ticket, QString id) {
+    if (const auto listed = listedItems.constFind(id); listed != listedItems.cend()) {
+        emit shelfItems(ticket, *listed);
+        return;
+    }
+    const auto slash = id.indexOf('/');
+    if (slash <= 0) {
+        emit shelvesFailed(ticket);
+        return;
+    }
+    session.request(
+        "music/recommendations/items",
+        {{"provider", id.left(slash)}, {"item_id", id.mid(slash + 1)}},
+        [this, ticket](QJsonValue data) {
+            QList<Media> rows;
+            for (const auto &item : data.toArray())
+                if (auto entry = shelfMedia(item.toObject()))
+                    rows.append(*entry);
+            emit shelfItems(ticket, rows);
+        },
+        [this, ticket] { emit shelvesFailed(ticket); });
 }

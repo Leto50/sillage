@@ -68,6 +68,8 @@ QtObject {
                 album: "Album",
                 artist: "Artiste",
                 playlist: "Playlist",
+                radio: qsTr("Radio"),
+                station: qsTr("Station"),
                 track: "Morceau"
             })[k] || "";
     }

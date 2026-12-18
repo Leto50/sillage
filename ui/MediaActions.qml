@@ -12,7 +12,7 @@ RowLayout {
     spacing: 0
 
     Item {
-        visible: actions.showEnqueue && n.canEnqueue
+        visible: actions.showEnqueue && n.canQueueItem(actions.entry)
         implicitWidth: T.row
         implicitHeight: T.row
 

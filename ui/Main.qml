@@ -195,7 +195,7 @@ ApplicationWindow {
                 model: [["home", "house"], ["albums", "disc-3"], ["artists", "users-round"], ["tracks", "music-2"], ["playlists", "list-music"]]
                 ColumnLayout {
                     required property var modelData
-                    visible: n.canBrowse
+                    visible: modelData[0] === "home" ? n.canHome : n.canBrowse
                     Layout.fillWidth: true
                     spacing: T.gap
                     LabelText {
@@ -330,7 +330,7 @@ ApplicationWindow {
             && T.theme.blur && !!feature.art
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
-            }) : n.page === "detail" ? n.detailHeader() : catalog.first
+            }) : n.page === "detail" ? n.detailHeader() : n.page === "home" ? home.backdrop : catalog.first
         Image {
             id: artwork
             objectName: "backdrop"
@@ -715,10 +715,9 @@ ApplicationWindow {
         id: overview
         SearchOverview {}
     }
-    // Keep reused rows scoped to their model when entering or leaving Home.
     Component {
         id: homePage
-        TrackPage { home: true }
+        HomePage {}
     }
     Component {
         id: tracks
@@ -760,7 +759,7 @@ ApplicationWindow {
         onTriggered: {
             switch (win.step++) {
             case 0:
-                n.open(catalog.first);
+                n.open(home.first("album"));
                 break;
             case 1:
                 n.showPanel(false);

@@ -12,7 +12,7 @@ Menu {
     property var item: ({})
     property bool playInDetail: false
     readonly property var details: n.withMediaDetails(item)
-    readonly property bool canOpenEntity: n.canBrowse && ["album", "artist", "playlist"].includes(item.kind)
+    readonly property bool canOpenEntity: n.browsable(item)
     readonly property var favorite: n.preference(item, false)
     readonly property var dislike: n.preference(item, true)
 
@@ -80,12 +80,12 @@ Menu {
     }
     Choice {
         text: qsTr("Play next")
-        enabled: n.canEnqueue
+        enabled: n.canQueueItem(menu.item)
         onTriggered: n.enqueue(menu.item, true)
     }
     Choice {
         text: qsTr("Add to queue")
-        enabled: n.canEnqueue
+        enabled: n.canQueueItem(menu.item)
         onTriggered: n.enqueue(menu.item)
     }
     Choice {

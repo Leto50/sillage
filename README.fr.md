@@ -124,7 +124,7 @@ Les builds utilisent l’identifiant d’application public du projet Sillage. P
 
 | Domaine | Disponible | Limites |
 |---|---|---|
-| Catalogue | Accueil, albums, artistes, morceaux, playlists, fiches, pochettes, recherche | Accueil limité à la première page, recherche limitée à 25 résultats par type, sans pagination. La fiche artiste liste ses titres. |
+| Catalogue | Accueil, albums, artistes, morceaux, playlists, fiches, pochettes, recherche | L’accueil montre les rayons de la source, comme les recommandations de Music Assistant, puis un rayon par section de la bibliothèque, chacun limité à 24 éléments. [Détails](docs/architecture.md#home-page). Recherche limitée à 25 résultats par type, sans pagination. La fiche artiste liste ses titres. |
 | Lecture | Sélection de sortie, lecture, pause, reprise, précédent, suivant, position, volume, aléatoire, répétition, ajout à la file | Affichage des 100 prochains titres. Fonctions tributaires du lecteur. Pas de réorganisation manuelle. |
 | Linux | Wayland et XCB, bureau, MPRIS, trousseau, configuration XDG | Tests graphiques sous Hyprland et XWayland. GNOME, Plasma et une session Xorg autonome restent à valider. |
 | Apparence | Thème JSON, accents, police, densité, animations et barre latérale | Pas de raccourcis personnalisés ni d’exécution de QML externe. Les coins des pochettes restent carrés en rendu logiciel Qt Quick. |
