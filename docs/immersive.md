@@ -54,7 +54,7 @@ The owner confirmed the queue and the card on their own server and desktop. They
 | Element | Now |
 | --- | --- |
 | Artwork resolution | Music Assistant was not at fault. Sillage asked its image proxy for the 512 px size used by the lists. The fullscreen player now asks for 1024 px, or for the original file when the screen needs more. The small copy shows at once and the larger one sharpens into place. |
-| Artwork alone | The whole picture fits on the screen. It used to fade from half of its width. Only the last tenth of the sides that do not touch the screen now melts, along a slow wave, and its glow continues into the background. The owner found an intermediate version with a clean edge at the border excessive, so the melt was brought back in this smaller form. |
+| Artwork alone | The whole picture fits on the screen. It used to fade from half of its width. It now keeps its own colours up to the sides that do not touch the screen, and the background pours out of them: the last 3% stretch outwards, then blur and bend along slow waves that travel away from the picture. The owner found an earlier version with a clean edge excessive, then asked for colours that stay intact at the border and an effect that seems to come out of it. |
 | Artwork beside text | The dissolve starts later, so faces near the middle of the cover stay sharp. In portrait layouts the top of the cover stays on the screen. |
 | Background colours | Saturated areas of the cover count more than neutral ones in the average. Dark oranges and yellows lean towards red instead of turning brown, and the limit behind white text applies to luminance, which leaves red, orange and blue vivid. |
 
@@ -85,7 +85,7 @@ An independent Qt driver loaded the production QML with a scripted playing track
 
 With full motion the interval between frames had a median / 95th percentile of 16.67 / 16.87 ms with blur and 16.67 / 16.90 ms without it. GPU clocks were not fixed, so these times do not rank the settings against each other. The unchanged normal player took about nine times longer after exit than in an earlier run, which shows how far the clock state moves them. PSS also varied between runs of one build, from 164 to 230 MiB with full motion and blur.
 
-To compare versions, the scene shader of the previous revision and the current one ran in turn, twice each, with two samples per run. The medians were 1.12 to 1.81 ms for the previous shader and 1.28 to 1.91 ms for the current one, so no difference was measurable. Reduced motion draws only when something changes. Integrated GPUs, HiDPI surfaces, long sessions and network loads were not measured.
+To compare versions, the scene shader of the previous revision and the current one ran in turn, twice each, with two samples per run. The medians were 1.12 to 1.81 ms for the previous shader and 1.28 to 1.91 ms for the current one, so no difference was measurable. The table predates the colours that pour out of the artwork. The same comparison for that change gave 1.43 to 1.48 ms before and 1.51 to 1.66 ms after, about 0.1 ms more per frame. Reduced motion draws only when something changes. Integrated GPUs, HiDPI surfaces, long sessions and network loads were not measured.
 
 ## Translation notes
 

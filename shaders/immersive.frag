@@ -20,6 +20,8 @@ layout(binding = 2) uniform sampler2D soft;
 layout(binding = 3) uniform sampler2D frost;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// The share of the artwork that stretches into the background.
+const float HEM = 0.028;
 
 mat2 turn(float angle) {
     float s = sin(angle), c = cos(angle);
@@ -135,13 +137,27 @@ void main() {
     // How far each pixel lost its detail, its shapes and the image itself.
     float edge = mix(p.x, p.y, stacked) / end;
     vec3 halved = smoothstep(vec3(0.60, 0.70, 0.58), vec3(0.95, 0.98, 1.04), vec3(edge));
-    // Alone, the image melts only where it does not reach the screen, along a slow wave rather
-    // than a straight cut. The last tenth loses its detail, then its glow goes on.
-    vec2 open = clamp((0.5 - whole) * 40.0, 0.0, 1.0) * abs(uv - 0.5) * 2.0;
-    float beyond = max(open.x, open.y) + 0.05 * sin(5.0 * dot(p, vec2(0.4, 1.0)) + 4.0 * phase);
-    vec3 alone = smoothstep(vec3(0.82, 0.88, 0.90), vec3(1.00, 1.04, 1.38), vec3(beyond));
+    // Alone, the image keeps its colours up to the sides that do not reach the screen, and
+    // the background pours out of them. A narrow hem stretches without end instead of
+    // stopping, so no seam shows where the image is over.
+    vec2 open = clamp((0.5 - whole) * 40.0, 0.0, 1.0);
+    vec2 side = abs(uv - 0.5);
+    vec2 past = max(side - 0.5 + HEM, 0.0);
+    vec2 pulled = min(side, 0.5 - HEM) + HEM * (1.0 - exp(-past / HEM));
+    vec2 poured = 0.5 + sign(uv - 0.5) * mix(side, pulled, open);
+    // Waves travel outwards and bend the colours more and more. Distances are in screen heights.
+    vec2 size = 2.0 * reach * vec2(aspect, 1.0);
+    vec2 beyond = past * open * size;
+    float run = max(beyond.x, beyond.y);
+    float along = dot(p * vec2(aspect, 1.0), open.yx);
+    float wave = sin(5.0 * along + 8.0 * run - 9.0 * phase)
+                 + 0.6 * sin(9.0 * along - 11.0 * run + 14.0 * phase + 1.3);
+    poured += open.yx * 0.16 * smoothstep(0.0, 0.5, run) * wave / size;
+    vec3 alone = vec3(min(0.66, 0.2 * log2(1.0 + 70.0 * run)), smoothstep(0.02, 0.13, run),
+                      smoothstep(0.05, 0.62, run + 0.05 * wave * smoothstep(0.0, 0.2, run)));
     vec3 loss = mix(alone, halved, split);
-    // The glow is a reflection, so the colours continue across the edge.
+    // Beside text, the soft copy is a reflection, so its colours continue across the edge.
+    uv = mix(poured, uv, split);
     uv = 1.0 - abs(mod(uv, 2.0) - 1.0);
 
     vec2 at = p * extent - card.xy - 0.5 * card.zw;
@@ -158,10 +174,11 @@ void main() {
         // The bevel bends what lies beyond the card into view.
         vec2 lens = normal * 34.0 * bevel * bevel * bevel / (extent * 2.0 * reach);
         art = mix(sharp, texture(frost, uv + pane * lens), pane);
-        art = mix(art, texture(soft, uv), loss.y);
+        // The lighter blur holds the colours of the edge, the vivid one leads into the scene.
+        art = mix(art, mix(texture(frost, uv), texture(soft, uv), split), loss.y);
     } else {
-        // Nothing hides the shapes of the reflection here, so use the palette instead.
-        art = mix(texture(cover, uv), vec4(tint(uv), 1.0), loss.x * (1.0 - split));
+        // Nothing blurs the stretched image here, so move on to the palette.
+        art = mix(texture(cover, uv), vec4(tint(uv), 1.0), loss.y * (1.0 - split));
     }
     float weight = (1.0 - loss.z) * (1.0 - 0.88 * focusAmount);
     vec3 scene = air * (1.0 - weight * art.a) + art.rgb * 0.94 * weight;
