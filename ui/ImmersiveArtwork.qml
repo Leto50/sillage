@@ -145,10 +145,26 @@ Item {
             visible: false
             fragmentShader: "qrc:/shaders/soften.frag.qsb"
             property var cover: picture
+            property real gap: 0.024
+            property real detail: 2
             layer.enabled: frame.ready && frame.gpu
             layer.textureSize: Qt.size(width, height)
             layer.smooth: true
             layer.format: ShaderEffectSource.RGBA16F
+        }
+        // The glass card needs a lighter blur, which keeps the shapes behind it.
+        ShaderEffect {
+            id: frosted
+            width: 192
+            height: width
+            visible: false
+            fragmentShader: "qrc:/shaders/soften.frag.qsb"
+            property var cover: picture
+            property real gap: 0.009
+            property real detail: 1.5
+            layer.enabled: softened.layer.enabled && scene.blur
+            layer.textureSize: Qt.size(width, height)
+            layer.smooth: true
         }
         ShaderEffect {
             id: effect
@@ -157,6 +173,7 @@ Item {
             fragmentShader: "qrc:/shaders/immersive.frag.qsb"
             property var cover: picture
             property var soft: softened.layer.enabled ? softened : picture
+            property var frost: frosted.layer.enabled ? frosted : picture
             property real phase: scene.phase
             property real blur: scene.blur ? 1 : 0
             property real split: scene.division

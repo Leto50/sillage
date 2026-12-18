@@ -36,6 +36,8 @@ int committedIndex(QJsonValue queue) {
     return qMax(queue["current_index"].toInt(-1), queue["index_in_buffer"].toInt(-1));
 }
 constexpr int searchLimit = 25;
+// Entries requested on each side of the current one.
+constexpr int earlierLimit = 30, upcomingLimit = 100;
 // Only public catalogs and their image hosts: a self-hosted library must never show its own
 // address to other people, even when it has a public one.
 QString catalogLink(const QJsonValue &mappings) {
@@ -457,8 +459,8 @@ void MusicAssistant::select(QString id) {
     queue = id;
     currentLookup.clear();
     ++revision;
+    emit queued({});
     emit timeline({});
-    emit upcoming({});
     if (!id.isEmpty())
         sync();
 }
@@ -472,12 +474,12 @@ void MusicAssistant::sync() {
             const auto route = observedQueue.isEmpty() ? player : observedQueue;
             if (queue != route) {
                 ++routeRevision;
-                emit upcoming({});
+                emit queued({});
             }
             queue = route;
             if (observedQueue.isEmpty()) {
                 currentLookup.clear();
-                emit upcoming({});
+                emit queued({});
                 emit timeline({});
                 return;
             }
@@ -515,19 +517,23 @@ void MusicAssistant::sync() {
                            : repeat == "all" ? Repeat::All
                                              : Repeat::Off,
                            q["shuffle_enabled"].toBool(), index, elapsed, current});
-            session.request(
-                "player_queues/items", {{"queue_id", queue}, {"offset", index + 1}, {"limit", 100}},
-                [this, rev, index, boundary, removable, playable](QJsonValue items) {
-                    if (rev != revision)
-                        return;
-                    QList<QueueItem> rows;
-                    for (QJsonValue i : items.toArray()) {
-                        const int position = index + 1 + int(rows.size());
-                        rows.append({media(i.toObject()), position, i["queue_item_id"].toString(),
-                                     player, queue, removable && position > boundary, playable});
-                    }
-                    emit upcoming(rows);
-                });
+            const int first = qMax(0, index - earlierLimit);
+            session.request("player_queues/items",
+                            {{"queue_id", queue},
+                             {"offset", first},
+                             {"limit", index + 1 - first + upcomingLimit}},
+                            [this, rev, first, boundary, removable, playable](QJsonValue items) {
+                                if (rev != revision)
+                                    return;
+                                QList<QueueItem> rows;
+                                for (QJsonValue i : items.toArray()) {
+                                    const int position = first + int(rows.size());
+                                    rows.append({media(i.toObject()), position,
+                                                 i["queue_item_id"].toString(), player, queue,
+                                                 removable && position > boundary, playable});
+                                }
+                                emit queued(rows);
+                            });
         });
 }
 void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
@@ -924,34 +930,35 @@ void MusicAssistant::actOnOccurrence(QueueOccurrence occurrence, bool remove) {
                 return;
             }
             const int boundary = committedIndex(active);
-            session.request(
-                "player_queues/items",
-                {{"queue_id", occurrence.queue}, {"offset", boundary + 1}, {"limit", 100}},
-                [this, occurrence, revision](QJsonValue data) {
-                    if (revision != routeRevision)
-                        return;
-                    for (QJsonValue item : data.toArray()) {
-                        if (item["queue_item_id"] != occurrence.id)
-                            continue;
-                        session.request(
-                            "player_queues/delete_item",
-                            {{"queue_id", occurrence.queue}, {"item_id_or_index", occurrence.id}},
-                            [this, revision](QJsonValue) {
-                                if (revision == routeRevision)
-                                    sync();
+            session.request("player_queues/items",
+                            {{"queue_id", occurrence.queue},
+                             {"offset", boundary + 1},
+                             {"limit", upcomingLimit}},
+                            [this, occurrence, revision](QJsonValue data) {
+                                if (revision != routeRevision)
+                                    return;
+                                for (QJsonValue item : data.toArray()) {
+                                    if (item["queue_item_id"] != occurrence.id)
+                                        continue;
+                                    session.request("player_queues/delete_item",
+                                                    {{"queue_id", occurrence.queue},
+                                                     {"item_id_or_index", occurrence.id}},
+                                                    [this, revision](QJsonValue) {
+                                                        if (revision == routeRevision)
+                                                            sync();
+                                                    });
+                                    return;
+                                }
+                                emit settings.failure({ErrorKind::Playback,
+                                                       tr("This entry is no longer removable.")});
+                                sync();
                             });
-                        return;
-                    }
-                    emit settings.failure(
-                        {ErrorKind::Playback, tr("This entry is no longer removable.")});
-                    sync();
-                });
         });
 }
 void MusicAssistant::removeUpcoming(QueueOccurrence occurrence) {
     actOnOccurrence(occurrence, true);
 }
-void MusicAssistant::playUpcoming(QueueOccurrence occurrence, int) {
+void MusicAssistant::playQueued(QueueOccurrence occurrence, int) {
     actOnOccurrence(occurrence, false);
 }
 

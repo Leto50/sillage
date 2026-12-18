@@ -8,13 +8,13 @@ These silent MP4 files show the running Qt Quick window. A temporary Qt Test dri
 
 | Recording | Original surface | What to check |
 | --- | --- | --- |
-| [Full motion](screenshots/immersive/full.mp4) | 1920 × 1080 | Blue, red, light and teal artwork. Timed words, moving fields, dissolves, a gap, queue, plain and absent lyrics, missing artwork. |
+| [Full motion](screenshots/immersive/full.mp4) | 1920 × 1080 | Blue, red, light and teal artwork. Glass card, timed words, moving fields, dissolves, a gap, the queue advancing to the next track, plain and absent lyrics, missing artwork. |
 | [Full motion without blur](screenshots/immersive/clear.mp4) | 1920 × 1080 | The same initial blue artwork and moving palette with a sharp feather. |
 | [Reduced motion](screenshots/immersive/reduced.mp4) | 1280 × 960 | Short fades without looping movement or animated scrolling. |
 | [Motion and blur off](screenshots/immersive/portrait.mp4) | 960 × 1280 | Top artwork fading down towards the lyrics. Track and line changes are immediate. |
 | [Music Assistant playback and seek](screenshots/immersive/wayland.mp4) | 1920 × 1080 at 2× | Real local playback, collapsing transport, line timing, keyboard seek and continued playback. |
 
-The first four runs used a scripted source, Sillage demo artwork and synthetic LRC. The word starts in the first two recordings are explicit enhanced LRC tags. They show the scene after the first owner review. The server run used line timing and predates that review, so use it for playback and seeking, not for the look of the scene.
+The first four runs used a scripted source, Sillage demo artwork and synthetic LRC. The word starts in the first two recordings are explicit enhanced LRC tags. They show the scene after the second owner review. The server run used line timing and predates both reviews, so use it for playback and seeking, not for the look of the scene.
 
 ## Comparison with Sonoma
 
@@ -29,12 +29,23 @@ The owner found the queue panel and the filled lyric hover inelegant, asked for 
 | Element | First version | Now |
 | --- | --- | --- |
 | Background | One averaged, almost grey tint | Folds of the artwork's own colours, kept dark enough for white text. Dark yellows lean to bronze instead of olive. |
-| Queue | Tinted panel, a row for the current track, numbers, three text lines | Upcoming tracks only, on the scene. The artwork and title card already present the current one. Larger covers replace the numbers, and later rows recede like later lyrics. |
+| Queue | Tinted panel, numbers, three text lines | Directly on the scene. Larger covers replace the numbers, and later rows recede like later lyrics. |
 | Pointer response | Filled rectangle | The words or rows brighten. Nothing is drawn behind them, and the effect ends when the pointer rests and hides. |
 | Keyboard position | Filled rectangle | A thin bar in the margin for lyrics, a focus ring for rows |
 | Colour | Theme accent over the artwork | White ink, so the artwork is the only source of colour |
 | Buttons | Opaque outlined shapes | Borderless translucent fills, denser over sharp artwork |
 | Alignment | Separate left edges | Lyrics, queue covers and the queue heading share one left edge |
+
+### Second owner review
+
+The owner asked for a glass playback card arranged like Apple Music's, without copying it, and pointed to Music Assistant's queue, which also shows earlier tracks and the current one.
+
+| Element | Now |
+| --- | --- |
+| Card material | The artwork behind the card stays visible through a blur. The rim bends and gathers its colours, a light from the upper left catches the edge, and a soft shadow lifts the card. The tone curve keeps the area behind the text dark. |
+| Card layout | Title and round actions, full-width progress with elapsed and remaining time below, large centred transport, then volume with the output button. At rest only the title and credits stay. |
+| Queue | Earlier tracks above the current one, upcoming tracks below. The current entry stays at the same height while tracks advance, like the current lyric. The list holds still while the pointer or the keyboard is browsing it, then catches up. This replaces the list of upcoming tracks from the first review. |
+| Queue actions | Click an earlier or upcoming track to play it, or the current one to pause. Only upcoming tracks can be removed. Reordering is not available in Sillage. |
 
 The owner still needs to judge the motion, blend, queue and lyrics.
 
@@ -51,13 +62,13 @@ An independent Qt driver loaded the production QML with a scripted playing track
 
 | View | Blur | CPU | PSS MiB | Frames | GPU time per frame, median / 95th percentile |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Normal player before entry | On | 0.44% | 133.1 | 7 | 0.05 / 0.05 ms |
-| Full motion | On | 4.00% | 204.7 | 270 | 0.30 / 1.20 ms |
-| Full motion | Off | 3.55% | 209.6 | 270 | 1.08 / 1.19 ms |
-| Reduced | On | 0.44% | 209.7 | 5 | 0.96 / 0.98 ms |
-| Normal player after exit | On | 0.67% | 210.2 | 5 | 1.45 / 1.54 ms |
+| Normal player before entry | On | 0.44% | 130.9 | 7 | 0.05 / 0.06 ms |
+| Full motion | On | 4.00% | 198.9 | 270 | 0.26 / 0.43 ms |
+| Full motion | Off | 3.78% | 204.5 | 271 | 0.46 / 0.51 ms |
+| Reduced | On | 0.44% | 204.6 | 6 | 0.54 / 0.57 ms |
+| Normal player after exit | On | 0.44% | 205.1 | 5 | 0.14 / 0.18 ms |
 
-With full motion the interval between frames had a median / 95th percentile of 16.67 / 16.79 ms with blur and 16.67 / 16.78 ms without it. GPU clocks were not fixed, so treat the GPU times as a range. An earlier run of nearly the same scene gave 1.02 / 1.08 ms with blur, and the first version of the scene took 0.89 ms. Reduced motion draws only when something changes. Integrated GPUs, HiDPI surfaces, long sessions and network loads were not measured.
+With full motion the interval between frames had a median / 95th percentile of 16.67 / 16.81 ms with blur and 16.66 / 16.85 ms without it. GPU clocks were not fixed, so these times do not rank the settings or versions against each other. Runs of earlier revisions with blur gave medians from 0.30 to 1.02 ms. Reduced motion draws only when something changes. Integrated GPUs, HiDPI surfaces, long sessions and network loads were not measured.
 
 ## Translation notes
 
@@ -75,3 +86,6 @@ The fullscreen player uses `qsTr` for its new labels. The shared transport, volu
 | Hide queue | Masquer la file d’attente |
 | Audio output | Sortie audio |
 | Nothing playing | Aucune lecture |
+| Queue | File d’attente |
+| Up next | À suivre |
+| No upcoming tracks | Aucun titre à suivre |

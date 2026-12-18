@@ -34,7 +34,7 @@ class MusicAssistant final : public Provider {
     bool canSetPreference(Preference kind, const QString &key) const override;
     void setPreference(Preference, QString key, bool value) override;
     void removeUpcoming(QueueOccurrence occurrence) override;
-    void playUpcoming(QueueOccurrence occurrence, int fallbackIndex) override;
+    void playQueued(QueueOccurrence occurrence, int fallbackIndex) override;
     void resolveMedia(QString key, bool relationships) override;
     void requestLyrics(int ticket, QString key) override;
     void requestAnalysis(int ticket, QString key) override;

@@ -922,7 +922,7 @@ class ProviderTest : public QObject {
         playing.state = Transport::Playing;
         playing.current = tracks.first();
         emit source.timeline(playing);
-        emit source.upcoming(upcoming);
+        emit source.queued(upcoming);
         auto view = window->findChild<QQuickItem *>("trackPage");
         QVERIFY(view);
         auto cover = view->findChild<QQuickItem *>("featuredCover");
@@ -1138,7 +1138,7 @@ class ProviderTest : public QObject {
         paused.current = {"A", "A", "Artist", "qrc:/assets/art/7.jpg", "track", 120};
         paused.current.album = {"opaque-album", "Album", "album"};
         emit source.timeline(paused);
-        emit source.upcoming({{paused.current, 1, "next"}});
+        emit source.queued({{paused.current, 1, "next"}});
         const auto page = nav->property("page");
         const auto state = window->visibility();
         enter->forceActiveFocus(Qt::TabFocusReason);
@@ -1294,8 +1294,12 @@ class ProviderTest : public QObject {
         playing.state = Transport::Playing;
         playing.current = {"A", "A", "Artist", "qrc:/assets/art/7.jpg", "track", 120};
         playing.current.album = {"album", "Album", "album"};
+        playing.index = 1;
         emit source.timeline(playing);
-        emit source.upcoming({{playing.current, 1, "next"}});
+        const Media earlier{"E", "Earlier", "Artist", "", "track", 90};
+        emit source.queued({{earlier, 0, "earlier"},
+                            {playing.current, 1, "current"},
+                            {playing.current, 2, "next"}});
         const auto click = [window](QQuickItem *item) {
             QVERIFY(item && item->isVisible());
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
@@ -1327,18 +1331,87 @@ class ProviderTest : public QObject {
         click(scene->findChild<QQuickItem *>("immersiveQueueButton"));
         QTRY_VERIFY(scene->findChild<QQuickItem *>("immersiveQueue"));
         auto queue = scene->findChild<QQuickItem *>("immersiveQueue");
-        QTRY_COMPARE(queue->property("count").toInt(), 1);
-        QQuickItem *next = nullptr;
-        QTRY_VERIFY(QMetaObject::invokeMethod(queue, "itemAtIndex",
-                                              Q_RETURN_ARG(QQuickItem *, next), Q_ARG(int, 0)) &&
-                    next);
+        // The scene shows what played and what plays, not only what comes next.
+        QTRY_COMPARE(queue->property("count").toInt(), 3);
+        QQuickItem *rows[3] = {};
+        for (int at = 0; at < 3; ++at) {
+            QQuickItem *slot = nullptr;
+            QTRY_VERIFY(QMetaObject::invokeMethod(queue, "itemAtIndex",
+                                                  Q_RETURN_ARG(QQuickItem *, slot),
+                                                  Q_ARG(int, at)) &&
+                        slot);
+            rows[at] = slot->findChild<QQuickItem *>("mediaRow");
+            QVERIFY(rows[at]);
+            QCOMPARE(rows[at]->property("current").toBool(), at == 1);
+        }
+        QVERIFY(rows[0]->opacity() < rows[1]->opacity());
         // Light themes keep light ink over the dark scene.
-        auto title = next->findChild<QQuickItem *>("trackTitle");
+        auto title = rows[1]->findChild<QQuickItem *>("trackTitle");
         QVERIFY(title);
         QCOMPARE(title->property("color").value<QColor>(), QColor(Qt::white));
-        // The scene already presents the current track.
-        for (auto row : scene->findChildren<QQuickItem *>("mediaRow"))
-            QVERIFY(!row->property("current").toBool() || !row->isVisible());
+        const auto press = [&](QQuickItem *row) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              row->mapToScene({row->width() * 0.6, row->height() / 2}).toPoint());
+        };
+        press(rows[1]);
+        QCOMPARE(source.actions.last(), Action::Toggle);
+        press(rows[0]);
+        QCOMPARE(source.actions.last(), Action::Jump);
+        QCOMPARE(source.values.last(), 0);
+        // The list advances with the track, before the source lists the queue again.
+        playing.index = 2;
+        emit source.timeline(playing);
+        QTRY_VERIFY(rows[2]->property("current").toBool());
+        QVERIFY(!rows[1]->property("current").toBool());
+
+        // A long list keeps the current entry in place, but holds still while the pointer moves
+        // over it. It catches up once the pointer leaves.
+        QList<QueueItem> listed;
+        for (int at = 0; at < 60; ++at) {
+            const auto key = QString::number(at);
+            listed << QueueItem{{key, key, "Artist", "", "track", 90}, at, key};
+        }
+        const auto play = [&](int at) {
+            playing.index = at;
+            playing.current = listed[at].media;
+            emit source.timeline(playing);
+        };
+        const auto top = [&] {
+            QQuickItem *slot = nullptr;
+            QMetaObject::invokeMethod(queue, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, slot),
+                                      Q_ARG(int, playing.index));
+            return slot ? slot->y() - queue->property("contentY").toReal() : -1.0;
+        };
+        const auto lead = queue->property("lead").toReal();
+        const auto outside = QPoint(40, 40);
+        const auto inside = queue->mapToScene(queue->boundingRect().center()).toPoint();
+        QTest::mouseMove(window, outside);
+        play(20);
+        emit source.queued(listed);
+        QTRY_COMPARE(top(), lead);
+        QTest::mouseMove(window, inside);
+        QTRY_VERIFY(queue->property("browsing").toBool());
+        const auto still = queue->property("contentY").toReal();
+        play(22);
+        QTest::qWait(50);
+        QCOMPARE(queue->property("contentY").toReal(), still);
+        QTest::mouseMove(window, outside);
+        QTRY_COMPARE(top(), lead);
+        // The wheel counts too, even under a pointer that had come to rest.
+        auto idle = scene->findChild<QObject *>("immersiveIdle");
+        QVERIFY(idle);
+        QTest::mouseMove(window, inside + QPoint(0, 9));
+        QTRY_VERIFY(queue->property("browsing").toBool());
+        idle->setProperty("interval", 60);
+        QTRY_VERIFY(!queue->property("browsing").toBool());
+        idle->setProperty("interval", 3500);
+        for (int step = 0; step < 3; ++step) {
+            QTest::wheelEvent(window, inside, {0, -240});
+            QTest::qWait(20);
+        }
+        QTRY_VERIFY(queue->property("browsing").toBool());
+        QTRY_VERIFY(top() < lead);
+
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!window->property("immersive").toBool());
         QTRY_COMPARE(ink.read().value<QColor>(), normal);

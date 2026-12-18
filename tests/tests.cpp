@@ -27,7 +27,7 @@ class Tests : public QObject {
         const Media song{"song", "Title", "", "", "track"};
         const QList<QueueItem> initial{{song, 1, "a"}, {song, 2, "b"}, {song, 3, "c"}};
         const QList<Output> outputs{{"pc", "PC"}, {"tv", "TV"}};
-        emit ma.upcoming(initial);
+        emit ma.queued(initial);
         emit ma.outputs(outputs);
         QPersistentModelIndex selected(queue->index(1)), tv(devices->index(1));
         QSignalSpy reset(queue, &Catalog::modelReset), moved(queue, &Catalog::rowsMoved),
@@ -40,13 +40,13 @@ class Tests : public QObject {
             time.position = i;
             emit ma.timeline(time);
             emit ma.session.event("queue_time_updated", "", i);
-            emit ma.upcoming(initial);
+            emit ma.queued(initial);
             emit ma.outputs(outputs);
         }
         QCOMPARE(moved.size() + inserted.size() + removed.size() + updated.size(), 0);
         QCOMPARE(deviceChanges.size(), 0);
         QCOMPARE(stateChanges.size(), 0);
-        emit ma.upcoming({{song, 1, "b"}, {song, 2, "d"}, {song, 3, "a"}});
+        emit ma.queued({{song, 1, "b"}, {song, 2, "d"}, {song, 3, "a"}});
         QCOMPARE(selected.row(), 0);
         QCOMPARE(queue->first()["id"].toString(), "b");
         QCOMPARE(queue->first()["index"].toInt(), 1);
@@ -58,6 +58,92 @@ class Tests : public QObject {
         QCOMPARE(tv.row(), 0);
         QCOMPARE(deviceChanges.size(), 1);
         QCOMPARE(deviceReset.size() + reset.size(), 0);
+    }
+    void queuePlaces() {
+        MusicAssistant ma;
+        Playback playback(ma);
+        const auto media = [](const char *key) { return Media{key, key, "", "", "track"}; };
+        const auto places = [&playback] {
+            QStringList list;
+            const auto *model = playback.entryModel();
+            for (int i = 0; i < model->count(); ++i) {
+                const auto row = model->data(model->index(i), Qt::UserRole).toMap();
+                list << row["place"].toString().left(1) + row["key"].toString();
+            }
+            return list;
+        };
+        QCOMPARE(playback.currentEntry(), -1);
+        Timeline now;
+        now.index = 1;
+        now.current = media("b");
+        emit ma.timeline(now);
+        QCOMPARE(places(), QStringList{"cb"});
+        emit ma.queued({{media("a"), 0, "0", "o", "q", true},
+                        {media("b"), 1, "1", "o", "q", true},
+                        {media("c"), 2, "2", "o", "q", true},
+                        {media("d"), 3, "3", "o", "q", true}});
+        QCOMPARE(places(), (QStringList{"ea", "cb", "uc", "ud"}));
+        QCOMPARE(playback.currentEntry(), 1);
+        QCOMPARE(playback.queueModel()->count(), 2);
+        QCOMPARE(playback.queueModel()->first()["key"].toString(), "c");
+        // Only upcoming entries can be removed.
+        QVERIFY(!playback.entryModel()->first()["removable"].toBool());
+        QVERIFY(playback.queueModel()->first()["removable"].toBool());
+
+        // The next track is already listed, so every row keeps its delegate.
+        QSignalSpy inserted(playback.entryModel(), &Catalog::rowsInserted),
+            removed(playback.entryModel(), &Catalog::rowsRemoved),
+            moved(playback.entryModel(), &Catalog::rowsMoved);
+        now.index = 2;
+        now.current = media("c");
+        emit ma.timeline(now);
+        QCOMPARE(places(), (QStringList{"ea", "eb", "cc", "ud"}));
+        QCOMPARE(playback.currentEntry(), 2);
+        QCOMPARE(inserted.size() + removed.size() + moved.size(), 0);
+
+        // Another queue replaced this one: keep the known rows until the source lists it.
+        now.index = 0;
+        now.current = media("x");
+        emit ma.timeline(now);
+        QCOMPARE(places(), (QStringList{"ea", "eb", "cc", "ud"}));
+        emit ma.queued({{media("x"), 0, "4"}, {media("y"), 1, "5"}});
+        QCOMPARE(places(), (QStringList{"cx", "uy"}));
+
+        // The same goes for a window that starts after the new entry, or when nothing is current.
+        now.index = 41;
+        now.current = media("q");
+        emit ma.timeline(now);
+        const QList<QueueItem> window{
+            {media("p"), 40, "40"}, {media("q"), 41, "41"}, {media("r"), 42, "42"}};
+        emit ma.queued(window);
+        QCOMPARE(places(), (QStringList{"ep", "cq", "ur"}));
+        now.index = 0;
+        now.current = media("n");
+        emit ma.timeline(now);
+        QCOMPARE(places(), (QStringList{"ep", "cq", "ur"}));
+        now.index = -1;
+        now.current = {};
+        emit ma.timeline(now);
+        QCOMPARE(places(), (QStringList{"ep", "cq", "ur"}));
+        now.index = 0;
+        now.current = media("x");
+        emit ma.timeline(now);
+        emit ma.queued({{media("x"), 0, "4"}, {media("y"), 1, "5"}});
+        QCOMPARE(places(), (QStringList{"cx", "uy"}));
+
+        // A source may know only what comes next, without any index for the current track.
+        now.index = -1;
+        emit ma.queued({{media("y"), 1, "5"}});
+        emit ma.timeline(now);
+        QCOMPARE(places(), (QStringList{"cx", "uy"}));
+        now.current = media("z");
+        emit ma.timeline(now);
+        QCOMPARE(places(), (QStringList{"cz", "uy"}));
+        emit ma.queued({});
+        QCOMPARE(places(), QStringList{"cz"});
+        emit ma.timeline({});
+        QVERIFY(places().isEmpty());
+        QCOMPARE(playback.currentEntry(), -1);
     }
     void localRouting() {
         MusicAssistant ma;
@@ -712,7 +798,11 @@ class Tests : public QObject {
                                                      {"current_index", 3},
                                                      {"repeat_mode", "all"}};
                 } else if (cmd == "player_queues/items") {
-                    response["result"] = QJsonArray{QJsonObject{{"name", "Suite"}}};
+                    QJsonArray entries;
+                    const auto args = m["args"].toObject();
+                    for (int i = args["offset"].toInt(); i < 5; ++i)
+                        entries.append(QJsonObject{{"name", QString("Entry %1").arg(i)}});
+                    response["result"] = entries;
                 } else if (cmd == "music/item_by_uri") {
                     const auto key = calls[cmd]["uri"].toString();
                     response["result"] = QJsonObject{
@@ -795,6 +885,10 @@ class Tests : public QObject {
         QCOMPARE(rejected.last()[0].value<ProviderError>().kind, ErrorKind::Unsupported);
         QTRY_COMPARE(p.queueModel()->count(), 1);
         QCOMPARE(p.queueModel()->first()["index"].toInt(), 4);
+        QCOMPARE(calls["player_queues/items"]["offset"].toInt(), 0);
+        QCOMPARE(p.entryModel()->count(), 5);
+        QCOMPARE(p.currentEntry(), 3);
+        QCOMPARE(p.entryModel()->first()["place"].toString(), "earlier");
         p.play("album", "track", true);
         const QString play = "player_queues/play_media";
         QTRY_COMPARE(calls[play]["option"].toString(), "replace");

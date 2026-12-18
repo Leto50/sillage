@@ -21,8 +21,8 @@ struct MediaSource {
     bool local = false;
     bool operator==(const MediaSource &) const = default;
     QVariantMap view() const {
-        return {{"provider", provider},  {"format", format},   {"sampleRate", sampleRate},
-                {"bitDepth", bitDepth},  {"bitRate", bitRate}, {"lossless", lossless},
+        return {{"provider", provider},   {"format", format},   {"sampleRate", sampleRate},
+                {"bitDepth", bitDepth},   {"bitRate", bitRate}, {"lossless", lossless},
                 {"available", available}, {"local", local}};
     }
 };
@@ -216,7 +216,8 @@ class Provider : public QObject {
     virtual bool canSetPreference(Preference, const QString &) const { return false; }
     virtual void setPreference(Preference, QString, bool) {}
     virtual void removeUpcoming(QueueOccurrence) {}
-    virtual void playUpcoming(QueueOccurrence, int fallbackIndex) {
+    // Jump to any entry that queued() listed, earlier ones included.
+    virtual void playQueued(QueueOccurrence, int fallbackIndex) {
         control(Action::Jump, fallbackIndex);
     }
     virtual void resolveMedia(QString, bool) {}
@@ -240,7 +241,9 @@ class Provider : public QObject {
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
     void elapsed(double seconds);
-    void upcoming(QList<QueueItem> rows);
+    // Entries around the current one, in queue order. Timeline::index tells earlier, current and
+    // upcoming entries apart, so report the timeline first. Earlier entries are optional.
+    void queued(QList<QueueItem> rows);
     void libraryChanged();
     void mediaActionsChanged();
     void preferenceChanged(Preference, QStringList keys, bool value);

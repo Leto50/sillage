@@ -3,36 +3,48 @@ import QtQuick
 import QtQuick.Layouts
 
 RowLayout {
-    spacing: 0
-    ActionButton {
+    id: transport
+    // Larger, evenly spaced buttons for the fullscreen player.
+    property bool roomy: false
+    readonly property int skip: roomy ? T.heading + 4 : T.icon
+    spacing: roomy ? T.pad * 1.5 : 0
+    component Step: ActionButton {
+        size: transport.skip
+        implicitWidth: transport.roomy ? T.track - T.gap : T.row
+        implicitHeight: implicitWidth
+    }
+    component Mode: ActionButton {
+        tint: active ? T.accent : transport.roomy ? T.dim : T.text
+    }
+    Mode {
         visible: n.canShuffle
         glyph: "shuffle"
         active: player.state.shuffle
         hint: qsTr("Shuffle")
         onClicked: n.cmd(Source.Shuffle, active ? 0 : 1)
     }
-    ActionButton {
+    Step {
         enabled: n.canPlay
         glyph: "skip-back"
         hint: qsTr("Previous track")
         onClicked: n.cmd(Source.Previous)
     }
-    ActionButton {
+    Step {
         enabled: n.canPlay
         readonly property bool canPause: n.demo || player.state.canPause
         glyph: player.state.pending ? "pause" : !n.playing ? "play" : canPause ? "pause" : "stop"
-        size: T.heading + 4
+        size: transport.roomy ? T.title : T.heading + 4
         hint: player.state.pending ? qsTr("Cancel pending playback")
             : !n.playing ? qsTr("Play") : canPause ? qsTr("Pause") : qsTr("Stop playback")
         onClicked: n.cmd(Source.Toggle)
     }
-    ActionButton {
+    Step {
         enabled: n.canPlay
         glyph: "skip-forward"
         hint: qsTr("Next track")
         onClicked: n.cmd(Source.Next)
     }
-    ActionButton {
+    Mode {
         visible: n.canPlay && player.supports(Source.Repeating)
         glyph: player.state.repeat === 2 ? "repeat-1" : "repeat"
         active: player.state.repeat !== 0

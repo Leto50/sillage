@@ -27,7 +27,7 @@ Control {
         - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
     signal clicked
 
-    height: immersive ? T.track + T.pad : T.track
+    height: !immersive ? T.track : T.track + (current ? T.margin : T.pad)
     padding: 0
     focusPolicy: actionable || context.enabled ? Qt.TabFocus : Qt.NoFocus
     background: Rectangle {
@@ -106,13 +106,23 @@ Control {
             Layout.preferredWidth: r.coverSize
             Layout.preferredHeight: r.coverSize
             Cover {
-                width: parent.width
+                id: cover
+                anchors.centerIn: parent
+                // The current cover grows in place on the scene, so the titles stay aligned.
+                width: r.coverSize + (r.immersive && r.current ? T.gap * 1.5 : 0)
                 art: r.entry.art || ""
+                Behavior on width {
+                    enabled: r.immersive && T.slow > 0
+                    NumberAnimation {
+                        duration: T.slow * 2
+                        easing.type: T.curve
+                    }
+                }
             }
             ActionButton {
                 objectName: "trackPlayShortcut"
                 property bool mediaTarget: true
-                anchors.fill: parent
+                anchors.fill: cover
                 size: T.icon
                 visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
                 focusPolicy: Qt.TabFocus
@@ -180,7 +190,7 @@ Control {
                     textFormat: Text.PlainText
                     color: r.current ? T.accent : T.text
                     font.weight: Font.DemiBold
-                    font.pixelSize: r.immersive ? T.body + 3 : r.compact ? T.small + 1 : T.body
+                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact ? T.small + 1 : T.body
                     wrapMode: r.wide ? Text.Wrap : Text.NoWrap
                     maximumLineCount: r.wide ? 2 : 1
                     HoverHandler { id: titleHover }
@@ -269,7 +279,7 @@ Control {
             reveal: r.revealActions
             showEnqueue: !r.compact && r.isTrack
             alwaysShowMenu: !r.compact
-            duration: !r.compact && r.isTrack ? T.clock(r.entry.duration) : ""
+            duration: r.isTrack && (!r.compact || r.immersive && r.entry.duration) ? T.clock(r.entry.duration) : ""
         }
     }
 }

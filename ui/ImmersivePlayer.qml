@@ -1,7 +1,5 @@
 import Sillage 1.0
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: view
@@ -12,68 +10,74 @@ Item {
     readonly property bool focused: (words || loading && !queue) && lyricsFocus
     readonly property bool loading: win.showWords && n.canLyrics && lyrics.status === Lyrics.Loading
     readonly property bool split: (words || loading || queue) && !focused
-    readonly property bool controls: idle.running || overCard.hovered || overModes.hovered
-        || overExit.hovered || mediaMenu.visible || outputs.visible || keyboard
+    readonly property bool controls: awake || card.busy || overModes.hovered
+        || overExit.hovered || mediaMenu.visible || keyboard
     readonly property string trackKey: n.now.key || ""
+    // Restarting a timer stops it for an instant, so its running state would flicker.
+    property bool awake: true
     property bool keyboard: false
     property bool queue: false
     property bool lyricsFocus: false
     readonly property real inset: Math.min(width, height) * 0.035
 
+    function wake() {
+        awake = true;
+        idle.restart();
+    }
     function toggleLyrics() {
         win.showWords = queue || !win.showWords;
         queue = false;
         lyricsFocus = false;
-        idle.restart();
+        wake();
     }
     onTrackKeyChanged: {
-        idle.restart();
-        if (T.fast)
-            titleFade.restart();
+        wake();
+        card.trackChanged();
     }
     onWordsChanged: if (words && T.fast)
         wordsFade.restart()
-    onQueueChanged: idle.restart()
+    onQueueChanged: wake()
     onFocusedChanged: if (words && T.fast)
         wordsFade.restart()
-    onVisibleChanged: if (visible) idle.restart()
+    onVisibleChanged: if (visible) wake()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space && n.canPlay) {
             n.cmd(Source.Toggle);
             event.accepted = true;
         }
-        idle.restart();
+        wake();
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !outputs.visible
+        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !card.choosing
         onActivated: win.exitImmersive()
     }
     Shortcut {
         sequence: "Ctrl+L"
-        enabled: n.canLyrics && !sourcePrompt.blocking && !outputs.visible && !mediaMenu.visible
+        enabled: n.canLyrics && !sourcePrompt.blocking && !card.choosing && !mediaMenu.visible
         onActivated: view.toggleLyrics()
     }
     Connections {
         target: win
         function onActiveFocusItemChanged() {
             view.keyboard = !!win.activeFocusItem?.visualFocus;
-            idle.restart();
+            wake();
         }
     }
     HoverHandler {
         cursorShape: view.controls ? undefined : Qt.BlankCursor
         readonly property point location: point.position
-        onLocationChanged: idle.restart()
+        onLocationChanged: wake()
     }
     TapHandler {
-        onTapped: idle.restart()
+        onTapped: wake()
     }
     Timer {
         id: idle
         objectName: "immersiveIdle"
         interval: 3500
         running: true
+        onTriggered: view.awake = false
     }
 
     ImmersiveArtwork {
@@ -123,7 +127,7 @@ Item {
         x: parent.width * (centre ? 0.09 : 0.555) - T.pad
         y: view.stacked && !view.focused ? parent.height * 0.43 : view.inset + T.row
         height: parent.height - y - view.inset - T.row - T.pad
-            - (centre ? header.height + buttons.implicitHeight + T.pad : 0)
+            - (centre ? card.fullHeight : 0)
         LyricsPanel {
             anchors.fill: parent
             visible: view.words
@@ -142,9 +146,12 @@ Item {
         Loader {
             active: view.queue
             anchors.fill: parent
-            sourceComponent: QueuePanel {
-                immersive: true
+            // Keep the durations near the titles on wide screens.
+            anchors.rightMargin: Math.max(0, parent.width - T.track * 11)
+            sourceComponent: ImmersiveQueue {
+                objectName: "immersiveQueue"
                 pointing: view.controls
+                onMovementStarted: view.wake()
                 NumberAnimation on opacity {
                     running: T.fast > 0
                     from: 0
@@ -161,102 +168,16 @@ Item {
         border.color: Qt.rgba(1, 1, 1, 0.16)
         radius: T.radius * 1.6
     }
-    Glass {
+    ImmersiveCard {
         id: card
         objectName: "immersiveCard"
+        open: view.controls
+        glass: backdrop.frosted
+        overArtwork: backdrop.hasArt
         width: Math.min(460, view.width * (view.stacked ? 0.9 : 0.46))
         x: (parent.width * (view.stacked || view.focused ? 1 : 0.5) - width) / 2
         Behavior on x { NumberAnimation { duration: T.slow; easing.type: T.curve } }
         y: parent.height - height - view.inset
-        height: header.height + T.pad + buttons.implicitHeight * reveal
-        clip: true
-        // Nothing softens the artwork behind the card without the shader.
-        color: Qt.rgba(0.05, 0.052, 0.06, backdrop.frosted ? 0.46 : 0.9)
-        property real reveal: view.controls ? 1 : 0
-        Behavior on reveal { NumberAnimation { duration: T.slow; easing.type: T.curve } }
-        HoverHandler { id: overCard }
-        Keys.forwardTo: [context]
-        MediaContext {
-            id: context
-            entry: n.now
-        }
-        RowLayout {
-            id: header
-            x: T.pad
-            y: T.gap
-            width: parent.width - T.pad - T.gap
-            height: T.track - T.gap
-            spacing: T.gap
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                spacing: 0
-                NumberAnimation on opacity {
-                    id: titleFade
-                    running: false
-                    from: 0.4
-                    to: 1
-                    duration: T.slow || T.fast
-                }
-                LabelText {
-                    Layout.fillWidth: true
-                    text: n.now.title || qsTr("Nothing playing")
-                    textFormat: Text.PlainText
-                    font.pixelSize: T.body + 2
-                    font.weight: Font.DemiBold
-                }
-                MediaCredits {
-                    Layout.fillWidth: true
-                    entry: n.withMediaDetails(n.now)
-                    showAlbum: true
-                    fontSize: T.body
-                }
-            }
-            MediaActions {
-                entry: n.now
-                alwaysShowMenu: true
-            }
-        }
-        ColumnLayout {
-            id: buttons
-            objectName: "immersiveControls"
-            x: T.gap
-            y: T.gap + header.height
-            width: parent.width - T.pad
-            spacing: T.gap / 2
-            opacity: card.reveal
-            visible: opacity > 0
-            PlaybackProgress {}
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Transport {}
-                Item { Layout.fillWidth: true }
-                VolumeControl {
-                    visible: player.supports(Source.VolumeControl)
-                    sliderWidth: Math.min(94, card.width * 0.19)
-                }
-                ActionButton {
-                    id: outputButton
-                    visible: n.canOutput
-                    glyph: player.state.local ? "monitor" : "speaker"
-                    hint: player.state.device || qsTr("Audio output")
-                    onClicked: outputs.open()
-                    Popup {
-                        id: outputs
-                        width: Math.min(320, view.width - T.margin)
-                        height: Math.min(330, view.height * 0.5)
-                        x: outputButton.width - width
-                        y: -height - T.gap
-                        modal: true
-                        focus: true
-                        padding: T.pad
-                        background: Glass { color: T.surface }
-                        contentItem: OutputList { onSelected: outputs.close() }
-                    }
-                }
-            }
-        }
     }
     Glass {
         x: view.stacked || view.focused ? (parent.width - width) / 2 : parent.width * 0.75 - width / 2

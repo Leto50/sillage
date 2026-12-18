@@ -76,7 +76,7 @@ Menu {
     Choice {
         text: qsTr("Play now")
         enabled: n.canPlay && menu.item.playable !== false
-        onTriggered: menu.item.id ? n.playUpcoming(menu.item) : n.play(menu.item, false, menu.playInDetail)
+        onTriggered: menu.item.id ? n.playQueued(menu.item) : n.play(menu.item, false, menu.playInDetail)
     }
     Choice {
         text: qsTr("Play next")

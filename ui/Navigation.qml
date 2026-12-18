@@ -76,6 +76,12 @@ QtObject {
         Object.assign(item, {id: "demo-entry-" + index, removable: true}))
     property var demoFavorites: ({})
     property var next: demo ? demoQueue : player.queue
+    readonly property var demoEarlier: ["demo-earlier-0", "demo-earlier-1"].map((id, index) =>
+        Object.assign(Demo.make("track", 10 + index), {id, place: "earlier"}))
+    // Earlier entries, the current one and upcoming ones, in queue order.
+    readonly property var entries: demo ? demoEarlier.concat(Object.assign({}, now, {place: "current"}),
+        demoQueue.map(item => Object.assign({}, item, {place: "upcoming"}))) : player.entries
+    readonly property int currentEntry: demo ? demoEarlier.length : player.currentEntry
     readonly property var labels: ({
             home: "Accueil",
             albums: "Albums",
@@ -379,13 +385,13 @@ QtObject {
         else
             player.enqueue(item.key, next);
     }
-    function playUpcoming(item) {
+    function playQueued(item) {
         if (item.playable === false)
             return;
         if (demo)
             play(item);
         else
-            player.playUpcoming(item.output || "", item.queue || "", item.id || "", item.index);
+            player.playQueued(item.output || "", item.queue || "", item.id || "", item.index);
     }
     // Albums, artists and playlists open their details unless the source says otherwise.
     function browsable(item) {
@@ -412,7 +418,7 @@ QtObject {
             return;
         // The page shows the media, not a queue entry that may move or be removed.
         const media = Object.assign({}, item);
-        for (const field of ["id", "queue", "output", "index"])
+        for (const field of ["id", "queue", "output", "index", "place"])
             delete media[field];
         visit("track", media);
     }

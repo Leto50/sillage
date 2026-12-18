@@ -4,7 +4,9 @@ import QtQuick.Layouts
 
 RowLayout {
     id: control
-    required property real sliderWidth
+    property real sliderWidth: 94
+    // Let the slider take the remaining width and keep its handle in view.
+    property bool stretched: false
     property int volume: n.demo ? n.volume : player.state.volume
     property int last: 65
     spacing: 0
@@ -22,6 +24,8 @@ RowLayout {
     Scrub {
         objectName: "volumeSlider"
         Layout.preferredWidth: control.sliderWidth
+        Layout.fillWidth: control.stretched
+        anchored: control.stretched
         enabled: n.canPlay && player.supports(Source.VolumeControl) && control.volume >= 0
         to: 100
         stepSize: 5

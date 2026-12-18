@@ -106,6 +106,6 @@ if(BUILD_TESTING)
     ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-discord" TIMEOUT 60)
   add_test(NAME ui COMMAND sillage --smoke)
   set_tests_properties(ui provider_ui search_ui analysis_ui home_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config" TIMEOUT 15 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
-  # Drives a live window through many layouts.
-  set_tests_properties(search_ui PROPERTIES TIMEOUT 60)
+  # These drive a live window through many layouts.
+  set_tests_properties(provider_ui search_ui PROPERTIES TIMEOUT 60)
 endif()
