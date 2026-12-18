@@ -1,5 +1,7 @@
 #pragma once
+#include "analysisengine.h"
 #include "catalog.h"
+#include "creditsengine.h"
 #include "discord.h"
 #include "home.h"
 #include "lyricsengine.h"
@@ -11,12 +13,18 @@
 class Interface {
   public:
     explicit Interface(Provider &source)
-        : playback(source), lyrics(playback, source), system(source), discord(playback),
-          session(source.sessionState()), sourceShelves(source, playback), libraryShelves(playback),
+        : playback(source), lyrics(playback, source), analyses(playback, source),
+          analysis(playback, analyses, true), trackAnalysis(playback, analyses, false),
+          system(source), discord(playback), session(source.sessionState()),
+          sourceShelves(source, playback), libraryShelves(playback),
           home(playback, session, {&sourceShelves, &libraryShelves}) {}
     void load(QQmlApplicationEngine &engine, bool demo) {
         qmlRegisterUncreatableType<LyricsEngine>("Sillage", 1, 0, "Lyrics",
                                                  "Lyrics is provided by the application");
+        qmlRegisterUncreatableType<AnalysisEngine>("Sillage", 1, 0, "Analysis",
+                                                   "Analysis is provided by the application");
+        qmlRegisterUncreatableType<CreditsEngine>("Sillage", 1, 0, "Credits",
+                                                  "Credits is provided by the application");
         auto context = engine.rootContext();
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
@@ -26,12 +34,20 @@ class Interface {
         context->setContextProperty("albumRail", &rail);
         context->setContextProperty("player", &playback);
         context->setContextProperty("lyrics", &lyrics);
+        context->setContextProperty("analysis", &analysis);
+        context->setContextProperty("trackAnalysis", &trackAnalysis);
+        context->setContextProperty("songCredits", &credits);
         context->setContextProperty("discord", &discord);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
     }
     Playback playback;
     LyricsEngine lyrics;
+    // The current track and the track that a page inspects share requests and answers.
+    AnalysisStore analyses;
+    AnalysisEngine analysis, trackAnalysis;
+    // Asks MusicBrainz, whatever the source. Silent until start().
+    CreditsEngine credits;
     System system;
     DiscordPresence discord;
     Catalog catalog, playlists, rail;

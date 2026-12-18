@@ -1,4 +1,5 @@
 #pragma once
+#include "analysis.h"
 #include "lyrics.h"
 #include <QObject>
 #include <QSet>
@@ -9,6 +10,21 @@ struct MediaLink {
     QString key, title, kind;
     bool operator==(const MediaLink &) const = default;
     QVariantMap view() const { return {{"key", key}, {"title", title}, {"kind", kind}}; }
+};
+// One edition of a track that the source can play, as the source describes it.
+struct MediaSource {
+    QString provider, format;
+    // Zero when unknown. Lossy editions leave sample rate and bit depth at zero.
+    int sampleRate = 0, bitDepth = 0, bitRate = 0;
+    bool lossless = false, available = true;
+    // A file that the user owns and can tag.
+    bool local = false;
+    bool operator==(const MediaSource &) const = default;
+    QVariantMap view() const {
+        return {{"provider", provider},  {"format", format},   {"sampleRate", sampleRate},
+                {"bitDepth", bitDepth},  {"bitRate", bitRate}, {"lossless", lossless},
+                {"available", available}, {"local", local}};
+    }
 };
 enum class Preference { Favorite, Disliked };
 Q_DECLARE_METATYPE(Preference)
@@ -23,11 +39,22 @@ struct Media {
     std::optional<bool> playable, browsable;
     // Addresses that anyone may open, for sharing outside this computer. Empty when unknown.
     QString publicArt, publicLink;
+    // Editions behind a track, best first. Empty when the source did not describe them.
+    QList<MediaSource> sources;
+    // ISO release date, when the source knows more than the year.
+    QString releaseDate;
+    // Edition qualifier kept apart from the title, such as "Live".
+    QString version;
+    // Open identifiers of the recording: MusicBrainz ID and ISRCs.
+    QString recordingId;
+    QStringList isrcs;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
-        QVariantList credits;
+        QVariantList credits, editions;
         for (const auto &credit : artists)
             credits.append(credit.view());
+        for (const auto &edition : sources)
+            editions.append(edition.view());
         return {{"key", key},
                 {"title", title},
                 {"artist", artist},
@@ -36,6 +63,12 @@ struct Media {
                 {"duration", duration},
                 {"year", year},
                 {"artists", credits},
+                {"sources", editions},
+                {"releaseDate", releaseDate},
+                {"version", version},
+                {"recordingId", recordingId},
+                {"isrcs", isrcs},
+                {"link", publicLink},
                 {"album", album.view()},
                 {"favorite", favorite ? QVariant(*favorite) : QVariant()},
                 {"disliked", disliked ? QVariant(*disliked) : QVariant()},
@@ -146,6 +179,8 @@ class Provider : public QObject {
         NegativePreference,
         QueueRemoval,
         Lyrics,
+        Analysis,
+        Waveform,
         Discovery
     };
     Q_ENUM(Feature)
@@ -188,6 +223,12 @@ class Provider : public QObject {
     // Answer with lyricsFound(ticket, ...) or lyricsFailed(ticket). An empty result means that the
     // source has no lyrics for this item. Sources declare Feature::Lyrics.
     virtual void requestLyrics(int, QString) {}
+    // Answer with analysisFound(ticket, ...) or analysisFailed(ticket). An empty result means
+    // that the source has no tempo or key for this item. Sources declare Feature::Analysis.
+    virtual void requestAnalysis(int, QString) {}
+    // Answer with waveformFound(ticket, ...) or waveformFailed(ticket). An empty result means
+    // that the source has no energy envelope for this item. Sources declare Feature::Waveform.
+    virtual void requestWaveform(int, QString) {}
     // Sources with Feature::Discovery list their shelves with shelves(ticket, ...) and the items of
     // one shelf with shelfItems(ticket, ...). Either request may end with shelvesFailed(ticket).
     virtual void requestShelves(int) {}
@@ -208,6 +249,10 @@ class Provider : public QObject {
     void lyricsFailed(int ticket);
     // Lyrics for this media key may have changed at the source.
     void lyricsChanged(QString key);
+    void analysisFound(int ticket, TrackAnalysis analysis);
+    void analysisFailed(int ticket);
+    void waveformFound(int ticket, Waveform waveform);
+    void waveformFailed(int ticket);
     void shelves(int ticket, QList<Provider::Shelf> list);
     void shelfItems(int ticket, QList<Media> items);
     void shelvesFailed(int ticket);

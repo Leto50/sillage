@@ -24,7 +24,9 @@ class FakeProvider final : public Provider {
     bool hasSearch = false;
     bool hasLyrics = false;
     bool hasSeeking = false;
-    QList<int> lyricTickets;
+    bool hasAnalysis = false;
+    bool hasWaveform = false;
+    QList<int> lyricTickets, analysisTickets, waveformTickets;
     int lastTicket = 0, lastOffset = 0;
     int searchCap = 0;
     QHash<Section, int> tickets;
@@ -48,6 +50,10 @@ class FakeProvider final : public Provider {
             features.insert(Feature::Lyrics);
         if (hasSeeking)
             features.insert(Feature::Seeking);
+        if (hasAnalysis)
+            features.insert(Feature::Analysis);
+        if (hasWaveform)
+            features.insert(Feature::Waveform);
         if (hasDiscovery)
             features.insert(Feature::Discovery);
         return features;
@@ -85,7 +91,11 @@ class FakeProvider final : public Provider {
         values << value;
     }
     QList<int> values;
+    QStringList resolved;
+    void resolveMedia(QString key, bool) override { resolved << key; }
     void requestLyrics(int ticket, QString) override { lyricTickets << ticket; }
+    void requestAnalysis(int ticket, QString) override { analysisTickets << ticket; }
+    void requestWaveform(int ticket, QString) override { waveformTickets << ticket; }
     void requestShelves(int ticket) override { shelfListings << ticket; }
     void requestShelf(int ticket, QString id) override { shelfRequests.append({ticket, id}); }
     // Answers every request of this section that is still waiting.

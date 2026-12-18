@@ -6,26 +6,47 @@ Slider {
     padding: 0
     implicitHeight: T.pad
     implicitWidth: T.dock
+    // Optional loudness envelope drawn instead of the line, one level per bar. Empty keeps the
+    // standard bar.
+    property var envelope: []
+    readonly property bool waveform: envelope.length > 0
+    // How many bars fit the current width.
+    readonly property int envelopeSlots: wave.slots
     signal commit(real number)
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     onPressedChanged: if (!pressed)
         commit(Math.round(value))
-    background: Rectangle {
-        height: s.hovered || s.pressed ? T.sliderWidth * 1.5 : T.sliderWidth
-        y: (parent.height - height) / 2
-        radius: height
-        color: T.line
+    // Keyboard steps have no release, so they apply at once.
+    onMoved: if (!pressed)
+        commit(Math.round(value))
+    background: Item {
         Rectangle {
-            height: parent.height
-            width: parent.width * s.visualPosition
-            color: s.hovered ? T.accent : T.text
+            visible: !s.waveform
+            width: parent.width
+            height: s.hovered || s.pressed ? T.sliderWidth * 1.5 : T.sliderWidth
+            y: (parent.height - height) / 2
             radius: height
+            color: T.line
+            Rectangle {
+                height: parent.height
+                width: parent.width * s.visualPosition
+                color: s.hovered ? T.accent : T.text
+                radius: height
+            }
+        }
+        WaveformBars {
+            id: wave
+            anchors.fill: parent
+            visible: s.waveform
+            values: s.envelope
+            progress: s.visualPosition
+            fill: s.hovered || s.pressed ? T.accent : T.text
         }
     }
     handle: Rectangle {
         color: T.text
-        width: T.small
-        height: width
+        width: s.waveform ? T.sliderWidth : T.small
+        height: s.waveform ? s.height : width
         radius: width
         x: (s.width - width) * s.visualPosition
         y: (s.height - height) / 2

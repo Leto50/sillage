@@ -109,11 +109,22 @@ Menu {
         onTriggered: n.removeUpcoming(menu.item)
     }
     Choice {
-        text: qsTr("Open details")
+        objectName: "goToEntityChoice"
+        text: menu.item.kind === "artist" ? qsTr("Go to %1").arg(menu.item.title)
+            : menu.item.kind === "playlist" ? qsTr("Go to playlist") : qsTr("Go to album")
         visible: menu.canOpenEntity
         height: visible ? implicitHeight : 0
         enabled: visible
         onTriggered: n.open(menu.item)
+    }
+    Choice {
+        objectName: "goToSongChoice"
+        text: qsTr("Go to song")
+        visible: n.canShowTrack && menu.item.kind === "track"
+            && !(n.page === "track" && n.detail.key === menu.item.key)
+        height: visible ? implicitHeight : 0
+        enabled: visible
+        onTriggered: n.showTrack(menu.details)
     }
     Choice {
         text: qsTr("Go to album")

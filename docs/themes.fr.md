@@ -28,6 +28,7 @@ Le fichier contient un objet JSON plat de 64 Kio maximum. Les clés facultatives
 | `density` | `standard`, `compact` |
 | `motion` | `full`, `reduced`, `off` |
 | `speed` | `normal`, `fast`, `slow` |
+| `progressStyle` | `bar`, `waveform`. La forme d’onde exige une enveloppe fournie par la source et revient sinon à la barre |
 | `blur`, `showBackdrop` | Booléens JSON, activés par défaut |
 | `font` | Famille installée aux dimensions adaptées, 80 caractères maximum. Noto Sans ou police du système par défaut |
 | `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Couleurs Qt opaques héritées de la palette de base |

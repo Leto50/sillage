@@ -530,6 +530,114 @@ The new strings are English. French translations for #7:
 | Instrumental | Instrumental |
 | Source: %1 | Source : %1 |
 
+## Audio analysis and waveform seeking (issue #40)
+
+![Tempo, key and waveform from Music Assistant analysis](screenshots/analysis.png)
+
+### Music Assistant 2.10.16
+
+Sillage reads analysis that the server has already stored. It never starts an analysis, decodes audio or contacts another service. Music Assistant stores Smart Fades results per provider item. `music/item_by_uri` returns them for a track as `audio_metadata` (`bpm` and `musical_key`, such as `"F# minor"`), or null. `audio_analysis/wave_form` returns 1800 RMS energy bins between 0 and 1 covering the track, or null, for a provider item ID and provider instance. Any authenticated user may call both. Beat, downbeat, vocal and spectral data are not exposed through the public API and are not used.
+
+### Live validation
+
+On 17 December 2026, a disposable Music Assistant 2.10.16 container, bound to the loopback interface, indexed three synthetic 44.1 kHz FLAC files with the filesystem provider. Smart Fades was enabled by default in that image. Two files carried a low pulse at 120 and 90 beats per minute over chord tones. The first alternated quiet and loud 10-second sections, the second faded in over 20 seconds, and a third was a steady 440 Hz tone added after the first scan.
+
+Before analysis, `audio_metadata` was null and `audio_analysis/wave_form` returned null for both the provider item and the library ID. After `tasks/run audio_analysis_background_scan`, the server returned 120.0 BPM and E minor for the first file, 90.0214 BPM and F minor for the second, and 1800 bins for each. The first envelope averaged 0.19 and 0.75 over alternating 5-second blocks, as in the fixture. The keys reflect the server's model on synthetic tones, not music theory. Sillage reports them as received. The library ID always returned null, which confirms that provider mappings are required.
+
+```bash
+export SILLAGE_TEST_URL=http://127.0.0.1:18140
+export SILLAGE_TEST_ANALYZED_TRACK=library://track/2
+read -rs -p "Isolated server token: " token
+printf '%s' "$token" | XDG_CONFIG_HOME="$(mktemp -d)" ./build/analysis_test liveAnalysis
+unset token SILLAGE_TEST_URL SILLAGE_TEST_ANALYZED_TRACK
+```
+
+`liveAnalysis` passed for both analyzed tracks: 120 BPM, E, 9A, and 90.0214 BPM, F, 4A, each with 1800 bins over 60 000 ms from the local file mapping.
+
+The release build then ran unmodified under Xvfb at 1320 × 820 with xcb, a private D-Bus session, an isolated configuration, a stand-in `secret-tool` that returned the test token, and sendspin-cli 1.0.1 paired with the disposable server and routed to a PipeWire null sink. With the waveform style selected:
+
+- Playback showed the server envelope with its 10-second sections. A click at 75 % of the bar seeked the server to 45 s. A click at 32.5 % and then the Left key moved it to 19.5 s and back by 5 s, as read from `player_queues/get_active_queue`.
+- Pause kept the waveform and position. Resume continued from the server position.
+- At the end of the track, the next one showed its own fade-in envelope and, in the queue panel, `90 BPM · F minor · 4A` with `Analysis from Music Assistant`. Repeat returned to the first track and its cached envelope without a new request.
+- The tone added after the scan kept the standard bar and showed `No tempo or key from the source for this track.` Smart Fades analyzed it while it played. Playing another track and then the tone again showed `62,6 BPM · A minor · 8A` in the French locale, and its flat envelope.
+- Switching to **Standard** in Settings showed the conventional bar and saved `progressStyle`. Switching back restored the waveform.
+
+The demo was also captured offscreen at scale factor 2 with the fixed player and compact density. The bars stayed sharp and the dock kept its height.
+
+### Song page
+
+![Song page with credits, artists and albums in demo mode](screenshots/track.png)
+
+**Go to song** in the media menu of any track, or Ctrl+I for the current track, opens a page with the cover, artists, album, release date, playback, public link and lyrics actions, then credits with roles, artists, albums, the audio analysis with its waveform, and the editions the source can play. While the track plays, its waveform seeks like the progress bar.
+
+- `tests/credits.cpp` checks roles, matching rules, request order and spacing, retries, the cache, late identifiers and the preference against a local HTTP server.
+- `tests/analysis_ui.cpp` checks the page sections, that each song waits for its own identifiers, and that analysis requests are shared with the dock. `tests/analysis.cpp` checks the Music Assistant fields and the albums command against a scripted server.
+- `SILLAGE_TEST_MUSICBRAINZ=1 ./build/credits_test liveMusicBrainz` asks the public service. On 2026-12-18 it returned a vocalist, an arranger, composer and lyricist, and a producer and mixing engineer for `ルル` by Ado, by ISRC and by search. Coverage varies by song: other recordings had writers only, or nothing.
+- The layout was checked in demo mode at 1400 and 900 pixels wide. The page was not yet checked against a live Music Assistant server.
+
+### Requests and resource impact
+
+With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. The song page reads its track once, its artists once and the albums once, and asks analysis and envelope for it once, shared with the dock when it shows the current track. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
+
+In single 10-second samples with `tests/measure.py` during the live playback above, on the home page under Xvfb, Sillage used 3.1 % of one core and 298.8 MiB RSS with the waveform, and 3.2 % and 296.4 MiB with the standard bar. An earlier waveform sample before visiting Settings used 2.8 % and 281.1 MiB. The difference is within the noise of these short software-rendered runs. An envelope takes about 7 KiB, and at most 12 are cached.
+
+### Limits
+
+- Only tracks that the server has analyzed show data. Streaming items depend on the server's own analysis, which only scans local files in the background.
+- A track repeated by itself keeps the first answer until another track plays.
+- The song page was only checked in demo mode and offscreen tests, not against a live Music Assistant server.
+- MusicBrainz has no portraits. People whom the source does not list as artists of the song show a monogram.
+- Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
+- The immersive view of #33 can reuse `analysis.peaks()` with the same timeline. The envelope is not suitable for beat-synchronized effects.
+
+### Interface strings
+
+The new strings are English. French translations for #7:
+
+| English | Français |
+|---|---|
+| Progress bar | Barre de progression |
+| Standard / Waveform | Standard / Forme d’onde |
+| The waveform shows the loudness envelope that the source has already analyzed. Other tracks keep the standard bar. | La forme d’onde montre l’enveloppe de volume déjà analysée par la source. Les autres morceaux gardent la barre standard. |
+| Playback position | Position de lecture |
+| Loudness waveform from %1 | Forme d’onde de volume fournie par %1 |
+| Volume | Volume |
+| %1 BPM | %1 BPM |
+| %1 major / %1 minor | %1 majeur / %1 mineur |
+| Analysis from %1 | Analyse fournie par %1 |
+| No tempo or key from the source for this track. | La source ne fournit ni tempo ni tonalité pour ce morceau. |
+| Tempo and key could not be loaded. | Impossible de charger le tempo et la tonalité. |
+| Tempo %1 beats per minute | Tempo de %1 battements par minute |
+| Key %1 / Camelot %1 | Tonalité %1 / Camelot %1 |
+| Synthetic demo analysis | Analyse de démonstration synthétique |
+| Go to song | Voir le morceau |
+| Go to album / playlist | Voir l’album / la playlist |
+| Go to %1 | Voir %1 |
+| Credits / Artists / Albums | Crédits / Artistes / Albums |
+| Performing artists | Interprètes |
+| Composition & lyrics | Composition et paroles |
+| Production & engineering | Production et ingénierie |
+| Looking for credits on MusicBrainz… | Recherche des crédits sur MusicBrainz… |
+| MusicBrainz has no credits for this song yet. | MusicBrainz n’a pas encore de crédits pour ce morceau. |
+| Add credits on MusicBrainz | Ajouter des crédits sur MusicBrainz |
+| MusicBrainz did not recognize this song. | MusicBrainz n’a pas reconnu ce morceau. |
+| Add an ISRC or a MusicBrainz ID to its tags, for example with MusicBrainz Picard. | Ajoutez un ISRC ou un identifiant MusicBrainz à ses tags, par exemple avec MusicBrainz Picard. |
+| MusicBrainz could not be reached. / Try again | Impossible de joindre MusicBrainz. / Réessayer |
+| Credits from MusicBrainz | Crédits fournis par MusicBrainz |
+| Copy link / Link copied | Copier le lien / Lien copié |
+| Song credits | Crédits des morceaux |
+| Audio analysis | Analyse audio |
+| Tempo / Key / Camelot | Tempo / Tonalité / Camelot |
+| Lyrics / Pause | Paroles / Pause |
+| Click the waveform to seek | Cliquez sur la forme d’onde pour vous déplacer |
+| Play the track to seek in its waveform | Lancez le morceau pour vous déplacer dans sa forme d’onde |
+| Loading the waveform… | Chargement de la forme d’onde… |
+| No waveform from the source for this track. | La source ne fournit pas de forme d’onde pour ce morceau. |
+| The waveform could not be loaded. | Impossible de charger la forme d’onde. |
+| Sources / Unavailable / unknown | Sources / Indisponible / inconnu |
+| %1 bit / %1 kHz / %1 kbps | %1 bits / %1 kHz / %1 kb/s |
+| Local files / Network share | Fichiers locaux / Partage réseau |
+
 ## Home page sections (issue #28)
 
 ![Home page against a disposable Music Assistant 2.10.16 server](screenshots/home-music-assistant.png)

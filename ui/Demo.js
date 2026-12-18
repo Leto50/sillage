@@ -46,6 +46,37 @@ function lyrics(track){
   [74,""],[88.5,"Dernier couplet, dernière note"],[95,"Le sillage reste derrière nous"],[102,""]]
  return lines.map(([s,text])=>s<0?text:stamp(s)+text).join("\n")
 }
+// Synthetic analysis for the demo. The envelope is generated, not measured from any audio.
+function analysis(track){
+ const seed=(parseInt(String(track.key||"").replace(/\D/g,""))||0)%12
+ const keys=["A minor","F# minor","C major","Bb major","E minor","D major"]
+ const energy=[]
+ for(let i=0;i<600;i++){
+  const t=i/600
+  const sections=0.55+0.35*Math.sin(t*Math.PI*(3+seed%3))
+  const pulse=0.5+0.5*Math.abs(Math.sin(i*0.9+seed))
+  const fade=Math.min(1,t*12,(1-t)*10)
+  energy.push(Math.max(0,Math.min(1,sections*pulse*fade)))
+ }
+ return {energy:energy,bpm:[118,96.5,124,88,140,102][seed%6],key:keys[seed%keys.length]}
+}
+// Editions shown on the demo track page. They describe no real service or file.
+function sources(track){
+ const seed=(parseInt(String(track.key||"").replace(/\D/g,""))||0)%3
+ return [{provider:"Bibliothèque de démonstration",format:"flac",sampleRate:[44100,48000,96000][seed],bitDepth:seed?24:16,bitRate:0,lossless:true,available:true},
+  {provider:"Service de démonstration",format:"aac",sampleRate:0,bitDepth:0,bitRate:256,lossless:false,available:seed!==2}]
+}
+// Invented people for the demo song page.
+function credits(track){
+ const name=track.artist||"Sillage"
+ return [{name:name,group:"performing",roles:["Lead vocals","Guitar"]},{name:"Iris Valmont",group:"performing",roles:["Background vocals"]},
+  {name:name,group:"writing",roles:["Lyricist"]},{name:"Marek Olin",group:"writing",roles:["Composer","Arranger"]},
+  {name:"Marek Olin",group:"production",roles:["Producer"]},{name:"Dana Petit",group:"production",roles:["Mixing engineer"]}]
+}
+function albumsOf(track){
+ const own=track.album?.key?parseInt(String(track.album.key).slice(5)):0
+ return [make("album",own),make("album",(own+5)%12)]
+}
 // Demo shelves: the library shelves and one heterogeneous shelf of playable stations.
 const stations=["Radio Estuaire","Ondes de nuit","Station Solaire","Canal Pacifique","Fréquence Nord"]
 function home(){

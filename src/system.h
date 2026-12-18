@@ -26,6 +26,7 @@ class System : public QObject {
     int navigationWidth() const { return sidebarWidth; }
     void setSidebarWidth(int width);
     Q_INVOKABLE void reload();
+    Q_INVOKABLE void copyText(const QString &text) const;
     Q_INVOKABLE void setPreference(const QString &key, const QVariant &value);
     Q_INVOKABLE void resetAppearance(bool useFile = false);
   signals:

@@ -28,6 +28,7 @@ Use a flat JSON object of at most 64 KiB. Keys are optional and case-sensitive. 
 | `density` | `standard`, `compact` |
 | `motion` | `full`, `reduced`, `off` |
 | `speed` | `normal`, `fast`, `slow` |
+| `progressStyle` | `bar`, `waveform`. The waveform needs an envelope from the source and falls back to the bar |
 | `blur`, `showBackdrop` | JSON booleans, both default to true |
 | `font` | Installed family with usable metrics, up to 80 characters. Defaults to Noto Sans or the system font |
 | `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Opaque Qt colors, inherited from the base palette |

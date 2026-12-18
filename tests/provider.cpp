@@ -424,6 +424,8 @@ class ProviderTest : public QObject {
         QVERIFY(!prefs.contains("appearance/showSidebar"));
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "settings"),
                                           Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
+        // The settings page shown before the connection may still wait for its deletion.
+        QTRY_COMPARE(window->findChildren<QQuickItem *>("preferencesPage").size(), 1);
         auto page = window->findChild<QQuickItem *>("preferencesPage");
         auto reset = window->findChild<QQuickItem *>("resetAppearance");
         auto input = window->findChild<QQuickItem *>("input-accent");

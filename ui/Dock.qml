@@ -30,10 +30,19 @@ Rectangle {
             }
             Scrub {
                 id: progress
+                objectName: "progressSlider"
                 Layout.fillWidth: true
                 enabled: n.canPlay && player.supports(Source.Seeking) && to > 0
                 to: n.now.duration || 0
                 value: n.demo ? 62 : player.position
+                stepSize: 5
+                // The standard bar stays until the source supplies an envelope for this track.
+                envelope: T.theme.progressStyle === "waveform"
+                    && analysis.waveformStatus === Analysis.Ready && analysis.waveformRevision >= 0
+                    ? analysis.peaks(envelopeSlots) : []
+                Accessible.name: qsTr("Playback position")
+                Accessible.description: waveform
+                    ? qsTr("Loudness waveform from %1").arg(analysis.waveformSource) : ""
                 onCommit: number => n.cmd(Source.Seek, number)
             }
             LabelText {
@@ -187,6 +196,8 @@ Rectangle {
                 Layout.preferredWidth: dock.volumeWidth
                 enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
                 to: 100
+                stepSize: 5
+                Accessible.name: qsTr("Volume")
                 value: Math.max(0, dock.volume)
                 onCommit: number => n.cmd(Source.Volume, number)
             }

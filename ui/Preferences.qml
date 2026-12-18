@@ -53,6 +53,20 @@ Flickable {
             options: [["floating", qsTr("Floating")], ["fixed", qsTr("Fixed")]]
         }
         Choice {
+            label: qsTr("Progress bar")
+            key: "progressStyle"
+            options: [["bar", qsTr("Standard")], ["waveform", qsTr("Waveform")]]
+        }
+        LabelText {
+            visible: T.theme.progressStyle === "waveform"
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: T.dim
+            font.pixelSize: T.small
+            text: qsTr("The waveform shows the loudness envelope that the source has already "
+                + "analyzed. Other tracks keep the standard bar.")
+        }
+        Choice {
             label: qsTr("Player position")
             key: "playerPosition"
             options: [["top", qsTr("Top")], ["bottom", qsTr("Bottom")]]
@@ -192,6 +206,24 @@ Flickable {
             text: qsTr("Integrations")
             font.pixelSize: T.heading
             font.bold: true
+        }
+        LabelText {
+            text: "MusicBrainz"
+            font.bold: true
+        }
+        LabelText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: T.dim
+            text: qsTr("Opening a song page asks MusicBrainz, an open music database, who made the song. It receives the recording identifiers, or the title, artist and duration. No account is needed.")
+        }
+        SettingChoice {
+            Layout.fillWidth: true
+            label: qsTr("Song credits")
+            key: "credits"
+            value: songCredits.enabled
+            options: [[true, qsTr("On")], [false, qsTr("Off")]]
+            onPicked: next => songCredits.enabled = next
         }
         DiscordSettings {
             Layout.fillWidth: true
