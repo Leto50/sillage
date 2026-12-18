@@ -207,6 +207,24 @@ Flickable {
             font.pixelSize: T.heading
             font.bold: true
         }
+        LabelText {
+            text: "MusicBrainz"
+            font.bold: true
+        }
+        LabelText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: T.dim
+            text: qsTr("Opening a song page asks MusicBrainz, an open music database, who made the song. It receives the recording identifiers, or the title, artist and duration. No account is needed.")
+        }
+        SettingChoice {
+            Layout.fillWidth: true
+            label: qsTr("Song credits")
+            key: "credits"
+            value: songCredits.enabled
+            options: [[true, qsTr("On")], [false, qsTr("Off")]]
+            onPicked: next => songCredits.enabled = next
+        }
         DiscordSettings {
             Layout.fillWidth: true
         }

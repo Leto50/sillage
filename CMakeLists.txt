@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.6 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets DBus Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.6)
-add_library(core STATIC src/playback.cpp src/lyrics.cpp src/lyricsengine.cpp src/analysis.cpp src/analysisengine.cpp src/system.cpp src/theme.cpp src/mpris.cpp src/artwork.cpp
+add_library(core STATIC src/playback.cpp src/lyrics.cpp src/lyricsengine.cpp src/analysis.cpp src/analysisengine.cpp src/credits.cpp src/creditsengine.cpp src/system.cpp src/theme.cpp src/mpris.cpp src/artwork.cpp
   src/discordipc.cpp src/presence.cpp src/discord.cpp src/provider.h src/catalog.h)
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC Qt6::DBus Qt6::Network Qt6::Quick)
@@ -13,6 +13,14 @@ set(SILLAGE_DISCORD_APPLICATION_ID "1583117443138846884" CACHE STRING
   "Discord application ID used for Rich Presence")
 set_property(SOURCE src/discord.cpp PROPERTY COMPILE_DEFINITIONS
   "SILLAGE_DISCORD_APPLICATION_ID=\"${SILLAGE_DISCORD_APPLICATION_ID}\"")
+# MusicBrainz asks applications to identify themselves, with a contact for their maintainers.
+set(SILLAGE_CONTACT "" CACHE STRING "Contact URL or address sent to open metadata services")
+set(SILLAGE_USER_AGENT "Sillage/${PROJECT_VERSION}")
+if(SILLAGE_CONTACT)
+  string(APPEND SILLAGE_USER_AGENT " ( ${SILLAGE_CONTACT} )")
+endif()
+set_property(SOURCE src/creditsengine.cpp PROPERTY COMPILE_DEFINITIONS
+  "SILLAGE_USER_AGENT=\"${SILLAGE_USER_AGENT}\"")
 add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
 target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
@@ -65,6 +73,10 @@ if(BUILD_TESTING)
   target_link_libraries(analysis_test PRIVATE musicassistant Qt6::Test)
   add_test(NAME analysis COMMAND analysis_test)
   set_tests_properties(analysis PROPERTIES ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config")
+  qt_add_executable(credits_test tests/credits.cpp)
+  target_link_libraries(credits_test PRIVATE core Qt6::Test)
+  add_test(NAME credits COMMAND credits_test)
+  set_tests_properties(credits PROPERTIES TIMEOUT 60)
   qt_add_executable(mpris_test tests/mpris.cpp)
   target_link_libraries(mpris_test PRIVATE core Qt6::Test)
   # The MPRIS suite owns a private session bus so it never reaches the desktop's media players.

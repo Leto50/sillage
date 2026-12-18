@@ -1,6 +1,8 @@
 #include "system.h"
 #include "theme.h"
+#include <QClipboard>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QSettings>
@@ -82,6 +84,8 @@ void System::reload() {
         emit themeDiagnosticsChanged();
     }
 }
+
+void System::copyText(const QString &text) const { QGuiApplication::clipboard()->setText(text); }
 
 void System::setPreference(const QString &key, const QVariant &value) {
     if (!theme.contains(key))

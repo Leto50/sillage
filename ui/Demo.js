@@ -66,3 +66,14 @@ function sources(track){
  return [{provider:"Bibliothèque de démonstration",format:"flac",sampleRate:[44100,48000,96000][seed],bitDepth:seed?24:16,bitRate:0,lossless:true,available:true},
   {provider:"Service de démonstration",format:"aac",sampleRate:0,bitDepth:0,bitRate:256,lossless:false,available:seed!==2}]
 }
+// Invented people for the demo song page.
+function credits(track){
+ const name=track.artist||"Sillage"
+ return [{name:name,group:"performing",roles:["Lead vocals","Guitar"]},{name:"Iris Valmont",group:"performing",roles:["Background vocals"]},
+  {name:name,group:"writing",roles:["Lyricist"]},{name:"Marek Olin",group:"writing",roles:["Composer","Arranger"]},
+  {name:"Marek Olin",group:"production",roles:["Producer"]},{name:"Dana Petit",group:"production",roles:["Mixing engineer"]}]
+}
+function albumsOf(track){
+ const own=track.album?.key?parseInt(String(track.album.key).slice(5)):0
+ return [make("album",own),make("album",(own+5)%12)]
+}

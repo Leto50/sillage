@@ -350,7 +350,7 @@ class AnalysisTest : public QObject {
             return mapping;
         };
         // Shapes from Music Assistant 2.10.16: audio_metadata is an object or null.
-        const QHash<QString, QJsonObject> tracks{
+        QHash<QString, QJsonObject> tracks{
             {"library://track/1",
              {{"uri", "library://track/1"},
               {"media_type", "track"},
@@ -387,7 +387,17 @@ class AnalysisTest : public QObject {
               {"media_type", "track"},
               {"duration", 60},
               {"provider_mappings", QJsonArray{mapping("c", "c", "3")}}}}};
-        QStringList reads, waves;
+        auto song = tracks["library://track/1"];
+        song["version"] = "Live";
+        song["metadata"] = QJsonObject{{"release_date", "2024-07-05T00:00:00+00:00"}};
+        song["external_ids"] = QJsonArray{QJsonArray{"isrc", "JPABC2402981"},
+                                          QJsonArray{"isrc", "JPABC2402980"},
+                                          QJsonArray{"barcode", "1"},
+                                          QJsonArray{"musicbrainz_recordingid", "recording"}};
+        tracks["library://track/1"] = song;
+        tracks["library://artist/1"] =
+            QJsonObject{{"uri", "library://artist/1"}, {"media_type", "artist"}, {"name", "A"}};
+        QStringList reads, waves, albumReads;
         QJsonArray energy;
         for (int i = 0; i < 1800; ++i)
             energy.append(double(i % 100) / 100);
@@ -412,6 +422,12 @@ class AnalysisTest : public QObject {
                         response["error_code"] = 1;
                         response["details"] = "Not found";
                     }
+                } else if (cmd == "music/tracks/track_albums") {
+                    albumReads.append(args["provider_instance_id_or_domain"].toString() + "/" +
+                                      args["item_id"].toString());
+                    response["result"] = QJsonArray{QJsonObject{{"uri", "library://album/9"},
+                                                                {"media_type", "album"},
+                                                                {"name", "Record"}}};
                 } else if (cmd == "audio_analysis/wave_form") {
                     const auto id = args["item_id"].toString();
                     waves.append(args["provider_instance_id_or_domain"].toString() + "/" + id);
@@ -534,6 +550,21 @@ class AnalysisTest : public QObject {
         QVERIFY(editions[2].format.isEmpty());
         QCOMPARE(editions[3].provider, "Tidal");
         QVERIFY(!editions[3].available);
+
+        // The song page also needs the release date and the identifiers of the recording.
+        const auto described = resolved.first()[0].value<Media>();
+        QCOMPARE(described.releaseDate, "2024-07-05");
+        QCOMPARE(described.version, "Live");
+        QCOMPARE(described.recordingId, "recording");
+        QCOMPARE(described.isrcs, (QStringList{"JPABC2402980", "JPABC2402981"}));
+        ma.resolveMedia("library://artist/1", true);
+        QTRY_COMPARE(resolved.size(), 2);
+        QCOMPARE(resolved.last()[0].value<Media>().kind, "artist");
+        QSignalSpy rows(&ma, &Provider::results);
+        ma.browse(20, Section::Detail, "", "library://track/1", 0);
+        QTRY_COMPARE(rows.size(), 1);
+        QCOMPARE(albumReads, QStringList{"library/1"});
+        QCOMPARE(rows.first()[1].value<QList<Media>>().value(0).kind, "album");
 
         // Requests pending at disconnection fail instead of waiting forever.
         ma.requestWaveform(10, "library://track/1");

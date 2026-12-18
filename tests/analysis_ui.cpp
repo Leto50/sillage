@@ -4,6 +4,8 @@
 #include <QQuickWindow>
 #include <QScopeGuard>
 #include <QSettings>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTest>
 
 // Every envelope and tempo below is synthetic test data.
@@ -162,6 +164,53 @@ class AnalysisUiTest : public QObject {
         QVERIFY(note->isVisible());
         QVERIFY(!note->property("text").toString().contains("BPM"));
     }
+    // The page stays loaded from one song to the next. Each one must wait for its own identifiers.
+    void creditsFollowTheSong() {
+        isolateSettings();
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QByteArrayList asked;
+        connect(&server, &QTcpServer::newConnection, this, [&] {
+            auto socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, &server, [&asked, socket] {
+                asked << socket->readAll().split(' ').value(1);
+                socket->write("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}");
+            });
+        });
+        FakeProvider source;
+        source.defer = true;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        ui.credits.start(
+            QUrl("http://127.0.0.1:" + QString::number(server.serverPort()) + "/ws/2"), 1);
+        auto nav = window->findChild<QObject *>("navigation");
+        const auto open = [&](const QString &key, const QString &isrc) {
+            const QVariantMap row{
+                {"key", key}, {"title", key}, {"kind", "track"}, {"artist", "Artiste"}};
+            QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, row)));
+            QTest::qWait(60);
+            QVERIFY2(asked.isEmpty(), "The identifiers are not known yet");
+            Media full{key, key, "Artiste", "", "track", 0};
+            full.isrcs = {isrc};
+            emit source.mediaResolved(full);
+            QTRY_COMPARE(ui.credits.status(), CreditsEngine::Status::Unavailable);
+            QCOMPARE(asked.size(), 1);
+            QVERIFY(asked.takeFirst().startsWith("/ws/2/isrc/" + isrc.toLatin1()));
+        };
+        open("one", "JPABC2400001");
+        open("two", "JPABC2400002");
+        // Opening the album of the song does not treat it as a song.
+        const QVariantMap album{{"key", "record"}, {"title", "Record"}, {"kind", "album"}};
+        QVERIFY(QMetaObject::invokeMethod(nav, "open", Q_ARG(QVariant, album)));
+        QTest::qWait(60);
+        QVERIFY(asked.isEmpty());
+        QCOMPARE(ui.credits.status(), CreditsEngine::Status::Idle);
+    }
     void trackPage() {
         isolateSettings();
         FakeProvider source;
@@ -190,6 +239,7 @@ class AnalysisUiTest : public QObject {
         QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, row)));
         QTRY_VERIFY(window->findChild<QQuickItem *>("trackDetail"));
         QCOMPARE(source.resolved, QStringList{"two"});
+        QCOMPARE(source.requests.last(), Section::Detail);
         QTRY_COMPARE(source.analysisTickets.size(), 1);
         QCOMPARE(source.waveformTickets.size(), 2);
         QCOMPARE(ui.trackAnalysis.subject(), "two");
@@ -198,7 +248,43 @@ class AnalysisUiTest : public QObject {
         Media full{"two", "Deux", "Artiste", "", "track", 180, 2024};
         full.sources = {{"Local files", "flac", 96000, 24, 0, true, true},
                         {"Stream", "aac", 0, 0, 256, false, false}};
+        full.artists = {{"artist-key", "Artiste", "artist"}};
+        full.releaseDate = "2024-07-05";
+        full.publicLink = "https://open.spotify.com/track/two";
         emit source.mediaResolved(full);
+        // The portrait comes from the artist's own description, asked once.
+        QTRY_COMPARE(source.resolved, (QStringList{"two", "artist-key"}));
+        emit source.mediaResolved({"artist-key", "Artiste", "", "", "artist"});
+        // Albums of the song fill their own rail.
+        const int albumsTicket = source.tickets[Section::Detail];
+        emit source.results(albumsTicket,
+                            {{"album-key", "Disque", "Artiste", "", "album", 0, 2024}}, false);
+        auto albums = window->findChild<QQuickItem *>("songAlbums");
+        auto share = window->findChild<QQuickItem *>("trackShare");
+        auto credits = window->findChild<QQuickItem *>("songCredits");
+        QVERIFY(albums && share && credits);
+        QTRY_VERIFY(albums->isVisible());
+        QTRY_VERIFY(share->isVisible());
+        // The artist leads to their page.
+        const auto visibleNamed = [](QQuickItem *root, const QString &name) {
+            QList<QQuickItem *> pending{root};
+            while (!pending.isEmpty()) {
+                auto item = pending.takeFirst();
+                if (item->objectName() == name && item->isVisible())
+                    return item;
+                pending << item->childItems();
+            }
+            return static_cast<QQuickItem *>(nullptr);
+        };
+        auto artist = visibleNamed(window->findChild<QQuickItem *>("songArtists"), "personLink");
+        QVERIFY(artist);
+        QCOMPARE(artist->property("text").toString(), "Artiste");
+        QTRY_VERIFY(artist->width() > 10);
+        QVERIFY2(!credits->isVisible(), "Nothing is asked before the engine starts");
+        // A library change does not search the services for albums again.
+        emit source.libraryChanged();
+        QTest::qWait(50);
+        QCOMPARE(source.tickets[Section::Detail], albumsTicket);
         TrackAnalysis facts;
         facts.bpm = 98;
         facts.key = MusicalKey::parse(u"Bb major");
@@ -246,6 +332,9 @@ class AnalysisUiTest : public QObject {
         // Both views share answers: no new request for the current track.
         QCOMPARE(source.analysisTickets.size(), 1);
         QCOMPARE(source.waveformTickets.size(), 2);
+        // The analysis comes after the people and albums.
+        auto page = window->findChild<QQuickItem *>("trackDetail");
+        page->setProperty("contentY", page->property("contentHeight").toReal() - page->height());
         const QPoint middle = seek->mapToScene({seek->width() / 2, seek->height() / 2}).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, middle);
         QCOMPARE(source.actions, QList<Action>{Action::Seek});

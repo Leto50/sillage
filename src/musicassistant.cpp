@@ -250,6 +250,20 @@ Media MusicAssistant::media(QJsonObject item) const {
     result.publicLink = catalogLink(obj["provider_mappings"]);
     if (result.kind == "track")
         result.sources = editions(obj["provider_mappings"]);
+    result.version = obj["version"].toString();
+    const auto released = QDate::fromString(
+        obj["metadata"].toObject()["release_date"].toString().left(10), Qt::ISODate);
+    if (released.isValid())
+        result.releaseDate = released.toString(Qt::ISODate);
+    // Music Assistant sends pairs of identifier type and value.
+    for (const auto &value : obj["external_ids"].toArray()) {
+        const auto type = value.toArray().at(0).toString(), id = value.toArray().at(1).toString();
+        if (type == "musicbrainz_recordingid")
+            result.recordingId = id;
+        else if (type == "isrc")
+            result.isrcs << id;
+    }
+    result.isrcs.sort();
     const QJsonValue album = obj["album"];
     result.album = {itemUri(album, "album"), album["name"].toString(), "album"};
     if (!item["queue_item_id"].isString() && obj["provider"] == "library" &&
@@ -269,8 +283,7 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
                 {"limit", searchLimit}};
     } else if (category == Section::Detail) {
         const auto ref = parseMediaUri(parent);
-        if (!ref.valid() ||
-            (ref.kind != "album" && ref.kind != "artist" && ref.kind != "playlist")) {
+        if (!ref.valid() || !favoriteKind(ref.kind)) {
             emit browseFailed(ticket);
             emit settings.failure({ErrorKind::Catalog, "Référence musicale invalide"});
             return;
@@ -279,7 +292,9 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
             browseArtist(ticket, parent);
             return;
         }
-        command = "music/" + ref.kind + "s/" + ref.kind + "_tracks";
+        // A track leads to the albums it appears on, the others to their tracks.
+        command = ref.kind == "track" ? "music/tracks/track_albums"
+                                      : "music/" + ref.kind + "s/" + ref.kind + "_tracks";
         args = {{"item_id", ref.id}, {"provider_instance_id_or_domain", ref.provider}};
     } else {
         QString name;
@@ -318,7 +333,9 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
             emit results(ticket, rows,
                          parent.isEmpty() && category != Section::Search && rows.size() == page);
         },
-        [this, ticket] { emit browseFailed(ticket); });
+        [this, ticket] { emit browseFailed(ticket); },
+        // The server searches every music service for a track's albums.
+        command == "music/tracks/track_albums");
 }
 void MusicAssistant::browseArtist(int ticket, const QString &key) {
     const auto requestCredits = [this, ticket, key](const QString &resolvedKey) {
@@ -661,7 +678,7 @@ void MusicAssistant::setPreference(Preference kind, QString key, bool value) {
 void MusicAssistant::resolveMedia(QString key, bool relationships) {
     const auto ref = parseMediaUri(key);
     if (ref.valid() && favoriteKind(ref.kind))
-        queueResolution(std::move(key), relationships && ref.kind == "track");
+        queueResolution(std::move(key), relationships && (ref.kind == "track" || ref.kind == "artist"));
 }
 
 void MusicAssistant::queueResolution(QString key, bool details) {
@@ -706,7 +723,7 @@ void MusicAssistant::resolveNext() {
         "music/item_by_uri", {{"uri", key}},
         [this, key, refreshFavorite](QJsonValue data) {
             auto result = media(data.toObject());
-            if (!result.key.isEmpty() && result.kind == "track") {
+            if (!result.key.isEmpty() && result.kind == parseMediaUri(key).kind) {
                 result.key = key;
                 emit mediaResolved(result);
             }

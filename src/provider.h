@@ -37,6 +37,13 @@ struct Media {
     QString publicArt, publicLink;
     // Editions behind a track, best first. Empty when the source did not describe them.
     QList<MediaSource> sources;
+    // ISO release date, when the source knows more than the year.
+    QString releaseDate;
+    // Edition qualifier kept apart from the title, such as "Live".
+    QString version;
+    // Open identifiers of the recording: MusicBrainz ID and ISRCs.
+    QString recordingId;
+    QStringList isrcs;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
         QVariantList credits, editions;
@@ -53,6 +60,11 @@ struct Media {
                 {"year", year},
                 {"artists", credits},
                 {"sources", editions},
+                {"releaseDate", releaseDate},
+                {"version", version},
+                {"recordingId", recordingId},
+                {"isrcs", isrcs},
+                {"link", publicLink},
                 {"album", album.view()},
                 {"favorite", favorite ? QVariant(*favorite) : QVariant()},
                 {"disliked", disliked ? QVariant(*disliked) : QVariant()}};

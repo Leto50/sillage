@@ -1,6 +1,7 @@
 #pragma once
 #include "analysisengine.h"
 #include "catalog.h"
+#include "creditsengine.h"
 #include "discord.h"
 #include "lyricsengine.h"
 #include "playback.h"
@@ -19,6 +20,8 @@ class Interface {
                                                  "Lyrics is provided by the application");
         qmlRegisterUncreatableType<AnalysisEngine>("Sillage", 1, 0, "Analysis",
                                                    "Analysis is provided by the application");
+        qmlRegisterUncreatableType<CreditsEngine>("Sillage", 1, 0, "Credits",
+                                                  "Credits is provided by the application");
         auto context = engine.rootContext();
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
@@ -30,6 +33,7 @@ class Interface {
         context->setContextProperty("lyrics", &lyrics);
         context->setContextProperty("analysis", &analysis);
         context->setContextProperty("trackAnalysis", &trackAnalysis);
+        context->setContextProperty("songCredits", &credits);
         context->setContextProperty("discord", &discord);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
@@ -39,6 +43,8 @@ class Interface {
     // The current track and the track that a page inspects share requests and answers.
     AnalysisStore analyses;
     AnalysisEngine analysis, trackAnalysis;
+    // Asks MusicBrainz, whatever the source. Silent until start().
+    CreditsEngine credits;
     System system;
     DiscordPresence discord;
     Catalog catalog, tracks, playlists, rail;

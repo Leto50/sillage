@@ -40,6 +40,7 @@ MaSession::MaSession() {
     connect(&transport, &Session::commandRejected, this, [this](QString command, QString message) {
         // Search, lyrics and waveforms report failures through their own tickets.
         if (command == "music/search" || command == "metadata/get_track_lyrics" ||
+            command == "music/tracks/track_albums" ||
             command == "audio_analysis/wave_form")
             return;
         emit failure(

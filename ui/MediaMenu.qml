@@ -116,8 +116,8 @@ Menu {
         onTriggered: n.open(menu.item)
     }
     Choice {
-        objectName: "trackDetailsChoice"
-        text: qsTr("Track details")
+        objectName: "goToSongChoice"
+        text: qsTr("Go to song")
         visible: n.canShowTrack && menu.item.kind === "track"
             && !(n.page === "track" && n.detail.key === menu.item.key)
         height: visible ? implicitHeight : 0

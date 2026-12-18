@@ -47,6 +47,11 @@ QtObject {
     property var captureView: () => null
     property var resumeView: null
     readonly property bool paginated: ["artists", "albums", "tracks", "playlists"].includes(page)
+    // Track whose albums were requested. The source may search its services for them, so a
+    // library change does not ask again.
+    property string albumsKey: ""
+    // Apart from `loading`: the page is usable before its albums arrive.
+    property int albumsTicket: -1
     property int serial: 0
     property int generation: 0
     property int tracksTicket: -1
@@ -155,6 +160,8 @@ QtObject {
         resumeView = s.position || null;
         catalog.clear();
         albumRail.clear();
+        albumsKey = "";
+        albumsTicket = -1;
         detail = s.detail;
         query = s.query;
         // Set before the page so that entering search builds only the requested view.
@@ -213,8 +220,16 @@ QtObject {
         }
         if (page === "track") {
             // The page starts from the row that opened it and completes it from the source.
-            if (!demo)
-                player.resolveMedia(detail.key, true);
+            if (demo) {
+                publish(Demo.albumsOf(detail));
+                return;
+            }
+            player.resolveMedia(detail.key, true);
+            if (canBrowse && albumsKey !== detail.key) {
+                albumsKey = detail.key;
+                albumsTicket = ++serial;
+                player.browse(albumsTicket, Source.Detail, "", detail.key, 0);
+            }
             return;
         }
         if (page === "settings" || !canBrowse)
@@ -258,6 +273,10 @@ QtObject {
         requestPage(catalog.count);
     }
     function publish(items) {
+        if (page === "track") {
+            albumRail.replace(items.filter(item => item.kind === "album"));
+            return;
+        }
         if (page === "detail" && detail.kind === "artist") {
             catalog.replace(items.filter(item => item.kind === "track"));
             albumRail.replace(items.filter(item => item.kind === "album"));
@@ -387,6 +406,10 @@ QtObject {
             delete media[field];
         visit("track", media);
     }
+    function share(link) {
+        systemApp.copyText(link);
+        alert(qsTr("Link copied"));
+    }
     function play(item, shuffle = false, inDetail = true) {
         if (!canPlay || (shuffle && !canShuffle)) return;
         if (demo) {
@@ -462,6 +485,9 @@ QtObject {
             } else if (id === n.playlistsTicket) {
                 n.playlistsTicket = -1;
                 sidebarPlaylists.replace(data);
+            } else if (id === n.albumsTicket) {
+                n.albumsTicket = -1;
+                n.publish(data);
             } else if (id === n.ticket) {
                 if (n.appending) {
                     catalog.append(data);

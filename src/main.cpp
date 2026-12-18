@@ -57,6 +57,7 @@ int main(int argc, char **argv) {
             &ui.playback);
         new Mpris(ui.playback, window, artwork);
         ui.discord.start();
+        ui.credits.start(QUrl("https://musicbrainz.org/ws/2"));
         ui.session.restore();
     }
     if (smoke || args.contains("--measure")) {

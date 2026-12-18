@@ -32,9 +32,21 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
-| `ui/TrackDetail.qml` | Track page: credits, tempo, key and Camelot tiles, the waveform, seekable while the track plays, and the editions the source can play. Opened from **Track details** in the media menu or with Ctrl+I for the current track. |
+| `ui/TrackDetail.qml` | Song page: header, credits, artists and albums, then tempo, key and Camelot tiles, the waveform, seekable while the track plays, and the editions the source can play. Opened from **Go to song** in the media menu or with Ctrl+I for the current track. |
+| `src/credits.*` and `src/creditsengine.*` | MusicBrainz documents and matching rules, and the engine that asks for the credits of the song on the page. They depend on no provider. |
+| `ui/SongCredits.qml`, `ui/PersonRow.qml` and `ui/SectionCard.qml` | Credits by group, a person with their roles, and the card around each section of the page. |
 | `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
+
+### Song credits
+
+Credits come from [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) for every source, because sources rarely expose roles. Its core data is in the public domain (CC0) and needs no key or account. `Media` carries the open identifiers the source knows: `recordingId` and `isrcs`.
+
+The engine tries the recording ID, then up to two ISRCs, then a search. A search result counts only when title and artist agree, the duration is within 3 s and the recording has no comment such as "live". Versions other than remasters, explicit, album or original versions are not searched. Up to three matching recordings are read until one has credits. No match means no credits rather than a guess.
+
+Requests start at least 1.1 s apart, and a busy server is retried three times with a growing delay. The last 64 answers stay in memory. Nothing is sent before a song page opens, in demo mode, or when **Song credits** is off in Settings. `SILLAGE_CONTACT` adds a contact to the user agent, as MusicBrainz requests. It is empty by default.
+
+Albums come from the provider: `Section::Detail` with a track key returns the albums it appears on. Music Assistant searches its services for them, so the page asks once and a library change does not repeat it.
 
 ### Search
 
