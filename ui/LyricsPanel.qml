@@ -157,8 +157,11 @@ ColumnLayout {
         visible: panel.readable
         Layout.fillWidth: true
         Layout.fillHeight: true
+        // Lines keep the panel width. The sung one grows into this margin instead of being cut.
+        Layout.rightMargin: -T.gap
         clip: true
-        spacing: T.gap / 2
+        // Native glyphs snap to whole pixels, so rows must sit on them to scroll together.
+        spacing: Math.round(T.gap / 2)
         model: lyrics.lines
         activeFocusOnTab: true
         boundsBehavior: Flickable.StopAtBounds
@@ -182,7 +185,7 @@ ColumnLayout {
             easing.type: T.curve
         }
         delegate: LyricLine {
-            width: ListView.view.width
+            width: ListView.view.width - T.gap
             sung: panel.synced && lyrics.current >= 0 && index >= lyrics.current && index <= lyrics.currentLast
             past: panel.synced && lyrics.current >= 0 && index < lyrics.current
             dimmed: panel.synced

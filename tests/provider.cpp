@@ -1161,10 +1161,11 @@ class ProviderTest : public QObject {
         QCOMPARE(source.lyricTickets.size(), 2);
         QString lrc;
         for (int i = 0; i < 40; ++i)
-            lrc += QString("[%1:%2.00]Synthetic line %3\n")
+            lrc += QString("[%1:%2.00]Synthetic line %3%4\n")
                        .arg(i * 2 / 60 + 0, 2, 10, QChar('0'))
                        .arg((1 + i * 2) % 60, 2, 10, QChar('0'))
-                       .arg(i);
+                       .arg(i)
+                       .arg(i == 9 ? " is long enough to need a second row" : "");
         emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(lrc, 120000));
         QTRY_COMPARE(list->property("count").toInt(), 40);
         QVERIFY(list->isVisible() && !state->isVisible());
@@ -1179,6 +1180,8 @@ class ProviderTest : public QObject {
             return item;
         };
         QTRY_VERIFY(line(3));
+        QTRY_VERIFY(line(9));
+        const auto restingHeight = line(9)->height();
         click(line(3));
         QCOMPARE(source.actions, QList<Action>{Action::Seek});
         QCOMPARE(source.values.last(), 7);
@@ -1195,6 +1198,30 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(follow->isVisible());
         click(follow);
         QTRY_VERIFY(!follow->isVisible());
+
+        // Lines use native glyphs, because the default renderer keeps a large glyph for every
+        // character shown. They must not stay transformed. The sung line is larger, but it must
+        // neither move the others nor reach past the list, which would cut its last letters.
+        const auto words = [&line](int index) -> QQuickItem * {
+            const auto item = line(index);
+            for (auto child : item ? item->childItems() : QList<QQuickItem *>())
+                if (child->property("lineCount").isValid())
+                    return child;
+            return nullptr;
+        };
+        const auto typeSize = [](QQuickItem *text) {
+            return text->property("font").value<QFont>().pixelSize();
+        };
+        QTRY_VERIFY(words(9) && words(10));
+        QTRY_COMPARE(typeSize(words(9)), typeSize(words(10)) + 1);
+        for (const int index : {9, 10}) {
+            QCOMPARE(words(index)->property("renderType").toInt(), 1); // Text.NativeRendering
+            QTRY_COMPARE(words(index)->scale(), 1.0);
+        }
+        QCOMPARE(words(9)->property("lineCount").toInt(), 2);
+        QCOMPARE(line(9)->height(), restingHeight);
+        QVERIFY(line(9)->height() > line(10)->height());
+        QVERIFY(words(9)->mapRectToItem(list, words(9)->boundingRect()).right() <= list->width());
 
         // The keyboard cursor starts on the current line (line 9 at 20.5 s).
         list->forceActiveFocus();
