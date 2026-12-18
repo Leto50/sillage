@@ -20,7 +20,7 @@ function search(query){
    .filter(item=>item.title.toLowerCase().includes(needle))
 }
 function detail(item){
- const start=parseInt(item.key.slice(item.kind.length))
+ const start=parseInt(item.key.replace(/\D+/g,""))||0
  return Array.from({length:9},(_,i)=>{
  const t=make("track",(start+i)%12)
  if (item.kind === "album") {
@@ -45,4 +45,18 @@ function lyrics(track){
   [61,"Pas de chronomètre à part"],[-1,"[bg: (tout bas, en écho)]"],[67.4,"Juste le temps de la chanson"],
   [74,""],[88.5,"Dernier couplet, dernière note"],[95,"Le sillage reste derrière nous"],[102,""]]
  return lines.map(([s,text])=>s<0?text:stamp(s)+text).join("\n")
+}
+// Demo shelves: the library shelves and one heterogeneous shelf of playable stations.
+const stations=["Radio Estuaire","Ondes de nuit","Station Solaire","Canal Pacifique","Fréquence Nord"]
+function home(){
+ const library=(id,title,layout)=>({id,title,subtitle:"Bibliothèque de démonstration",layout,more:id,items:list(id)})
+ return [
+  {id:"stations",title:"Stations",subtitle:"Flux en continu",origin:"Démonstration",layout:"row",
+   items:stations.map((title,i)=>({key:"station"+i,title,kind:i%2?"radio":"station",artist:"",artists:[],
+     art:"qrc:/assets/art/"+((i*5+3)%12)+".jpg",browsable:false}))},
+  library("albums","Albums","row"),
+  library("playlists","Playlists","row"),
+  library("artists","Artistes","row"),
+  library("tracks","Morceaux","list")
+ ]
 }

@@ -69,10 +69,16 @@ int main(int argc, char **argv) {
     if (smoke)
         QTimer::singleShot(200, window,
                            [window] { QMetaObject::invokeMethod(window, "exercise"); });
-    if (args.contains("--capture"))
-        QTimer::singleShot(1590, window, [window] {
+    if (args.contains("--capture")) {
+        // --capture-delay=MS waits for slower sources before grabbing the window.
+        int delay = 1590;
+        for (const auto &arg : std::as_const(args))
+            if (arg.startsWith("--capture-delay="))
+                delay = qBound(0, arg.section('=', 1).toInt(), 60000);
+        QTimer::singleShot(delay, window, [window] {
             bool ok = window->grabWindow().save("sillage.png");
             QCoreApplication::exit(ok ? 0 : 1);
         });
+    }
     return app.exec();
 }

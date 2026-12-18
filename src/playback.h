@@ -51,6 +51,8 @@ class Playback : public QObject {
     Q_INVOKABLE void control(Provider::Action action, int value = 0);
     Q_INVOKABLE void browse(int ticket, Provider::Section category, QString query, QString parent,
                             int offset);
+    // Every browse request takes its ticket here, so requests from QML and C++ never collide.
+    Q_INVOKABLE int ticket() { return ++serial; }
     Timeline time;
     Output device{"", "", -1};
   signals:
@@ -88,7 +90,7 @@ class Playback : public QObject {
     QList<QueueItem> upcoming;
     QHash<QString, bool> favorites, dislikes;
     QCache<QString, Media> resolved{64};
-    int revision = 0, resolvedRevision = 0;
+    int revision = 0, resolvedRevision = 0, serial = 0;
     void updateMediaActions();
     bool visible = true;
 };

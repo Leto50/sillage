@@ -9,6 +9,8 @@ QtObject {
     property bool demo: demoMode
     readonly property bool online: demo || sourceSession.connected
     readonly property bool canBrowse: online && player.supports(Source.Catalog)
+    // The home page needs either the library shelves or the source's own shelves.
+    readonly property bool canHome: canBrowse || online && player.supports(Source.Discovery)
     readonly property bool canSearch: online && player.supports(Source.Searchable)
     readonly property bool canPlay: online && player.supports(Source.Playback)
     readonly property bool hasFavorites: demo || player.supports(Source.Favorites)
@@ -22,10 +24,10 @@ QtObject {
     readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
     readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
     readonly property bool canLyrics: online && (demo || player.supports(Source.Lyrics))
-    readonly property var sections: ({home: Source.Albums, albums: Source.Albums, artists: Source.Artists,
+    readonly property var sections: ({albums: Source.Albums, artists: Source.Artists,
         tracks: Source.Tracks, playlists: Source.Playlists, search: Source.Search, detail: Source.Detail})
 
-    property string page: canBrowse ? "home" : "settings"
+    property string page: canHome ? "home" : "settings"
     property var history: []
     property var future: []
     // The committed search. The text being typed stays in the search field.
@@ -37,7 +39,7 @@ QtObject {
     property bool searchFailed: false
     property SearchStore searches: SearchStore {
         demo: n.demo
-        nextTicket: () => ++n.serial
+        nextTicket: () => player.ticket()
         pinned: () => n.page === "search" ? [n.query] : []
         onUpdated: query => n.searchUpdated(query)
     }
@@ -47,9 +49,7 @@ QtObject {
     property var captureView: () => null
     property var resumeView: null
     readonly property bool paginated: ["artists", "albums", "tracks", "playlists"].includes(page)
-    property int serial: 0
     property int generation: 0
-    property int tracksTicket: -1
     property int playlistsTicket: -1
     property bool dirty: false
     property bool appending: false
@@ -161,7 +161,7 @@ QtObject {
             category = s.category || "all";
         page = s.page;
         if (page === "search") {
-            ticket = tracksTicket = -1;
+            ticket = -1;
             pendingRows = [];
             appending = false;
             committedRows = [];
@@ -182,7 +182,8 @@ QtObject {
             restorePosition();
     }
     function restorePosition() {
-        if (!resumeView || (page === "home" && tracksTicket >= 0))
+        // Home keeps its shelves between visits. On a first visit, it waits for their listing.
+        if (!resumeView || (page === "home" && home.loading && !home.count))
             return;
         const position = resumeView;
         const pageGeneration = generation;
@@ -198,7 +199,7 @@ QtObject {
     function refresh() {
         const background = dirty;
         dirty = false;
-        ticket = tracksTicket = -1;
+        ticket = -1;
         pendingRows = [];
         appending = false;
         if (page !== "search")
@@ -210,25 +211,25 @@ QtObject {
                 searches.request(query, true);
             return;
         }
-        if (page === "settings" || !canBrowse)
+        if (page === "settings" || !(page === "home" ? canHome : canBrowse))
             return;
         if (demo) {
             sidebarPlaylists.replace(Demo.list("playlists"));
-            homeTracks.replace(Demo.list("tracks"));
             if (page === "detail")
                 publish(Demo.detail(detail));
             else if (paginated)
                 catalog.replace(Demo.list(page));
-            else
-                publish(Demo.list("albums"));
+            else if (page === "home")
+                home.preview(Demo.home());
+            return;
+        }
+        if (page === "home") {
+            // Shelves already shown stay in place while the home page refreshes.
+            home.refresh();
             return;
         }
         loading = true;
         targetCount = paginated ? Math.max(catalog.count, resumeView?.count || 0) : 0;
-        if (page === "home") {
-            tracksTicket = ++serial;
-            player.browse(tracksTicket, Source.Tracks, "", "", 0);
-        }
         if (page === "playlists")
             playlistsTicket = -1;
         requestPage(0);
@@ -236,11 +237,11 @@ QtObject {
     function refreshSidebar() {
         if (demo || !canBrowse)
             return;
-        playlistsTicket = ++serial;
+        playlistsTicket = player.ticket();
         player.browse(playlistsTicket, Source.Playlists, "", "", 0);
     }
     function requestPage(offset) {
-        ticket = ++serial;
+        ticket = player.ticket();
         player.browse(ticket, sections[page], query, detail.key || "", offset);
     }
     function fetch() {
@@ -257,8 +258,6 @@ QtObject {
             return;
         }
         catalog.replace(items);
-        if (page === "home")
-            albumRail.replace(items.slice(1));
     }
     function finish() {
         ticket = -1;
@@ -321,6 +320,8 @@ QtObject {
     }
     function canSetPreference(item, negative) {
         player.mediaRevision;
+        if (item.kind === "station")
+            return false;
         return !!item.key && (demo ? !negative : online && player.canSetPreference(item.key, negative));
     }
     function setPreference(item, negative, value) {
@@ -345,7 +346,7 @@ QtObject {
             player.removeUpcoming(item.output, item.queue, item.id);
     }
     function enqueue(item, next = false) {
-        if (!canEnqueue)
+        if (!canQueueItem(item))
             return;
         if (demo)
             alert(qsTr("Demo queue"));
@@ -360,18 +361,27 @@ QtObject {
         else
             player.playUpcoming(item.output || "", item.queue || "", item.id || "", item.index);
     }
+    // Albums, artists and playlists open their details unless the source says otherwise.
+    function browsable(item) {
+        return canBrowse && item.browsable !== false && ["artist", "album", "playlist"].includes(item.kind);
+    }
+    // A station builds its track list while it plays, so it is only started, never queued.
+    function canQueueItem(item) {
+        return canEnqueue && item.playable !== false && item.kind !== "station";
+    }
+    function canOpen(item) {
+        return !!item.key && (browsable(item) || (canPlay && item.playable !== false));
+    }
     function open(item) {
         if (!item.key)
             return;
-        if (item.kind === "track")
-            play(item);
-        else if (canBrowse && ["artist", "album", "playlist"].includes(item.kind))
+        if (item.kind !== "track" && browsable(item))
             visit("detail", item);
         else
             play(item);
     }
     function play(item, shuffle = false, inDetail = true) {
-        if (!canPlay || (shuffle && !canShuffle)) return;
+        if (!canPlay || (shuffle && !canShuffle) || item.playable === false) return;
         if (demo) {
             sample = item.kind === "track" ? item : Demo.detail(item)[0];
             paused = false;
@@ -388,8 +398,9 @@ QtObject {
     }
     function cmd(name, value = 0) {
         if (!demo) {
-            if (name === Source.Toggle && !player.state.pending && !now.title && homeTracks.count) {
-                play(homeTracks.first);
+            const first = home.first("track");
+            if (name === Source.Toggle && !player.state.pending && !now.title && first.key) {
+                play(first);
                 return;
             }
             player.control(name, value);
@@ -426,12 +437,7 @@ QtObject {
         function onResults(id, data, canContinue) {
             if (n.searches.receive(id, data, canContinue))
                 return;
-            if (id === n.tracksTicket) {
-                n.tracksTicket = -1;
-                homeTracks.replace(data);
-                if (!n.loading)
-                    n.restorePosition();
-            } else if (id === n.playlistsTicket) {
+            if (id === n.playlistsTicket) {
                 n.playlistsTicket = -1;
                 sidebarPlaylists.replace(data);
             } else if (id === n.ticket) {
@@ -456,11 +462,7 @@ QtObject {
         function onBrowseFailed(id) {
             if (n.searches.fail(id))
                 return;
-            if (id === n.tracksTicket) {
-                n.tracksTicket = -1;
-                if (!n.loading)
-                    n.restorePosition();
-            } else if (id === n.ticket) {
+            if (id === n.ticket) {
                 n.finish();
             }
         }
@@ -482,7 +484,6 @@ QtObject {
             wasConnected = sourceSession.connected;
             if (!wasConnected) {
                 n.panel = false;
-                homeTracks.clear();
                 n.playlistsTicket = -1;
                 sidebarPlaylists.clear();
                 n.history = [];
@@ -491,11 +492,19 @@ QtObject {
                 n.load({page: "settings", detail: {}, query: ""});
             } else {
                 n.load({
-                    page: player.supports(Source.Catalog) ? "home" : "settings",
+                    page: player.supports(Source.Catalog) || player.supports(Source.Discovery)
+                        ? "home" : "settings",
                     detail: {},
                     query: ""
                 });
             }
+        }
+    }
+    property Connections shelves: Connections {
+        target: home
+        function onStatusChanged() {
+            if (!home.loading && n.page === "home")
+                n.restorePosition();
         }
     }
     property Connections appearance: Connections {

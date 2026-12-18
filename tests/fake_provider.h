@@ -28,9 +28,18 @@ class FakeProvider final : public Provider {
     int lastTicket = 0, lastOffset = 0;
     int searchCap = 0;
     QHash<Section, int> tickets;
+    // Every ticket per section, oldest first. Home shelves and the sidebar both list playlists.
+    QHash<Section, QList<int>> history;
+    // Shelves of the source itself, for Feature::Discovery.
+    bool hasDiscovery = false;
+    bool hasCatalog = true;
+    QList<int> shelfListings;
+    QList<std::pair<int, QString>> shelfRequests;
     Identity identity() const override { return {"test", "Test", {}, {}}; }
     QSet<Feature> capabilities() const override {
-        QSet<Feature> features{Feature::Catalog, Feature::Playback};
+        QSet<Feature> features{Feature::Playback};
+        if (hasCatalog)
+            features.insert(Feature::Catalog);
         if (hasPanels)
             features.unite({Feature::Queue, Feature::Outputs});
         if (hasSearch)
@@ -39,6 +48,8 @@ class FakeProvider final : public Provider {
             features.insert(Feature::Lyrics);
         if (hasSeeking)
             features.insert(Feature::Seeking);
+        if (hasDiscovery)
+            features.insert(Feature::Discovery);
         return features;
     }
     ProviderSession &sessionState() override { return session; }
@@ -50,6 +61,7 @@ class FakeProvider final : public Provider {
         if (section == Section::Search)
             searched << query;
         tickets[section] = ticket;
+        history[section].append(ticket);
         lastTicket = ticket;
         lastOffset = offset;
         if (defer)
@@ -74,4 +86,11 @@ class FakeProvider final : public Provider {
     }
     QList<int> values;
     void requestLyrics(int ticket, QString) override { lyricTickets << ticket; }
+    void requestShelves(int ticket) override { shelfListings << ticket; }
+    void requestShelf(int ticket, QString id) override { shelfRequests.append({ticket, id}); }
+    // Answers every request of this section that is still waiting.
+    void answer(Section section, const QList<Media> &rows) {
+        for (int ticket : history.take(section))
+            emit results(ticket, rows, false);
+    }
 };

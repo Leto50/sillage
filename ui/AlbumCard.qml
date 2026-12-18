@@ -19,6 +19,7 @@ Control {
     Keys.forwardTo: [context]
     MouseArea {
         anchors.fill: parent
+        enabled: n.canOpen(card.entry)
         cursorShape: Qt.PointingHandCursor
         onClicked: card.clicked()
     }
@@ -72,7 +73,7 @@ Control {
     }
     HoverHandler {
         id: hover
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: n.canOpen(card.entry) ? Qt.PointingHandCursor : undefined
     }
     RowLayout {
         anchors.right: cover.right
@@ -81,7 +82,8 @@ Control {
         spacing: T.gap
         ActionButton {
             property bool mediaTarget: true
-            visible: n.canPlay && (hover.hovered || context.focusWithin || activeFocus)
+            visible: n.canPlay && card.entry.playable !== false
+                && (hover.hovered || context.focusWithin || activeFocus)
             focusPolicy: Qt.TabFocus
             pill: true
             glyph: "play"
