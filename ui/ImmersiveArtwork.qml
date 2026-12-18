@@ -68,12 +68,24 @@ Item {
         property string url: ""
         readonly property bool ready: picture.status === Image.Ready
         readonly property bool gpu: scene.accelerated && effect.status !== ShaderEffect.Error
+        // Steps avoid decoding again for every size of a resized window.
+        readonly property int side: Math.min(1536, Math.ceil(Math.max(scene.width * 0.56, scene.height)
+            * Screen.devicePixelRatio / 256) * 256)
+        readonly property size decoded: Qt.size(side, side)
+        // The first copy only needs its own size when a larger one follows.
+        property bool layered: false
+        readonly property Image best: detailed.status === Image.Ready ? detailed : picture
+        readonly property url shown: best.source
+        readonly property int detail: detailed.status
         anchors.fill: parent
         z: scene.front === frame ? 1 : 0
         opacity: 0
         function load(source) {
             fade.stop();
             opacity = 0;
+            // Set this before the address, so that the image loads once.
+            if (source)
+                layered = player.artwork(source, side) !== source;
             url = source;
             if (ready)
                 reveal();
@@ -102,21 +114,61 @@ Item {
                     scene.back.load("");
             }
         }
+        // Without a shader the artwork may not cover the scene.
+        Rectangle {
+            anchors.fill: parent
+            visible: !frame.gpu && frame.ready
+            color: scene.plain
+        }
+        // The artwork that lists already loaded shows at once and colours the scene. A copy at
+        // the size of the screen replaces it when it arrives.
         Image {
             id: picture
+            readonly property real aspect: implicitWidth / Math.max(1, implicitHeight)
             source: frame.url
-            sourceSize: Qt.size(edge, edge)
-            readonly property int edge: Math.min(1536, Math.ceil(Math.max(scene.width * 0.56,
-                scene.height) * Screen.devicePixelRatio / 256) * 256)
+            sourceSize: frame.layered ? Qt.size(512, 512) : frame.decoded
             asynchronous: true
             mipmap: scene.blur
-            visible: !frame.gpu
+            visible: !frame.gpu && frame.best === picture
             fillMode: Image.PreserveAspectCrop
-            width: parent.width * (scene.split && !scene.stacked ? 0.56 : 1)
-            height: parent.height * (scene.split && scene.stacked ? 0.5 : 1)
+            // Alone, the artwork is complete. Changing the fill mode instead would load it again.
+            width: scene.split ? parent.width * (scene.stacked ? 1 : 0.56)
+                : Math.min(parent.width, parent.height * aspect)
+            height: scene.split ? parent.height * (scene.stacked ? 0.5 : 1)
+                : Math.min(parent.height, parent.width / Math.max(0.01, aspect))
+            x: scene.split ? 0 : (parent.width - width) / 2
+            y: scene.split ? 0 : (parent.height - height) / 2
             opacity: scene.lyricsFocus ? 0.12 : 1
             onStatusChanged: if (status === Image.Ready)
                 frame.reveal()
+        }
+        Image {
+            id: detailed
+            readonly property real aspect: picture.aspect
+            // The longest side of the artwork on the screen.
+            readonly property real edge: Math.max(1, aspect) * Screen.devicePixelRatio
+                * (scene.stacked ? Math.max(scene.height / 2, scene.width / aspect)
+                    : Math.max(scene.height, scene.width * 0.54 / aspect))
+            readonly property string large: frame.ready ? player.artwork(frame.url, Math.ceil(edge)) : ""
+            source: large === frame.url ? "" : large
+            sourceSize: frame.decoded
+            asynchronous: true
+            mipmap: picture.mipmap
+            visible: !frame.gpu && frame.best === detailed
+            fillMode: picture.fillMode
+            anchors.fill: picture
+            opacity: picture.opacity
+            onStatusChanged: if (status === Image.Ready && frame.opacity > 0 && T.slow)
+                focusing.restart()
+        }
+        NumberAnimation {
+            id: focusing
+            target: effect
+            property: "grain"
+            from: 1.2
+            to: 0
+            duration: T.slow * 2
+            easing.type: T.curve
         }
         Rectangle {
             visible: !frame.gpu && scene.split
@@ -147,6 +199,7 @@ Item {
             property var cover: picture
             property real gap: 0.024
             property real detail: 2
+            property real vividness: 1
             layer.enabled: frame.ready && frame.gpu
             layer.textureSize: Qt.size(width, height)
             layer.smooth: true
@@ -162,6 +215,7 @@ Item {
             property var cover: picture
             property real gap: 0.009
             property real detail: 1.5
+            property real vividness: 0
             layer.enabled: softened.layer.enabled && scene.blur
             layer.textureSize: Qt.size(width, height)
             layer.smooth: true
@@ -171,7 +225,7 @@ Item {
             anchors.fill: parent
             visible: frame.ready && frame.gpu
             fragmentShader: "qrc:/shaders/immersive.frag.qsb"
-            property var cover: picture
+            property var cover: frame.best
             property var soft: softened.layer.enabled ? softened : picture
             property var frost: frosted.layer.enabled ? frosted : picture
             property real phase: scene.phase
@@ -180,9 +234,11 @@ Item {
             property real focusAmount: scene.shade
             property real stacked: scene.stacked ? 1 : 0
             property size extent: Qt.size(width, Math.max(1, height))
-            property real imageAspect: picture.implicitWidth / Math.max(1, picture.implicitHeight)
+            property real imageAspect: picture.aspect
             property rect card: scene.cardArea
             property real cardRadius: scene.cardRadius
+            // Extra blur that fades once the detailed copy replaces the small one.
+            property real grain: 0
         }
     }
     Frame { id: first }

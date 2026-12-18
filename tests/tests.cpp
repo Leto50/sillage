@@ -457,6 +457,16 @@ class Tests : public QObject {
         QCOMPARE(m.art, "https://server/ma/imageproxy/abc?size=512");
         QVERIFY(m.publicArt.isEmpty() && m.publicLink.isEmpty());
 
+        // Large displays ask the proxy for one of its own sizes, up to the original.
+        const QString proxy = "https://server/ma/imageproxy/abc?size=";
+        QCOMPARE(ma.artwork(m.art, 100), m.art);
+        QCOMPARE(ma.artwork(m.art, 560), m.art);
+        QCOMPARE(ma.artwork(m.art, 1080), proxy + "1024");
+        QCOMPARE(ma.artwork(m.art, 1440), proxy + "0");
+        for (const QString other : {"https://i.scdn.co/image/x", "https://other/ma/imageproxy/abc",
+                                    "https://server/other/cover.jpg", "qrc:/assets/art/1.jpg", ""})
+            QCOMPARE(ma.artwork(other, 2000), other);
+
         // Only the remote original of a proxied image and public catalog pages may be shared.
         QJsonObject image{{"proxy_id", "abc"},
                           {"path", "https://i.scdn.co/image/x"},

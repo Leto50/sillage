@@ -94,6 +94,11 @@ class FakeProvider final : public Provider {
         actions << action;
         values << value;
     }
+    // Detailed copies of artwork, for displays larger than a list.
+    QHash<QString, QString> largeArt;
+    QString artwork(const QString &art, int edge) const override {
+        return edge > 512 ? largeArt.value(art, art) : art;
+    }
     QList<int> values;
     QStringList resolved;
     void resolveMedia(QString key, bool) override { resolved << key; }

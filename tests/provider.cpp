@@ -1216,6 +1216,35 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(list->isVisible() && ui.lyrics.enabled());
         QCOMPARE(source.lyricTickets.size(), 1);
 
+        // The scene starts from the artwork of the lists, then shows a copy for its own size.
+        // A missing copy leaves the first one in place.
+        source.largeArt = {{"qrc:/assets/art/2.jpg", "qrc:/assets/art/3.jpg"},
+                           {"qrc:/assets/art/4.jpg", "qrc:/missing.jpg"}};
+        const auto front = [&](const char *name) {
+            return artwork->property("front").value<QObject *>()->property(name);
+        };
+        const auto shown = [&] { return front("shown").toUrl(); };
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Cannot open: qrc:/missing.jpg"));
+        const auto show = [&](const QString &key) {
+            paused.current.key = key;
+            paused.current.art = "qrc:/assets/art/" + key + ".jpg";
+            emit source.timeline(paused);
+            emit source.lyricsFound(source.lyricTickets.last(), words);
+        };
+        show("2");
+        QTRY_COMPARE(shown(), QUrl("qrc:/assets/art/3.jpg"));
+        show("4");
+        // The status 3 is Image.Error.
+        QTRY_COMPARE(front("detail").toInt(), 3);
+        QVERIFY(front("ready").toBool());
+        QCOMPARE(shown(), QUrl("qrc:/assets/art/4.jpg"));
+        // The artwork stays while it moves to the centre of the screen and back.
+        for (const bool split : {false, true}) {
+            QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
+            QCOMPARE(artwork->property("split").toBool(), split);
+            QVERIFY(front("ready").toBool());
+        }
+
         // A fast skip must not associate a late answer or the old artwork with C.
         paused.current.key = "B";
         paused.current.art = "qrc:/assets/art/1.jpg";

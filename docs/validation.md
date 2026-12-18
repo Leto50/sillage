@@ -450,7 +450,7 @@ Native Wayland under Hyprland, other desktops, a real streaming catalog, screen 
 
 ## Fullscreen player (issue #33)
 
-See the [visual comparison, recordings, Linux checks and resource measurements](immersive.md). The `provider_ui` suite covers both player layouts, window and focus restoration, overlay controls, timed and plain lyrics, seeking, late replies, missing artwork, hidden views, the pointer response of a lyric line, earlier and current queue entries, queue actions and light themes. The `protocol` suite covers how the queue splits and advances.
+See the [visual comparison, recordings, Linux checks and resource measurements](immersive.md). The `provider_ui` suite covers both player layouts, window and focus restoration, overlay controls, timed and plain lyrics, seeking, late replies, missing artwork, hidden views, the pointer response of a lyric line, earlier and current queue entries, queue actions, light themes, and the larger artwork copy, including a missing one. The `protocol` suite covers how the queue splits and advances, and the artwork sizes requested from the image proxy.
 
 ## Synchronized lyrics (issue #32)
 

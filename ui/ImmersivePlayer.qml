@@ -231,8 +231,8 @@ Item {
         anchors.margins: view.inset
         glyph: "x"
         background: Glass {
-            // The portrait layout puts the sharp artwork under this corner.
-            readonly property real density: view.stacked && !view.focused ? 0.6 : 0.24
+            // Only the text beside the artwork leaves this corner dark.
+            readonly property real density: view.focused || (view.split && !view.stacked) ? 0.24 : 0.6
             radius: T.pill
             color: Qt.rgba(0.05, 0.052, 0.06, exit.hovered ? density + 0.2 : density)
             border.width: exit.visualFocus ? T.border : 0

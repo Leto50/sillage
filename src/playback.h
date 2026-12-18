@@ -36,6 +36,10 @@ class Playback : public QObject {
     Q_INVOKABLE bool supports(Provider::Feature feature) const {
         return features.contains(feature);
     }
+    // The same artwork, detailed enough for a display of this many pixels.
+    Q_INVOKABLE QString artwork(const QString &art, int edge) const {
+        return source.artwork(art, edge);
+    }
     Q_INVOKABLE void choose(QString id);
     Q_INVOKABLE void useLocal();
     bool canPlay() const;

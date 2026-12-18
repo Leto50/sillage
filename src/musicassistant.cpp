@@ -38,6 +38,9 @@ int committedIndex(QJsonValue queue) {
 constexpr int searchLimit = 25;
 // Entries requested on each side of the current one.
 constexpr int earlierLimit = 30, upcomingLimit = 100;
+// Sizes the image proxy accepts for the longest side. Lists share the first one, and 0 asks for
+// the original.
+constexpr int listArtwork = 512, largeArtwork = 1024, originalArtwork = 0;
 // Only public catalogs and their image hosts: a self-hosted library must never show its own
 // address to other people, even when it has a public one.
 QString catalogLink(const QJsonValue &mappings) {
@@ -206,6 +209,17 @@ MusicAssistant::MusicAssistant() {
     });
     connect(&session, &Session::event, this, &MusicAssistant::handle);
 }
+QString MusicAssistant::artwork(const QString &art, int edge) const {
+    QUrl url(art);
+    // Stretching by a tenth is not visible, and saves the original of a large scan.
+    const auto enough = [edge](int size) { return edge <= size * 1.1; };
+    if (enough(listArtwork) || session.base.isEmpty() ||
+        url.authority() != session.base.authority() ||
+        !url.path().startsWith(session.base.path() + "/imageproxy/"))
+        return art;
+    url.setQuery(QString("size=%1").arg(enough(largeArtwork) ? largeArtwork : originalArtwork));
+    return url.toString();
+}
 Media MusicAssistant::media(QJsonObject item) const {
     auto obj = item["media_item"].isObject() ? item["media_item"].toObject() : item;
     QStringList names;
@@ -238,7 +252,7 @@ Media MusicAssistant::media(QJsonObject item) const {
     if (auto id = image["proxy_id"].toString(); !id.isEmpty()) {
         QUrl url = session.base;
         url.setPath(url.path() + "/imageproxy/" + id);
-        url.setQuery("size=512");
+        url.setQuery(QString("size=%1").arg(listArtwork));
         art = url.toString();
     } else if (image["remotely_accessible"].toBool() &&
                image["path"].toString().startsWith("https://"))
@@ -702,7 +716,8 @@ void MusicAssistant::setPreference(Preference kind, QString key, bool value) {
 void MusicAssistant::resolveMedia(QString key, bool relationships) {
     const auto ref = parseMediaUri(key);
     if (ref.valid() && favoriteKind(ref.kind))
-        queueResolution(std::move(key), relationships && (ref.kind == "track" || ref.kind == "artist"));
+        queueResolution(std::move(key),
+                        relationships && (ref.kind == "track" || ref.kind == "artist"));
 }
 
 void MusicAssistant::queueResolution(QString key, bool details) {

@@ -215,6 +215,8 @@ class Provider : public QObject {
     virtual bool canEnqueue() const { return true; }
     virtual bool canSetPreference(Preference, const QString &) const { return false; }
     virtual void setPreference(Preference, QString, bool) {}
+    // The same artwork for a display of this many pixels. Media::art is sized for lists.
+    virtual QString artwork(const QString &art, int) const { return art; }
     virtual void removeUpcoming(QueueOccurrence) {}
     // Jump to any entry that queued() listed, earlier ones included.
     virtual void playQueued(QueueOccurrence, int fallbackIndex) {

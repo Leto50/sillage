@@ -33,6 +33,7 @@ class MusicAssistant final : public Provider {
     static QString sendspinPeer(const QJsonObject &player);
     bool canSetPreference(Preference kind, const QString &key) const override;
     void setPreference(Preference, QString key, bool value) override;
+    QString artwork(const QString &art, int edge) const override;
     void removeUpcoming(QueueOccurrence occurrence) override;
     void playQueued(QueueOccurrence occurrence, int fallbackIndex) override;
     void resolveMedia(QString key, bool relationships) override;

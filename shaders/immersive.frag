@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     float split;
     float imageAspect;
     float cardRadius;
+    float grain;
     vec2 extent;
     vec4 card;
 };
@@ -36,10 +37,21 @@ vec3 tint(vec2 at) {
     return texture(soft, at).rgb;
 }
 
-// Dark yellow reads as olive, so lean it towards bronze.
-vec3 bronze(vec3 ink) {
-    ink.g *= 1.0 - 0.20 * clamp(2.0 * (min(ink.r, ink.g) - ink.b) / (ink.r + ink.g + 0.02), 0.0, 1.0);
+// Yellow and orange turn to olive and brown when they get darker. Lean them towards red, or
+// towards green on the other side of yellow, to keep them looking like colours.
+vec3 warm(vec3 ink, float amount) {
+    float yellow = clamp(2.0 * (min(ink.r, ink.g) - ink.b) / (ink.r + ink.g + 0.02), 0.0, 1.0);
+    float red = smoothstep(-0.30, -0.05, (ink.r - ink.g) / (max(ink.r, ink.g) + 0.02));
+    ink.rg *= 1.0 - amount * yellow * vec2(1.0 - red, red);
     return ink;
+}
+
+// Roll off towards the luminance that white text needs behind it. Measuring the light instead
+// of the strongest channel leaves red, orange and blue vivid.
+vec3 expose(vec3 ink, float limit) {
+    float light = dot(ink * ink, LUMA) + 0.0001;
+    ink *= sqrt(limit * (1.0 - exp(-light / limit)) / light);
+    return min(ink, 0.96);
 }
 
 // Folds of the cover's own colours. The phase is ambient, independent of the
@@ -63,13 +75,14 @@ vec3 atmosphere(vec2 p) {
     float light = dot(ink, LUMA);
     float peak = max(ink.r, max(ink.g, ink.b));
     float vivid = (peak - min(ink.r, min(ink.g, ink.b))) / (peak + 0.02);
-    ink = max(vec3(0.0), mix(vec3(light), ink, mix(4.6, 1.2, smoothstep(0.05, 0.60, vivid))));
-    ink *= clamp(0.40 / (level + 0.09), 0.6, 2.6);
-    ink *= 0.42 + 0.78 * smoothstep(0.0, 1.0, 0.5 + 0.5 * sin(dot(f, vec2(-2.0, 3.4)) - 7.0 * phase));
-    ink = bronze(ink);
-    // Roll off below the brightness at which white text stops being readable.
-    peak = max(dot(ink, LUMA), 0.62 * max(ink.r, max(ink.g, ink.b))) + 0.001;
-    return ink * 0.36 * (1.0 - exp(-peak / 0.36)) / peak + vec3(0.012, 0.013, 0.017);
+    ink = max(vec3(0.0), mix(vec3(light), ink, mix(3.8, 1.15, smoothstep(0.05, 0.90, vivid))));
+    ink *= clamp(0.44 / (level + 0.09), 0.7, 2.6);
+    // Brown is a dark orange, so light the warm shades. What is nearly black stays black.
+    float brown = smoothstep(0.25, 0.75, (min(ink.r, 1.4 * ink.g) - ink.b) / (peak + 0.05));
+    ink *= 1.0 + 1.5 * brown * (1.0 - smoothstep(0.05, 0.50, light));
+    float glow = smoothstep(0.0, 1.0, 0.5 + 0.5 * sin(dot(f, vec2(-2.0, 3.4)) - 7.0 * phase));
+    ink = warm(ink * mix(0.50 + 0.26 * brown, 1.20, glow), 0.52 - 0.18 * glow);
+    return expose(ink, 0.17) + vec3(0.012, 0.013, 0.017);
 }
 
 // The distance from the edge of a rounded card, negative inside, and the direction of the
@@ -88,10 +101,8 @@ float outline(vec2 at, vec2 size, float radius, out vec2 normal) {
 // the text gathers more light.
 vec3 glass(vec3 behind, float away, float bevel, float height, vec2 normal) {
     float light = dot(behind, LUMA);
-    vec3 ink = bronze(max(vec3(0.0), mix(vec3(light), behind, 1.5)));
-    float peak = max(dot(ink, LUMA), 0.62 * max(ink.r, max(ink.g, ink.b))) + 0.001;
-    float cap = 0.34 + 0.34 * bevel * bevel * bevel;
-    ink *= cap * (1.0 - exp(-peak / cap)) / peak;
+    vec3 ink = warm(max(vec3(0.0), mix(vec3(light), behind, 1.5)), 0.34);
+    ink = expose(ink, 0.11 + 0.26 * bevel * bevel * bevel);
     ink = ink * 0.94 + 0.045 + 0.045 * (1.0 - smoothstep(0.0, 0.55, height));
     // Light from the upper left catches the rim, and leaves through the opposite corner.
     float facing = dot(normal, vec2(-0.53, -0.85));
@@ -110,19 +121,28 @@ void main() {
     vec3 air = atmosphere(p);
 
     // Centre the artwork in the first half of a split view and let its far edge
-    // dissolve, or out to both sides when it stands alone. Grow the image when
-    // needed so that the near edges always reach the screen.
+    // dissolve. Grow the image when needed so that the near edges always reach the
+    // screen. When it stands alone, fit all of it.
     vec2 whole = vec2(0.5 * imageAspect / aspect, 0.5);
     vec2 beside = whole * max(1.0, 0.27 / whole.x);
     vec2 above = whole * max(0.5, 0.5 / whole.x);
+    whole *= min(1.0, 0.5 / whole.x);
     vec2 reach = mix(whole, mix(beside, above, stacked), split);
-    vec2 centre = mix(vec2(0.5), mix(vec2(0.25, 0.5), vec2(0.5, 0.25), stacked), split);
-    reach *= 1.03 - 0.012 * cos(3.0 * phase);
+    vec2 centre = mix(vec2(0.5), mix(vec2(0.25, 0.5), vec2(0.5, above.y), stacked), split);
+    reach *= 1.012 + 0.018 * split - 0.012 * cos(3.0 * phase);
     vec2 uv = (p - centre) / (2.0 * reach) + 0.5;
-    float end = mix(min(0.545, centre.x + reach.x), min(0.53, centre.y + reach.y), stacked);
-    float edge = mix(abs(uv.x - 0.5) * 2.0, mix(p.x, p.y, stacked) / end, split);
-    // Bright folds reach further over the artwork, so the boundary is never a seam.
-    edge += 0.36 * dot(air, LUMA) * smoothstep(0.35, 0.8, edge);
+    float end = mix(min(0.545, centre.x + reach.x), min(0.47, centre.y + reach.y), stacked);
+    // How far each pixel lost its detail, its shapes and the image itself.
+    float edge = mix(p.x, p.y, stacked) / end;
+    vec3 halved = smoothstep(vec3(0.60, 0.70, 0.58), vec3(0.95, 0.98, 1.04), vec3(edge));
+    // Alone, the image melts only where it does not reach the screen, along a slow wave rather
+    // than a straight cut. The last tenth loses its detail, then its glow goes on.
+    vec2 open = clamp((0.5 - whole) * 40.0, 0.0, 1.0) * abs(uv - 0.5) * 2.0;
+    float beyond = max(open.x, open.y) + 0.05 * sin(5.0 * dot(p, vec2(0.4, 1.0)) + 4.0 * phase);
+    vec3 alone = smoothstep(vec3(0.82, 0.88, 0.90), vec3(1.00, 1.04, 1.38), vec3(beyond));
+    vec3 loss = mix(alone, halved, split);
+    // The glow is a reflection, so the colours continue across the edge.
+    uv = 1.0 - abs(mod(uv, 2.0) - 1.0);
 
     vec2 at = p * extent - card.xy - 0.5 * card.zw;
     vec2 normal;
@@ -134,15 +154,16 @@ void main() {
     vec4 art;
     if (blur > 0.0) {
         // Widen the filter footprint as detail dissolves.
-        vec4 sharp = texture(cover, uv, 5.0 * smoothstep(0.50, 0.92, edge));
+        vec4 sharp = texture(cover, uv, grain + 5.0 * loss.x);
         // The bevel bends what lies beyond the card into view.
         vec2 lens = normal * 34.0 * bevel * bevel * bevel / (extent * 2.0 * reach);
         art = mix(sharp, texture(frost, uv + pane * lens), pane);
-        art = mix(art, texture(soft, uv), smoothstep(0.66, 0.96, edge));
+        art = mix(art, texture(soft, uv), loss.y);
     } else {
-        art = texture(cover, uv);
+        // Nothing hides the shapes of the reflection here, so use the palette instead.
+        art = mix(texture(cover, uv), vec4(tint(uv), 1.0), loss.x * (1.0 - split));
     }
-    float weight = (1.0 - smoothstep(0.56, 1.0, edge)) * (1.0 - 0.88 * focusAmount);
+    float weight = (1.0 - loss.z) * (1.0 - 0.88 * focusAmount);
     vec3 scene = air * (1.0 - weight * art.a) + art.rgb * 0.94 * weight;
     // Lift the card off the artwork with a soft shadow below it.
     vec2 unused;
