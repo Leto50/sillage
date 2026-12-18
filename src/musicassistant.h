@@ -14,7 +14,8 @@ class MusicAssistant final : public Provider {
         return {Feature::Catalog,   Feature::Searchable, Feature::Playback,  Feature::Queue,
                 Feature::Outputs,   Feature::LocalAudio, Feature::Seeking,   Feature::VolumeControl,
                 Feature::Shuffling, Feature::Repeating,  Feature::Favorites, Feature::QueueRemoval,
-                Feature::Lyrics,    Feature::Analysis,   Feature::Waveform};
+                Feature::Lyrics,    Feature::Analysis,   Feature::Waveform,
+                Feature::Discovery};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
@@ -28,6 +29,8 @@ class MusicAssistant final : public Provider {
     bool canEnqueue() const override;
     void control(Action, int) override;
     Media media(QJsonObject item) const;
+    // Sendspin client id that plays a standalone player directly, or empty.
+    static QString sendspinPeer(const QJsonObject &player);
     bool canSetPreference(Preference kind, const QString &key) const override;
     void setPreference(Preference, QString key, bool value) override;
     void removeUpcoming(QueueOccurrence occurrence) override;
@@ -36,6 +39,10 @@ class MusicAssistant final : public Provider {
     void requestLyrics(int ticket, QString key) override;
     void requestAnalysis(int ticket, QString key) override;
     void requestWaveform(int ticket, QString key) override;
+    void requestShelves(int ticket) override;
+    void requestShelf(int ticket, QString id) override;
+    // A recommendation entry with an action that Sillage supports, or nothing.
+    std::optional<Media> shelfMedia(const QJsonObject &item) const;
 
   private:
     QString player, queue;
@@ -55,6 +62,11 @@ class MusicAssistant final : public Provider {
     void readTrack(const QString &key, std::function<void(QJsonObject)> done,
                    std::function<void()> failed);
     void requestEnvelope(int ticket, QList<QJsonObject> mappings, qint64 duration, bool answered);
+    // Display names of the server's provider instances, for shelf provenance.
+    QHash<QString, QString> providerNames;
+    bool providersRead = false;
+    // Items that a recommendation listing already carried, by shelf ID.
+    QHash<QString, QList<Media>> listedItems;
     void queueResolution(QString key, bool details);
     void resolveNext();
     QHash<QString, quint64> favoriteEvents;

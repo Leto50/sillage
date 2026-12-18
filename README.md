@@ -129,7 +129,7 @@ Builds use the public application ID of the Sillage project. To test another Dis
 
 | Area | Available | Limits |
 |---|---|---|
-| Catalog | Home, albums, artists, tracks, playlists, details, artwork, and search | Home shows the first page. Search returns at most 25 results per type, without pagination. Artist details list tracks. |
+| Catalog | Home, albums, artists, tracks, playlists, details, artwork, and search | Home shows the source's own shelves, such as Music Assistant recommendations, then one shelf per library section, each with at most 24 items. [Details](docs/architecture.md#home-page). Search returns at most 25 results per type, without pagination. Artist details list tracks. |
 | Playback | Output selection, transport, seeking, volume, shuffle, repeat, and queue actions | Displays up to 100 upcoming tracks. Controls depend on the selected output. Manual queue reordering is unavailable. |
 | Linux | Wayland and XCB backends, desktop launcher, MPRIS, keyring integration, and XDG paths | Graphical validation covered Hyprland and XWayland. GNOME, Plasma, and standalone Xorg still need testing. |
 | Appearance | JSON themes, accents, font, density, animations, and sidebar | Custom shortcuts and external QML execution are unavailable. Software rendering uses square artwork corners. |

@@ -11,6 +11,8 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout.
+- **home_ui** drives the home composer and the production QML with scripted producers. It covers shelf identity, order and limits, item deduplication, the four-load limit, listing and load failures with retry, in-place refreshes without model resets, stale tickets, disconnection, a catalog-only source, a discovery source without catalog in the composer and in the application, the row, grid and list forms in both player styles, stations that play without a detail page, **See all**, and position restoration after opening an item and after a background refresh.
+- **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
@@ -635,6 +637,67 @@ The new strings are English. French translations for #7:
 | Sources / Unavailable / unknown | Sources / Indisponible / inconnu |
 | %1 bit / %1 kHz / %1 kbps | %1 bits / %1 kHz / %1 kb/s |
 | Local files / Network share | Fichiers locaux / Partage réseau |
+
+## Home page sections (issue #28)
+
+![Home page against a disposable Music Assistant 2.10.16 server](screenshots/home-music-assistant.png)
+
+### Music Assistant 2.10.16
+
+Checked in the server source at tag 2.10.16 and on two live servers with schema 65.
+
+- `music/recommendations` returns recommendation folders from every provider with recommendation support. A folder has `item_id`, `provider`, `name`, `subtitle`, `icon`, `type`, `enabled_by_default`, `supports_provider_filter` and `items`. It reports `media_type: folder` and `is_playable: false`.
+- `music/recommendations/items` takes `provider` and `item_id` and returns the items of one folder. Items are media items, `ItemMapping` values without artists or artwork, or browse folders. The server catches provider errors and answers with an empty list, so Sillage cannot tell a failed folder from an empty one. Both are hidden.
+- `providers` requires the `providers.read` scope. Without it Sillage shows no origin.
+- Streaming stations arrive as playlists with `is_dynamic: true`.
+
+### Live validation
+
+On 17 December 2026, a disposable 2.10.16 container indexed six synthetic FLAC tracks in three albums with the filesystem provider. Library Recommendations, MusicBrainz and Last.fm had recommendation support. Only Library Recommendations returned folders: 16, of which `in_progress`, `recently_played` and `recently_added_albums` are enabled by default. After `music/mark_played`, Recently played held a track and an album as item mappings. The screenshot shows that page with the provider as origin. The empty In progress folder is hidden. Covers are placeholders because the fixtures have no artwork.
+
+```bash
+export SILLAGE_TEST_URL=http://127.0.0.1:18128 SILLAGE_TEST_SHELVES=1
+read -rs -p "Isolated server token: " token
+printf '%s' "$token" | ./build/recommendations_test liveShelves
+unset token SILLAGE_TEST_URL SILLAGE_TEST_SHELVES
+```
+
+`liveShelves` passed. It lists the three default folders and loads each one: In progress empty, Recently played with a track and an album, Recently added albums with three albums.
+
+The same day, with the owner's agreement, Sillage read the owner's own server through its saved connection, without changing anything and without starting playback. Library Recommendations, MusicBrainz, Last.fm and Apple Music had recommendation support. The default folders were 12 personalized Apple Music stations as dynamic playlists, six Last.fm folders of artists or tracks and three library folders. Four Last.fm folders took about 13 s each and the others under 0.03 s, which is why four shelves load at once. Last.fm items carry Apple Music URIs. Opening one of these artists resolved to the library artist with its tracks and albums. The application showed every non-empty folder with its origin. These screenshots are not published because they show the owner's listening history.
+
+MusicBrainz returned no folder on either server.
+
+### Behavior and limits
+
+- Stations play when clicked. They are not queued and offer no favorite or dislike, because Sillage has not verified these actions on dynamic playlists. **Playing a station was not exercised on the owner's server**, to avoid sound on their outputs. It remains to be checked on a desktop. On 18 December 2026, the owner ran the branch build on their desktop and reported that the home page worked, without reporting on station playback.
+- Podcasts, audiobooks, genres, folders and unknown types are dropped until Sillage can render them. Recommendation rows containing only these kinds are hidden.
+- Folders that the server disables by default are not shown, and Sillage has no setting to show them yet.
+- Folder titles and subtitles come from the server in its language. Sillage does not translate them.
+- Every shelf shows at most 24 items. Source shelves have no **See all**, because Music Assistant offers no complete listing for a folder. Library shelves open the matching library page.
+- Screenshots use the offscreen software renderer, which omits rounded covers.
+- Native Wayland under Hyprland, keyboard navigation inside rails, screen readers and HiDPI were not checked for this change.
+
+### Resource impact
+
+The page sends no request until it is shown, loads shelves as the view reaches them and keeps no timer. With the Release demo, offscreen with the software renderer, two 10-second idle samples with `tests/measure.py` gave 0.00% CPU and 135.1 to 135.3 MiB RSS for this branch, against 0.00% and 134.7 to 135.4 MiB for `main` at `cb90e6b`. These short runs give an order of magnitude, not a GPU measurement.
+
+### Interface strings
+
+The new strings are English. French translations for #7:
+
+| English | Français |
+|---|---|
+| Loading… | Chargement… |
+| Nothing to show yet. | Rien à afficher pour l’instant. |
+| Some sections could not be updated. | Certaines sections n’ont pas pu être mises à jour. |
+| This section could not be loaded. | Cette section n’a pas pu être chargée. |
+| Try again | Réessayer |
+| See all | Tout voir |
+| Previous / Next | Précédent / Suivant |
+| Your library | Votre bibliothèque |
+| Albums / Artists / Playlists / Tracks | Albums / Artistes / Playlists / Morceaux |
+| Radio / Station | Radio / Station |
 
 ## Recorded measurements
 

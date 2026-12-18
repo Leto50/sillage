@@ -35,6 +35,8 @@ struct Media {
     QList<MediaLink> artists;
     MediaLink album;
     std::optional<bool> favorite, disliked;
+    // Actions the source confirmed for this item. Unset keeps the behavior of its kind.
+    std::optional<bool> playable, browsable;
     // Addresses that anyone may open, for sharing outside this computer. Empty when unknown.
     QString publicArt, publicLink;
     // Editions behind a track, best first. Empty when the source did not describe them.
@@ -69,7 +71,9 @@ struct Media {
                 {"link", publicLink},
                 {"album", album.view()},
                 {"favorite", favorite ? QVariant(*favorite) : QVariant()},
-                {"disliked", disliked ? QVariant(*disliked) : QVariant()}};
+                {"disliked", disliked ? QVariant(*disliked) : QVariant()},
+                {"playable", playable ? QVariant(*playable) : QVariant()},
+                {"browsable", browsable ? QVariant(*browsable) : QVariant()}};
     }
 };
 struct Output {
@@ -176,9 +180,23 @@ class Provider : public QObject {
         QueueRemoval,
         Lyrics,
         Analysis,
-        Waveform
+        Waveform,
+        Discovery
     };
     Q_ENUM(Feature)
+    // A group of media for the home page. The producer describes it and Sillage renders it.
+    struct Shelf {
+        enum class Layout { Automatic, Row, Grid, List };
+        // Stable within the producer that lists it.
+        QString id;
+        QString title, subtitle;
+        // The service that supplied the content, when the producer knows it.
+        QString origin;
+        Layout layout = Layout::Automatic;
+        // A complete listing of the same content, when the source has one.
+        std::optional<Section> more;
+        bool operator==(const Shelf &) const = default;
+    };
     struct Identity {
         QString id, name;
         QUrl settings, prompt;
@@ -211,6 +229,10 @@ class Provider : public QObject {
     // Answer with waveformFound(ticket, ...) or waveformFailed(ticket). An empty result means
     // that the source has no energy envelope for this item. Sources declare Feature::Waveform.
     virtual void requestWaveform(int, QString) {}
+    // Sources with Feature::Discovery list their shelves with shelves(ticket, ...) and the items of
+    // one shelf with shelfItems(ticket, ...). Either request may end with shelvesFailed(ticket).
+    virtual void requestShelves(int) {}
+    virtual void requestShelf(int, QString) {}
 
   signals:
     void browseFailed(int ticket);
@@ -231,7 +253,11 @@ class Provider : public QObject {
     void analysisFailed(int ticket);
     void waveformFound(int ticket, Waveform waveform);
     void waveformFailed(int ticket);
+    void shelves(int ticket, QList<Provider::Shelf> list);
+    void shelfItems(int ticket, QList<Media> items);
+    void shelvesFailed(int ticket);
 };
 using Action = Provider::Action;
 using Section = Provider::Section;
 using Feature = Provider::Feature;
+using Shelf = Provider::Shelf;

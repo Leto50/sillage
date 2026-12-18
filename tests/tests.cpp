@@ -115,6 +115,49 @@ class Tests : public QObject {
                                             QUrl("http://127.0.0.1:8095")),
                  "ws://music.example:8927/sendspin");
     }
+    void sendspinPeer_data() {
+        QTest::addColumn<QByteArray>("player");
+        QTest::addColumn<QString>("peer");
+        const QByteArray native =
+            R"("output_protocols":[{"output_protocol_id":"native","protocol_domain":"sendspin","is_native":true,"available":true}])";
+        const QByteArray info =
+            R"("protocols":[{"protocol_id":"peer","domain":"sendspin","role":"native","available":true}])";
+        QTest::newRow("2.10 protocol id")
+            << QByteArray(
+                   R"({"player_id":"p","output_protocols":[{"protocol_domain":"sendspin","output_protocol_id":"peer"}]})")
+            << "peer";
+        QTest::newRow("2.11 native output")
+            << "{\"player_id\":\"p\"," + native + "," + info + "}" << "peer";
+        QTest::newRow("sendspin player without outputs")
+            << QByteArray(R"({"player_id":"peer","provider":"sendspin"})") << "peer";
+        QTest::newRow("native without protocol info")
+            << "{\"player_id\":\"p\"," + native + "}" << QString();
+        QTest::newRow("unavailable native protocol")
+            << "{\"player_id\":\"p\"," + native + "," +
+                   QByteArray(info).replace("\"available\":true", "\"available\":false") + "}"
+            << QString();
+        QTest::newRow("audio protocol only")
+            << "{\"player_id\":\"p\"," + native + "," +
+                   QByteArray(info).replace("\"native\"", "\"audio\"") + "}"
+            << QString();
+        QTest::newRow("grouped") << "{\"player_id\":\"p\",\"group_members\":[\"p\",\"q\"]," +
+                                        native + "," + info + "}"
+                                 << QString();
+        QTest::newRow("synced") << "{\"player_id\":\"p\",\"synced_to\":\"q\"," + native + "," +
+                                       info + "}"
+                                << QString();
+        QTest::newRow("other domain")
+            << QByteArray(
+                   R"({"player_id":"p","output_protocols":[{"protocol_domain":"airplay","output_protocol_id":"peer"}]})")
+            << QString();
+    }
+    void sendspinPeer() {
+        QFETCH(QByteArray, player);
+        QFETCH(QString, peer);
+        const auto doc = QJsonDocument::fromJson(player);
+        QVERIFY(doc.isObject());
+        QCOMPARE(MusicAssistant::sendspinPeer(doc.object()), peer);
+    }
     void audioTls_data() {
         QTest::addColumn<QString>("mode");
         for (auto mode :
@@ -661,7 +704,7 @@ class Tests : public QObject {
                 } else if (cmd == "players/all") {
                     response["result"] =
                         QJsonDocument::fromJson(
-                            R"([{"player_id":"remote","name":"PC","supported_features":["pause"],"volume_level":80},{"player_id":"local","name":"PC","output_protocols":[{"protocol_domain":"sendspin","output_protocol_id":"peer"}]}])")
+                            R"([{"player_id":"remote","name":"PC","supported_features":["pause"],"volume_level":80},{"player_id":"local","name":"PC","output_protocols":[{"protocol_domain":"sendspin","output_protocol_id":"native","is_native":true}],"protocols":[{"protocol_id":"peer","domain":"sendspin","role":"native"}]}])")
                             .array();
                 } else if (cmd == "player_queues/get_active_queue") {
                     response["result"] = QJsonObject{{"queue_id", "active"},

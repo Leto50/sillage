@@ -5,7 +5,6 @@ import QtQuick.Layouts
 ListView {
     id: view
     objectName: "trackPage"
-    property bool home: false
     readonly property bool searching: n.page === "search"
     readonly property bool searchReady: searching && !n.loading && !n.searchFailed && count > 0
     function focusSearchResults() {
@@ -20,7 +19,7 @@ ListView {
         ? [currentItem] : []
     readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
     readonly property bool artistPage: n.page === "detail" && n.detail.kind === "artist"
-    property var featured: home ? catalog.first : n.detailHeader()
+    property var featured: n.detailHeader()
     function capturePosition() {
         const rail = headerItem?.albumList;
         return {offset: contentY - originY, index: currentIndex, count: count,
@@ -33,7 +32,7 @@ ListView {
         contentY = originY + position.offset;
         returnToBounds();
         const rail = headerItem?.albumList;
-        if ((home || artistPage) && rail) {
+        if (artistPage && rail) {
             rail.forceLayout();
             rail.contentX = rail.originX + position.railOffset;
             rail.returnToBounds();
@@ -43,7 +42,7 @@ ListView {
     rightMargin: T.margin
     bottomMargin: T.pageBottom
     property real inner: width - 2 * T.margin
-    model: home ? homeTracks : catalog
+    model: catalog
     clip: true
     reuseItems: true
     ScrollBar.vertical: ThemeScrollBar {}
@@ -59,7 +58,7 @@ ListView {
             Qt.callLater(view.positionViewAtBeginning);
         }
     }
-    onAtYEndChanged: if (atYEnd && !home && n.more && !n.loading)
+    onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
     header: Column {
         property alias albumList: rail
@@ -87,12 +86,6 @@ ListView {
                     width: parent.width
                     art: view.featured.art || ""
                     round: view.artistPage
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: view.home && !!view.featured.key
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: n.open(view.featured)
-                    }
                 }
             }
             ColumnLayout {
@@ -106,33 +99,16 @@ ListView {
                     font.pixelSize: T.small
                     font.weight: Font.Bold
                     font.letterSpacing: 1.6
-                    text: view.home ? "À L’AFFICHE" : T.kind(view.featured.kind).toUpperCase()
+                    text: T.kind(view.featured.kind).toUpperCase()
                 }
-                Loader {
+                LabelText {
                     Layout.fillWidth: true
-                    sourceComponent: view.home ? linkedTitle : detailTitle
-                    Component {
-                        id: linkedTitle
-                        MediaLink {
-                            text: view.featured.title || ""
-                            lines: 2
-                            tint: T.text
-                            font.pixelSize: Math.min(T.title, view.inner / 18)
-                            font.weight: Font.ExtraBold
-                            onClicked: n.open(view.featured)
-                        }
-                    }
-                    Component {
-                        id: detailTitle
-                        LabelText {
-                            text: view.featured.title || ""
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            font.pixelSize: Math.min(T.title, view.inner / 18)
-                            font.weight: Font.ExtraBold
-                        }
-                    }
+                    text: view.featured.title || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    font.pixelSize: Math.min(T.title, view.inner / 18)
+                    font.weight: Font.ExtraBold
                 }
                 MediaCredits {
                     visible: !view.playlistPage
@@ -142,7 +118,7 @@ ListView {
                 LabelText {
                     visible: !!text
                     Layout.fillWidth: true
-                    text: [!view.home && catalog.count ? qsTr("%1 tracks").arg(catalog.count) : "",
+                    text: [catalog.count ? qsTr("%1 tracks").arg(catalog.count) : "",
                            view.playlistPage ? view.featured.artist : view.featured.year].filter(Boolean).join("  ·  ")
                     color: T.dim
                     font.pixelSize: T.small
@@ -192,12 +168,6 @@ ListView {
                 enabled: !rail.atXEnd
                 onClicked: rail.advance(1)
             }
-            ActionButton {
-                visible: view.home
-                text: "Tout voir"
-                tint: T.accent
-                onClicked: n.visit("albums")
-            }
         }
         ListView {
             id: rail
@@ -208,7 +178,7 @@ ListView {
                     contentX = Math.max(originX, Math.min(originX + contentWidth - width,
                                         contentX + direction * (side + spacing)));
             }
-            visible: (view.home || view.artistPage) && count > 0
+            visible: view.artistPage && count > 0
             width: parent.width
             orientation: ListView.Horizontal
             clip: true
@@ -231,7 +201,7 @@ ListView {
             width: parent.width
             font.pixelSize: T.heading
             font.bold: true
-            text: view.home ? "Morceaux" : n.page === "detail" ? "Titres" : n.labels[n.page] || ""
+            text: n.page === "detail" ? "Titres" : n.labels[n.page] || ""
         }
         Item {
             width: parent.width

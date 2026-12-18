@@ -42,52 +42,18 @@ class ProviderTest : public QObject {
         ui.session.restore();
         auto *content = root->findChild<QObject *>("pageContent");
         QVERIFY(content);
-        QPointer<QQuickItem> view = content->property("item").value<QQuickItem *>();
-        QVERIFY(view);
         QList<Media> tracks;
         for (int i = 0; i < 80; ++i)
             tracks.append({QString::number(i), "Title", "Artist", "", "track"});
         const QList<Media> albums{{"album", "Album", "", "", "album"}};
-        emit source.results(source.tickets[Section::Tracks], tracks, false);
-        emit source.results(source.lastTicket, albums, false);
-        QTRY_COMPARE(view->property("count").toInt(), 80);
-        QTest::qWait(50);
-        view->setProperty("currentIndex", 24);
-        view->setProperty("contentY", 1200);
-        view->setProperty("focus", true);
-        QSignalSpy reset(&ui.catalog, &Catalog::modelReset);
-        QSignalSpy changed(&ui.tracks, &Catalog::dataChanged);
-        for (int i = 0; i < 10; ++i) {
-            emit source.elapsed(i);
-            emit source.libraryChanged();
-        }
-        QTRY_COMPARE(source.requests.size(), 6);
-        QCOMPARE(ui.catalog.first()["key"].toString(), "album");
-        QCOMPARE(ui.tracks.count(), 80);
-        const int old = source.lastTicket;
-        emit source.results(source.tickets[Section::Tracks], tracks, false);
-        emit source.results(old, albums, false);
-        QCoreApplication::processEvents();
-        QCOMPARE(view->property("contentY").toInt(), 1200);
-        QCOMPARE(view->property("currentIndex").toInt(), 24);
-        QVERIFY(view->property("focus").toBool());
-        QCOMPARE(changed.size(), 0);
-        QCOMPARE(reset.size(), 0);
-        QVERIFY(QMetaObject::invokeMethod(nav, "refresh"));
-        const int refresh = source.lastTicket;
-        auto inserted = tracks;
-        inserted.prepend({"new", "New", "", "", "track"});
-        emit source.results(source.tickets[Section::Tracks], inserted, false);
-        emit source.results(refresh, albums, false);
-        QTRY_COMPARE(view->property("currentIndex").toInt(), 25);
-        QCOMPARE(view->property("contentY").toInt(), 1200);
-        QVERIFY(view->property("focus").toBool());
-        QVERIFY(QMetaObject::invokeMethod(nav, "refresh"));
-        const int stale = source.lastTicket;
+        // Home shelves have their own suite. This one covers paginated library pages.
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "tracks"),
                                           Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
-        view = content->property("item").value<QQuickItem *>();
+        QPointer<QQuickItem> view = content->property("item").value<QQuickItem *>();
         QVERIFY(view);
+        QSignalSpy reset(&ui.catalog, &Catalog::modelReset);
+        const int stale = source.lastTicket;
+        QVERIFY(QMetaObject::invokeMethod(nav, "refresh"));
         emit source.results(stale, albums, false);
         QCOMPARE(ui.catalog.count(), 0);
         emit source.results(source.lastTicket, tracks.mid(0, 40), true);
@@ -147,7 +113,8 @@ class ProviderTest : public QObject {
         QCOMPARE(failures.takeFirst()[0].value<ProviderError>().kind, ErrorKind::Connection);
         ui.session.restore();
         QTRY_COMPARE(nav->property("page").toString(), "home");
-        QCOMPARE(source.requests.size(), 3);
+        // The sidebar playlists, then the four library shelves.
+        QTRY_COMPARE(source.requests.size(), 5);
         QVERIFY(nav->property("canPlay").toBool());
         for (auto flag : {"canQueue", "canOutput", "canLocal", "canShuffle", "canSearch"}) {
             QVERIFY(nav->property(flag).isValid());
@@ -172,7 +139,7 @@ class ProviderTest : public QObject {
         QCOMPARE(failures.size(), 9);
         for (const auto &failure : failures)
             QCOMPARE(failure.first().value<ProviderError>().kind, ErrorKind::Unsupported);
-        QCOMPARE(source.requests.size(), 3);
+        QCOMPARE(source.requests.size(), 5);
         QCOMPARE(source.actions.size(), 1);
         QCOMPARE(source.played, "opaque");
         ui.session.connection = Connection::Offline;
@@ -457,6 +424,8 @@ class ProviderTest : public QObject {
         QVERIFY(!prefs.contains("appearance/showSidebar"));
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "settings"),
                                           Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
+        // The settings page shown before the connection may still wait for its deletion.
+        QTRY_COMPARE(window->findChildren<QQuickItem *>("preferencesPage").size(), 1);
         auto page = window->findChild<QQuickItem *>("preferencesPage");
         auto reset = window->findChild<QQuickItem *>("resetAppearance");
         auto input = window->findChild<QQuickItem *>("input-accent");
@@ -567,11 +536,19 @@ class ProviderTest : public QObject {
 
         auto homeTrack = track;
         homeTrack.title = "Home-only track";
-        emit source.results(source.tickets[Section::Tracks], {homeTrack}, false);
         const Media album{"opaque-album", "Album", "", "", "album"};
         const Media playlist{"opaque-playlist", "Favorite Songs", "", "", "playlist"};
-        emit source.results(source.tickets[Section::Albums], {album}, false);
-        emit source.results(source.tickets[Section::Playlists], {playlist}, false);
+        // Two shelves load at a time. The artist shelf stays pending.
+        QTRY_VERIFY(source.history.contains(Section::Albums));
+        source.answer(Section::Albums, {album});
+        QTRY_COMPARE(source.history.value(Section::Playlists).size(), 2);
+        source.answer(Section::Playlists, {playlist});
+        // Shelves load once their delegate exists. A short window must scroll to the last one.
+        auto *home = window->findChild<QQuickItem *>("homePage");
+        QVERIFY(home);
+        QVERIFY(QMetaObject::invokeMethod(home, "positionViewAtEnd"));
+        QTRY_VERIFY(source.history.contains(Section::Tracks));
+        source.answer(Section::Tracks, {homeTrack});
         auto *content = window->findChild<QObject *>("pageContent");
         QVERIFY(content);
         const auto trackTitle = [&] {
@@ -580,7 +557,21 @@ class ProviderTest : public QObject {
             auto *label = row ? row->findChild<QQuickItem *>("trackTitle") : nullptr;
             return label ? label->property("text").toString() : QString();
         };
-        QTRY_COMPARE(trackTitle(), "Home-only track");
+        const auto homeTrackTitle = [&] {
+            auto *page = content->property("item").value<QQuickItem *>();
+            const auto find = [](auto &&self, QQuickItem *item) -> QQuickItem * {
+                for (auto *child : item->childItems()) {
+                    if (child->isVisible() && child->objectName() == "trackTitle")
+                        return child;
+                    if (auto *found = self(self, child))
+                        return found;
+                }
+                return nullptr;
+            };
+            auto *label = page ? find(find, page) : nullptr;
+            return label ? label->property("text").toString() : QString();
+        };
+        QTRY_COMPARE(homeTrackTitle(), "Home-only track");
         auto *playlistList = window->findChild<QQuickItem *>("sidebarPlaylistList");
         QVERIFY(playlistList);
         QCOMPARE(ui.playlists.count(), 1);
@@ -917,11 +908,14 @@ class ProviderTest : public QObject {
             tracks.append(track);
             upcoming.append({track, i, track.key});
         }
-        emit source.results(source.tickets[Section::Tracks], tracks, false);
-        emit source.results(source.tickets[Section::Albums],
-                            {{"featured", "Album à l’affiche", "Artiste", "", "album"},
-                             {"another", "Autre album", "Artiste", "", "album"}},
-                            false);
+        // An album page has the largest cover beside its details.
+        QVERIFY(QMetaObject::invokeMethod(
+            nav, "visit", Q_ARG(QVariant, "detail"),
+            Q_ARG(QVariant,
+                  QVariantMap(
+                      {{"key", "featured"}, {"title", "Album à l’affiche"}, {"kind", "album"}})),
+            Q_ARG(QVariant, "")));
+        emit source.results(source.tickets[Section::Detail], tracks, false);
         emit source.outputs({{"speaker", "Enceinte"}});
         Timeline playing;
         playing.state = Transport::Playing;
@@ -934,7 +928,7 @@ class ProviderTest : public QObject {
         auto details = view->findChild<QQuickItem *>("featuredDetails");
         QVERIFY(cover && details);
         QTRY_COMPARE(view->property("count").toInt(), 80);
-        // Let the home view finish its entry transition before setting its position.
+        // Let the album view finish its entry transition before setting its position.
         auto *content = view->parentItem();
         QTRY_COMPARE(content->mapToItem(stage, QPointF()).y(), content->y());
         const auto click = [window](QQuickItem *item) {

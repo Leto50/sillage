@@ -3,6 +3,7 @@
 #include "catalog.h"
 #include "creditsengine.h"
 #include "discord.h"
+#include "home.h"
 #include "lyricsengine.h"
 #include "playback.h"
 #include "system.h"
@@ -14,7 +15,9 @@ class Interface {
     explicit Interface(Provider &source)
         : playback(source), lyrics(playback, source), analyses(playback, source),
           analysis(playback, analyses, true), trackAnalysis(playback, analyses, false),
-          system(source), discord(playback), session(source.sessionState()) {}
+          system(source), discord(playback), session(source.sessionState()),
+          sourceShelves(source, playback), libraryShelves(playback),
+          home(playback, session, {&sourceShelves, &libraryShelves}) {}
     void load(QQmlApplicationEngine &engine, bool demo) {
         qmlRegisterUncreatableType<LyricsEngine>("Sillage", 1, 0, "Lyrics",
                                                  "Lyrics is provided by the application");
@@ -26,7 +29,7 @@ class Interface {
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
         context->setContextProperty("catalog", &catalog);
-        context->setContextProperty("homeTracks", &tracks);
+        context->setContextProperty("home", &home);
         context->setContextProperty("sidebarPlaylists", &playlists);
         context->setContextProperty("albumRail", &rail);
         context->setContextProperty("player", &playback);
@@ -47,6 +50,10 @@ class Interface {
     CreditsEngine credits;
     System system;
     DiscordPresence discord;
-    Catalog catalog, tracks, playlists, rail;
+    Catalog catalog, playlists, rail;
     ProviderSession &session;
+    // Source shelves come first. The library shelves keep the page usable without them.
+    SourceShelves sourceShelves;
+    LibraryShelves libraryShelves;
+    Home home;
 };
