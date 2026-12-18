@@ -609,6 +609,8 @@ The new strings are English. French translations for #7:
 | Key %1 / Camelot %1 | Tonalité %1 / Camelot %1 |
 | Synthetic demo analysis | Analyse de démonstration synthétique |
 | Go to song | Voir le morceau |
+| Go to album / artist / playlist | Voir l’album / l’artiste / la playlist |
+| Go to %1 | Voir %1 |
 | Credits / Artists / Albums | Crédits / Artistes / Albums |
 | Performing artists | Interprètes |
 | Composition & lyrics | Composition et paroles |
