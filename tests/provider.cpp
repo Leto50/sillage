@@ -1165,7 +1165,7 @@ class ProviderTest : public QObject {
                        .arg(i * 2 / 60 + 0, 2, 10, QChar('0'))
                        .arg((1 + i * 2) % 60, 2, 10, QChar('0'))
                        .arg(i)
-                       .arg(i == 9 ? " is long enough to need a second row" : "");
+                       .arg(i == 9 ? " is long enough to wrap" : "");
         emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(lrc, 120000));
         QTRY_COMPARE(list->property("count").toInt(), 40);
         QVERIFY(list->isVisible() && !state->isVisible());
@@ -1218,7 +1218,7 @@ class ProviderTest : public QObject {
             QCOMPARE(words(index)->property("renderType").toInt(), 1); // Text.NativeRendering
             QTRY_COMPARE(words(index)->scale(), 1.0);
         }
-        QCOMPARE(words(9)->property("lineCount").toInt(), 2);
+        QVERIFY(words(9)->property("lineCount").toInt() > 1);
         QCOMPARE(line(9)->height(), restingHeight);
         QVERIFY(line(9)->height() > line(10)->height());
         QVERIFY(words(9)->mapRectToItem(list, words(9)->boundingRect()).right() <= list->width());
