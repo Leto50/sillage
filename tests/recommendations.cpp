@@ -240,5 +240,5 @@ class RecommendationsTest : public QObject {
     }
 };
 
-QTEST_MAIN(RecommendationsTest)
+QTEST_GUILESS_MAIN(RecommendationsTest)
 #include "recommendations.moc"

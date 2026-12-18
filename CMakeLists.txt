@@ -62,6 +62,8 @@ if(BUILD_TESTING)
   qt_add_executable(recommendations_test tests/recommendations.cpp)
   target_link_libraries(recommendations_test PRIVATE musicassistant Qt6::Test)
   add_test(NAME recommendations COMMAND recommendations_test)
+  set_tests_properties(recommendations PROPERTIES
+    ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-recommendations" TIMEOUT 60)
   qt_add_executable(lyrics_test tests/lyrics.cpp)
   target_link_libraries(lyrics_test PRIVATE core Qt6::Test)
   add_test(NAME lyrics COMMAND lyrics_test)

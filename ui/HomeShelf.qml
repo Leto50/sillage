@@ -40,9 +40,9 @@ Column {
     visible: !hidden
     height: hidden ? 0 : implicitHeight
     spacing: T.gap
+    // A shelf is idle only when it is new. Requesting it while Qt still initializes `status` would
+    // change the property under evaluation.
     Component.onCompleted: home.request(index)
-    onStatusChanged: if (status === "idle")
-        home.request(index)
 
     RowLayout {
         width: parent.width
