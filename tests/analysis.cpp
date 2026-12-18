@@ -601,5 +601,5 @@ class AnalysisTest : public QObject {
         QVERIFY(waveform.duration > 0);
     }
 };
-QTEST_MAIN(AnalysisTest)
+QTEST_GUILESS_MAIN(AnalysisTest)
 #include "analysis.moc"
