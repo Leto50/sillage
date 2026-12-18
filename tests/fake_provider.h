@@ -21,6 +21,7 @@ class FakeProvider final : public Provider {
     QStringList searched;
     bool defer = false;
     bool hasPanels = false;
+    bool selectable = false;
     bool hasSearch = false;
     bool hasLyrics = false;
     bool hasSeeking = false;
@@ -84,7 +85,10 @@ class FakeProvider final : public Provider {
         t.current = {key, "Titre", "Artiste", "", "track", 45};
         emit timeline(t);
     }
-    void select(QString) override { QFAIL("Unexpected output selection"); }
+    void select(QString) override {
+        if (!selectable)
+            QFAIL("Unexpected output selection");
+    }
     void enqueue(QString, bool) override { QFAIL("Unexpected queue command"); }
     void control(Action action, int value) override {
         actions << action;

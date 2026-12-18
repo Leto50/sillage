@@ -46,6 +46,11 @@ ApplicationWindow {
         readonly property bool blocking: !!item && item.visible
     }
     onShownChanged: player.setVisible(shown)
+    Binding {
+        target: T
+        property: "immersive"
+        value: win.immersive
+    }
     // Lyrics load and follow playback only while a view shows them.
     Binding {
         target: lyrics
@@ -58,7 +63,7 @@ ApplicationWindow {
     Binding {
         target: analysis
         property: "detailsEnabled"
-        value: win.shown && (win.immersive ? win.immersiveQueue : n.panel && !n.outputs && !n.lyricsPanel)
+        value: win.shown && !win.immersive && n.panel && !n.outputs && !n.lyricsPanel
     }
     Binding {
         target: analysis

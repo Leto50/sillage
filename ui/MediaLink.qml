@@ -10,6 +10,7 @@ Button {
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     padding: 0
+    horizontalPadding: 0
     implicitWidth: Math.ceil(implicitContentWidth + leftPadding + rightPadding)
     Accessible.name: label
     Accessible.role: Accessible.Link

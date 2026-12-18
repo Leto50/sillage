@@ -30,7 +30,7 @@ Button {
     background: Rectangle {
         radius: b.pill ? T.pill : T.radius
         color: b.primary ? T.accent : b.active || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
-        border.width: b.visualFocus || b.pill && !b.primary ? T.border : 0
+        border.width: b.visualFocus || b.pill && !b.primary && !T.immersive ? T.border : 0
         border.color: b.visualFocus ? (b.primary ? T.ink : T.focusRing) : T.line
         Behavior on color {
             enabled: T.fast > 0

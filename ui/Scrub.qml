@@ -26,7 +26,7 @@ Slider {
             height: s.hovered || s.pressed ? T.sliderWidth * 1.5 : T.sliderWidth
             y: (parent.height - height) / 2
             radius: height
-            color: T.line
+            color: T.groove
             Rectangle {
                 height: parent.height
                 width: parent.width * s.visualPosition

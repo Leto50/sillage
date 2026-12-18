@@ -6,7 +6,7 @@ import QtQuick
 Item {
     id: bars
     property var values: []
-    property color base: T.line
+    property color base: T.groove
     property color fill: T.text
     property real progress: 0
     // Width of one bar plus its gap, in logical pixels.

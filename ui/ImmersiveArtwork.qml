@@ -6,10 +6,16 @@ Item {
     required property bool stacked
     required property bool split
     required property bool lyricsFocus
+    // Frost the artwork under the title card, in the coordinates of this item.
+    property rect cardArea
+    property real cardRadius: 0
+    readonly property bool frosted: blur && hasArt && front.gpu
     readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software
         && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
     readonly property bool blur: accelerated && T.theme.blur
     readonly property bool hasArt: front.ready || back.ready
+    // Behind the feathered artwork when no shader is available.
+    readonly property color plain: "#111318"
     property real division: split ? 1 : 0
     property real shade: lyricsFocus ? 1 : 0
     property real phase: 0
@@ -18,7 +24,7 @@ Item {
     NumberAnimation on phase {
         from: 0
         to: Math.PI * 2
-        duration: 39000
+        duration: 120000
         loops: Animation.Infinite
         running: scene.visible && T.fullMotion && scene.accelerated
             && (!scene.hasArt || scene.front.gpu)
@@ -50,7 +56,7 @@ Item {
         color: Qt.darker(T.accent, 9)
         Rectangle {
             anchors.fill: parent
-            opacity: visible ? 0.73 + 0.24 * Math.sin(scene.phase * 3) : 0
+            opacity: visible ? 0.73 + 0.24 * Math.sin(scene.phase * 9) : 0
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.darker(T.accent, 3) }
                 GradientStop { position: 1; color: Qt.darker(T.accent, 12) }
@@ -118,7 +124,7 @@ Item {
             gradient: Gradient {
                 orientation: scene.stacked ? Gradient.Vertical : Gradient.Horizontal
                 GradientStop { position: 0.48; color: "transparent" }
-                GradientStop { position: 1; color: Qt.darker(T.accent, 6) }
+                GradientStop { position: 1; color: scene.plain }
             }
         }
         Rectangle {
@@ -127,7 +133,22 @@ Item {
             y: scene.stacked ? picture.height : 0
             width: parent.width - x
             height: parent.height - y
-            color: Qt.darker(T.accent, 6)
+            color: scene.plain
+        }
+        // A soft copy of the image, or a 4 x 4 palette of it without blur. The layer is
+        // drawn again only when the image or that setting changes. Half floats keep the
+        // dark gradients smooth once the scene lifts their exposure.
+        ShaderEffect {
+            id: softened
+            width: scene.blur ? 128 : 4
+            height: width
+            visible: false
+            fragmentShader: "qrc:/shaders/soften.frag.qsb"
+            property var cover: picture
+            layer.enabled: frame.ready && frame.gpu
+            layer.textureSize: Qt.size(width, height)
+            layer.smooth: true
+            layer.format: ShaderEffectSource.RGBA16F
         }
         ShaderEffect {
             id: effect
@@ -135,13 +156,16 @@ Item {
             visible: frame.ready && frame.gpu
             fragmentShader: "qrc:/shaders/immersive.frag.qsb"
             property var cover: picture
+            property var soft: softened.layer.enabled ? softened : picture
             property real phase: scene.phase
             property real blur: scene.blur ? 1 : 0
             property real split: scene.division
             property real focusAmount: scene.shade
             property real stacked: scene.stacked ? 1 : 0
-            property real aspect: width / Math.max(1, height)
-            property real imageAspect: picture.sourceSize.width / Math.max(1, picture.sourceSize.height)
+            property size extent: Qt.size(width, Math.max(1, height))
+            property real imageAspect: picture.implicitWidth / Math.max(1, picture.implicitHeight)
+            property rect card: scene.cardArea
+            property real cardRadius: scene.cardRadius
         }
     }
     Frame { id: first }

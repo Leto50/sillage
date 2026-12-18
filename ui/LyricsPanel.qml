@@ -7,6 +7,8 @@ ColumnLayout {
     id: panel
     property bool immersive: false
     property int typeSize: T.title
+    // False once the pointer has rested long enough to hide.
+    property bool pointing: true
     objectName: immersive ? "immersiveLyrics" : "lyricsPanel"
     spacing: T.gap
     readonly property bool synced: lyrics.status === Lyrics.Synced
@@ -65,6 +67,10 @@ ColumnLayout {
         const start = cursor >= 0 ? cursor : Math.max(lyrics.current, 0) - (delta > 0 ? 1 : -1);
         cursor = Math.max(0, Math.min(list.count - 1, start + delta));
         follow = false;
+        if (immersive) {
+            reveal(cursor, true);
+            return;
+        }
         scroller.stop();
         list.positionViewAtIndex(cursor, ListView.Contain);
     }
@@ -130,6 +136,7 @@ ColumnLayout {
     LabelText {
         Layout.fillWidth: true
         visible: lyrics.status === Lyrics.Plain
+        leftPadding: panel.immersive ? T.margin * 0.75 : 0
         text: lyrics.timingRejected
             ? qsTr("The source timing does not match this recording, so these lyrics are not synchronized.")
             : qsTr("These lyrics are not synchronized.")
@@ -184,6 +191,7 @@ ColumnLayout {
         }
         onWidthChanged: if (panel.follow && panel.synced)
             Qt.callLater(panel.recenter)
+        HoverHandler { id: overLines }
         Keys.onUpPressed: panel.moveCursor(-1)
         Keys.onDownPressed: panel.moveCursor(1)
         function seekCursor() {
@@ -219,6 +227,8 @@ ColumnLayout {
             past: panel.synced && lyrics.current >= 0 && index < lyrics.current
             dimmed: panel.synced
             seekable: lyrics.canSeek
+            pointing: panel.pointing
+            browsing: overLines.hovered && panel.pointing
             focused: list.activeFocus && panel.cursor === index
             onSeek: {
                 panel.cursor = -1;

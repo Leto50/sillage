@@ -14,7 +14,12 @@ Item {
     readonly property bool canSeek: seekable && timed
     property bool immersive: false
     property int typeSize: T.title
+    readonly property int indent: immersive ? T.margin * 0.75 : T.gap
     property int distance: 0
+    // The reader is pointing at the lyrics, so keep every line legible.
+    property bool browsing: false
+    property bool pointing: true
+    readonly property bool lit: hover.hovered && canSeek && pointing
     readonly property bool karaoke: immersive && sung && modelData.words.length > 0
     property int through: -1
     signal seek
@@ -68,19 +73,21 @@ Item {
     Accessible.name: modelData.gap ? qsTr("Instrumental") : modelData.text
     Accessible.description: canSeek ? qsTr("Play from this line") : ""
     Accessible.onPressAction: if (canSeek) seek()
+    // The words themselves answer the pointer. Only the keyboard cursor adds a mark.
     Rectangle {
-        anchors.fill: parent
-        radius: T.radius
-        color: hover.hovered && line.canSeek
-            ? (line.immersive ? Qt.rgba(1, 1, 1, 0.08) : T.hover) : "transparent"
-        border.width: line.focused ? T.border : 0
-        border.color: T.focusRing
+        visible: line.focused
+        x: line.immersive ? T.gap / 2 : 0
+        anchors.verticalCenter: label.verticalCenter
+        width: T.border * 3
+        height: label.height * 0.62
+        radius: width / 2
+        color: T.focusRing
     }
     Text {
         id: label
-        x: T.gap
+        x: line.indent
         y: T.gap / 2
-        width: parent.width - 2 * T.gap
+        width: parent.width - line.indent - T.gap
         text: line.modelData.gap ? "• • •" : line.karaoke ? line.highlightedText() : line.modelData.text
         textFormat: line.karaoke ? Text.StyledText : Text.PlainText
         wrapMode: Text.Wrap
@@ -90,11 +97,12 @@ Item {
         font.italic: line.modelData.secondary
         font.weight: line.immersive ? Font.Bold : Font.DemiBold
         color: line.immersive ? "white" : line.sung || !line.dimmed ? T.text : T.dim
-        opacity: !line.dimmed || line.sung || line.focused || hover.hovered ? 1
-            : line.immersive ? Math.max(0.13, (line.past ? 0.52 : 0.72) - line.distance * 0.135)
+        opacity: !line.dimmed || line.sung || line.focused || line.lit && !line.immersive ? 1
+            : line.lit ? 0.86
+            : line.immersive ? Math.max(line.browsing ? 0.42 : 0.13, (line.past ? 0.52 : 0.72) - line.distance * 0.135)
             : line.past ? 0.45 : 0.7
         transformOrigin: Item.Left
-        scale: line.immersive ? (line.sung || !line.dimmed || !T.fullMotion ? 1 : 0.91)
+        scale: line.immersive ? (line.sung || !line.dimmed || !T.fullMotion ? 1 : line.lit ? 0.94 : 0.91)
             : line.sung && T.fullMotion ? 1.04 : 1
         Behavior on color {
             enabled: T.slow > 0
@@ -121,7 +129,7 @@ Item {
     HoverHandler {
         id: hover
         enabled: line.canSeek
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: line.pointing ? Qt.PointingHandCursor : Qt.BlankCursor
     }
     TapHandler {
         enabled: line.canSeek

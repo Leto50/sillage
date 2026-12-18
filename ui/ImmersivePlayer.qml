@@ -62,6 +62,7 @@ Item {
         }
     }
     HoverHandler {
+        cursorShape: view.controls ? undefined : Qt.BlankCursor
         readonly property point location: point.position
         onLocationChanged: idle.restart()
     }
@@ -83,6 +84,8 @@ Item {
         split: view.split
         stacked: view.stacked
         lyricsFocus: view.focused
+        cardArea: Qt.rect(card.x, card.y, card.width, card.height)
+        cardRadius: card.radius
     }
     // Keep an identity for tracks that have no image.
     Column {
@@ -115,8 +118,9 @@ Item {
 
     Item {
         readonly property bool centre: view.focused || view.stacked
-        width: parent.width * (centre ? 0.82 : 0.41)
-        x: parent.width * (centre ? 0.09 : 0.555)
+        // Lines and rows keep a gutter for the keyboard cursor, outside the column of text.
+        width: parent.width * (centre ? 0.82 : 0.39) + 2 * T.pad
+        x: parent.width * (centre ? 0.09 : 0.555) - T.pad
         y: view.stacked && !view.focused ? parent.height * 0.43 : view.inset + T.row
         height: parent.height - y - view.inset - T.row - T.pad
             - (centre ? header.height + buttons.implicitHeight + T.pad : 0)
@@ -124,6 +128,7 @@ Item {
             anchors.fill: parent
             visible: view.words
             immersive: true
+            pointing: view.controls
             typeSize: Math.round(Math.max(T.heading, Math.min(view.height * 0.057, width / 13, 74)))
             NumberAnimation on opacity {
                 id: wordsFade
@@ -137,21 +142,23 @@ Item {
         Loader {
             active: view.queue
             anchors.fill: parent
-            sourceComponent: Rectangle {
-                radius: T.radius * 1.5
-                color: Qt.alpha(T.surface, T.bg.hslLightness > 0.5 ? 0.92 : 0.18)
-                QueuePanel {
-                    anchors.fill: parent
-                    anchors.margins: T.pad
-                    immersive: true
+            sourceComponent: QueuePanel {
+                immersive: true
+                pointing: view.controls
+                NumberAnimation on opacity {
+                    running: T.fast > 0
+                    from: 0
+                    to: 1
+                    duration: T.slow ? T.slow * 2 : T.fast
+                    easing.type: T.curve
                 }
             }
         }
     }
 
     component Glass: Rectangle {
-        color: Qt.alpha(T.surface, 0.86)
-        border.color: Qt.alpha(T.text, 0.24)
+        color: Qt.rgba(0.05, 0.052, 0.06, 0.5)
+        border.color: Qt.rgba(1, 1, 1, 0.16)
         radius: T.radius * 1.6
     }
     Glass {
@@ -163,6 +170,8 @@ Item {
         y: parent.height - height - view.inset
         height: header.height + T.pad + buttons.implicitHeight * reveal
         clip: true
+        // Nothing softens the artwork behind the card without the shader.
+        color: Qt.rgba(0.05, 0.052, 0.06, backdrop.frosted ? 0.46 : 0.9)
         property real reveal: view.controls ? 1 : 0
         Behavior on reveal { NumberAnimation { duration: T.slow; easing.type: T.curve } }
         HoverHandler { id: overCard }
@@ -253,6 +262,9 @@ Item {
         x: view.stacked || view.focused ? (parent.width - width) / 2 : parent.width * 0.75 - width / 2
         y: (view.stacked || view.focused ? card.y - T.gap : parent.height - view.inset) - height
         width: switches.implicitWidth + T.gap
+        border.width: 0
+        // Without a split view the switcher can sit on the sharp artwork.
+        color: view.split || view.focused ? T.shade : Qt.rgba(0.05, 0.052, 0.06, 0.82)
         height: T.row + T.gap
         opacity: view.controls ? 1 : 0
         visible: opacity > 0 && (n.canQueue || n.canLyrics)
@@ -266,6 +278,7 @@ Item {
                 visible: n.canQueue
                 glyph: "audio-lines"
                 active: view.queue
+                tint: active ? T.text : T.dim
                 hint: active ? qsTr("Hide queue") : qsTr("Show queue")
                 onClicked: view.queue = !view.queue
             }
@@ -274,6 +287,7 @@ Item {
                 visible: n.canLyrics
                 glyph: "mic-vocal"
                 active: win.showWords && !view.queue
+                tint: active ? T.text : T.dim
                 hint: active ? qsTr("Hide lyrics (Ctrl+L)") : qsTr("Show lyrics (Ctrl+L)")
                 onClicked: view.toggleLyrics()
             }
@@ -282,18 +296,27 @@ Item {
                 visible: view.words
                 glyph: "lyrics-focus"
                 active: view.focused
+                tint: active ? T.text : T.dim
                 hint: active ? qsTr("Show artwork and lyrics") : qsTr("Focus on lyrics")
                 onClicked: view.lyricsFocus = !view.lyricsFocus
             }
         }
     }
     ActionButton {
+        id: exit
         objectName: "exitImmersive"
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: view.inset
         glyph: "x"
-        pill: true
+        background: Glass {
+            // The portrait layout puts the sharp artwork under this corner.
+            readonly property real density: view.stacked && !view.focused ? 0.6 : 0.24
+            radius: T.pill
+            color: Qt.rgba(0.05, 0.052, 0.06, exit.hovered ? density + 0.2 : density)
+            border.width: exit.visualFocus ? T.border : 0
+            border.color: T.focusRing
+        }
         hint: qsTr("Exit fullscreen player (Esc)")
         opacity: view.controls ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: T.fast } }

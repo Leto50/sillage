@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -1191,6 +1192,16 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(line->property("through").toInt(), 1);
         ui.lyrics.setOffset(500);
         QTRY_COMPARE(line->property("through").toInt(), 0);
+        // The words answer the pointer until it rests.
+        QQuickItem *second = nullptr;
+        QVERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, second),
+                                          Q_ARG(int, 1)) &&
+                second);
+        QTest::mouseMove(window, second->mapToScene(second->boundingRect().center()).toPoint());
+        QTRY_VERIFY(second->property("lit").toBool());
+        idle->setProperty("interval", 60);
+        QTRY_VERIFY(!second->property("lit").toBool());
+        idle->setProperty("interval", 3500);
         list->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
@@ -1256,6 +1267,81 @@ class ProviderTest : public QObject {
             click(window->findChild<QQuickItem *>("exitImmersive"));
         }
         QTRY_COMPARE(window->visibility(), state);
+    }
+    void immersiveQueue() {
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("immersive_queue_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        source.hasPanels = source.selectable = true;
+        Interface ui(source);
+        ui.system.setPreference("motion", "off");
+        ui.system.setPreference("mode", "light");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        emit source.outputs({{"speaker", "Speaker", 50, true}});
+        emit source.session.outputRequested("speaker");
+        Timeline playing;
+        playing.state = Transport::Playing;
+        playing.current = {"A", "A", "Artist", "qrc:/assets/art/7.jpg", "track", 120};
+        playing.current.album = {"album", "Album", "album"};
+        emit source.timeline(playing);
+        emit source.upcoming({{playing.current, 1, "next"}});
+        const auto click = [window](QQuickItem *item) {
+            QVERIFY(item && item->isVisible());
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(item->boundingRect().center()).toPoint());
+        };
+        auto nav = window->findChild<QObject *>("navigation");
+        auto panel = window->findChild<QQuickItem *>("rightPanel");
+        QVERIFY(nav && panel);
+        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(panel->width(), 310);
+        QQuickItem *current = nullptr;
+        for (auto row : panel->findChildren<QQuickItem *>("mediaRow"))
+            if (row->property("current").toBool())
+                current = row;
+        QVERIFY(current);
+        QTRY_VERIFY(current->width() > 0);
+        // The credits are links, so press the artwork.
+        QTest::mouseClick(
+            window, Qt::LeftButton, Qt::NoModifier,
+            current->mapToScene({current->height() / 2, current->height() / 2}).toPoint());
+        QTRY_COMPARE(source.actions, QList<Action>{Action::Toggle});
+
+        const QQmlProperty ink(window, "palette.toolTipText");
+        const auto normal = ink.read().value<QColor>();
+        QVERIFY(normal.isValid() && normal != QColor(Qt::white));
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(window->findChild<QQuickItem *>("immersivePlayer"));
+        auto scene = window->findChild<QQuickItem *>("immersivePlayer");
+        click(scene->findChild<QQuickItem *>("immersiveQueueButton"));
+        QTRY_VERIFY(scene->findChild<QQuickItem *>("immersiveQueue"));
+        auto queue = scene->findChild<QQuickItem *>("immersiveQueue");
+        QTRY_COMPARE(queue->property("count").toInt(), 1);
+        QQuickItem *next = nullptr;
+        QTRY_VERIFY(QMetaObject::invokeMethod(queue, "itemAtIndex",
+                                              Q_RETURN_ARG(QQuickItem *, next), Q_ARG(int, 0)) &&
+                    next);
+        // Light themes keep light ink over the dark scene.
+        auto title = next->findChild<QQuickItem *>("trackTitle");
+        QVERIFY(title);
+        QCOMPARE(title->property("color").value<QColor>(), QColor(Qt::white));
+        // The scene already presents the current track.
+        for (auto row : scene->findChildren<QQuickItem *>("mediaRow"))
+            QVERIFY(!row->property("current").toBool() || !row->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!window->property("immersive").toBool());
+        QTRY_COMPARE(ink.read().value<QColor>(), normal);
     }
     void lyricsPanel_data() {
         QTest::addColumn<QString>("style");

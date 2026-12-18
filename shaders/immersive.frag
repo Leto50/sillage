@@ -8,59 +8,111 @@ layout(std140, binding = 0) uniform buf {
     float blur;
     float focusAmount;
     float stacked;
-    float imageAspect;
-    float aspect;
     float split;
+    float imageAspect;
+    float cardRadius;
+    vec2 extent;
+    vec4 card;
 };
 layout(binding = 1) uniform sampler2D cover;
+layout(binding = 2) uniform sampler2D soft;
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+mat2 turn(float angle) {
+    float s = sin(angle), c = cos(angle);
+    return mat2(c, s, -s, c);
+}
+
+// Colours of the cover at any coordinate, mirrored at its edges. Without blur the
+// texture is a palette of 4 x 4 averages, so ease between its texels.
+vec3 tint(vec2 at) {
+    at = 1.0 - abs(mod(at, 2.0) - 1.0);
+    if (blur == 0.0) {
+        vec2 cell = at * 4.0 - 0.5;
+        at = (floor(cell) + smoothstep(0.0, 1.0, fract(cell)) + 0.5) / 4.0;
+    }
+    return texture(soft, at).rgb;
+}
+
+// Folds of the cover's own colours. The phase is ambient, independent of the
+// transport, analysis and lyric clocks. Its factors are whole numbers, so every
+// movement meets itself when the phase wraps.
+vec3 atmosphere(vec2 p) {
+    vec2 f = (p - 0.5) * vec2(extent.x / extent.y, 1.0);
+    f += 0.30 * sin(2.3 * f.yx + phase * vec2(9.0, -11.0) + vec2(0.0, 1.7));
+    f += 0.17 * sin(4.1 * f.yx + phase * vec2(-14.0, 10.0) + vec2(2.1, 0.4));
+    f += 0.08 * sin(7.3 * f.yx + phase * vec2(13.0, 19.0));
+    float twist = 1.5 * exp(-1.3 * dot(f, f));
+    vec3 near = tint(turn(4.0 * phase + twist) * f * 0.62 + 0.5);
+    vec3 far = tint(turn(2.4 - 5.0 * phase - twist) * f * 0.95 + vec2(0.36, 0.61));
+    float fold = 0.5 + 0.5 * sin(dot(f, vec2(3.1, -2.2)) + 8.0 * phase);
+    vec3 ink = mix(near, far, smoothstep(0.15, 0.85, fold));
+
+    // Expose dark and light covers alike. Muted hues need help, since blurring
+    // averages them to grey, while vivid ones are left close to the original.
+    float level = dot(tint(vec2(0.28)) + tint(vec2(0.72)) + tint(vec2(0.28, 0.72))
+                      + tint(vec2(0.72, 0.28)), LUMA) * 0.25;
+    float light = dot(ink, LUMA);
+    float peak = max(ink.r, max(ink.g, ink.b));
+    float vivid = (peak - min(ink.r, min(ink.g, ink.b))) / (peak + 0.02);
+    ink = max(vec3(0.0), mix(vec3(light), ink, mix(4.6, 1.2, smoothstep(0.05, 0.60, vivid))));
+    ink *= clamp(0.40 / (level + 0.09), 0.6, 2.6);
+    ink *= 0.42 + 0.78 * smoothstep(0.0, 1.0, 0.5 + 0.5 * sin(dot(f, vec2(-2.0, 3.4)) - 7.0 * phase));
+    // Dark yellow reads as olive, so lean it towards bronze.
+    ink.g *= 1.0 - 0.20 * clamp(2.0 * (min(ink.r, ink.g) - ink.b) / (ink.r + ink.g + 0.02), 0.0, 1.0);
+    // Roll off below the brightness at which white text stops being readable.
+    peak = max(dot(ink, LUMA), 0.62 * max(ink.r, max(ink.g, ink.b))) + 0.001;
+    return ink * 0.36 * (1.0 - exp(-peak / 0.36)) / peak + vec3(0.012, 0.013, 0.017);
+}
+
+float noise(vec2 at) {
+    return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))));
+}
 
 void main() {
     vec2 p = qt_TexCoord0;
-    // Broad, independently drifting folds of colour. This phase is ambient, independent
-    // of the transport, analysis and lyric clocks. All harmonics loop together.
-    vec2 field = (p - 0.5) * vec2(aspect, 1.0);
-    field += 0.12 * sin(4.0 * field.yx + vec2(3.0, -2.0) * phase);
-    vec2 folds = 0.5 + 0.5 * sin(vec2(6.0, 4.0) * field + phase * vec2(2.0, 3.0)
-                                + 1.6 * sin(3.0 * field.yx - phase));
-    vec3 palette;
-    if (blur > 0.0) {
-        // A high mip bias turns the moving sample into soft fields, without a second
-        // full-size backdrop texture or a chain of offscreen blur passes.
-        // Use affine sample coordinates so the filter does not sharpen at the
-        // turning points of the moving folds.
-        vec2 drift = 0.12 * vec2(sin(phase * 2.0), cos(phase * 3.0));
-        vec3 a = texture(cover, vec2(0.19, 0.11) + 0.26 * p + drift, 9.0).rgb;
-        vec3 b = texture(cover, vec2(0.63, 0.60) + 0.22 * p - drift, 9.0).rgb;
-        vec3 c = texture(cover, vec2(0.36, 0.42) + 0.23 * p + drift.yx, 9.0).rgb;
-        palette = mix(mix(a, b, folds.x), c, folds.y);
-    } else {
-        vec3 a = texture(cover, vec2(0.28, 0.24)).rgb;
-        vec3 b = texture(cover, vec2(0.73, 0.56)).rgb;
-        vec3 c = texture(cover, vec2(0.48, 0.84)).rgb;
-        palette = mix(mix(a, b, folds.x), c, folds.y);
-    }
-    float light = dot(palette, vec3(0.2126, 0.7152, 0.0722));
-    vec3 atmosphere = mix(vec3(light), palette, 1.24);
-    atmosphere = clamp(atmosphere * (0.25 + 0.42 * folds.x) / (0.55 + light)
-                       + vec3(0.02, 0.025, 0.04) * (1.0 + folds.y), 0.0, 0.64);
-    atmosphere *= 1.0 - 0.36 * abs(2.0 * p.y - 1.0);
+    float aspect = extent.x / extent.y;
+    vec3 air = atmosphere(p);
 
-    // Keep the main artwork undistorted. Fade along its trailing edge in split
-    // view, and out to both sides of the centred artwork in art-only view.
-    vec2 size = mix(vec2(1.0), mix(vec2(0.56, 1.0), vec2(1.0, 0.5), stacked), split);
-    float ratio = aspect * size.x / (size.y * imageAspect);
-    vec2 q = p / size;
-    vec2 uv = (q - 0.5) * vec2(ratio, 1.0) / mix(1.0, max(1.0, ratio), split);
-    uv *= 0.97 + 0.022 * cos(phase);
-    uv += vec2(0.5 + 0.007 * sin(phase), 0.5);
-    float edge = mix(abs(uv.x - 0.5) * 2.0, mix(q.x, q.y, stacked), split);
-    edge += 0.036 * (folds.y - 0.5);
-    float dissolve = smoothstep(0.50, 0.98, edge);
-    // Expand the filter footprint continuously as detail dissolves. No mipmaps
-    // are allocated or sampled when the user's blur setting is off.
-    vec4 ink = blur > 0.0 ? texture(cover, uv, 7.5 * smoothstep(0.46, 0.96, edge))
-                          : texture(cover, uv);
-    float weight = (1.0 - dissolve) * (1.0 - 0.84 * focusAmount);
-    vec3 scene = mix(atmosphere, ink.rgb * 0.94, weight * ink.a);
+    // Centre the artwork in the first half of a split view and let its far edge
+    // dissolve, or out to both sides when it stands alone. Grow the image when
+    // needed so that the near edges always reach the screen.
+    vec2 whole = vec2(0.5 * imageAspect / aspect, 0.5);
+    vec2 beside = whole * max(1.0, 0.27 / whole.x);
+    vec2 above = whole * max(0.5, 0.5 / whole.x);
+    vec2 reach = mix(whole, mix(beside, above, stacked), split);
+    vec2 centre = mix(vec2(0.5), mix(vec2(0.25, 0.5), vec2(0.5, 0.25), stacked), split);
+    reach *= 1.03 - 0.012 * cos(3.0 * phase);
+    vec2 uv = (p - centre) / (2.0 * reach) + 0.5;
+    float end = mix(min(0.545, centre.x + reach.x), min(0.53, centre.y + reach.y), stacked);
+    float edge = mix(abs(uv.x - 0.5) * 2.0, mix(p.x, p.y, stacked) / end, split);
+    // Bright folds reach further over the artwork, so the boundary is never a seam.
+    edge += 0.36 * dot(air, LUMA) * smoothstep(0.35, 0.8, edge);
+
+    vec3 ink;
+    float alpha;
+    if (blur > 0.0) {
+        // Widen the filter footprint as detail dissolves.
+        vec4 sharp = texture(cover, uv, 5.0 * smoothstep(0.50, 0.92, edge));
+        vec4 haze = texture(soft, uv);
+        vec4 art = mix(sharp, haze, smoothstep(0.66, 0.96, edge));
+        // Frost the artwork under the title card with the same soft texture, held
+        // at the brightness of the atmosphere so that the text stays readable.
+        vec2 box = abs(p * extent - card.xy - 0.5 * card.zw) - 0.5 * card.zw + cardRadius;
+        float inside = length(max(box, 0.0)) + min(max(box.x, box.y), 0.0) - cardRadius;
+        haze.rgb *= min(1.0, 0.36 / max(0.001, dot(haze.rgb, LUMA)));
+        art = mix(haze, art, clamp(inside + 0.5, 0.0, 1.0));
+        ink = art.rgb;
+        alpha = art.a;
+    } else {
+        vec4 art = texture(cover, uv);
+        ink = art.rgb;
+        alpha = art.a;
+    }
+    float weight = (1.0 - smoothstep(0.56, 1.0, edge)) * (1.0 - 0.88 * focusAmount);
+    vec3 scene = air * (1.0 - weight * alpha) + ink * 0.94 * weight;
+    // Dither so that dark gradients do not band.
+    scene += (noise(gl_FragCoord.xy) - 0.5) / 255.0;
     color = vec4(scene, 1.0) * qt_Opacity;
 }
