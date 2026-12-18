@@ -615,6 +615,9 @@ The new strings are English. French translations for #7:
 | Production & engineering | Production et ingénierie |
 | Looking for credits on MusicBrainz… | Recherche des crédits sur MusicBrainz… |
 | MusicBrainz has no credits for this song yet. | MusicBrainz n’a pas encore de crédits pour ce morceau. |
+| Add credits on MusicBrainz | Ajouter des crédits sur MusicBrainz |
+| MusicBrainz did not recognize this song. | MusicBrainz n’a pas reconnu ce morceau. |
+| Add an ISRC or a MusicBrainz ID to its tags, for example with MusicBrainz Picard. | Ajoutez un ISRC ou un identifiant MusicBrainz à ses tags, par exemple avec MusicBrainz Picard. |
 | MusicBrainz could not be reached. / Try again | Impossible de joindre MusicBrainz. / Réessayer |
 | Credits from MusicBrainz | Crédits fournis par MusicBrainz |
 | Copy link / Link copied | Copier le lien / Lien copié |

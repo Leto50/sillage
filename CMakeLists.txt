@@ -14,7 +14,8 @@ set(SILLAGE_DISCORD_APPLICATION_ID "1583117443138846884" CACHE STRING
 set_property(SOURCE src/discord.cpp PROPERTY COMPILE_DEFINITIONS
   "SILLAGE_DISCORD_APPLICATION_ID=\"${SILLAGE_DISCORD_APPLICATION_ID}\"")
 # MusicBrainz asks applications to identify themselves, with a contact for their maintainers.
-set(SILLAGE_CONTACT "" CACHE STRING "Contact URL or address sent to open metadata services")
+set(SILLAGE_CONTACT "https://github.com/Leto50/sillage" CACHE STRING
+  "Contact URL or address sent to open metadata services")
 set(SILLAGE_USER_AGENT "Sillage/${PROJECT_VERSION}")
 if(SILLAGE_CONTACT)
   string(APPEND SILLAGE_USER_AGENT " ( ${SILLAGE_CONTACT} )")

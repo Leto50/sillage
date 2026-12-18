@@ -201,6 +201,13 @@ class AnalysisUiTest : public QObject {
             QTRY_COMPARE(ui.credits.status(), CreditsEngine::Status::Unavailable);
             QCOMPARE(asked.size(), 1);
             QVERIFY(asked.takeFirst().startsWith("/ws/2/isrc/" + isrc.toLatin1()));
+            // Only the owner of a file can complete its tags.
+            auto note = window->findChild<QQuickItem *>("creditsNote");
+            QVERIFY(note && note->isVisible());
+            QVERIFY(!note->property("text").toString().contains("Picard"));
+            full.sources = {{"Local files", "flac", 44100, 16, 0, true, true, true}};
+            emit source.mediaResolved(full);
+            QTRY_VERIFY(note->property("text").toString().contains("Picard"));
         };
         open("one", "JPABC2400001");
         open("two", "JPABC2400002");

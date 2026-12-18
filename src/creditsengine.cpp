@@ -106,6 +106,7 @@ void CreditsEngine::load() {
         show(*known, known->empty() ? Status::Unavailable : Status::Ready);
         return;
     }
+    recognized.clear();
     // Identifiers come first: they name the recording without any guess.
     if (MusicBrainz::validId(song.recordingId))
         plan.append({Step::Recording, song.recordingId});
@@ -120,8 +121,9 @@ void CreditsEngine::load() {
 
 void CreditsEngine::next(int minimumDelay) {
     if (plan.isEmpty()) {
-        answers.insert(question(), new SongCredits);
-        show({}, Status::Unavailable);
+        const SongCredits nobody{recognized, {}};
+        answers.insert(question(), new SongCredits(nobody));
+        show(nobody, Status::Unavailable);
         return;
     }
     const int wait = sinceRequest.isValid() ? int(qMax(0LL, spacing - sinceRequest.elapsed())) : 0;
@@ -187,6 +189,8 @@ void CreditsEngine::receive(QNetworkReply *answer) {
     if (request.step == Step::Recording) {
         const auto credits = MusicBrainz::credits(document);
         if (credits.empty()) {
+            if (recognized.isEmpty())
+                recognized = credits.recordingId;
             next();
             return;
         }
@@ -210,7 +214,7 @@ void CreditsEngine::show(const SongCredits &credits, Status status) {
     for (const auto &person : credits.people)
         people.append(QVariantMap{
             {"name", person.name}, {"group", groupName(person.group)}, {"roles", person.roles}});
-    const auto address = credits.empty() || credits.recordingId.isEmpty()
+    const auto address = credits.recordingId.isEmpty()
                              ? QString()
                              : "https://musicbrainz.org/recording/" + credits.recordingId;
     if (state == status && rows == people && page == address)

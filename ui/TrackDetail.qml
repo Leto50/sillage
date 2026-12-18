@@ -269,6 +269,7 @@ Flickable {
         SongCredits {
             objectName: "songCredits"
             artists: page.artists
+            taggable: (page.entry.sources || []).some(source => source.local)
         }
         SectionCard {
             objectName: "songArtists"

@@ -19,7 +19,8 @@ class CreditsEngine : public QObject {
     Q_PROPERTY(Status status READ status NOTIFY changed)
     // Rows of {name, group, roles}. The group is "performing", "writing" or "production".
     Q_PROPERTY(QVariantList people READ people NOTIFY changed)
-    // Public page of the recording, for attribution and corrections.
+    // Public page of the recording, for attribution and corrections. Empty when MusicBrainz did
+    // not recognize the song.
     Q_PROPERTY(QString link READ link NOTIFY changed)
   public:
     enum class Status { Idle, Loading, Unavailable, Ready, Failed };
@@ -56,7 +57,7 @@ class CreditsEngine : public QObject {
     bool on = true;
     Status state = Status::Idle;
     QVariantList rows;
-    QString page, key;
+    QString page, key, recognized;
     SongIdentity song;
     QList<Request> plan;
     QTimer pause;

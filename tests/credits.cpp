@@ -198,7 +198,8 @@ class CreditsTest : public QObject {
                                             "/ws/2/recording/" + idB}));
         QCOMPARE(server.queries.last().queryItemValue("inc"),
                  "artist-rels+work-rels+work-level-rels");
-        QVERIFY(server.agents.first().startsWith("Sillage"));
+        QVERIFY(server.agents.first().startsWith("Sillage/"));
+        QVERIFY(server.agents.first().contains("( https://"));
         for (int i = 1; i < server.times.size(); ++i)
             QVERIFY2(server.times[i] - server.times[i - 1] >= 50, "Requests are spaced");
         QCOMPARE(engine.people().size(), 3);
@@ -227,10 +228,19 @@ class CreditsTest : public QObject {
         QCOMPARE(server.queries[2].queryItemValue("query", QUrl::FullyDecoded),
                  "recording:\"Song (feat. Guest)\" AND artistname:\"Singer\" AND "
                  "dur:[197000 TO 203000]");
+        // A song that MusicBrainz knows without credits keeps its page, to complete it there.
+        server.documents["/ws/2/recording/" + idC] = bytes({{"id", idC}});
+        engine.inspect(entry("bare"));
+        QTRY_COMPARE(engine.status(), Status::Unavailable);
+        QCOMPARE(engine.link(), "https://musicbrainz.org/recording/" + idC);
         // Nothing found is an answer, not an error.
         server.documents.clear();
         engine.inspect(entry("two"));
         QTRY_COMPARE(engine.status(), Status::Unavailable);
+        QVERIFY(engine.link().isEmpty());
+        // The cache tells both apart too.
+        engine.inspect(entry("bare"));
+        QCOMPARE(engine.link(), "https://musicbrainz.org/recording/" + idC);
     }
 
     void survivesBusyServerAndTrackChanges() {

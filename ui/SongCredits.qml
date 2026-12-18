@@ -7,6 +7,8 @@ SectionCard {
     id: section
     // The source's artists of this song, to link and illustrate the people it also knows.
     property var artists: []
+    // The user owns a file of this song and can complete its tags.
+    property bool taggable: false
     readonly property var groups: [
         ["performing", qsTr("Performing artists")],
         ["writing", qsTr("Composition & lyrics")],
@@ -68,7 +70,11 @@ SectionCard {
             case Credits.Loading:
                 return qsTr("Looking for credits on MusicBrainz…");
             case Credits.Unavailable:
-                return qsTr("MusicBrainz has no credits for this song yet.");
+                if (songCredits.link)
+                    return qsTr("MusicBrainz has no credits for this song yet.");
+                return section.taggable
+                    ? qsTr("MusicBrainz did not recognize this song. Add an ISRC or a MusicBrainz ID to its tags, for example with MusicBrainz Picard.")
+                    : qsTr("MusicBrainz did not recognize this song.");
             case Credits.Failed:
                 return qsTr("MusicBrainz could not be reached.");
             default:
@@ -85,7 +91,8 @@ SectionCard {
     MediaLink {
         objectName: "creditsLink"
         visible: !!songCredits.link
-        text: qsTr("Credits from MusicBrainz")
+        text: songCredits.status === Credits.Ready ? qsTr("Credits from MusicBrainz")
+            : qsTr("Add credits on MusicBrainz")
         onClicked: Qt.openUrlExternally(songCredits.link)
     }
 }

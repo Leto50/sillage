@@ -132,6 +132,7 @@ QList<MediaSource> editions(const QJsonValue &mappings) {
         const auto format = mapping["audio_format"].toObject();
         MediaSource edition;
         edition.provider = providerName(domain);
+        edition.local = domain.startsWith("filesystem_");
         const auto type = format["content_type"].toString().toLower();
         if (type != "?" && type != "unknown")
             edition.format = type;

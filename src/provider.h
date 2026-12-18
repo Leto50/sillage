@@ -17,11 +17,13 @@ struct MediaSource {
     // Zero when unknown. Lossy editions leave sample rate and bit depth at zero.
     int sampleRate = 0, bitDepth = 0, bitRate = 0;
     bool lossless = false, available = true;
+    // A file that the user owns and can tag.
+    bool local = false;
     bool operator==(const MediaSource &) const = default;
     QVariantMap view() const {
         return {{"provider", provider},  {"format", format},   {"sampleRate", sampleRate},
                 {"bitDepth", bitDepth},  {"bitRate", bitRate}, {"lossless", lossless},
-                {"available", available}};
+                {"available", available}, {"local", local}};
     }
 };
 enum class Preference { Favorite, Disliked };

@@ -538,12 +538,12 @@ class AnalysisTest : public QObject {
         const auto editions = resolved.first()[0].value<Media>().sources;
         QCOMPARE(editions.size(), 4);
         QCOMPARE(editions[0].provider, "Local files");
-        QVERIFY(editions[0].lossless && editions[0].available);
+        QVERIFY(editions[0].lossless && editions[0].available && editions[0].local);
         QCOMPARE(editions[0].sampleRate, 96000);
         QCOMPARE(editions[0].bitDepth, 24);
         QCOMPARE(editions[1].provider, "Spotify");
         QCOMPARE(editions[1].format, "ogg");
-        QVERIFY(!editions[1].lossless);
+        QVERIFY(!editions[1].lossless && !editions[1].local);
         QCOMPARE(editions[1].sampleRate, 0);
         QCOMPARE(editions[1].bitRate, 320);
         QCOMPARE(editions[2].provider, "My cloud");
