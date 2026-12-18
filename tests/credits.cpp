@@ -146,7 +146,10 @@ class CreditsTest : public QObject {
         QVERIFY(ids(recording(idA, "Song", "Singer", 0)).isEmpty());
         QVERIFY(ids(recording(idA, "Song", "Someone", 200000)).isEmpty());
         QVERIFY(ids(recording(idA, "Song (remix)", "Singer", 200000)).isEmpty());
-        QVERIFY(ids(recording(idA, "Song", "Singer", 200000, "live")).isEmpty());
+        for (const auto comment : {"live", "explicit, live", "clean remix", "lyric video"})
+            QVERIFY2(ids(recording(idA, "Song", "Singer", 200000, comment)).isEmpty(), comment);
+        for (const auto comment : {"explicit", "Clean", "Dolby Atmos mix, explicit"})
+            QCOMPARE(ids(recording(idA, "Song", "Singer", 200000, comment)), QStringList{idA});
         QVERIFY(ids(recording("../escape", "Song", "Singer", 200000), true).isEmpty());
         // An ISRC already names the recording, whatever its spelling.
         QCOMPARE(ids(recording(idA, "歌", "歌手", 0, "live"), true), QStringList{idA});

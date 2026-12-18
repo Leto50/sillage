@@ -180,10 +180,14 @@ QStringList MusicBrainz::candidates(const QByteArray &document, const SongIdenti
                 return artists.contains(comparable(credit["name"].toString())) ||
                        artists.contains(comparable(credit["artist"]["name"].toString()));
             });
-            // A comment marks another version: live, remix, karaoke...
+            // A comment marks another version, such as live or karaoke, unless it only tells
+            // apart masters of the same performance.
+            static const QRegularExpression sameSong(
+                R"(\A\s*(explicit|clean|dolby atmos( mix)?)(\s*,\s*(explicit|clean|dolby atmos( mix)?))*\s*\z|\A\z)",
+                QRegularExpression::CaseInsensitiveOption);
             if (length <= 0 || distance > toleranceMs || !sameArtist ||
                 comparable(recording["title"].toString()) != title ||
-                !recording["disambiguation"].toString().isEmpty())
+                !sameSong.match(recording["disambiguation"].toString()).hasMatch())
                 continue;
         }
         const auto releases = recording["releases"].toArray();
