@@ -110,7 +110,7 @@ Menu {
     }
     Choice {
         objectName: "goToEntityChoice"
-        text: menu.item.kind === "artist" ? qsTr("Go to artist")
+        text: menu.item.kind === "artist" ? qsTr("Go to %1").arg(menu.item.title)
             : menu.item.kind === "playlist" ? qsTr("Go to playlist") : qsTr("Go to album")
         visible: menu.canOpenEntity
         height: visible ? implicitHeight : 0
@@ -134,12 +134,10 @@ Menu {
         onTriggered: n.open(menu.details.album)
     }
     Instantiator {
-        id: artistChoices
         model: n.canBrowse ? (menu.details.artists || []).filter(artist => artist.key) : []
         delegate: Choice {
             required property var modelData
-            // Names only tell several artists apart.
-            text: artistChoices.count > 1 ? qsTr("Go to %1").arg(modelData.title) : qsTr("Go to artist")
+            text: qsTr("Go to %1").arg(modelData.title)
             onTriggered: n.open(modelData)
         }
         onObjectAdded: (index, object) => menu.addItem(object)
