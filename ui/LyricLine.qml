@@ -1,6 +1,6 @@
 import QtQuick
 
-// One lyric line. Lyrics are data and always render as plain text.
+// Only locally generated, escaped word highlighting uses styled text.
 Item {
     id: line
     required property var modelData
@@ -12,15 +12,67 @@ Item {
     property bool focused: false
     readonly property bool timed: modelData.start >= 0
     readonly property bool canSeek: seekable && timed
+    property bool immersive: false
+    property int typeSize: T.title
+    property int distance: 0
+    readonly property bool karaoke: immersive && sung && modelData.words.length > 0
+    property int through: -1
     signal seek
+
+    // Ask the shared timeline at the next supplied word boundary. Never divide
+    // a line into guessed time slots or run a second playback clock.
+    function highlight() {
+        boundary.stop();
+        if (!karaoke || !visible) {
+            through = -1;
+            return;
+        }
+        const now = lyrics.timeMs();
+        const words = modelData.words;
+        let current = -1;
+        for (let i = 0; i < words.length; ++i) {
+            if (words[i].start > now) {
+                if (lyrics.running) {
+                    boundary.interval = words[i].start - now;
+                    boundary.start();
+                }
+                break;
+            }
+            current = i;
+        }
+        through = current;
+    }
+    function highlightedText() {
+        const words = modelData.words;
+        let result = "";
+        for (let i = 0; i < words.length; ++i) {
+            if (i === through + 1)
+                result += "<font color='#a5a9b5'>";
+            result += words[i].text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        return through + 1 < words.length ? result + "</font>" : result;
+    }
+    onKaraokeChanged: highlight()
+    onVisibleChanged: highlight()
+    Connections {
+        target: lyrics
+        enabled: line.karaoke
+        function onProgressed() { line.highlight() }
+    }
+    Timer {
+        id: boundary
+        onTriggered: line.highlight()
+    }
     implicitHeight: modelData.text || modelData.gap ? label.implicitHeight + T.gap : T.gap
     Accessible.role: canSeek ? Accessible.Button : Accessible.StaticText
     Accessible.name: modelData.gap ? qsTr("Instrumental") : modelData.text
     Accessible.description: canSeek ? qsTr("Play from this line") : ""
+    Accessible.onPressAction: if (canSeek) seek()
     Rectangle {
         anchors.fill: parent
         radius: T.radius
-        color: hover.hovered && line.canSeek ? T.hover : "transparent"
+        color: hover.hovered && line.canSeek
+            ? (line.immersive ? Qt.rgba(1, 1, 1, 0.08) : T.hover) : "transparent"
         border.width: line.focused ? T.border : 0
         border.color: T.focusRing
     }
@@ -29,17 +81,21 @@ Item {
         x: T.gap
         y: T.gap / 2
         width: parent.width - 2 * T.gap
-        text: line.modelData.gap ? "• • •" : line.modelData.text
-        textFormat: Text.PlainText
+        text: line.modelData.gap ? "• • •" : line.karaoke ? line.highlightedText() : line.modelData.text
+        textFormat: line.karaoke ? Text.StyledText : Text.PlainText
         wrapMode: Text.Wrap
         font.family: T.family
-        font.pixelSize: line.modelData.secondary ? T.body : T.body + 4
+        font.pixelSize: line.immersive ? line.typeSize * (line.modelData.secondary ? 0.7 : 1)
+            : line.modelData.secondary ? T.body : T.body + 4
         font.italic: line.modelData.secondary
-        font.weight: Font.DemiBold
-        color: line.sung || !line.dimmed ? T.text : T.dim
-        opacity: !line.dimmed || line.sung ? 1 : line.past ? 0.45 : 0.7
+        font.weight: line.immersive ? Font.Bold : Font.DemiBold
+        color: line.immersive ? "white" : line.sung || !line.dimmed ? T.text : T.dim
+        opacity: !line.dimmed || line.sung || line.focused || hover.hovered ? 1
+            : line.immersive ? Math.max(0.13, (line.past ? 0.52 : 0.72) - line.distance * 0.135)
+            : line.past ? 0.45 : 0.7
         transformOrigin: Item.Left
-        scale: line.sung && T.fullMotion ? 1.04 : 1
+        scale: line.immersive ? (line.sung || !line.dimmed || !T.fullMotion ? 1 : 0.91)
+            : line.sung && T.fullMotion ? 1.04 : 1
         Behavior on color {
             enabled: T.slow > 0
             ColorAnimation {

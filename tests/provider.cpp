@@ -1092,6 +1092,171 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(side->width(), minimum);
         QVERIFY(!prefs.contains("appearance/sidebarWidth"));
     }
+    void immersivePlayer_data() {
+        QTest::addColumn<QString>("style");
+        QTest::newRow("floating") << QString("floating");
+        QTest::newRow("fixed") << QString("fixed");
+    }
+    void immersivePlayer() {
+        QFETCH(QString, style);
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("immersive_player_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        source.hasLyrics = source.hasSeeking = true;
+        Interface ui(source);
+        ui.system.setPreference("playerStyle", style);
+        ui.system.setPreference("motion", "off");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        if (style == "fixed") {
+            window->showMaximized();
+            QTest::qWait(50);
+        }
+        ui.session.restore();
+        auto nav = window->findChild<QObject *>("navigation");
+        auto enter = window->findChild<QQuickItem *>("enterImmersive");
+        auto dock = window->findChild<QQuickItem *>("playerDock");
+        QVERIFY(enter && nav && dock);
+        const auto click = [window](QQuickItem *item) {
+            QVERIFY(item && item->isVisible());
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(item->boundingRect().center()).toPoint());
+        };
+        Timeline paused;
+        paused.state = Transport::Paused;
+        paused.position = 2.5;
+        paused.current = {"A", "A", "Artist", "qrc:/assets/art/7.jpg", "track", 120};
+        paused.current.album = {"opaque-album", "Album", "album"};
+        emit source.timeline(paused);
+        emit source.upcoming({{paused.current, 1, "next"}});
+        const auto page = nav->property("page");
+        const auto state = window->visibility();
+        enter->forceActiveFocus(Qt::TabFocusReason);
+        click(enter);
+        QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+        QPointer<QQuickItem> scene = window->findChild<QQuickItem *>("immersivePlayer");
+        QVERIFY(scene && !dock->isVisible());
+        QCOMPARE(source.lyricTickets.size(), 1);
+        auto list = scene->findChild<QQuickItem *>("immersiveLines");
+        auto artwork = scene->findChild<QQuickItem *>("immersiveArtwork");
+        QVERIFY(list && artwork);
+        QVERIFY(!list->isVisible());
+        QTRY_VERIFY(artwork->property("hasArt").toBool());
+        QCOMPARE(artwork->property("phase").toReal(), 0.0);
+        auto idle = scene->findChild<QObject *>("immersiveIdle");
+        auto controls = scene->findChild<QQuickItem *>("immersiveControls");
+        QVERIFY(idle && controls);
+        QTest::mouseMove(window, {80, 80});
+        idle->setProperty("interval", 60);
+        QTRY_VERIFY(!controls->isVisible());
+        idle->setProperty("interval", 3500);
+        QTest::mouseMove(window, {105, 90});
+        QTRY_VERIFY(controls->isVisible());
+        auto progress = controls->findChild<QQuickItem *>("progressSlider");
+        QVERIFY(progress && progress->isEnabled());
+        auto volume = controls->findChild<QQuickItem *>("volumeSlider");
+        QVERIFY(volume && !volume->isVisible());
+        QTest::keyClick(window, Qt::Key_Tab);
+        QVERIFY(window->activeFocusItem() && scene->isAncestorOf(window->activeFocusItem()));
+        auto card = scene->findChild<QQuickItem *>("immersiveCard");
+        auto menu = window->findChild<QObject *>("mediaMenu");
+        QVERIFY(card && menu);
+        auto overflow = card->findChild<QQuickItem *>("mediaOverflow");
+        QVERIFY(overflow);
+        overflow->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(window->visibility(), QWindow::FullScreen);
+        const auto words = LyricsFormat::fromLrc(
+            u"[00:01]<00:01>First <00:03>& <test>\n[00:05]Second\n[00:08]\n[00:10]Last", 120000);
+        emit source.lyricsFound(source.lyricTickets.last(), words);
+        QTRY_VERIFY(list->isVisible());
+        QQuickItem *line = nullptr;
+        QTRY_VERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, line),
+                                              Q_ARG(int, 0)) &&
+                    line);
+        QTRY_COMPARE(line->property("through").toInt(), 0);
+        emit source.elapsed(3.2);
+        QTRY_COMPARE(line->property("through").toInt(), 1);
+        ui.lyrics.setOffset(500);
+        QTRY_COMPARE(line->property("through").toInt(), 0);
+        list->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(source.actions, QList<Action>{Action::Seek});
+        QCOMPARE(source.values.last(), 6);
+        click(scene->findChild<QQuickItem *>("immersiveFocusButton"));
+        QVERIFY(scene->property("focused").toBool());
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
+        QTRY_VERIFY(!list->isVisible() && !ui.lyrics.enabled());
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
+        QTRY_VERIFY(list->isVisible() && ui.lyrics.enabled());
+        QCOMPARE(source.lyricTickets.size(), 1);
+
+        // A fast skip must not associate a late answer or the old artwork with C.
+        paused.current.key = "B";
+        paused.current.art = "qrc:/assets/art/1.jpg";
+        emit source.timeline(paused);
+        const auto late = source.lyricTickets.last();
+        paused.current.key = "C";
+        paused.current.art.clear();
+        emit source.timeline(paused);
+        emit source.lyricsFound(late, words);
+        QVERIFY(!list->isVisible());
+        emit source.lyricsFound(source.lyricTickets.last(),
+                                LyricsFormat::fromPlain(u"Plain words"));
+        QTRY_VERIFY(list->isVisible());
+        QTRY_VERIFY(!artwork->property("hasArt").toBool());
+        QVERIFY(!ui.lyrics.canSeek());
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(source.actions.size(), 1);
+        paused.current.key = "D";
+        emit source.timeline(paused);
+        emit source.lyricsFound(source.lyricTickets.last(), {});
+        QVERIFY(!scene->property("split").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(window->visibility(), state);
+        QTRY_VERIFY(!scene);
+        QVERIFY(dock->isVisible() && !ui.lyrics.enabled());
+        QCOMPARE(window->activeFocusItem(), enter);
+        QCOMPARE(nav->property("page"), page);
+        QCOMPARE(ui.playback.queueModel()->count(), 1);
+        QCOMPARE(ui.playback.time.state, Transport::Paused);
+        QCOMPARE(source.actions.size(), 1);
+
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+        scene = window->findChild<QQuickItem *>("immersivePlayer");
+        window->hide();
+        QTRY_VERIFY(!ui.lyrics.enabled() && !scene);
+        window->showFullScreen();
+        QTRY_VERIFY(ui.lyrics.enabled());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        if (style == "fixed") {
+            card = window->findChild<QQuickItem *>("immersiveCard");
+            QVERIFY(card);
+            QTRY_VERIFY(card->findChild<QQuickItem *>("mediaCredit"));
+            click(card->findChild<QQuickItem *>("mediaCredit"));
+            QTRY_COMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
+        } else {
+            click(window->findChild<QQuickItem *>("exitImmersive"));
+        }
+        QTRY_COMPARE(window->visibility(), state);
+    }
     void lyricsPanel_data() {
         QTest::addColumn<QString>("style");
         QTest::newRow("floating") << QString("floating");

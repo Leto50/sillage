@@ -90,7 +90,7 @@ Sources rank results within a kind, not across kinds. The closest title match ig
 
 `LyricsFormat::fromLrc()` accepts `[mm:ss]`, `[mm:ss.x]` to `[mm:ss.xxx]` and `[mm:ss:xx]` stamps, several stamps on one line, `[offset:]`, `[la:]`, `[length:]`, enhanced `<mm:ss.xx>` word tags, `v1:` voice prefixes and `[bg:…]` background lines. It sorts lines stably, removes identical duplicates, merges consecutive gaps and derives each end from the next lead line. Word timings are kept only when the source supplies them. A text with fewer than half its lines timed becomes plain text. The timing is rejected, and the text kept as plain lyrics, when the last line starts more than 5 s after the track duration or when `[length:]` differs from it by more than 5 s. `choose()` prefers synced lyrics and falls back to plain text.
 
-`LyricsEngine` is the single consumer for the panel and later views such as #33. A view sets `enabled`. While disabled or offline the engine sends nothing. It requests lyrics only for `track` media, through `Provider::requestLyrics(ticket, key)`. A track or source change bumps the ticket, so late answers are ignored. A failure is retried once after 10 s. **Try again** retries on demand. The last 24 tracks are cached with their offset. Disconnection clears the cache. `Provider::lyricsChanged(key)` refetches a cached track only when it had no synced lyrics.
+`LyricsEngine` is the single consumer for the lyrics panel and fullscreen player. A view sets `enabled`. While disabled or offline the engine sends nothing. It requests lyrics only for `track` media, through `Provider::requestLyrics(ticket, key)`. A track or source change bumps the ticket, so late answers are ignored. A failure is retried once after 10 s. **Try again** retries on demand. The last 24 tracks are cached with their offset. Disconnection clears the cache. `Provider::lyricsChanged(key)` refetches a cached track only when it had no synced lyrics.
 
 The engine keeps no clock of its own. It reads `Playback::elapsedMs()`, the same monotonic estimate as the progress bar, on `Playback::tick` and at the next line start with one precise single-shot timer. It publishes the current line, the last line of a group of lines that start together, progress within the line and the time remaining. Background lines never become the current line. Signals fire only on line changes, on state changes and when progress drifts by more than 250 ms. The timer stops when paused, stopped, disabled or plain.
 
@@ -127,6 +127,14 @@ A preliminary #25 check used the Release demo at 1320 × 820 under Xvfb with Mes
 Library lists and grids reuse delegates and request async artwork decoding at the display size. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
 
 The [theme guide](themes.md) defines the version 2 contract, precedence, live reload, and the extension boundary for trusted components.
+
+### Fullscreen player
+
+`Main.qml` keeps the navigation tree alive, saves focus and window visibility and loads `ImmersivePlayer` only while the scene is visible. The same transport, progress, volume, outputs, media actions, queue and lyrics components serve both players. The fullscreen view changes which lyrics and analysis consumers are active. Selecting an artist or album navigates in the existing window.
+
+`ImmersiveArtwork` holds at most two asynchronous images during a transition. It limits each decode request to 1536 × 1536 pixels. `immersive.frag` uses the image directly for both the sharp artwork and the moving colour fields. At the trailing edge a smooth spatial mask increases the mip bias as the image dissolves. With blur off, the image has no mip chain and the fields interpolate three palette samples. A software renderer or shader error selects a gradient feather. The ambient phase is independent of audio and lyrics. A future signal-driven effect can be composed alongside the artwork without driving that phase or changing the playback clock.
+
+The lyrics list follows `LyricsEngine::current` and `currentLast`. Only active lines with word tags schedule a wake-up at the next supplied word start. Each wake-up reads `timeMs()` again to include pauses, seeks and timing offsets. The delegate escapes the supplied words before adding local highlighting. Other lines use plain text. See the [recordings and measurements](immersive.md).
 
 ### Music Assistant and Sendspin
 

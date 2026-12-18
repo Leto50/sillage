@@ -201,7 +201,7 @@ void LyricsEngine::update(bool force) {
     if (!isEnabled && !force)
         return;
     const bool timed = state == Status::Synced;
-    const qint64 now = timed ? position() - shift : 0;
+    const qint64 now = timed ? timeMs() : 0;
     const bool run = timed && previewKey.isEmpty() && playback.advancing();
     int lead = -1, through = -1;
     if (timed) {

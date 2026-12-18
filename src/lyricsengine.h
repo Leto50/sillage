@@ -55,6 +55,8 @@ class LyricsEngine : public QObject {
     bool running() const { return moving; }
     const Lyrics &document() const { return text; }
 
+    // Current position on the lyrics timeline, including the per-track offset.
+    Q_INVOKABLE qint64 timeMs() const { return position() - shift; }
     Q_INVOKABLE void seekTo(int line);
     Q_INVOKABLE void retry();
     // Demo mode has no provider. It shows fixed text at a fixed position.

@@ -448,6 +448,10 @@ A temporary Qt test drove the window against a disposable Music Assistant 2.10.1
 
 Native Wayland under Hyprland, other desktops, a real streaming catalog, screen readers and resource use were not validated for this change.
 
+## Fullscreen player (issue #33)
+
+See the [visual comparison, recordings, Linux checks and resource measurements](immersive.md). The `provider_ui` suite covers both player layouts, window and focus restoration, overlay controls, timed and plain lyrics, seeking, late replies, missing artwork and hidden views.
+
 ## Synchronized lyrics (issue #32)
 
 ![Lyrics panel synced to Music Assistant playback](screenshots/lyrics.png)
@@ -480,7 +484,7 @@ Local files and Navidrome are future providers. They will implement `requestLyri
 - Clicking a line, or Enter on the focused line, seeks to its start rounded to a whole second. Seeking is disabled when the source cannot seek.
 - The panel follows the current line until the user scrolls with the wheel, touchpad, a drag, or Up and Down, which move a focus through the lines. **Back to current line** returns to it. Scrolling is animated only with full motion.
 - Ctrl+L, the microphone button in the top bar and the one in the player open the panel in both player styles.
-- The panel highlights lines, not words. The engine already exposes progress within the line and the time remaining for the immersive view of #33.
+- The regular panel highlights whole lines. Fullscreen also highlights timed words when the source provides them.
 - Accuracy depends on the position estimate, which uses whole-second reports from the server. The #39 notes describe a temporary overshoot after seeks and track changes. The lyrics follow the same estimate.
 
 ### Live validation
@@ -588,7 +592,7 @@ In single 10-second samples with `tests/measure.py` during the live playback abo
 - The song page was only checked in demo mode and offscreen tests, not against a live Music Assistant server.
 - MusicBrainz has no portraits. People whom the source does not list as artists of the song show a monogram.
 - Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
-- The immersive view of #33 can reuse `analysis.peaks()` with the same timeline. The envelope is not suitable for beat-synchronized effects.
+- The immersive view reuses the same progress bar and `analysis.peaks()`. The envelope is not suitable for beat-synchronized effects.
 
 ### Interface strings
 
