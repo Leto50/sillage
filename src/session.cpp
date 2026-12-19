@@ -67,6 +67,10 @@ Session::Session() {
         }
     });
 }
+Session::~Session() {
+    // The socket says that it closes while it is destroyed, after most of this object is gone.
+    socket.disconnect(this);
+}
 void Session::close() {
     enabled = false;
     tlsFailure.clear();

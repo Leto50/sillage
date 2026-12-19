@@ -31,9 +31,17 @@ Menu {
         let point = anchor.mapToItem(windowContent, position ?? Qt.point(0, anchor.height));
         if (!position && windowContent.height - point.y < implicitHeight) {
             const above = anchor.mapToItem(windowContent, Qt.point(0, -implicitHeight));
+            const beside = anchor.mapToItem(windowContent, Qt.point(-implicitWidth, 0));
             if (above.y >= 0)
                 point = above;
+            else if (beside.x >= margins)
+                // Never over the button: a second click there must only close the menu.
+                point = beside;
         }
+        // Open on the other side of the pointer near the right edge. Otherwise Qt shifts the menu
+        // under it, and releasing the right button triggers the entry found there.
+        if (position && point.x + implicitWidth > windowContent.width - margins && point.x - implicitWidth >= margins)
+            point.x -= implicitWidth;
         popup(point);
 
         // Qt starts popup(position) with no current item. Select one so that

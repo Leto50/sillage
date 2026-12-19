@@ -11,6 +11,7 @@ class Session : public QObject {
   public:
     using Callback = std::function<void(QJsonValue)>;
     Session();
+    ~Session() override;
     void open(QUrl base, QString token);
     void close();
     void decideCertificate(bool accept, bool remember);
