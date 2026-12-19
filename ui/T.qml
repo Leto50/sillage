@@ -23,6 +23,8 @@ QtObject {
     readonly property color ink: immersive ? "#111216" : theme.onAccent
     readonly property color focusRing: immersive ? "#ffffff" : theme.focus
     readonly property color shade: immersive ? Qt.rgba(0.05, 0.052, 0.06, 0.24) : surface
+    // Dims the window behind a dialog.
+    readonly property color scrim: Qt.rgba(0, 0, 0, 0.5)
     readonly property color topShade: bg
     readonly property color artShade: Qt.alpha(bg, 0)
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0

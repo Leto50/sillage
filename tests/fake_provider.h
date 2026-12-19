@@ -12,7 +12,7 @@ class FakeSession final : public ProviderSession {
     }
 };
 
-class FakeProvider final : public Provider {
+class FakeProvider : public Provider {
   public:
     FakeSession session;
     QString played;
@@ -61,6 +61,8 @@ class FakeProvider final : public Provider {
             features.insert(Feature::Analysis);
         if (hasWaveform)
             features.insert(Feature::Waveform);
+        if (hasPlaylists)
+            features.insert(Feature::PlaylistEditing);
         if (hasDiscovery)
             features.insert(Feature::Discovery);
         return features;
@@ -123,6 +125,32 @@ class FakeProvider final : public Provider {
     void requestWaveform(int ticket, QString) override { waveformTickets << ticket; }
     void requestShelves(int ticket) override { shelfListings << ticket; }
     void requestShelf(int ticket, QString id) override { shelfRequests.append({ticket, id}); }
+    // Playlist edits, as "verb key details", and the ticket of the latest one.
+    bool hasPlaylists = false;
+    bool mayCreate = true;
+    QHash<QString, PlaylistRights> rights;
+    QStringList edits;
+    int edit = 0;
+    void note(int ticket, const QStringList &words) {
+        edit = ticket;
+        edits << words.join(' ');
+    }
+    bool canCreatePlaylist() const override { return mayCreate; }
+    QStringList playlistContent() const override { return {"track", "album"}; }
+    std::optional<PlaylistRights> playlistRights(const QString &key) const override {
+        return rights.contains(key) ? std::optional(rights.value(key)) : std::nullopt;
+    }
+    void createPlaylist(int ticket, QString name) override { note(ticket, {"create", name}); }
+    void renamePlaylist(int ticket, QString key, QString name) override {
+        note(ticket, {"rename", key, name});
+    }
+    void addToPlaylist(int ticket, QString key, QStringList media) override {
+        note(ticket, QStringList{"add", key} + media);
+    }
+    void removeFromPlaylist(int ticket, PlaylistOccurrence row) override {
+        note(ticket, {"remove", row.playlist, row.entry, row.key});
+    }
+    void deletePlaylist(int ticket, QString key) override { note(ticket, {"delete", key}); }
     // Answers every request of this section that is still waiting.
     void answer(Section section, const QList<Media> &rows) {
         for (int ticket : history.take(section))

@@ -79,14 +79,14 @@ function albumsOf(track){
 }
 // Demo shelves: the library shelves and one heterogeneous shelf of playable stations.
 const stations=["Radio Estuaire","Ondes de nuit","Station Solaire","Canal Pacifique","Fréquence Nord"]
-function home(){
+function home(playlists){
  const library=(id,title,layout)=>({id,title,subtitle:"Bibliothèque de démonstration",layout,more:id,items:list(id)})
  return [
   {id:"stations",title:"Stations",subtitle:"Flux en continu",origin:"Démonstration",layout:"row",
    items:stations.map((title,i)=>({key:"station"+i,title,kind:i%2?"radio":"station",artist:"",artists:[],
      art:"qrc:/assets/art/"+((i*5+3)%12)+".jpg",browsable:false}))},
   library("albums","Albums","row"),
-  library("playlists","Playlists","row"),
+  Object.assign(library("playlists","Playlists","row"),playlists?{items:playlists}:{}),
   library("artists","Artistes","row"),
   library("tracks","Morceaux","list")
  ]

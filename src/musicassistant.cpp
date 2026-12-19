@@ -1,4 +1,5 @@
 #include "musicassistant.h"
+#include "mauri.h"
 #include "tls.h"
 #include <QCoreApplication>
 #include <QDateTime>
@@ -8,22 +9,6 @@
 #include <tuple>
 #include <utility>
 namespace {
-struct MediaUri {
-    QString provider, kind, id;
-    bool valid() const { return !provider.isEmpty() && !kind.isEmpty() && !id.isEmpty(); }
-};
-MediaUri parseMediaUri(const QString &uri) {
-    const auto sep = uri.indexOf("://");
-    const auto slash = uri.indexOf('/', sep + 3);
-    if (sep < 1 || slash < 0)
-        return {};
-    return {uri.left(sep), uri.sliced(sep + 3, slash - sep - 3), uri.sliced(slash + 1)};
-}
-QString mediaUri(const QString &provider, const QString &kind, const QString &id) {
-    if (provider.isEmpty() || kind.isEmpty() || id.isEmpty())
-        return {};
-    return provider + "://" + kind + "/" + id;
-}
 QString itemUri(QJsonValue item, const QString &kind) {
     const auto uri = item["uri"].toString();
     if (const auto ref = parseMediaUri(uri); ref.valid() && ref.kind == kind)
@@ -210,13 +195,37 @@ MusicAssistant::MusicAssistant() {
     library.setSingleShot(true);
     connect(&library, &QTimer::timeout, this, &Provider::libraryChanged);
     connect(&refresh, &QTimer::timeout, this, &MusicAssistant::devices);
+    connect(&playlists, &MaPlaylists::learned, this, &Provider::mediaActionsChanged);
+    connect(&playlists, &MaPlaylists::removed, this, &Provider::playlistRemoved);
+    connect(&playlists, &MaPlaylists::problem, this,
+            [this](QString message) { emit settings.failure({ErrorKind::Catalog, message}); });
+    connect(&playlists, &MaPlaylists::failed, this, [this](int ticket) {
+        emit playlistEditFailed(ticket);
+        // The rows that led to this edit may be out of date.
+        emit libraryChanged();
+    });
+    connect(&playlists, &MaPlaylists::edited, this,
+            [this](int ticket, QJsonObject item, int added) {
+                const auto playlist = item.isEmpty() ? Media{} : media(item);
+                if (!playlist.key.isEmpty())
+                    emit mediaResolved(playlist);
+                emit playlistEdited(ticket, playlist, added);
+                // The event of this edit would only repeat it.
+                library.stop();
+                emit libraryChanged();
+            });
     connect(&session, &Session::ready, this, [this] {
         devices();
+        session.request(
+            "providers", {}, [this](QJsonValue data) { playlists.setProviders(data.toArray()); },
+            {}, true);
         if (!session.role.isEmpty())
             session.request("auth/scopes", {}, [this](QJsonValue data) {
                 const auto scopes = data[session.role].toArray();
                 libraryWrite = scopes.contains("*") || scopes.contains("library.write");
                 queueControl = scopes.contains("*") || scopes.contains("queues.control");
+                playlists.writer = libraryWrite;
+                playlists.manager = scopes.contains("*") || scopes.contains("library.manage");
                 emit mediaActionsChanged();
                 if (!player.isEmpty())
                     sync();
@@ -224,6 +233,7 @@ MusicAssistant::MusicAssistant() {
     });
     connect(&session, &Session::lost, this, [this] {
         libraryWrite = queueControl = preferencePending = providersRead = false;
+        playlists.reset();
         providerNames.clear();
         listedItems.clear();
         favoriteEvents.clear();
@@ -350,6 +360,8 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         command = ref.kind == "track" ? "music/tracks/track_albums"
                                       : "music/" + ref.kind + "s/" + ref.kind + "_tracks";
         args = {{"item_id", ref.id}, {"provider_instance_id_or_domain", ref.provider}, everything};
+        if (playlists.takeStale(parent))
+            args["force_refresh"] = true;
     } else {
         QString name;
         switch (category) {
@@ -375,15 +387,28 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         command, args,
         [=, this](QJsonValue data) {
             QList<Media> rows;
+            bool news = false;
+            const bool listed =
+                category == Section::Detail && parseMediaUri(parent).kind == "playlist";
             auto append = [&](QJsonArray items) {
-                for (auto i : items)
-                    rows << media(i.toObject());
+                for (auto i : items) {
+                    const auto item = i.toObject();
+                    news |= playlists.learn(item);
+                    auto row = media(item);
+                    if (listed) {
+                        row.playlist = parent;
+                        row.entry = QString::number(item["position"].toInt(int(rows.size()) + 1));
+                    }
+                    rows << row;
+                }
             };
             if (category == Section::Search) {
                 for (auto key : {"albums", "artists", "playlists", "tracks"})
                     append(data[key].toArray());
             } else
                 append(data.toArray());
+            if (news)
+                emit mediaActionsChanged();
             emit results(ticket, rows,
                          parent.isEmpty() && category != Section::Search && rows.size() == page);
         },
@@ -714,6 +739,7 @@ void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
     }
     if (name == "queue_items_updated" && id == queue)
         forgetEntries();
+    playlists.handle(name, id, data);
     if (name.startsWith("player_") && !refresh.isActive())
         refresh.start(150);
     if (name == "media_item_updated")
@@ -880,8 +906,7 @@ void MusicAssistant::setPreference(Preference kind, QString key, bool value) {
 void MusicAssistant::resolveMedia(QString key, bool relationships) {
     const auto ref = parseMediaUri(key);
     if (ref.valid() && favoriteKind(ref.kind))
-        queueResolution(std::move(key),
-                        relationships && (ref.kind == "track" || ref.kind == "artist"));
+        queueResolution(std::move(key), relationships && ref.kind != "album");
 }
 
 void MusicAssistant::queueResolution(QString key, bool details) {
@@ -925,6 +950,8 @@ void MusicAssistant::resolveNext() {
     session.request(
         "music/item_by_uri", {{"uri", key}},
         [this, key, refreshFavorite](QJsonValue data) {
+            if (playlists.learn(data.toObject(), key))
+                emit mediaActionsChanged();
             auto result = media(data.toObject());
             if (!result.key.isEmpty() && result.kind == parseMediaUri(key).kind) {
                 result.key = key;

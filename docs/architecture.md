@@ -19,6 +19,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
 | `src/shelves.*` | Defines the `ShelfProducer` contract and its two producers: the active source's own shelves and the library shelves built by Sillage. See [home page](#home-page). |
 | `src/home.*` | Composes producers into the `home` model, keeps shelf identity across refreshes and loads shelf items with bounded concurrency. |
+| `src/playlists.*` | `PlaylistEditor` runs playlist edits one at a time and lists the playlists that accept tracks. Published to QML as `playlistEditor`. See [playlist editing](#playlist-editing). |
+| `src/maplaylists.*` | Music Assistant side of playlist editing: rights, edits and the background tasks that apply them. |
 | `src/lyrics.*` | Parses LRC and plain text into the provider-neutral `Lyrics` document. See [lyrics](#lyrics). |
 | `src/lyricsengine.*` | Requests lyrics for the current track, caches them and follows the `Playback` timeline. Published to QML as `lyrics`. |
 | `src/analysis.*` | Provider-neutral tempo, musical key and loudness envelope, with validation and Camelot notation. See [audio analysis](#audio-analysis). |
@@ -33,6 +35,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/HomePage.qml` and `ui/HomeShelf.qml` | Home page and shelf renderer: row, grid and list layouts, per-shelf loading and failure, **See all**, and restoration of the page and rail positions. |
+| `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
 | `ui/TrackDetail.qml` | Song page: header, credits, artists and albums, then tempo, key and Camelot tiles, the waveform, seekable while the track plays, and the editions the source can play. Opened from **Go to song** in the media menu or with Ctrl+I for the current track. |
@@ -84,6 +87,16 @@ The text in the search field is a draft. `Navigation.query` and `Navigation.cate
 `Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters and says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
 
 Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Nothing is highlighted when no title qualifies. Suggestions list that match first, then take up to six results in turn from each kind.
+
+### Playlist editing
+
+A source with `Feature::PlaylistEditing` answers `playlistRights(key)` with three separate rights: change the tracks, rename, and delete the playlist itself. The answer is unset until the source has described the playlist, and the interface then offers nothing. `canCreatePlaylist()` and `playlistContent()` cover creation and the kinds of media that can be added. Deleting a playlist must never stand for removing a reference to it from the library.
+
+A row of a playlist carries `Media::playlist` and `Media::entry`. The entry is opaque and belongs to one occurrence, so repeated tracks stay distinct. `removeFromPlaylist()` also receives the key of the media that the user saw there. The source must refuse when the playlist no longer holds it at that place.
+
+`PlaylistEditor` sends one edit at a time, because a position read during one edit is wrong during the next. Each edit has a ticket. Nothing is shown as done before `playlistEdited(ticket, ...)`. Removal is disabled on a playlist with an edit in progress. When the connection drops, waiting edits are discarded, dialogs close and nothing is sent again: the source may have applied the interrupted edit, so the user is asked to check.
+
+After an edit, pages reload through `libraryChanged()`. `Catalog` keeps the rows before and after the change in place, so one copy of a repeated track can leave without moving the others, the scroll position or the selection.
 
 ### Lyrics
 
@@ -164,6 +177,8 @@ The audio endpoint is independent of the control WebSocket. Sillage runs sendspi
 The Music Assistant adapter checks `volume_set`, volume control and level, and the player's `pause` feature. MPRIS reports the queue state and disables Pause when unsupported. Its play/pause command follows the interface toggle, which stops such an output and resumes at the saved position. Music Assistant can implement the UI transport toggle as stop followed by resume. See the [native client comparison](validation.md#local-audio-decision).
 
 A token stays in memory for reconnects. When saving is requested, Sillage passes it to `secret-tool` over standard input after authentication. QSettings stores the server address and output preference. Changing the address leaves the previous server's keyring entry in place. The settings UI can request removal for the current address.
+
+Playlist rights combine the account's scopes, `is_editable`, `is_dynamic`, the owner that 2.11 reports in `access`, and the `playlist_tracks_edit` feature of the playlist's provider. Adding and removing tracks run as server tasks. Their end arrives through `tasks_updated`, with `tasks/get` as a check right after the request and then once a minute. The server may report an addition for a track that it skipped, so the adapter compares the number of rows before and after. Before a removal, it reads the playlist again with `force_refresh` and compares the position and the URI. Before renaming or deleting, it reads the playlist again and compares its origin, since a library ID may be reused. See [limits](validation.md#playlist-editing-issue-35).
 
 ## Provider contract and migration
 

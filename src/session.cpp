@@ -44,6 +44,7 @@ Session::Session() {
         pending.clear();
         online = false;
         role.clear();
+        user.clear();
         playerFilter.clear();
         emit lost();
         if (!pendingCert.isNull()) {
@@ -76,6 +77,7 @@ void Session::close() {
     pending.clear();
     online = false;
     role.clear();
+    user.clear();
     playerFilter.clear();
     secret.clear();
 }
@@ -141,6 +143,7 @@ void Session::receive(QString text) {
         internalUrl = QUrl(obj["internal_url"].toString());
         request("auth", {{"token", secret}}, [this](QJsonValue auth) {
             role = auth["user"]["role"].toString();
+            user = auth["user"]["user_id"].toString();
             for (QJsonValue id : auth["user"]["player_filter"].toArray())
                 playerFilter.insert(id.toString());
             deadline.stop();

@@ -48,6 +48,9 @@ struct Media {
     // Open identifiers of the recording: MusicBrainz ID and ISRCs.
     QString recordingId;
     QStringList isrcs;
+    // For a row of a playlist: the playlist that lists it and the source's own identity of this
+    // occurrence, which tells repeated tracks apart.
+    QString playlist, entry;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
         QVariantList credits, editions;
@@ -68,6 +71,8 @@ struct Media {
                 {"version", version},
                 {"recordingId", recordingId},
                 {"isrcs", isrcs},
+                {"playlist", playlist},
+                {"entry", entry},
                 {"link", publicLink},
                 {"album", album.view()},
                 {"favorite", favorite ? QVariant(*favorite) : QVariant()},
@@ -106,6 +111,22 @@ struct QueueOccurrence {
     QString output, queue, id;
     bool valid() const { return !output.isEmpty() && !queue.isEmpty() && !id.isEmpty(); }
     bool operator==(const QueueOccurrence &) const = default;
+};
+// One row of a playlist. The entry is opaque, and the key is the media that the user sees there, so
+// that a source can refuse an edit when its playlist changed since.
+struct PlaylistOccurrence {
+    QString playlist, entry, key;
+    bool valid() const { return !playlist.isEmpty() && !entry.isEmpty() && !key.isEmpty(); }
+    bool operator==(const PlaylistOccurrence &) const = default;
+};
+// What this account may change on one playlist, as far as the source tells.
+struct PlaylistRights {
+    // Add and remove entries.
+    bool tracks = false;
+    bool rename = false;
+    // Delete the playlist itself. Removing a reference to somebody else's playlist is not that.
+    bool erase = false;
+    bool operator==(const PlaylistRights &) const = default;
 };
 struct QueueItem {
     Media media;
@@ -195,7 +216,9 @@ class Provider : public QObject {
         Lyrics,
         Analysis,
         Waveform,
-        Discovery
+        Discovery,
+        // Create playlists and change those that playlistRights() opens.
+        PlaylistEditing
     };
     Q_ENUM(Feature)
     // A group of media for the home page. The producer describes it and Sillage renders it.
@@ -262,6 +285,21 @@ class Provider : public QObject {
     // one shelf with shelfItems(ticket, ...). Either request may end with shelvesFailed(ticket).
     virtual void requestShelves(int) {}
     virtual void requestShelf(int, QString) {}
+    // Sources with Feature::PlaylistEditing. Each edit ends with playlistEdited(ticket, ...) once
+    // the source confirmed it, or with playlistEditFailed(ticket) after the session reported why.
+    // Sillage sends one edit at a time. A confirmed edit also reports libraryChanged().
+    virtual bool canCreatePlaylist() const { return false; }
+    // Kinds of media that addToPlaylist() takes. An album stands for its tracks.
+    virtual QStringList playlistContent() const { return {"track"}; }
+    // Unset while the source has not described this playlist. resolveMedia() asks for it, and
+    // mediaActionsChanged() tells about a change.
+    virtual std::optional<PlaylistRights> playlistRights(const QString &) const { return {}; }
+    virtual void createPlaylist(int, QString /*name*/) {}
+    virtual void renamePlaylist(int, QString /*key*/, QString /*name*/) {}
+    virtual void addToPlaylist(int, QString /*key*/, QStringList /*media*/) {}
+    // Must not remove anything when the playlist no longer holds this media there.
+    virtual void removeFromPlaylist(int, PlaylistOccurrence) {}
+    virtual void deletePlaylist(int, QString /*key*/) {}
 
   signals:
     void browseFailed(int ticket);
@@ -290,6 +328,12 @@ class Provider : public QObject {
     void shelves(int ticket, QList<Provider::Shelf> list);
     void shelfItems(int ticket, QList<Media> items);
     void shelvesFailed(int ticket);
+    // The playlist as it is now, and how many entries it gained. Zero additions mean that it held
+    // them already. A deleted playlist has no key.
+    void playlistEdited(int ticket, Media playlist, int added);
+    void playlistEditFailed(int ticket);
+    // This playlist is gone, or this account lost sight of it.
+    void playlistRemoved(QString key);
 };
 using Action = Provider::Action;
 using Section = Provider::Section;

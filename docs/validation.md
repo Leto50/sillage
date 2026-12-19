@@ -718,6 +718,73 @@ The new strings are English. French translations for #7:
 | Albums / Artists / Playlists / Tracks | Albums / Artistes / Playlists / Morceaux |
 | Radio / Station | Radio / Station |
 
+## Playlist editing (issue #35)
+
+| Chooser | Deletion, 900 × 580 | Read-only |
+|---|---|---|
+| ![Add to playlist](screenshots/playlist-chooser.png) | ![Delete a playlist](screenshots/playlist-delete-compact.png) | ![Read-only playlist](screenshots/playlist-read-only.png) |
+
+The screenshots show demo data with the offscreen software renderer.
+
+### Music Assistant API
+
+Checked on 19 December 2026 against disposable servers 2.10.16 and 2.11.0, with an administrator token and in their source code.
+
+| Action | Command | Restriction |
+|---|---|---|
+| Create | `music/playlists/create_playlist` | Needs `library.write`. 2.10.16 refuses names with `/`, `\` or `..`. |
+| Add | `music/playlists/add_playlist_tracks` | The server skips tracks that the playlist holds. It has no way to add a duplicate on purpose. |
+| Remove a row | `music/playlists/remove_playlist_tracks` | Identified by position only. 2.11.0 compares the URI and refuses a mismatch. 2.10.16 ignores it and removes whatever is there. |
+| Rename | `music/playlists/update` | 2.10.16 needs `library.manage`, which only administrators have. 2.11.0 also lets the owner do it. |
+| Delete | `music/library/remove_item` | Deletes the playlist only when Music Assistant stores it. |
+
+- **Playlists of a music service cannot be renamed or deleted from Sillage.** The server would rename only its own copy, and remove the playlist from the library without deleting it on the service. Sillage does not offer either action there, rather than present something else as a rename or a deletion.
+- With 2.10.16, another client that edits the playlist between Sillage's last check and the removal, a few milliseconds, could still make the server remove the wrong row. The API offers no way to close this gap.
+- Dynamic and generated playlists, and those whose provider does not support edits, are read-only.
+
+### Automated coverage
+
+`playlists` covers the queue of edits, late answers, disconnection, rights by scope, owner and provider, repeated tracks, concurrent changes, failed and refused tasks, and reused IDs against a scripted server. `playlists_ui` covers the menus, chooser, filter, dialogs, keyboard and focus at 1280 × 800 and 900 × 580, read-only playlists, scroll position and selection, deletion and its cancellation, loss of the source, fullscreen and the demo.
+
+### Live check
+
+`livePlaylists` ran against both servers. It created a playlist, added three tracks, tried to add one again, removed a track from another connection's point of view and confirmed that the outdated removal was refused, removed the right row, renamed the playlist, reconnected, read the result back and deleted the playlist. The server needs three tracks.
+
+```sh
+SILLAGE_TEST_PLAYLISTS=1 SILLAGE_TEST_URL=http://127.0.0.1:8095 \
+  QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME=/tmp/sillage-playlists \
+  ./build/playlists_test livePlaylists < token.txt
+```
+
+Not checked live: accounts without administrator rights, playlists of a music service, and playback during an edit. Automated tests cover these rights and check that an edit sends no playback command. Native Wayland, HiDPI and screen readers were not checked for this change.
+
+### Interface strings
+
+| English | Français |
+|---|---|
+| Add to playlist… / Add to playlist | Ajouter à une playlist… / Ajouter à une playlist |
+| Remove from playlist | Retirer de la playlist |
+| New playlist | Nouvelle playlist |
+| Rename playlist… / Delete playlist… | Renommer la playlist… / Supprimer la playlist… |
+| Find a playlist | Rechercher une playlist |
+| Loading playlists… | Chargement des playlists… |
+| Your playlists could not be loaded. | Vos playlists n’ont pas pu être chargées. |
+| No playlist accepts tracks yet. | Aucune playlist n’accepte encore de morceaux. |
+| No playlist has this name. | Aucune playlist ne porte ce nom. |
+| With %1 | Avec %1 |
+| Name / Create / Rename / Cancel | Nom / Créer / Renommer / Annuler |
+| Delete “%1”? | Supprimer « %1 » ? |
+| The playlist is deleted for good. Its tracks stay in your library. | La playlist est supprimée définitivement. Ses morceaux restent dans votre bibliothèque. |
+| Delete playlist | Supprimer la playlist |
+| Read-only | Lecture seule |
+| Added to “%1” / Already in “%1” | Ajouté à « %1 » / Déjà dans « %1 » |
+| Removed from the playlist / “%1” was deleted | Retiré de la playlist / « %1 » a été supprimée |
+| “%1” was created, but nothing was added. | « %1 » a été créée, mais rien n’y a été ajouté. |
+| The connection was lost. Check your playlist before trying again. | La connexion a été perdue. Vérifiez votre playlist avant de réessayer. |
+| This playlist changed in the meantime. Nothing was removed. | Cette playlist a changé entre-temps. Rien n’a été retiré. |
+| The source did not confirm this change. | La source n’a pas confirmé cette modification. |
+| The playlist could not be changed. | La playlist n’a pas pu être modifiée. |
+
 ## Recorded measurements
 
 See the [resource benchmark](resource-benchmark.md) for the repeatable issue #9 workloads and baseline on the native Sendspin build.
