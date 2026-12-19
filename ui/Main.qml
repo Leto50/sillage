@@ -7,7 +7,37 @@ ApplicationWindow {
     id: win
     readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
-    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking
+    readonly property bool shown: visible && visibility !== Window.Minimized
+    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !immersive
+    property bool immersive: false
+    property int priorVisibility: Window.Windowed
+    property Item priorFocus
+    property bool showWords: true
+    readonly property bool immersiveQueue: (immersiveLoader.item as ImmersivePlayer)?.queue ?? false
+
+    function enterImmersive() {
+        if (immersive || sourcePrompt.blocking)
+            return;
+        search.dismiss();
+        mediaMenu.close();
+        priorFocus = activeFocusItem;
+        priorVisibility = visibility;
+        immersive = true;
+        showFullScreen();
+    }
+    function exitImmersive() {
+        if (!immersive)
+            return;
+        immersive = false;
+        visibility = priorVisibility;
+        (priorFocus?.visible && priorFocus.enabled ? priorFocus : stage).forceActiveFocus();
+        priorFocus = null;
+    }
+    Shortcut {
+        sequence: "F11"
+        enabled: !sourcePrompt.blocking && !mediaMenu.visible
+        onActivated: win.immersive ? win.exitImmersive() : win.enterImmersive()
+    }
     // Supplied by trusted application code.
     property Component playbackControls: defaultPlaybackControls
     Loader {
@@ -15,26 +45,30 @@ ApplicationWindow {
         source: systemApp.promptPage
         readonly property bool blocking: !!item && item.visible
     }
-    onVisibilityChanged: player.setVisible(win.visible && win.visibility !== Window.Minimized)
+    onShownChanged: player.setVisible(shown)
+    Binding {
+        target: T
+        property: "immersive"
+        value: win.immersive
+    }
     // Lyrics load and follow playback only while a view shows them.
     Binding {
         target: lyrics
         property: "enabled"
-        value: n.panel && n.lyricsPanel && win.visible && win.visibility !== Window.Minimized
+        value: win.shown && (win.immersive ? win.showWords && n.canLyrics && !win.immersiveQueue
+                                           : n.panel && n.lyricsPanel)
     }
     // Analysis is requested only for what a view shows: tempo and key in the queue panel, the
     // envelope when the waveform progress bar is selected.
     Binding {
         target: analysis
         property: "detailsEnabled"
-        value: n.panel && !n.outputs && !n.lyricsPanel && win.visible
-               && win.visibility !== Window.Minimized
+        value: win.shown && !win.immersive && n.panel && !n.outputs && !n.lyricsPanel
     }
     Binding {
         target: analysis
         property: "waveformEnabled"
-        value: T.theme.progressStyle === "waveform" && win.visible
-               && win.visibility !== Window.Minimized
+        value: T.theme.progressStyle === "waveform" && win.shown
     }
     MediaMenu {
         id: mediaMenu
@@ -56,7 +90,12 @@ ApplicationWindow {
     title: n.demo ? "Sillage · Démonstration" : "Sillage"
     Navigation {
         id: n
-        onNavigated: mediaMenu.close()
+        onNavigated: showPage()
+        onStayed: showPage()
+        function showPage() {
+            mediaMenu.close();
+            win.exitImmersive();
+        }
         captureView: () => content.item?.capturePosition?.() ?? null
         onRestoreView: position => content.item?.restorePosition?.(position)
         onAlert: msg => {
@@ -124,6 +163,7 @@ ApplicationWindow {
     Item {
         id: side
         objectName: "sidebar"
+        visible: !win.immersive
         // The user can widen navigation from its default up to the width of the right panel.
         readonly property int minimumWidth: T.railWidth
         readonly property int maximumWidth: Math.max(minimumWidth, Math.round(panel.fullWidth))
@@ -338,6 +378,7 @@ ApplicationWindow {
     Rectangle {
         id: stage
         objectName: "stage"
+        visible: !win.immersive
         x: T.sidebarRight ? 0 : side.width
         y: win.shellTop + T.gap
         width: parent.width - side.width - T.gap - panel.reservedWidth
@@ -554,6 +595,7 @@ ApplicationWindow {
     }
     Loader {
         objectName: "playerDock"
+        visible: !win.immersive
         x: T.fixed ? 0 : stage.x + T.margin
         y: T.fixed ? (T.playerTop ? 0 : win.height - height)
                    : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
@@ -575,7 +617,7 @@ ApplicationWindow {
         y: win.shellTop + (T.playerTop && T.playerSpace ? Math.round((T.header + T.playerSpace + T.pad) * overlayClearance) : 0)
         height: win.shellHeight - (y - win.shellTop) - (T.playerTop || T.fixed ? 0 : Math.round(playerClearance * overlayClearance))
         width: Math.round(fullWidth * reveal)
-        visible: width > 0
+        visible: width > 0 && !win.immersive
         clip: true
         Behavior on reveal {
             enabled: T.slow > 0
@@ -624,93 +666,12 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     currentIndex: n.lyricsPanel ? 2 : n.outputs ? 1 : 0
+                    QueuePanel {}
                     ColumnLayout {
                         spacing: T.gap
-                        LabelText {
-                            text: "En écoute"
-                            font.bold: true
-                            Layout.topMargin: T.pad
-                        }
-                        Track {
-                            visible: !!n.now.title
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: T.track
-                            entry: n.now
-                            compact: true
-                            current: true
-                            onClicked: n.cmd(Source.Toggle)
-                        }
-                        MusicalFacts {
-                            visible: !!n.now.title && (!!summary || !!note)
-                            Layout.fillWidth: true
-                        }
-                        LabelText {
-                            text: "À suivre"
-                            font.bold: true
-                            Layout.topMargin: T.pad
-                        }
-                        ListView {
-                            id: queueList
-                            objectName: "queueList"
+                        OutputList {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            clip: true
-                            model: n.next
-                            ThemeScrollAnchor {
-                                view: queueList
-                                cellHeight: T.track
-                            }
-                            delegate: Track {
-                                required property var modelData
-                                required property int index
-                                width: ListView.view.width
-                                entry: modelData
-                                number: entry.index >= 0 ? entry.index + 1 : index + 1
-                                compact: true
-                                upcoming: true
-                                onClicked: n.playUpcoming(entry)
-                            }
-                            LabelText {
-                                visible: parent.count === 0
-                                width: parent.width
-                                text: "Aucun morceau à suivre"
-                                color: T.dim
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        spacing: T.gap
-                        ActionButton {
-                            visible: n.canLocal && !n.demo
-                            enabled: sourceSession.connected && !sourceSession.local
-                            Layout.fillWidth: true
-                            alignLeft: true
-                            glyph: "monitor"
-                            text: player.state.waiting ? "Connexion à ce PC…" : player.state.local ? "Ce PC · connecté" : sourceSession.local ? "Ce PC · indisponible" : "Écouter sur ce PC"
-                            active: player.state.local
-                            opacity: 1
-                            onClicked: player.useLocal()
-                        }
-                        ListView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            model: player.devices
-                            delegate: ActionButton {
-                                required property var modelData
-                                width: ListView.view.width
-                                alignLeft: true
-                                glyph: "speaker"
-                                active: player.state.id === modelData.id
-                                text: modelData.name || ""
-                                onClicked: player.choose(modelData.id)
-                            }
-                            LabelText {
-                                visible: parent.count === 0 && !sourceSession.local
-                                width: parent.width
-                                text: "Aucun lecteur disponible"
-                                color: T.dim
-                            }
                         }
                         ActionButton {
                             Layout.fillWidth: true
@@ -755,6 +716,16 @@ ApplicationWindow {
     Component {
         id: defaultPlaybackControls
         Dock {}
+    }
+    Loader {
+        id: immersiveLoader
+        anchors.fill: parent
+        active: win.immersive && win.shown
+        focus: active
+        sourceComponent: Component {
+            ImmersivePlayer {}
+        }
+        onLoaded: (item as Item).forceActiveFocus()
     }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter

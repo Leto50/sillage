@@ -21,11 +21,14 @@ class FakeProvider final : public Provider {
     QStringList searched;
     bool defer = false;
     bool hasPanels = false;
+    bool selectable = false;
     bool hasSearch = false;
     bool hasLyrics = false;
     bool hasSeeking = false;
     bool hasAnalysis = false;
     bool hasWaveform = false;
+    bool hasRemoval = false;
+    bool hasClearing = false;
     QList<int> lyricTickets, analysisTickets, waveformTickets;
     int lastTicket = 0, lastOffset = 0;
     int searchCap = 0;
@@ -44,6 +47,10 @@ class FakeProvider final : public Provider {
             features.insert(Feature::Catalog);
         if (hasPanels)
             features.unite({Feature::Queue, Feature::Outputs});
+        if (hasRemoval)
+            features.insert(Feature::QueueRemoval);
+        if (hasClearing)
+            features.insert(Feature::QueueClearing);
         if (hasSearch)
             features.insert(Feature::Searchable);
         if (hasLyrics)
@@ -84,13 +91,31 @@ class FakeProvider final : public Provider {
         t.current = {key, "Titre", "Artiste", "", "track", 45};
         emit timeline(t);
     }
-    void select(QString) override { QFAIL("Unexpected output selection"); }
+    void select(QString) override {
+        if (!selectable)
+            QFAIL("Unexpected output selection");
+    }
     void enqueue(QString, bool) override { QFAIL("Unexpected queue command"); }
     void control(Action action, int value) override {
         actions << action;
         values << value;
     }
+    // Detailed copies of artwork, for displays larger than a list.
+    QHash<QString, QString> largeArt;
+    QString artwork(const QString &art, int edge) const override {
+        return edge > 512 ? largeArt.value(art, art) : art;
+    }
     QList<int> values;
+    int clearings = 0;
+    void clearUpcoming() override { ++clearings; }
+    QList<bool> stops;
+    void stopAfterCurrent(bool stop) override { stops << stop; }
+    bool measuring = false;
+    void measureQueue(bool wanted) override { measuring = wanted; }
+    bool numbering = false;
+    void numberQueue(bool wanted) override { numbering = wanted; }
+    QList<std::pair<int, int>> listings;
+    void listQueue(int earlier, int upcoming) override { listings.append({earlier, upcoming}); }
     QStringList resolved;
     void resolveMedia(QString key, bool) override { resolved << key; }
     void requestLyrics(int ticket, QString) override { lyricTickets << ticket; }

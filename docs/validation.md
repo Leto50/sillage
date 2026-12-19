@@ -448,6 +448,10 @@ A temporary Qt test drove the window against a disposable Music Assistant 2.10.1
 
 Native Wayland under Hyprland, other desktops, a real streaming catalog, screen readers and resource use were not validated for this change.
 
+## Fullscreen player (issue #33)
+
+See the [visual comparison, recordings, Linux checks and resource measurements](immersive.md). The `provider_ui` suite covers both player layouts, window and focus restoration, overlay controls, timed and plain lyrics, seeking, late replies, missing artwork, hidden views, the pointer response of a lyric line, earlier and current queue entries, scrolling with a wheel and a touchpad, long queues listed in parts, queue actions, clearing after a question, light themes, and the larger artwork copy, including a missing one. The `protocol` suite covers how the queue splits and advances, its playing time, playlist numbers, clearing a long queue, stopping after the current track, and the artwork sizes requested from the image proxy.
+
 ## Synchronized lyrics (issue #32)
 
 ![Lyrics panel synced to Music Assistant playback](screenshots/lyrics.png)
@@ -480,7 +484,7 @@ Local files and Navidrome are future providers. They will implement `requestLyri
 - Clicking a line, or Enter on the focused line, seeks to its start rounded to a whole second. Seeking is disabled when the source cannot seek.
 - The panel follows the current line until the user scrolls with the wheel, touchpad, a drag, or Up and Down, which move a focus through the lines. **Back to current line** returns to it. Scrolling is animated only with full motion.
 - Ctrl+L, the microphone button in the top bar and the one in the player open the panel in both player styles.
-- The panel highlights lines, not words. The engine already exposes progress within the line and the time remaining for the immersive view of #33.
+- The regular panel highlights whole lines. Fullscreen also highlights timed words when the source provides them.
 - Accuracy depends on the position estimate, which uses whole-second reports from the server. The #39 notes describe a temporary overshoot after seeks and track changes. The lyrics follow the same estimate.
 
 ### Live validation
@@ -508,7 +512,7 @@ The panel adds no polling. The engine sends no request and runs no timer unless 
 
 ### Memory with Chinese and Japanese lyrics (issue #61)
 
-Qt's default text renderer keeps a large scalable glyph for every character it has shown, and recycles unused ones only once three textures of the largest size the GPU supports are full. Lyric lines therefore use native glyphs, which Qt also keeps but which are small bitmaps at the displayed size. The resting and the sung line are each drawn at their own type size, and a line becomes a smooth texture only while it moves between the two.
+Qt's default text renderer keeps a large scalable glyph for every character it has shown, and recycles unused ones only once three textures of the largest size the GPU supports are full. Lyric lines therefore use native glyphs, which Qt also keeps but which are small bitmaps at the displayed size. The resting and the sung line are each drawn at their own type size, and a line becomes a smooth texture only while it moves between the two. In the fullscreen player, the sung line is drawn at its own size and the lines that stand back from it are smooth textures.
 
 On 18 December 2026, the production QML played generated lyrics in a 1320 × 820 window under headless gamescope, with Qt 6.12.1, OpenGL, an NVIDIA RTX 4060 and a 2.2 GiB memory limit. A temporary harness linked to the `provider_ui` objects drove the panel and is not in the repository. Values are the PSS of the process before the first song and after the last one.
 
@@ -518,6 +522,8 @@ On 18 December 2026, the production QML played generated lyrics in a 1320 × 820
 | 14 songs, 5,253 distinct characters | Not measured | 264 → 285 MiB |
 
 The final captures showed the expected characters, also at a scale factor of 1.25 for one Japanese song. In 4,000 generated phrases, the two type sizes wrapped to a different number of lines once with the default hinting and 23 times with full hinting. Such a line changes height while it is sung. Other GPUs, drivers and Qt versions were not tested.
+
+The fullscreen player was measured the same way at 1920 × 1080 on 18 and 19 December 2026, with 10 songs in Japanese and 921 distinct characters. It went from 256 to 758 MiB after 6 songs and was then stopped by the limit. With native glyphs it went from 248 to 324 MiB after all 10. Timed words, background vocals in italics, Vietnamese, Thai, Arabic and Japanese lines were inspected at scale factors of 1 and 1.25 and with the software renderer.
 
 ### Interface strings
 
@@ -601,7 +607,7 @@ In single 10-second samples with `tests/measure.py` during the live playback abo
 - The song page was only checked in demo mode and offscreen tests, not against a live Music Assistant server.
 - MusicBrainz has no portraits. People whom the source does not list as artists of the song show a monogram.
 - Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
-- The immersive view of #33 can reuse `analysis.peaks()` with the same timeline. The envelope is not suitable for beat-synchronized effects.
+- The immersive view reuses the same progress bar and `analysis.peaks()`. The envelope is not suitable for beat-synchronized effects.
 
 ### Interface strings
 

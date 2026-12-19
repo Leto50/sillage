@@ -17,8 +17,10 @@ Playback::Playback(Provider &source)
             cancelLocal();
             time = {};
             timer.stop();
-            queue.clear();
-            upcoming.clear();
+            listed.clear();
+            settled = true;
+            unlisted = {};
+            updateQueue();
             favorites.clear();
             dislikes.clear();
             if (!resolved.isEmpty()) {
@@ -70,7 +72,17 @@ Playback::Playback(Provider &source)
         // Elapsed time has its own signal and must not invalidate metadata bindings.
         time.position = t.position;
         const bool stateChanged = time != t;
+        const bool moved = time.index != t.index || time.current != t.current;
         time = std::move(t);
+        if (moved) {
+            // Advance through the known entries at once. After a jump to another queue they
+            // describe the old one, so wait for the source to list the new one.
+            const auto at = std::ranges::find(listed, time.index, &QueueItem::index);
+            settled = at != listed.end() ? at->media.key == time.current.key
+                                         : listed.isEmpty() || nextOnly;
+            if (settled)
+                updateQueue();
+        }
         clock.start();
         if (visible && time.state == Transport::Playing) {
             if (!timer.isActive())
@@ -86,26 +98,75 @@ Playback::Playback(Provider &source)
         time.position = s;
         emit tick();
     });
-    connect(&source, &Provider::upcoming, this, [this](QList<QueueItem> items) {
-        if (items == upcoming)
+    connect(&source, &Provider::queued, this, [this](QList<QueueItem> items) {
+        listingMore = false;
+        nextOnly = !items.isEmpty() && items.first().index > time.index;
+        if (settled && items == listed)
             return;
-        upcoming = std::move(items);
-        QVariantList rows;
-        for (const auto &item : std::as_const(upcoming)) {
-            auto row = item.media.view();
-            row["index"] = item.index;
-            row["output"] = item.output;
-            row["queue"] = item.queue;
-            row["playable"] = item.playable;
-            row["removable"] = item.removable && item.occurrence().valid();
-            if (!item.id.isEmpty())
-                row["id"] = item.id;
-            rows << row;
-        }
-        queue.replace(rows);
-        updateMediaActions();
+        listed = std::move(items);
+        settled = true;
+        updateQueue();
+    });
+    connect(&source, &Provider::unlisted, this, [this](int count, int seconds, bool partial) {
+        unlisted = {count, seconds, partial};
+        updateExtent();
     });
     connect(&timer, &QTimer::timeout, this, &Playback::tick);
+}
+void Playback::updateQueue() {
+    QVariantList upcoming, rows;
+    int current = -1;
+    const auto addCurrent = [&](QVariantMap row) {
+        row["place"] = "current";
+        row["removable"] = false;
+        current = int(rows.size());
+        rows << row;
+    };
+    for (const auto &item : std::as_const(listed)) {
+        auto row = item.media.view();
+        row["index"] = item.index;
+        row["number"] = item.number;
+        row["output"] = item.output;
+        row["queue"] = item.queue;
+        row["playable"] = item.playable;
+        row["removable"] = item.removable && item.index > time.index && item.occurrence().valid();
+        if (!item.id.isEmpty())
+            row["id"] = item.id;
+        if (item.index == time.index) {
+            addCurrent(row);
+            continue;
+        }
+        const bool ahead = item.index > time.index;
+        // A source may list only what comes next.
+        if (ahead && current < 0 && !time.current.title.isEmpty())
+            addCurrent(time.current.view());
+        row["place"] = ahead ? "upcoming" : "earlier";
+        rows << row;
+        if (ahead)
+            upcoming << row;
+    }
+    if (current < 0 && !time.current.title.isEmpty())
+        addCurrent(time.current.view());
+    queue.replace(upcoming);
+    entries.replace(rows);
+    // Entries can also move around the same row, as when the list drops its oldest one.
+    currentRow = current;
+    emit currentEntryChanged();
+    updateExtent();
+    updateMediaActions();
+}
+void Playback::updateExtent() {
+    Extent total = unlisted;
+    for (const auto &item : std::as_const(listed)) {
+        if (item.index <= time.index)
+            continue;
+        ++total.count;
+        total.partial |= item.media.duration <= 0;
+        if (total.seconds >= 0)
+            total.seconds += item.media.duration;
+    }
+    if (std::exchange(upcoming, total) != total)
+        emit upcomingChanged();
 }
 int Playback::position() const {
     return int(elapsedMs() / 1000);
@@ -118,6 +179,9 @@ qint64 Playback::elapsedMs() const {
 }
 QVariantMap Playback::state() const {
     return {{"current", time.current.view()},
+            {"origin", time.origin.view()},
+            {"originPlace", time.originPlace},
+            {"originSize", time.originSize},
             {"playing", time.state == Transport::Playing},
             {"waiting", waiting()},
             {"pending", !pendingKey.isEmpty()},
@@ -126,6 +190,9 @@ QVariantMap Playback::state() const {
             {"id", device.id},
             {"volume", device.volume},
             {"canPause", canPause()},
+            {"stopsAfterCurrent",
+             device.stopsAfterCurrent ? QVariant(*device.stopsAfterCurrent) : QVariant()},
+            {"canStopAfterCurrent", canStopAfterCurrent()},
             {"shuffle", time.shuffle},
             {"repeat", int(time.repeat)}};
 }
@@ -326,24 +393,61 @@ bool Playback::canRemoveUpcoming(QString output, QString queueId, QString id) co
     if (!supports(Feature::QueueRemoval) || !source.sessionState().connected() ||
         !occurrence.valid() || output != device.id)
         return false;
-    return std::ranges::any_of(upcoming, [&](const QueueItem &item) {
-        return item.occurrence() == occurrence && item.removable;
+    return std::ranges::any_of(listed, [&](const QueueItem &item) {
+        return item.occurrence() == occurrence && item.removable && item.index > time.index;
     });
 }
 void Playback::removeUpcoming(QString output, QString queueId, QString id) {
     if (canRemoveUpcoming(output, queueId, id))
         source.removeUpcoming({output, queueId, id});
 }
-void Playback::playUpcoming(QString output, QString queueId, QString id, int index) {
+bool Playback::canClearUpcoming() const {
+    return supports(Feature::QueueClearing) && source.sessionState().connected() &&
+           std::ranges::any_of(listed, [&](const QueueItem &item) {
+               return item.output == device.id && item.removable && item.index > time.index;
+           });
+}
+void Playback::clearUpcoming() {
+    if (canClearUpcoming())
+        source.clearUpcoming();
+}
+bool Playback::canListMore(bool earlier) const {
+    if (listingMore || !source.sessionState().connected() || listed.isEmpty())
+        return false;
+    return earlier ? listed.first().index > 0 && !nextOnly : unlisted.count > 0;
+}
+void Playback::listMore(bool earlier) {
+    constexpr int page = 200;
+    if (!canListMore(earlier))
+        return;
+    const auto [before, after] =
+        std::pair{time.index - listed.first().index, listed.last().index - time.index};
+    listingMore = true;
+    source.listQueue(qMax(0, before) + (earlier ? page : 0), qMax(0, after) + (earlier ? 0 : page));
+}
+void Playback::listLess() {
+    listingMore = false;
+    source.listQueue(0, 0);
+}
+bool Playback::canStopAfterCurrent() const {
+    // A live stream has no end to stop at.
+    return canPlay() && device.stopsAfterCurrent && time.state != Transport::Stopped &&
+           time.current.duration > 0;
+}
+void Playback::stopAfterCurrent(bool stop) {
+    if (canStopAfterCurrent())
+        source.stopAfterCurrent(stop);
+}
+void Playback::playQueued(QString output, QString queueId, QString id, int index) {
     if (!require(Feature::Queue) || !canPlay())
         return;
     const QueueOccurrence occurrence{output, queueId, id};
     if (occurrence.valid() &&
-        (output != device.id || !std::ranges::any_of(upcoming, [&](const QueueItem &item) {
+        (output != device.id || !std::ranges::any_of(listed, [&](const QueueItem &item) {
              return item.playable && item.occurrence() == occurrence;
          })))
         return;
-    source.playUpcoming(occurrence, index);
+    source.playQueued(occurrence, index);
 }
 void Playback::resolveMedia(QString key, bool relationships) {
     if (!key.isEmpty() && source.sessionState().connected())

@@ -1,0 +1,72 @@
+import Sillage 1.0
+import QtQuick
+import QtQuick.Layouts
+
+ColumnLayout {
+    spacing: T.gap
+    LabelText {
+        text: qsTr("Now playing")
+        font.bold: true
+        Layout.topMargin: T.pad
+    }
+    Track {
+        visible: !!n.now.title
+        Layout.fillWidth: true
+        Layout.preferredHeight: T.track
+        entry: n.now
+        compact: true
+        current: true
+        onClicked: n.cmd(Source.Toggle)
+    }
+    MusicalFacts {
+        visible: !!n.now.title && (!!summary || !!note)
+        Layout.fillWidth: true
+    }
+    LabelText {
+        text: qsTr("Up next")
+        font.bold: true
+        Layout.topMargin: T.pad
+    }
+    ListView {
+        id: queueList
+        objectName: "queueList"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        model: n.next
+        // The source lists a part of a long queue. Ask for more before the user reaches its end.
+        function extend() {
+            if (!visible)
+                return;
+            forceLayout();
+            if (contentY > originY && contentHeight + originY - contentY < 4 * height)
+                n.listMore(false);
+        }
+        onContentYChanged: Qt.callLater(extend)
+        onCountChanged: Qt.callLater(extend)
+        onVisibleChanged: if (visible)
+            Qt.callLater(extend);
+        else
+            n.listLess();
+        ThemeScrollAnchor {
+            view: queueList
+            cellHeight: T.track
+        }
+        delegate: Track {
+            required property var modelData
+            required property int index
+            width: ListView.view.width
+            entry: modelData
+            number: entry.index >= 0 ? entry.index + 1 : index + 1
+            compact: true
+            upcoming: true
+            onClicked: n.playQueued(entry)
+        }
+        LabelText {
+            visible: parent.count === 0
+            width: parent.width
+            text: qsTr("No upcoming tracks")
+            color: T.dim
+        }
+    }
+}

@@ -11,24 +11,39 @@ Control {
     property bool current: false
     property bool compact: false
     property bool upcoming: false
+    // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
+    property bool immersive: false
+    property bool pointing: true
+    readonly property int coverSize: immersive ? T.track - T.gap : T.row
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
     readonly property bool wide: !compact && isTrack && width >= 700
-    readonly property bool revealActions: hover.hovered || context.focusWithin
+    readonly property bool revealActions: hover.hovered && pointing || context.focusWithin
     readonly property var details: n.withMediaDetails(entry)
     readonly property var favorite: compact ? undefined : n.preference(entry, false)
     readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
     readonly property real textWidth: Math.max(0, width - T.gap * 7 - T.row
         - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
+    // From 0 to 1 as a fullscreen row becomes the current one. Its cover, its title and the room
+    // around them grow together.
+    property real growth: immersive && current ? 1 : 0
+    Behavior on growth {
+        enabled: T.slow > 0
+        NumberAnimation {
+            duration: T.slow * 2
+            easing.type: T.curve
+        }
+    }
     signal clicked
 
-    height: T.track
+    height: !immersive ? T.track : T.track + T.pad + (T.margin - T.pad) * growth
     padding: 0
     focusPolicy: actionable || context.enabled ? Qt.TabFocus : Qt.NoFocus
     background: Rectangle {
         radius: T.radius
-        color: r.revealActions ? Qt.alpha(T.text, 0.10)
+        color: r.immersive ? "transparent"
+            : r.revealActions ? Qt.alpha(T.text, 0.10)
             : r.current ? Qt.alpha(T.accent, 0.12)
             : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
         border.width: r.visualFocus ? T.border : 0
@@ -50,12 +65,12 @@ Control {
     Keys.forwardTo: [context]
     HoverHandler {
         id: hover
-        cursorShape: r.actionable ? Qt.PointingHandCursor : undefined
+        cursorShape: !r.pointing ? Qt.BlankCursor : r.actionable ? Qt.PointingHandCursor : undefined
     }
     MouseArea {
         anchors.fill: parent
         enabled: r.actionable
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: r.pointing ? Qt.PointingHandCursor : Qt.BlankCursor
         onClicked: r.clicked()
     }
     MediaContext {
@@ -66,9 +81,9 @@ Control {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: T.gap
+        anchors.leftMargin: r.immersive ? T.margin * 0.75 : T.gap
         anchors.rightMargin: T.gap
-        spacing: r.compact ? T.gap / 2 : T.gap
+        spacing: r.immersive ? T.pad : r.compact ? T.gap / 2 : T.gap
 
         Item {
             id: gutter
@@ -98,16 +113,19 @@ Control {
             }
         }
         Item {
-            Layout.preferredWidth: T.row
-            Layout.preferredHeight: T.row
+            Layout.preferredWidth: r.coverSize
+            Layout.preferredHeight: r.coverSize
             Cover {
-                width: parent.width
+                id: cover
+                anchors.centerIn: parent
+                // The current cover grows in place on the scene, so the titles stay aligned.
+                width: r.coverSize + T.gap * 1.5 * r.growth
                 art: r.entry.art || ""
             }
             ActionButton {
                 objectName: "trackPlayShortcut"
                 property bool mediaTarget: true
-                anchors.fill: parent
+                anchors.fill: cover
                 size: T.icon
                 visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
                 focusPolicy: Qt.TabFocus
@@ -175,7 +193,10 @@ Control {
                     textFormat: Text.PlainText
                     color: r.current ? T.accent : T.text
                     font.weight: Font.DemiBold
-                    font.pixelSize: r.compact ? T.small + 1 : T.body
+                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact ? T.small + 1 : T.body
+                    // The text has its final size at once and only looks like it grows.
+                    transformOrigin: Item.Left
+                    scale: r.immersive ? (T.body + 3 + 5 * r.growth) / font.pixelSize : 1
                     wrapMode: r.wide ? Text.Wrap : Text.NoWrap
                     maximumLineCount: r.wide ? 2 : 1
                     HoverHandler { id: titleHover }
@@ -199,11 +220,13 @@ Control {
                 sourceComponent: MediaCredits {
                     entry: r.details
                     fallback: T.kind(r.entry.kind)
+                    showAlbum: r.immersive
+                    fontSize: r.immersive ? T.body : T.small
                 }
             }
             Loader {
                 Layout.fillWidth: true
-                visible: !r.wide && !!r.details.album?.title
+                visible: !r.wide && !r.immersive && !!r.details.album?.title
                 active: visible
                 sourceComponent: MediaCredits {
                     entry: r.details
@@ -262,7 +285,7 @@ Control {
             reveal: r.revealActions
             showEnqueue: !r.compact && r.isTrack
             alwaysShowMenu: !r.compact
-            duration: !r.compact && r.isTrack ? T.clock(r.entry.duration) : ""
+            duration: r.isTrack && (!r.compact || r.immersive && r.entry.duration) ? T.clock(r.entry.duration) : ""
         }
     }
 }

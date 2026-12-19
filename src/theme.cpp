@@ -58,6 +58,19 @@ bool readable(const Palette &colors, const QString &key) {
     return contrast(colors[key], backdrop) >= (key == "focus" ? 3 : 4.5);
 }
 
+// The fullscreen scene is dark whatever the theme. Lighten the accent until an icon stands out
+// on the brightest glass of its card, and keep it vivid so that it does not pass for white.
+QColor litAccent(const QColor &accent) {
+    const QColor glass(0x61, 0x61, 0x61);
+    const bool hued = accent.hslSaturationF() > 0.1f;
+    const float saturation = hued ? std::max(accent.hslSaturationF(), 0.85f) : 0;
+    QColor lit = accent;
+    for (float lightness = accent.lightnessF(); lightness < 1 && contrast(lit, glass) < 3;
+         lightness += 0.02f)
+        lit = QColor::fromHslF(std::max(accent.hslHueF(), 0.0f), saturation, lightness);
+    return contrast(lit, glass) < 3 ? Qt::white : lit;
+}
+
 QJsonObject load(const QString &path, Theme::Result &result) {
     QFileInfo info(path);
     if (!info.exists() && !info.isSymLink())
@@ -193,5 +206,6 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     }
     for (auto it = colors.cbegin(); it != colors.cend(); ++it)
         values[it.key()] = it.value();
+    values["litAccent"] = litAccent(colors["accent"]);
     return result;
 }

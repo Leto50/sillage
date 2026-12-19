@@ -9,92 +9,25 @@ Rectangle {
     color: T.surface
     border.color: T.line
     border.width: T.border
-    property int volume: n.demo ? n.volume : player.state.volume
-    property int last: 65
     readonly property var details: n.withMediaDetails(n.now)
-    readonly property real volumeWidth: Math.min(T.dock, width * 0.13)
-    readonly property int controlCount: 4 + Number(n.canShuffle) + Number(repeatButton.visible) + Number(n.canOutput)
+    readonly property real volumeWidth: Math.min(T.dock, width * 0.16 - T.margin)
+    readonly property int controlCount: 2 + Number(n.canOutput)
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: T.gap
         spacing: 0
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: T.gap
-            Layout.rightMargin: T.gap
-            spacing: T.gap
-            LabelText {
-                text: T.clock(progress.pressed ? progress.value : n.demo ? 62 : player.position)
-                font.pixelSize: T.small
-                color: T.dim
-            }
-            Scrub {
-                id: progress
-                objectName: "progressSlider"
-                Layout.fillWidth: true
-                enabled: n.canPlay && player.supports(Source.Seeking) && to > 0
-                to: n.now.duration || 0
-                value: n.demo ? 62 : player.position
-                stepSize: 5
-                // The standard bar stays until the source supplies an envelope for this track.
-                envelope: T.theme.progressStyle === "waveform"
-                    && analysis.waveformStatus === Analysis.Ready && analysis.waveformRevision >= 0
-                    ? analysis.peaks(envelopeSlots) : []
-                Accessible.name: qsTr("Playback position")
-                Accessible.description: waveform
-                    ? qsTr("Loudness waveform from %1").arg(analysis.waveformSource) : ""
-                onCommit: number => n.cmd(Source.Seek, number)
-            }
-            LabelText {
-                text: T.clock(n.now.duration)
-                font.pixelSize: T.small
-                color: T.dim
-            }
-        }
+        PlaybackProgress {}
         RowLayout {
             Layout.fillWidth: true
             spacing: 0
-            ActionButton {
-                visible: n.canShuffle
-                glyph: "shuffle"
-                active: player.state.shuffle
-                hint: "Aléatoire"
-                onClicked: n.cmd(Source.Shuffle, active ? 0 : 1)
-            }
-            ActionButton {
-                enabled: n.canPlay
-                glyph: "skip-back"
-                hint: "Morceau précédent"
-                onClicked: n.cmd(Source.Previous)
-            }
-            ActionButton {
-                enabled: n.canPlay
-                glyph: player.state.pending ? "pause" : !n.playing ? "play" : n.demo || player.state.canPause ? "pause" : "stop"
-                size: T.heading + 4
-                hint: player.state.pending ? "Annuler la lecture en attente" : n.playing ? (n.demo || player.state.canPause ? "Pause" : "Arrêter la lecture") : "Lecture"
-                onClicked: n.cmd(Source.Toggle)
-            }
-            ActionButton {
-                enabled: n.canPlay
-                glyph: "skip-forward"
-                hint: "Morceau suivant"
-                onClicked: n.cmd(Source.Next)
-            }
-            ActionButton {
-                id: repeatButton
-                visible: n.canPlay && player.supports(Source.Repeating)
-                glyph: player.state.repeat === 2 ? "repeat-1" : "repeat"
-                active: player.state.repeat !== 0
-                hint: "Répéter"
-                onClicked: n.cmd(Source.RepeatMode, player.state.repeat === 1 ? 2 : active ? 0 : 1)
-            }
+            Transport { id: transport }
             Item {
                 Layout.fillWidth: true
             }
             Rectangle {
                 Layout.preferredWidth: Math.min(dock.width * 0.53,
-                    dock.width - T.pad - dock.controlCount * T.row - dock.volumeWidth)
-                height: T.track - T.gap
+                    dock.width - 2 * T.pad - transport.implicitWidth - dock.controlCount * T.row - dock.volumeWidth)
+                Layout.preferredHeight: T.track - T.gap
                 color: T.hover
                 radius: T.radius
                 border.color: T.line
@@ -107,7 +40,8 @@ Rectangle {
                     spacing: T.gap
                     Cover {
                         visible: meta.width >= 190
-                        width: T.row
+                        Layout.preferredWidth: T.row
+                        Layout.preferredHeight: T.row
                         art: n.now.art || ""
                         MouseArea {
                             anchors.fill: parent
@@ -180,26 +114,9 @@ Rectangle {
             Item {
                 Layout.fillWidth: true
             }
-            ActionButton {
-                objectName: "volumeButton"
-                glyph: dock.volume > 0 ? "volume-2" : "volume-x"
-                enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
-                hint: "Volume"
-                onClicked: {
-                    if (dock.volume > 0)
-                        dock.last = dock.volume;
-                    n.cmd(Source.Volume, dock.volume > 0 ? 0 : dock.last);
-                }
-            }
-            Scrub {
-                objectName: "volumeSlider"
-                Layout.preferredWidth: dock.volumeWidth
-                enabled: n.canPlay && player.supports(Source.VolumeControl) && dock.volume >= 0
-                to: 100
-                stepSize: 5
-                Accessible.name: qsTr("Volume")
-                value: Math.max(0, dock.volume)
-                onCommit: number => n.cmd(Source.Volume, number)
+            VolumeControl {
+                sliderWidth: dock.volumeWidth
+                Layout.rightMargin: T.gap
             }
             ActionButton {
                 visible: n.canOutput
@@ -207,6 +124,12 @@ Rectangle {
                 active: player.state.local
                 hint: player.state.device || "Lecteurs"
                 onClicked: n.showPanel(true)
+            }
+            ActionButton {
+                objectName: "enterImmersive"
+                glyph: "expand"
+                hint: qsTr("Fullscreen player (F11)")
+                onClicked: win.enterImmersive()
             }
         }
     }

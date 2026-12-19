@@ -9,7 +9,18 @@ class Playback : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap state READ state NOTIFY changed)
     Q_PROPERTY(Catalog *devices READ deviceModel CONSTANT)
+    // Upcoming entries only.
     Q_PROPERTY(Catalog *queue READ queueModel CONSTANT)
+    // Earlier entries, the current one and upcoming ones. Each row names its place.
+    Q_PROPERTY(Catalog *entries READ entryModel CONSTANT)
+    Q_PROPERTY(int currentEntry READ currentEntry NOTIFY currentEntryChanged)
+    // Everything before the current entry, listed or not.
+    Q_PROPERTY(int earlierCount READ earlierCount NOTIFY changed)
+    // Everything after the current entry. The time is in seconds, or -1 while it is unknown.
+    Q_PROPERTY(int upcomingCount READ upcomingCount NOTIFY upcomingChanged)
+    Q_PROPERTY(int upcomingTime READ upcomingTime NOTIFY upcomingChanged)
+    // Some entries have no known time, so the playback lasts longer than that.
+    Q_PROPERTY(bool upcomingPartial READ upcomingPartial NOTIFY upcomingChanged)
     Q_PROPERTY(int detailsRevision READ detailsRevision NOTIFY mediaDetailsChanged)
     Q_PROPERTY(int mediaRevision READ mediaRevision NOTIFY mediaActionsChanged)
     Q_PROPERTY(int position READ position NOTIFY tick)
@@ -19,6 +30,12 @@ class Playback : public QObject {
     explicit Playback(Provider &source);
     Catalog *deviceModel() { return &devices; }
     Catalog *queueModel() { return &queue; }
+    Catalog *entryModel() { return &entries; }
+    int currentEntry() const { return currentRow; }
+    int earlierCount() const { return qMax(0, time.index); }
+    int upcomingCount() const { return upcoming.count; }
+    int upcomingTime() const { return upcoming.seconds; }
+    bool upcomingPartial() const { return upcoming.partial; }
     QStringList searchKinds() const { return scope.kinds; }
     int searchLimit() const { return scope.limit; }
     QVariantMap state() const;
@@ -29,6 +46,10 @@ class Playback : public QObject {
     bool online() const { return source.sessionState().connected(); }
     Q_INVOKABLE bool supports(Provider::Feature feature) const {
         return features.contains(feature);
+    }
+    // The same artwork, detailed enough for a display of this many pixels.
+    Q_INVOKABLE QString artwork(const QString &art, int edge) const {
+        return source.artwork(art, edge);
     }
     Q_INVOKABLE void choose(QString id);
     Q_INVOKABLE void useLocal();
@@ -44,7 +65,18 @@ class Playback : public QObject {
     Q_INVOKABLE void setPreference(QString key, bool negative, bool value);
     Q_INVOKABLE bool canRemoveUpcoming(QString output, QString queueId, QString id) const;
     Q_INVOKABLE void removeUpcoming(QString output, QString queueId, QString id);
-    Q_INVOKABLE void playUpcoming(QString output, QString queueId, QString id, int index);
+    Q_INVOKABLE bool canClearUpcoming() const;
+    Q_INVOKABLE void clearUpcoming();
+    bool canStopAfterCurrent() const;
+    Q_INVOKABLE void stopAfterCurrent(bool stop);
+    Q_INVOKABLE void measureQueue(bool wanted) { source.measureQueue(wanted); }
+    Q_INVOKABLE void numberQueue(bool wanted) { source.numberQueue(wanted); }
+    // The listed entries are a part of the queue. Ask for more while the user scrolls through it,
+    // and give them back afterwards.
+    Q_INVOKABLE bool canListMore(bool earlier) const;
+    Q_INVOKABLE void listMore(bool earlier);
+    Q_INVOKABLE void listLess();
+    Q_INVOKABLE void playQueued(QString output, QString queueId, QString id, int index);
     Q_INVOKABLE void resolveMedia(QString key, bool relationships = true);
     Q_INVOKABLE QVariantMap resolvedMedia(QString key) const;
     Q_INVOKABLE void setVisible(bool visible);
@@ -63,6 +95,8 @@ class Playback : public QObject {
     void libraryChanged();
     void mediaActionsChanged();
     void mediaDetailsChanged();
+    void currentEntryChanged();
+    void upcomingChanged();
     void failure(ProviderError error);
     void warning(QString message);
 
@@ -80,14 +114,28 @@ class Playback : public QObject {
     bool require(Feature feature);
     bool needsOutput() const { return supports(Feature::Outputs) || supports(Feature::LocalAudio); }
     QList<Output> outputs;
-    Catalog queue, devices;
+    Catalog queue, entries, devices;
+    void updateQueue();
     void updateDevices();
     QElapsedTimer clock;
     QTimer timer, startup;
     QString pendingKey, pendingStart, localOutputId;
     bool pendingRandom = false;
     void resolveOutput();
-    QList<QueueItem> upcoming;
+    QList<QueueItem> listed;
+    int currentRow = -1;
+    struct Extent {
+        int count = 0, seconds = 0;
+        bool partial = false;
+        bool operator==(const Extent &) const = default;
+    };
+    Extent upcoming, unlisted;
+    bool listingMore = false;
+    void updateExtent();
+    // False while the listed entries describe an older queue than the timeline.
+    bool settled = true;
+    // The source lists only what comes next, so no entry matches the timeline.
+    bool nextOnly = false;
     QHash<QString, bool> favorites, dislikes;
     QCache<QString, Media> resolved{64};
     int revision = 0, resolvedRevision = 0, serial = 0;

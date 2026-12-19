@@ -21,8 +21,8 @@ struct MediaSource {
     bool local = false;
     bool operator==(const MediaSource &) const = default;
     QVariantMap view() const {
-        return {{"provider", provider},  {"format", format},   {"sampleRate", sampleRate},
-                {"bitDepth", bitDepth},  {"bitRate", bitRate}, {"lossless", lossless},
+        return {{"provider", provider},   {"format", format},   {"sampleRate", sampleRate},
+                {"bitDepth", bitDepth},   {"bitRate", bitRate}, {"lossless", lossless},
                 {"available", available}, {"local", local}};
     }
 };
@@ -80,6 +80,8 @@ struct Output {
     QString id, name;
     int volume = -1;
     bool canPause = false;
+    // Playback ends with the current item. Unset when this output cannot stop there by itself.
+    std::optional<bool> stopsAfterCurrent;
     bool operator==(const Output &) const = default;
 };
 enum class Transport { Stopped, Playing, Paused };
@@ -92,6 +94,12 @@ struct Timeline {
     // Seconds since the start of the current item, with the precision the source reports.
     double position = 0;
     Media current;
+    // The playlist, album or other collection that the current item was played from. Empty when the
+    // source does not know it.
+    Media origin;
+    // Place of the current item in the playlist that it was played from, from one, and the size of
+    // that playlist. Zeros when they are unknown.
+    int originPlace = 0, originSize = 0;
     bool operator==(const Timeline &) const = default;
 };
 struct QueueOccurrence {
@@ -106,6 +114,9 @@ struct QueueItem {
     QString output, queue;
     bool removable = false;
     bool playable = true;
+    // Place in the playlist that this entry comes from, from one, or zero when it is unknown. The
+    // queue may hold only a part of the playlist, in another order.
+    int number = 0;
     bool operator==(const QueueItem &) const = default;
     QueueOccurrence occurrence() const { return {output, queue, id}; }
 };
@@ -177,7 +188,10 @@ class Provider : public QObject {
         Repeating,
         Favorites,
         NegativePreference,
+        // Remove one upcoming entry, and drop all of them at once. A source may do only one of
+        // these.
         QueueRemoval,
+        QueueClearing,
         Lyrics,
         Analysis,
         Waveform,
@@ -215,8 +229,23 @@ class Provider : public QObject {
     virtual bool canEnqueue() const { return true; }
     virtual bool canSetPreference(Preference, const QString &) const { return false; }
     virtual void setPreference(Preference, QString, bool) {}
+    // The same artwork for a display of this many pixels. Media::art is sized for lists.
+    virtual QString artwork(const QString &art, int) const { return art; }
     virtual void removeUpcoming(QueueOccurrence) {}
-    virtual void playUpcoming(QueueOccurrence, int fallbackIndex) {
+    // For sources with Feature::QueueClearing. Drop everything after the current entry, unlisted
+    // entries included. The current one plays on.
+    virtual void clearUpcoming() {}
+    // For outputs that report stopsAfterCurrent.
+    virtual void stopAfterCurrent(bool) {}
+    // The playing time of unlisted entries is needed only while it is displayed.
+    virtual void measureQueue(bool) {}
+    // The numbers of the entries in their playlist are needed only while they are displayed.
+    virtual void numberQueue(bool) {}
+    // A display that scrolls through the queue needs at least this many entries on each side of the
+    // current one. Answer with queued(). Zeros restore the usual listing.
+    virtual void listQueue(int /*earlier*/, int /*upcoming*/) {}
+    // Jump to any entry that queued() listed, earlier ones included.
+    virtual void playQueued(QueueOccurrence, int fallbackIndex) {
         control(Action::Jump, fallbackIndex);
     }
     virtual void resolveMedia(QString, bool) {}
@@ -240,7 +269,12 @@ class Provider : public QObject {
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
     void elapsed(double seconds);
-    void upcoming(QList<QueueItem> rows);
+    // Entries around the current one, in queue order. Timeline::index tells earlier, current and
+    // upcoming entries apart, so report the timeline first. Earlier entries are optional.
+    void queued(QList<QueueItem> rows);
+    // Upcoming entries that queued() left out, and their playing time, or -1 while it is unknown.
+    // It is partial when some of them have no known time. A report holds until the next one.
+    void unlisted(int count, int seconds, bool partial = false);
     void libraryChanged();
     void mediaActionsChanged();
     void preferenceChanged(Preference, QStringList keys, bool value);

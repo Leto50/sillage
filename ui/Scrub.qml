@@ -12,6 +12,8 @@ Slider {
     readonly property bool waveform: envelope.length > 0
     // How many bars fit the current width.
     readonly property int envelopeSlots: wave.slots
+    // Show the handle without waiting for the pointer.
+    property bool anchored: false
     signal commit(real number)
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     onPressedChanged: if (!pressed)
@@ -26,7 +28,7 @@ Slider {
             height: s.hovered || s.pressed ? T.sliderWidth * 1.5 : T.sliderWidth
             y: (parent.height - height) / 2
             radius: height
-            color: T.line
+            color: T.groove
             Rectangle {
                 height: parent.height
                 width: parent.width * s.visualPosition
@@ -50,7 +52,7 @@ Slider {
         radius: width
         x: (s.width - width) * s.visualPosition
         y: (s.height - height) / 2
-        opacity: s.hovered || s.pressed || s.visualFocus ? 1 : 0
+        opacity: s.anchored && !s.waveform || s.hovered || s.pressed || s.visualFocus ? 1 : 0
         border.color: T.focusRing
         border.width: s.visualFocus ? 2 : 0
         Behavior on opacity {
