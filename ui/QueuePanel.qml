@@ -34,6 +34,20 @@ ColumnLayout {
         Layout.fillHeight: true
         clip: true
         model: n.next
+        // The source lists a part of a long queue. Ask for more before the user reaches its end.
+        function extend() {
+            if (!visible)
+                return;
+            forceLayout();
+            if (contentY > originY && contentHeight + originY - contentY < 4 * height)
+                n.listMore(false);
+        }
+        onContentYChanged: Qt.callLater(extend)
+        onCountChanged: Qt.callLater(extend)
+        onVisibleChanged: if (visible)
+            Qt.callLater(extend);
+        else
+            n.listLess();
         ThemeScrollAnchor {
             view: queueList
             cellHeight: T.track

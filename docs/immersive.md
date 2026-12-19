@@ -14,7 +14,7 @@ These silent MP4 files show the running Qt Quick window. A temporary Qt Test dri
 | [Motion and blur off](screenshots/immersive/portrait.mp4) | 960 × 1280 | Top artwork fading down towards the lyrics. Track and line changes are immediate. |
 | [Music Assistant playback and seek](screenshots/immersive/wayland.mp4) | 1920 × 1080 at 2× | Real local playback, collapsing transport, line timing, keyboard seek and continued playback. |
 
-The first four runs used a scripted source, Sillage demo artwork and synthetic LRC. The word starts in the first two recordings are explicit enhanced LRC tags. They show the scene after the third owner review. The server run used line timing and predates the reviews, so use it for playback and seeking, not for the look of the scene.
+The first four runs used a scripted source, Sillage demo artwork and synthetic LRC. The word starts in the first two recordings are explicit enhanced LRC tags. They show the scene after the third owner review, so the changes of the fourth one are not in them. The server run used line timing and predates the reviews, so use it for playback and seeking, not for the look of the scene.
 
 ## Comparison with Sonoma
 
@@ -62,7 +62,23 @@ On one rendered frame for each of 24 covers, white text kept a contrast of at le
 
 The resolution also depends on the source. Music Assistant 2.11.0 requests Apple Music artwork at no more than 1000 px, so larger originals from that service do not reach Sillage.
 
-The owner still needs to judge the new artwork, blend and colours.
+### Fourth owner review
+
+The owner approved the artwork that pours into the background and asked for more from the queue and the controls. They tried each step on their own server and Hyprland desktop.
+
+| Element | Now |
+| --- | --- |
+| Glass | The time left, the exit button and the view buttons use the same glass as the playback card, in the same shader pass. Buttons that are on change the colour of their icon, not their fill. |
+| Lyrics over the artwork | The centred view keeps its artwork behind the lyrics, blurred and darkened by the same share for every colour. |
+| Queue | It opens on the current track. A short scroll up shows the previous tracks with room for two of them, and a scroll down or their line folds them away. The wheel moves smoothly and always by the same distance. A playlist numbers its tracks in the margin, and its name links to its page. |
+| Time left | The remaining time of the queue and the time it ends. Without the duration of every track, it shows a minimum and no end. |
+| Stop after this track | The moon beside the time left. It needs an output that can stop by itself. |
+| Clear queue | A small icon at the end of the **Up next** line, above the menus of the rows. The first click asks and the second one clears. |
+| Corners of the artwork | A hard graphic shape in a corner of the cover dissolves along the edge. It used to grow into a bubble. |
+
+**Known limit.** The question before clearing the queue is light red text on the scene. It is hard to read on orange and very light backgrounds: about 1.6:1 on one orange cover of the owner. They chose to leave it for now.
+
+The change at the corners costs about 0.05 ms of GPU time per frame at 2560 × 1440 on the RTX 4060 Laptop GPU. The scene was run again with OpenGL ES 3.2 on that GPU, as on native Wayland. AMD and Intel GPUs remain untested.
 
 ## Linux checks on 18 December 2026
 
@@ -104,5 +120,13 @@ The fullscreen player uses `qsTr` for its new labels. The shared transport, volu
 | Audio output | Sortie audio |
 | Nothing playing | Aucune lecture |
 | Queue | File d’attente |
+| Previous tracks | Titres précédents |
+| Continue playing | Reprendre la lecture |
+| Stop after this track | Arrêter après ce titre |
+| Keep playing after this track | Continuer après ce titre |
+| Stops after this track | Arrêt après ce titre |
+| Clear queue | Vider la file d’attente |
+| Clear the queue? | Vider la file d’attente ? |
+| %1 of %2 | %1 sur %2 |
 | Up next | À suivre |
 | No upcoming tracks | Aucun titre à suivre |

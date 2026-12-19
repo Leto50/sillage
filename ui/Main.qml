@@ -90,7 +90,9 @@ ApplicationWindow {
     title: n.demo ? "Sillage · Démonstration" : "Sillage"
     Navigation {
         id: n
-        onNavigated: {
+        onNavigated: showPage()
+        onStayed: showPage()
+        function showPage() {
             mediaMenu.close();
             win.exitImmersive();
         }

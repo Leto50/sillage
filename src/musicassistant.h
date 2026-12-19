@@ -3,6 +3,7 @@
 #include "provider.h"
 #include <QHash>
 #include <QQueue>
+#include <memory>
 class MusicAssistant final : public Provider {
   public:
     MusicAssistant();
@@ -11,11 +12,12 @@ class MusicAssistant final : public Provider {
                 QUrl("qrc:/ui/CertificatePrompt.qml")};
     }
     QSet<Feature> capabilities() const override {
-        return {Feature::Catalog,   Feature::Searchable, Feature::Playback,  Feature::Queue,
-                Feature::Outputs,   Feature::LocalAudio, Feature::Seeking,   Feature::VolumeControl,
-                Feature::Shuffling, Feature::Repeating,  Feature::Favorites, Feature::QueueRemoval,
-                Feature::Lyrics,    Feature::Analysis,   Feature::Waveform,
-                Feature::Discovery};
+        return {Feature::Catalog,       Feature::Searchable,    Feature::Playback,
+                Feature::Queue,         Feature::Outputs,       Feature::LocalAudio,
+                Feature::Seeking,       Feature::VolumeControl, Feature::Shuffling,
+                Feature::Repeating,     Feature::Favorites,     Feature::QueueRemoval,
+                Feature::QueueClearing, Feature::Lyrics,        Feature::Analysis,
+                Feature::Waveform,      Feature::Discovery};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
@@ -35,6 +37,11 @@ class MusicAssistant final : public Provider {
     void setPreference(Preference, QString key, bool value) override;
     QString artwork(const QString &art, int edge) const override;
     void removeUpcoming(QueueOccurrence occurrence) override;
+    void clearUpcoming() override;
+    void stopAfterCurrent(bool stop) override;
+    void measureQueue(bool wanted) override;
+    void listQueue(int earlier, int upcoming) override;
+    void numberQueue(bool wanted) override;
     void playQueued(QueueOccurrence occurrence, int fallbackIndex) override;
     void resolveMedia(QString key, bool relationships) override;
     void requestLyrics(int ticket, QString key) override;
@@ -77,6 +84,69 @@ class MusicAssistant final : public Provider {
     void publishFavorite(QJsonObject item, QString key, quint64 since);
     bool canEditQueue(const QString &id) const;
     void actOnOccurrence(QueueOccurrence occurrence, bool remove);
+    // Reads the queue again before an edit. Reports a failure when another one took its place.
+    void confirmQueue(std::function<void(QJsonValue)> done);
+    // What an edit or a sum needs to know about an entry.
+    struct Entry {
+        QString id;
+        int seconds;
+    };
+    // Reads every entry from this position on.
+    void readEntries(int from, QList<Entry> found, std::function<void(QList<Entry>)> done);
+    // Entries that wait for their removal. It lives as long as its requests.
+    struct Removal {
+        QString queue;
+        QStringList ids;
+        int waiting = 0;
+    };
+    std::weak_ptr<Removal> removal;
+    // The removal that empties the selected queue, if any.
+    std::shared_ptr<Removal> ongoingRemoval() const;
+    void removeEntries(std::shared_ptr<Removal> entries);
+    // Where the playback stands in the queue, from its latest report.
+    struct Standing {
+        int index = -1, boundary = -1, size = 0;
+        bool removable = false, playable = false;
+    };
+    Standing standing;
+    // Entries listed on each side of the current one, unless the display needs more.
+    static constexpr int earlierLimit = 30, upcomingLimit = 100;
+    // The part of the queue that Sillage shows. It grows while the user scrolls through it.
+    struct Listing {
+        int from = 0, edition = 0;
+        QList<QueueItem> rows;
+        int end() const { return from + int(rows.size()); }
+    };
+    Listing listing;
+    // Changes with the content of the queue, so that answers about two contents are never joined.
+    int edition = 1;
+    // Entries needed on each side of the current one.
+    int earlierNeeded = earlierLimit, upcomingNeeded = upcomingLimit;
+    // Places in the playlist that the queue plays from, by the addresses of its tracks.
+    struct Numbering {
+        QString playlist;
+        QHash<QString, int> places;
+        int size = 0;
+    };
+    Numbering numbering;
+    bool numbersWanted = false;
+    // The playlist of the latest request.
+    QString numberingAsked;
+    void readNumbers(const QString &playlist);
+    int numberOf(QJsonValue entry) const;
+    void readListing(int from, int to, bool whole);
+    void completeListing();
+    void trimListing();
+    void reportListing();
+    bool measuring = false;
+    // Playing time of each entry from `measuredFrom` on, until the queue changes.
+    int measuredFrom = 0;
+    QList<int> measured;
+    // Start of the measure in progress, or -1 when the queue changed since.
+    std::weak_ptr<int> measurement;
+    void forgetEntries();
+    void leaveQueue();
+    void reportUnlisted();
     int revision = 0, deviceRevision = 0, routeRevision = 0;
     QTimer refresh, library, queueRefresh;
     void browseArtist(int ticket, const QString &key);

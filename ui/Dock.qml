@@ -10,7 +10,7 @@ Rectangle {
     border.color: T.line
     border.width: T.border
     readonly property var details: n.withMediaDetails(n.now)
-    readonly property real volumeWidth: Math.min(T.dock, width * 0.13)
+    readonly property real volumeWidth: Math.min(T.dock, width * 0.16 - T.margin)
     readonly property int controlCount: 2 + Number(n.canOutput)
     ColumnLayout {
         anchors.fill: parent
@@ -26,7 +26,7 @@ Rectangle {
             }
             Rectangle {
                 Layout.preferredWidth: Math.min(dock.width * 0.53,
-                    dock.width - T.pad - transport.implicitWidth - dock.controlCount * T.row - dock.volumeWidth)
+                    dock.width - 2 * T.pad - transport.implicitWidth - dock.controlCount * T.row - dock.volumeWidth)
                 Layout.preferredHeight: T.track - T.gap
                 color: T.hover
                 radius: T.radius
@@ -114,7 +114,10 @@ Rectangle {
             Item {
                 Layout.fillWidth: true
             }
-            VolumeControl { sliderWidth: dock.volumeWidth }
+            VolumeControl {
+                sliderWidth: dock.volumeWidth
+                Layout.rightMargin: T.gap
+            }
             ActionButton {
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"

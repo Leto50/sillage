@@ -16,7 +16,8 @@ Rectangle {
     readonly property int fullHeight: header.height + T.pad + buttons.implicitHeight + T.gap
     property real reveal: open ? 1 : 0
     Behavior on reveal { NumberAnimation { duration: T.slow; easing.type: T.curve } }
-    height: header.height + T.pad + (fullHeight - header.height - T.pad) * reveal
+    readonly property int restingHeight: header.height + T.pad
+    height: restingHeight + (fullHeight - restingHeight) * reveal
     clip: true
     radius: T.radius * 2
     color: glass ? "transparent" : Qt.rgba(0.05, 0.052, 0.06, overArtwork ? 0.9 : 0.3)
@@ -29,18 +30,6 @@ Rectangle {
         entry: n.now
     }
 
-    component Round: ActionButton {
-        id: round
-        implicitWidth: T.row - T.gap / 2
-        implicitHeight: implicitWidth
-        background: Rectangle {
-            radius: width / 2
-            color: Qt.rgba(1, 1, 1, round.hovered ? 0.24 : 0.13)
-            border.width: round.visualFocus ? T.border : 0
-            border.color: T.focusRing
-            Behavior on color { ColorAnimation { duration: T.fast; easing.type: T.curve } }
-        }
-    }
     RowLayout {
         id: header
         x: T.pad
@@ -73,25 +62,29 @@ Rectangle {
                 fontSize: T.body
             }
         }
-        Round {
-            readonly property var preference: n.preference(n.now, false)
-            readonly property bool liked: preference === true
-            objectName: "immersiveFavorite"
-            visible: n.hasFavorites && preference !== undefined
-            enabled: n.canSetPreference(n.now, false)
-            opacity: card.reveal * (enabled ? 1 : T.muted)
-            glyph: liked ? "heart-filled" : "heart"
-            hint: liked ? qsTr("Remove from favorites") : qsTr("Add to favorites")
-            onClicked: n.setPreference(n.now, false, !liked)
-        }
-        Round {
-            id: overflow
-            objectName: "mediaOverflow"
-            visible: mediaMenu.available(n.now)
+        Row {
+            // The last icon aligns with the end of the progress bar.
+            Layout.rightMargin: (T.icon - T.row) / 2
             opacity: card.reveal
-            glyph: "ellipsis"
-            hint: qsTr("Media actions")
-            onClicked: mediaMenu.showFor(n.now, overflow)
+            ActionButton {
+                readonly property var preference: n.preference(n.now, false)
+                readonly property bool liked: preference === true
+                objectName: "immersiveFavorite"
+                visible: n.hasFavorites && preference !== undefined
+                enabled: n.canSetPreference(n.now, false)
+                glyph: liked ? "heart-filled" : "heart"
+                tint: liked ? T.mark : T.text
+                hint: liked ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+                onClicked: n.setPreference(n.now, false, !liked)
+            }
+            ActionButton {
+                id: overflow
+                objectName: "mediaOverflow"
+                visible: mediaMenu.available(n.now)
+                glyph: "ellipsis"
+                hint: qsTr("Media actions")
+                onClicked: mediaMenu.showFor(n.now, overflow)
+            }
         }
     }
     ColumnLayout {
@@ -100,7 +93,9 @@ Rectangle {
         x: T.pad
         y: header.y + header.height + T.gap / 2
         width: parent.width - 2 * T.pad
-        spacing: T.gap / 2
+        // The rows overlap where they are empty: the times are at the ends of the buttons, and the
+        // buttons have room around their icons.
+        spacing: -T.gap / 2
         opacity: card.reveal
         visible: opacity > 0
         PlaybackProgress { stacked: true }

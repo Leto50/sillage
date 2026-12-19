@@ -19,6 +19,7 @@ Playback::Playback(Provider &source)
             timer.stop();
             listed.clear();
             settled = true;
+            unlisted = {};
             updateQueue();
             favorites.clear();
             dislikes.clear();
@@ -98,12 +99,17 @@ Playback::Playback(Provider &source)
         emit tick();
     });
     connect(&source, &Provider::queued, this, [this](QList<QueueItem> items) {
+        listingMore = false;
         nextOnly = !items.isEmpty() && items.first().index > time.index;
         if (settled && items == listed)
             return;
         listed = std::move(items);
         settled = true;
         updateQueue();
+    });
+    connect(&source, &Provider::unlisted, this, [this](int count, int seconds, bool partial) {
+        unlisted = {count, seconds, partial};
+        updateExtent();
     });
     connect(&timer, &QTimer::timeout, this, &Playback::tick);
 }
@@ -119,6 +125,7 @@ void Playback::updateQueue() {
     for (const auto &item : std::as_const(listed)) {
         auto row = item.media.view();
         row["index"] = item.index;
+        row["number"] = item.number;
         row["output"] = item.output;
         row["queue"] = item.queue;
         row["playable"] = item.playable;
@@ -145,7 +152,21 @@ void Playback::updateQueue() {
     // Entries can also move around the same row, as when the list drops its oldest one.
     currentRow = current;
     emit currentEntryChanged();
+    updateExtent();
     updateMediaActions();
+}
+void Playback::updateExtent() {
+    Extent total = unlisted;
+    for (const auto &item : std::as_const(listed)) {
+        if (item.index <= time.index)
+            continue;
+        ++total.count;
+        total.partial |= item.media.duration <= 0;
+        if (total.seconds >= 0)
+            total.seconds += item.media.duration;
+    }
+    if (std::exchange(upcoming, total) != total)
+        emit upcomingChanged();
 }
 int Playback::position() const {
     return int(elapsedMs() / 1000);
@@ -158,6 +179,9 @@ qint64 Playback::elapsedMs() const {
 }
 QVariantMap Playback::state() const {
     return {{"current", time.current.view()},
+            {"origin", time.origin.view()},
+            {"originPlace", time.originPlace},
+            {"originSize", time.originSize},
             {"playing", time.state == Transport::Playing},
             {"waiting", waiting()},
             {"pending", !pendingKey.isEmpty()},
@@ -166,6 +190,9 @@ QVariantMap Playback::state() const {
             {"id", device.id},
             {"volume", device.volume},
             {"canPause", canPause()},
+            {"stopsAfterCurrent",
+             device.stopsAfterCurrent ? QVariant(*device.stopsAfterCurrent) : QVariant()},
+            {"canStopAfterCurrent", canStopAfterCurrent()},
             {"shuffle", time.shuffle},
             {"repeat", int(time.repeat)}};
 }
@@ -373,6 +400,43 @@ bool Playback::canRemoveUpcoming(QString output, QString queueId, QString id) co
 void Playback::removeUpcoming(QString output, QString queueId, QString id) {
     if (canRemoveUpcoming(output, queueId, id))
         source.removeUpcoming({output, queueId, id});
+}
+bool Playback::canClearUpcoming() const {
+    return supports(Feature::QueueClearing) && source.sessionState().connected() &&
+           std::ranges::any_of(listed, [&](const QueueItem &item) {
+               return item.output == device.id && item.removable && item.index > time.index;
+           });
+}
+void Playback::clearUpcoming() {
+    if (canClearUpcoming())
+        source.clearUpcoming();
+}
+bool Playback::canListMore(bool earlier) const {
+    if (listingMore || !source.sessionState().connected() || listed.isEmpty())
+        return false;
+    return earlier ? listed.first().index > 0 && !nextOnly : unlisted.count > 0;
+}
+void Playback::listMore(bool earlier) {
+    constexpr int page = 200;
+    if (!canListMore(earlier))
+        return;
+    const auto [before, after] =
+        std::pair{time.index - listed.first().index, listed.last().index - time.index};
+    listingMore = true;
+    source.listQueue(qMax(0, before) + (earlier ? page : 0), qMax(0, after) + (earlier ? 0 : page));
+}
+void Playback::listLess() {
+    listingMore = false;
+    source.listQueue(0, 0);
+}
+bool Playback::canStopAfterCurrent() const {
+    // A live stream has no end to stop at.
+    return canPlay() && device.stopsAfterCurrent && time.state != Transport::Stopped &&
+           time.current.duration > 0;
+}
+void Playback::stopAfterCurrent(bool stop) {
+    if (canStopAfterCurrent())
+        source.stopAfterCurrent(stop);
 }
 void Playback::playQueued(QString output, QString queueId, QString id, int index) {
     if (!require(Feature::Queue) || !canPlay())

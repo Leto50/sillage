@@ -16,6 +16,10 @@ QtObject {
     readonly property color text: immersive ? "#ffffff" : theme.text
     readonly property color dim: immersive ? Qt.rgba(1, 1, 1, 0.72) : theme.secondary
     readonly property color accent: immersive ? "#ffffff" : theme.accent
+    // Buttons that are on. Sliders stay white over the artwork, but these keep the accent.
+    readonly property color mark: immersive ? theme.litAccent : theme.accent
+    // Warns before something is lost, in text that stays readable on the dark scene.
+    readonly property color danger: "#ff7a70"
     readonly property color ink: immersive ? "#111216" : theme.onAccent
     readonly property color focusRing: immersive ? "#ffffff" : theme.focus
     readonly property color shade: immersive ? Qt.rgba(0.05, 0.052, 0.06, 0.24) : surface
@@ -67,6 +71,11 @@ QtObject {
     function clock(s) {
         s = Math.max(0, Math.floor(s || 0));
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+    // A long playing time, without its seconds.
+    function span(s) {
+        const minutes = Math.max(1, Math.round(s / 60)), hours = Math.floor(minutes / 60);
+        return hours ? qsTr("%1h %2m").arg(hours).arg(minutes % 60) : qsTr("%1m").arg(minutes);
     }
     function kind(k) {
         return ({

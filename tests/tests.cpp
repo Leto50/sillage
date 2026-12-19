@@ -661,6 +661,333 @@ class Tests : public QObject {
         ma.session.close();
         QTRY_VERIFY(!playback.preference(alias, false).isValid());
     }
+    void queueActions() {
+        QWebSocketServer server("queue", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        MusicAssistant ma;
+        Playback playback(ma);
+        QStringList ids;
+        for (int at = 0; at < 640; ++at)
+            ids << QString::number(at);
+        int current = 0;
+        QJsonValue locked = 1, timer;
+        bool timers = true, dynamic = false, refuse = false, hold = false;
+        QString route = "leader";
+        QJsonObject container{{"uri", "library://album/1"}, {"media_type", "album"}, {"name", "A"}};
+        int playlists = 0;
+        // Offset and size of every queue read, and every removal.
+        QList<std::pair<int, int>> reads;
+        QStringList removed;
+        int pending = 0, busiest = 0, refused = 0;
+        QList<QJsonObject> held;
+        QList<QJsonObject> timerCalls;
+        QWebSocket *socket = nullptr;
+        const auto send = [&](QJsonObject message) {
+            socket->sendTextMessage(QJsonDocument(message).toJson());
+        };
+        const auto report = [&](const char *event, QString id) {
+            send({{"event", event}, {"object_id", id}, {"data", QJsonObject{}}});
+        };
+        const auto entry = [&](const QString &id) {
+            return QJsonObject{
+                {"queue_item_id", id},
+                {"origin", QJsonObject{{"container", container}}},
+                {"duration", id == "630" ? 0 : 60.37},
+                {"media_item", QJsonObject{{"uri", "library://track/" + id},
+                                           {"media_type", "track"},
+                                           {"name", id},
+                                           {"provider_mappings",
+                                            QJsonArray{QJsonObject{{"provider_instance", "disk"},
+                                                                   {"item_id", id}}}},
+                                           {"duration", id == "630" ? 0 : 60.37}}}};
+        };
+        connect(&server, &QWebSocketServer::newConnection, this, [&] {
+            socket = server.nextPendingConnection();
+            socket->setParent(&server);
+            send({{"schema_version", 133}, {"min_supported_schema_version", 28}});
+            connect(socket, &QWebSocket::textMessageReceived, socket, [&](QString message) {
+                const auto request = QJsonDocument::fromJson(message.toUtf8()).object();
+                const auto cmd = request["command"].toString();
+                const auto args = request["args"].toObject();
+                QJsonObject response{{"message_id", request["message_id"]}};
+                if (cmd == "auth") {
+                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "admin"}}}};
+                } else if (cmd == "auth/scopes") {
+                    response["result"] = QJsonObject{{"admin", QJsonArray{"*"}}};
+                } else if (cmd == "players/all") {
+                    QJsonObject leader{{"player_id", "leader"}},
+                        follower{{"player_id", "follower"}, {"synced_to", "leader"}};
+                    if (timers) {
+                        leader["sleep_timer_mode"] = timer;
+                        follower["sleep_timer_mode"] = QJsonValue();
+                    }
+                    response["result"] = QJsonArray{leader, follower};
+                } else if (cmd == "player_queues/get_active_queue") {
+                    response["result"] = QJsonObject{
+                        {"queue_id", route},           {"state", "playing"},
+                        {"items", ids.size()},         {"is_dynamic", dynamic},
+                        {"current_index", current},    {"index_in_buffer", current + 3},
+                        {"last_locked_index", locked}, {"current_item", entry(ids[current])}};
+                } else if (cmd == "player_queues/items") {
+                    const int offset = args["offset"].toInt();
+                    QJsonArray page;
+                    for (const auto &id : ids.mid(offset, args["limit"].toInt()))
+                        page.append(entry(id));
+                    reads.append({offset, int(page.size())});
+                    response["result"] = page;
+                } else if (cmd == "music/playlists/playlist_tracks") {
+                    // The queue holds what follows the first ten tracks. The playlist knows them by
+                    // their address at the music service.
+                    ++playlists;
+                    QCOMPARE(args["item_id"].toString(), "7");
+                    QCOMPARE(args["limit"].toInt(-1), 0);
+                    QJsonArray tracks;
+                    for (int at = -10; at < 640; ++at)
+                        tracks.append(QJsonObject{{"uri", "disk://track/" + QString::number(at)}});
+                    response["result"] = tracks;
+                } else if (cmd == "player_queues/delete_item") {
+                    const auto id = args["item_id_or_index"].toString();
+                    QCOMPARE(args["queue_id"].toString(), "leader");
+                    if (refuse) {
+                        ++refused;
+                        response["error_code"] = 1;
+                        response["details"] = "Unknown entry";
+                        send(response);
+                        return;
+                    }
+                    QVERIFY(ids.removeOne(id));
+                    removed << id;
+                    if (hold) {
+                        held << response;
+                        return;
+                    }
+                    busiest = qMax(busiest, ++pending);
+                    // Answer later, like a server with other work to do.
+                    QTimer::singleShot(0, socket, [&, response] {
+                        --pending;
+                        report("queue_items_updated", "leader");
+                        report("queue_updated", "leader");
+                        send(response);
+                    });
+                    return;
+                } else if (cmd.startsWith("players/sleep_timer/")) {
+                    timerCalls.append({{"command", cmd}, {"args", args}});
+                    timer = cmd.endsWith("set") ? args["mode"] : QJsonValue();
+                    report("player_sleep_timer_updated", "leader");
+                }
+                send(response);
+            });
+        });
+        ma.session.open(QUrl("http://127.0.0.1:" + QString::number(server.serverPort())), "secret");
+        QTRY_COMPARE(playback.deviceModel()->count(), 2);
+        // A grouped player follows its leader.
+        playback.choose("follower");
+        QTRY_COMPARE(playback.queueModel()->count(), 100);
+        QTRY_VERIFY(playback.canClearUpcoming());
+
+        // The size is free, the playing time of unlisted entries is read on demand.
+        QCOMPARE(playback.upcomingCount(), 639);
+        QCOMPARE(playback.upcomingTime(), -1);
+        reads.clear();
+        playback.measureQueue(true);
+        // Fractions of a second count, and an entry without a time does not hide the others.
+        QTRY_COMPARE(playback.upcomingTime(), 638 * 60);
+        QVERIFY(playback.upcomingPartial());
+        QCOMPARE(playback.time.current.duration, 60);
+        QCOMPARE(reads, (QList<std::pair<int, int>>{{101, 500}, {601, 39}}));
+        // It stays known when the playback advances.
+        reads.clear();
+        current = 1;
+        report("queue_updated", "leader");
+        QTRY_COMPARE(playback.upcomingCount(), 638);
+        QTRY_COMPARE(reads.size(), 1);
+        QCOMPARE(playback.upcomingTime(), 637 * 60);
+        // Another queue content is another time.
+        ids.removeOne("630");
+        report("queue_items_updated", "leader");
+        report("queue_updated", "leader");
+        QTRY_VERIFY(!playback.upcomingPartial() && playback.upcomingTime() == 637 * 60);
+        playback.measureQueue(false);
+
+        // Entries carry their place in the playlist that they come from, while it is displayed.
+        const auto number = [&](int at) {
+            const auto *model = playback.entryModel();
+            return model->data(model->index(at), Qt::UserRole).toMap()["number"].toInt();
+        };
+        QCOMPARE(playback.state()["origin"].toMap()["title"].toString(), "A");
+        playback.numberQueue(true);
+        container = {{"uri", "library://playlist/7"}, {"media_type", "playlist"}, {"name", "P"}};
+        report("queue_items_updated", "leader");
+        QTRY_COMPARE(playback.state()["originSize"].toInt(), 650);
+        QCOMPARE(playback.state()["origin"].toMap()["title"].toString(), "P");
+        QCOMPARE(playback.state()["originPlace"].toInt(), 12);
+        QTRY_COMPARE(number(1), 12);
+        QCOMPARE(number(101), 112);
+        report("queue_updated", "leader");
+        QTest::qWait(150);
+        QCOMPARE(playlists, 1);
+        playback.numberQueue(false);
+
+        // A display that scrolls through the queue gets the rest of it, page by page.
+        const auto listed = [&] { return playback.entryModel()->count(); };
+        const auto complete = [&] {
+            for (int at = 0; at < listed(); ++at) {
+                const auto row =
+                    playback.entryModel()->data(playback.entryModel()->index(at), Qt::UserRole);
+                if (row.toMap()["id"].toString() != ids.value(at))
+                    return false;
+            }
+            return listed() == ids.size();
+        };
+        QCOMPARE(listed(), 102);
+        QVERIFY(!playback.canListMore(true));
+        reads.clear();
+        for (int size : {302, 502, 639}) {
+            QVERIFY(playback.canListMore(false));
+            playback.listMore(false);
+            QVERIFY(!playback.canListMore(false));
+            QTRY_COMPARE(listed(), size);
+        }
+        QVERIFY(!playback.canListMore(false) && complete());
+        QCOMPARE(reads, (QList<std::pair<int, int>>{{102, 200}, {302, 200}, {502, 137}}));
+        QCOMPARE(playback.upcomingCount(), 637);
+        QCOMPARE(playback.upcomingTime(), 637 * 60);
+        // The playback moves on without another full read.
+        reads.clear();
+        current = 2;
+        report("queue_updated", "leader");
+        QTRY_COMPARE(playback.currentEntry(), 2);
+        QTest::qWait(150);
+        QVERIFY(complete());
+        QCOMPARE(reads, (QList<std::pair<int, int>>{{0, 103}}));
+        // A jump drops what the usual listing would leave out before the new place.
+        reads.clear();
+        current = 300;
+        report("queue_updated", "leader");
+        QTRY_COMPARE(listed(), 369);
+        QCOMPARE(playback.currentEntry(), 30);
+        QCOMPARE(reads, (QList<std::pair<int, int>>{{270, 131}}));
+        // An entry far from the current one is still removable.
+        removed.clear();
+        locked = 301;
+        playback.removeUpcoming("follower", "leader", "600");
+        QTRY_COMPARE(removed, QStringList{"600"});
+        QTRY_COMPARE(listed(), 368);
+        removed.clear();
+        // Closing the display gives the memory back, and earlier entries come on request too.
+        playback.listLess();
+        QCOMPARE(listed(), 131);
+        QCOMPARE(playback.currentEntry(), 30);
+        QVERIFY(playback.canListMore(true));
+        playback.listMore(true);
+        QTRY_COMPARE(listed(), 331);
+        QCOMPARE(playback.currentEntry(), 230);
+        playback.listLess();
+        // A change elsewhere in the queue replaces the listing.
+        current = 1;
+        locked = 1;
+        ids.move(50, 60);
+        report("queue_items_updated", "leader");
+        report("queue_updated", "leader");
+        QTRY_COMPARE(playback.currentEntry(), 1);
+        QTRY_COMPARE(listed(), 102);
+
+        const auto stops = [&] { return playback.state()["stopsAfterCurrent"]; };
+        QCOMPARE(stops(), QVariant(false));
+        QVERIFY(playback.canStopAfterCurrent());
+        playback.stopAfterCurrent(true);
+        QTRY_COMPARE(stops(), QVariant(true));
+        QCOMPARE(timerCalls.last()["command"].toString(), "players/sleep_timer/set");
+        QCOMPARE(timerCalls.last()["args"].toObject(),
+                 (QJsonObject{{"player_id", "follower"}, {"mode", "end_of_item"}}));
+        playback.stopAfterCurrent(false);
+        QTRY_COMPARE(stops(), QVariant(false));
+        QCOMPARE(timerCalls.last()["command"].toString(), "players/sleep_timer/clear");
+        // A timer that counts minutes is something else.
+        timer = "duration";
+        report("player_sleep_timer_updated", "leader");
+        QTest::qWait(250);
+        QCOMPARE(stops(), QVariant(false));
+        // Servers before 2.11 cannot stop there.
+        timers = false;
+        report("player_updated", "leader");
+        QTRY_VERIFY(!stops().isValid());
+        QVERIFY(!playback.canStopAfterCurrent());
+        const auto calls = timerCalls.size();
+        playback.stopAfterCurrent(true);
+
+        // A queue that took the place of the listed one is left alone.
+        QSignalSpy failure(&playback, &Playback::failure);
+        route = "other";
+        playback.clearUpcoming();
+        QTRY_COMPARE(failure.size(), 1);
+        QVERIFY(removed.isEmpty());
+        route = "leader";
+        // A dynamic queue fills itself again.
+        dynamic = true;
+        playback.clearUpcoming();
+        QTRY_COMPARE(failure.size(), 2);
+        QVERIFY(removed.isEmpty());
+        dynamic = false;
+
+        // The current entry and the one that the player already holds stay.
+        locked = 2;
+        reads.clear();
+        playback.clearUpcoming();
+        playback.clearUpcoming();
+        QTRY_COMPARE(playback.upcomingCount(), 1);
+        QCOMPARE(ids, (QStringList{"0", "1", "2"}));
+        QCOMPARE(removed.size(), 635);
+        QVERIFY2(busiest <= 8, qPrintable(QString::number(busiest)));
+        // A long removal ends with a single refresh.
+        QCOMPARE(reads, (QList<std::pair<int, int>>{{3, 500}, {503, 135}, {0, 3}}));
+        QCOMPARE(playback.upcomingTime(), 60);
+        QCOMPARE(playback.time.index, 1);
+        QVERIFY(!playback.canClearUpcoming());
+        QCOMPARE(failure.size(), 2);
+        QCOMPARE(timerCalls.size(), calls);
+
+        const auto refill = [&](int count) {
+            ids.clear();
+            for (int at = 0; at < count; ++at)
+                ids << QString::number(at);
+            report("queue_items_updated", "leader");
+            report("queue_updated", "leader");
+        };
+        // The playing entry stays, even if the server reports it before it locks it.
+        locked = 0;
+        refill(4);
+        QTRY_VERIFY(playback.upcomingCount() == 2 && playback.canClearUpcoming());
+        playback.clearUpcoming();
+        QTRY_COMPARE(playback.upcomingCount(), 0);
+        QCOMPARE(ids, (QStringList{"0", "1"}));
+        // A queue that refuses a removal is not the one that was read. The others are not tried.
+        refuse = true;
+        refill(40);
+        QTRY_VERIFY(playback.upcomingCount() == 38 && playback.canClearUpcoming());
+        playback.clearUpcoming();
+        QTRY_VERIFY(refused > 0);
+        QTest::qWait(150);
+        QVERIFY2(refused <= 8, qPrintable(QString::number(refused)));
+        QCOMPARE(ids.size(), 40);
+        refuse = false;
+        // Emptying a queue does not hold back the news of another one.
+        hold = true;
+        removed.clear();
+        playback.clearUpcoming();
+        QTRY_COMPARE(held.size(), 8);
+        route = "other";
+        playback.choose("leader");
+        QTRY_COMPARE(playback.time.index, 1);
+        current = 0;
+        report("queue_updated", "other");
+        QTRY_COMPARE(playback.time.index, 0);
+        hold = false;
+        for (const auto &answer : std::as_const(held))
+            send(answer);
+        QTRY_COMPARE(removed.size(), 38);
+        ma.session.close();
+    }
     void lyricsProtocol() {
         QWebSocketServer server("lyrics", QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost));
@@ -672,7 +999,7 @@ class Tests : public QObject {
             {"library://track/1",
              {{"uri", "library://track/1"},
               {"media_type", "track"},
-              {"duration", 200},
+              {"duration", 200.25},
               {"metadata", QJsonObject{{"lyrics", "one\ntwo"},
                                        {"lrc_lyrics", "[00:01.00]one\n[00:02.50]two"}}}}},
             {"library://track/2",
@@ -734,7 +1061,7 @@ class Tests : public QObject {
         QCOMPARE(lyrics.source, "Music Assistant");
         QCOMPARE(lyrics.lines.size(), 2);
         QCOMPARE(lyrics.lines[1].start, 2500);
-        QCOMPARE(lyrics.lines[1].end, 200000);
+        QCOMPARE(lyrics.lines[1].end, 200250);
         QVERIFY(lookups.isEmpty());
 
         // Without stored lyrics, the server's providers are asked once.

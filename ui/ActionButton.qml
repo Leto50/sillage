@@ -10,7 +10,7 @@ Button {
     property bool alignLeft: false
     property string hint: ""
     property int size: T.icon
-    property color tint: primary ? T.ink : active ? T.accent : T.text
+    property color tint: primary ? T.ink : active ? T.mark : T.text
     implicitHeight: T.row
     implicitWidth: text ? implicitContentWidth + T.pad * 2 : T.row
     padding: 0
@@ -29,7 +29,8 @@ Button {
         contentItem.alignment = Qt.AlignLeft | Qt.AlignVCenter
     background: Rectangle {
         radius: b.pill ? T.pill : T.radius
-        color: b.primary ? T.accent : b.active || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
+        // Over the artwork the colour of the icon is enough to show that a button is on.
+        color: b.primary ? T.accent : b.active && !T.immersive || b.hovered ? T.hover : b.pill ? T.shade : "transparent"
         border.width: b.visualFocus || b.pill && !b.primary && !T.immersive ? T.border : 0
         border.color: b.visualFocus ? (b.primary ? T.ink : T.focusRing) : T.line
         Behavior on color {

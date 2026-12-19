@@ -10,11 +10,11 @@ RowLayout {
     spacing: roomy ? T.pad * 1.5 : 0
     component Step: ActionButton {
         size: transport.skip
-        implicitWidth: transport.roomy ? T.track - T.gap : T.row
+        implicitWidth: transport.roomy ? T.row + T.gap / 2 : T.row
         implicitHeight: implicitWidth
     }
     component Mode: ActionButton {
-        tint: active ? T.accent : transport.roomy ? T.dim : T.text
+        tint: active ? T.mark : transport.roomy ? T.dim : T.text
     }
     Mode {
         visible: n.canShuffle

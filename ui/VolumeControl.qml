@@ -9,7 +9,7 @@ RowLayout {
     property bool stretched: false
     property int volume: n.demo ? n.volume : player.state.volume
     property int last: 65
-    spacing: 0
+    spacing: T.gap
     ActionButton {
         objectName: "volumeButton"
         glyph: control.volume > 0 ? "volume-2" : "volume-x"

@@ -13,7 +13,7 @@ Field {
     signal entityOpened
 
     placeholderText: "Rechercher"
-    leftPadding: T.row
+    leftPadding: T.row + T.gap / 2
 
     function suggest() {
         const query = text.trim();

@@ -3,12 +3,21 @@ import QtQuick
 Item {
     id: scene
     required property string art
-    required property bool stacked
+    // Where the artwork goes beside text.
+    required property rect area
     required property bool split
-    required property bool lyricsFocus
+    // From the artwork to the text.
+    required property vector2d heading
+    // Lyrics are in front of the artwork, which gets a light blur and an even shade.
+    required property bool veiled
     // Frost the artwork under the title card, in the coordinates of this item.
     property rect cardArea
     property real cardRadius: 0
+    // The same for up to four smaller controls: {area, radius, opacity}. One without opacity is
+    // not drawn.
+    property var panes: []
+    readonly property vector4d paneRadii: Qt.vector4d(...[0, 1, 2, 3].map(at => panes[at]?.radius ?? 0))
+    readonly property vector4d paneOpacities: Qt.vector4d(...[0, 1, 2, 3].map(at => panes[at]?.opacity ?? 0))
     readonly property bool frosted: blur && hasArt && front.gpu
     readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software
         && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
@@ -17,10 +26,10 @@ Item {
     // Behind the feathered artwork when no shader is available.
     readonly property color plain: "#111318"
     property real division: split ? 1 : 0
-    property real shade: lyricsFocus ? 1 : 0
+    property real veil: veiled ? 1 : 0
     property real phase: 0
     Behavior on division { NumberAnimation { duration: T.slow * 2; easing.type: T.curve } }
-    Behavior on shade { NumberAnimation { duration: T.fast; easing.type: T.curve } }
+    Behavior on veil { NumberAnimation { duration: T.slow * 2; easing.type: T.curve } }
     NumberAnimation on phase {
         from: 0
         to: Math.PI * 2
@@ -77,6 +86,16 @@ Item {
         readonly property Image best: detailed.status === Image.Ready ? detailed : picture
         readonly property url shown: best.source
         readonly property int detail: detailed.status
+        // The complete artwork, in the centre of the screen or beside text.
+        readonly property rect place: {
+            const ease = (from, to) => from + (to - from) * scene.division;
+            const area = Qt.rect(ease(0, scene.area.x), ease(0, scene.area.y),
+                ease(scene.width, scene.area.width), ease(scene.height, scene.area.height));
+            const aspect = Math.max(0.01, picture.aspect);
+            const width = Math.min(area.width, area.height * aspect);
+            const height = width / aspect;
+            return Qt.rect(area.x + (area.width - width) / 2, area.y + (area.height - height) / 2, width, height);
+        }
         anchors.fill: parent
         z: scene.front === frame ? 1 : 0
         opacity: 0
@@ -131,14 +150,11 @@ Item {
             mipmap: scene.blur
             visible: !frame.gpu && frame.best === picture
             fillMode: Image.PreserveAspectCrop
-            // Alone, the artwork is complete. Changing the fill mode instead would load it again.
-            width: scene.split ? parent.width * (scene.stacked ? 1 : 0.56)
-                : Math.min(parent.width, parent.height * aspect)
-            height: scene.split ? parent.height * (scene.stacked ? 0.5 : 1)
-                : Math.min(parent.height, parent.width / Math.max(0.01, aspect))
-            x: scene.split ? 0 : (parent.width - width) / 2
-            y: scene.split ? 0 : (parent.height - height) / 2
-            opacity: scene.lyricsFocus ? 0.12 : 1
+            x: frame.place.x
+            y: frame.place.y
+            width: frame.place.width
+            height: frame.place.height
+            opacity: 1 - 0.38 * scene.veil
             onStatusChanged: if (status === Image.Ready)
                 frame.reveal()
         }
@@ -147,8 +163,7 @@ Item {
             readonly property real aspect: picture.aspect
             // The longest side of the artwork on the screen.
             readonly property real edge: Math.max(1, aspect) * Screen.devicePixelRatio
-                * (scene.stacked ? Math.max(scene.height / 2, scene.width / aspect)
-                    : Math.max(scene.height, scene.width * 0.54 / aspect))
+                * Math.min(scene.height, scene.width / aspect)
             readonly property string large: frame.ready ? player.artwork(frame.url, Math.ceil(edge)) : ""
             source: large === frame.url ? "" : large
             sourceSize: frame.decoded
@@ -169,23 +184,6 @@ Item {
             to: 0
             duration: T.slow * 2
             easing.type: T.curve
-        }
-        Rectangle {
-            visible: !frame.gpu && scene.split
-            anchors.fill: picture
-            gradient: Gradient {
-                orientation: scene.stacked ? Gradient.Vertical : Gradient.Horizontal
-                GradientStop { position: 0.48; color: "transparent" }
-                GradientStop { position: 1; color: scene.plain }
-            }
-        }
-        Rectangle {
-            visible: !frame.gpu && scene.split
-            x: scene.stacked ? 0 : picture.width
-            y: scene.stacked ? picture.height : 0
-            width: parent.width - x
-            height: parent.height - y
-            color: scene.plain
         }
         // A soft copy of the image, or a 4 x 4 palette of it without blur. The layer is
         // drawn again only when the image or that setting changes. Half floats keep the
@@ -220,6 +218,21 @@ Item {
             layer.textureSize: Qt.size(width, height)
             layer.smooth: true
         }
+        // Behind lyrics the artwork only loses its fine detail.
+        ShaderEffect {
+            id: sheer
+            width: 512
+            height: width
+            visible: false
+            fragmentShader: "qrc:/shaders/soften.frag.qsb"
+            property var cover: picture
+            property real gap: 0.0013
+            property real detail: 0.5
+            property real vividness: 0
+            layer.enabled: frosted.layer.enabled && scene.veil > 0
+            layer.textureSize: Qt.size(width, height)
+            layer.smooth: true
+        }
         ShaderEffect {
             id: effect
             anchors.fill: parent
@@ -228,15 +241,22 @@ Item {
             property var cover: frame.best
             property var soft: softened.layer.enabled ? softened : picture
             property var frost: frosted.layer.enabled ? frosted : picture
+            property var hazy: sheer.layer.enabled ? sheer : picture
             property real phase: scene.phase
             property real blur: scene.blur ? 1 : 0
-            property real split: scene.division
-            property real focusAmount: scene.shade
-            property real stacked: scene.stacked ? 1 : 0
-            property size extent: Qt.size(width, Math.max(1, height))
-            property real imageAspect: picture.aspect
+            property real veil: scene.veil
+            property real beside: scene.division
+            property size extent: Qt.size(Math.max(1, width), Math.max(1, height))
+            property vector2d heading: scene.heading
+            property rect place: frame.place
             property rect card: scene.cardArea
             property real cardRadius: scene.cardRadius
+            property rect paneA: scene.panes[0]?.area ?? Qt.rect(0, 0, 0, 0)
+            property rect paneB: scene.panes[1]?.area ?? Qt.rect(0, 0, 0, 0)
+            property rect paneC: scene.panes[2]?.area ?? Qt.rect(0, 0, 0, 0)
+            property rect paneD: scene.panes[3]?.area ?? Qt.rect(0, 0, 0, 0)
+            property vector4d paneRadii: scene.paneRadii
+            property vector4d paneOpacities: scene.paneOpacities
             // Extra blur that fades once the detailed copy replaces the small one.
             property real grain: 0
         }

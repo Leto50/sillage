@@ -25,9 +25,19 @@ Control {
     readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
     readonly property real textWidth: Math.max(0, width - T.gap * 7 - T.row
         - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
+    // From 0 to 1 as a fullscreen row becomes the current one. Its cover, its title and the room
+    // around them grow together.
+    property real growth: immersive && current ? 1 : 0
+    Behavior on growth {
+        enabled: T.slow > 0
+        NumberAnimation {
+            duration: T.slow * 2
+            easing.type: T.curve
+        }
+    }
     signal clicked
 
-    height: !immersive ? T.track : T.track + (current ? T.margin : T.pad)
+    height: !immersive ? T.track : T.track + T.pad + (T.margin - T.pad) * growth
     padding: 0
     focusPolicy: actionable || context.enabled ? Qt.TabFocus : Qt.NoFocus
     background: Rectangle {
@@ -109,15 +119,8 @@ Control {
                 id: cover
                 anchors.centerIn: parent
                 // The current cover grows in place on the scene, so the titles stay aligned.
-                width: r.coverSize + (r.immersive && r.current ? T.gap * 1.5 : 0)
+                width: r.coverSize + T.gap * 1.5 * r.growth
                 art: r.entry.art || ""
-                Behavior on width {
-                    enabled: r.immersive && T.slow > 0
-                    NumberAnimation {
-                        duration: T.slow * 2
-                        easing.type: T.curve
-                    }
-                }
             }
             ActionButton {
                 objectName: "trackPlayShortcut"
@@ -191,6 +194,9 @@ Control {
                     color: r.current ? T.accent : T.text
                     font.weight: Font.DemiBold
                     font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact ? T.small + 1 : T.body
+                    // The text has its final size at once and only looks like it grows.
+                    transformOrigin: Item.Left
+                    scale: r.immersive ? (T.body + 3 + 5 * r.growth) / font.pixelSize : 1
                     wrapMode: r.wide ? Text.Wrap : Text.NoWrap
                     maximumLineCount: r.wide ? 2 : 1
                     HoverHandler { id: titleHover }

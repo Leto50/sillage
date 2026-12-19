@@ -45,6 +45,8 @@ QtObject {
     }
     property var detail: ({})
     signal navigated()
+    // The requested page is already open.
+    signal stayed()
     signal restoreView(var position)
     property var captureView: () => null
     property var resumeView: null
@@ -80,8 +82,29 @@ QtObject {
         Object.assign(Demo.make("track", 10 + index), {id, place: "earlier"}))
     // Earlier entries, the current one and upcoming ones, in queue order.
     readonly property var entries: demo ? demoEarlier.concat(Object.assign({}, now, {place: "current"}),
-        demoQueue.map(item => Object.assign({}, item, {place: "upcoming"}))) : player.entries
+        demoQueue.map(item => Object.assign({}, item, {place: "upcoming"})))
+            .map((item, index) => Object.assign({}, item, {number: index + 1})) : player.entries
     readonly property int currentEntry: demo ? demoEarlier.length : player.currentEntry
+    // Everything before the current entry, listed or not.
+    readonly property int earlierCount: demo ? demoEarlier.length : player.earlierCount
+    // What the current entry was played from. It has no title when the source does not know it.
+    readonly property var origin: demo ? Demo.list("playlists")[0] : player.state.origin
+    // Place of the current entry in its playlist, and the size of that playlist, or zeros.
+    readonly property int originPlace: demo ? demoEarlier.length + 1 : player.state.originPlace
+    readonly property int originSize: demo ? demoEarlier.length + 1 + demoQueue.length : player.state.originSize
+    // Everything after the current entry. The time is -1 while it is unknown.
+    readonly property int upcomingCount: demo ? demoQueue.length : player.upcomingCount
+    readonly property int upcomingTime: demo ? demoQueue.reduce((sum, item) => sum + item.duration, 0)
+                                             : player.upcomingTime
+    readonly property bool upcomingPartial: !demo && player.upcomingPartial
+    readonly property bool canClearUpcoming: {
+        player.mediaRevision;
+        return demo ? demoQueue.length > 0 : online && player.canClearUpcoming();
+    }
+    property bool demoStops: false
+    // Undefined when the output cannot end the playback by itself.
+    readonly property var stopsAfterCurrent: demo ? demoStops : player.state.stopsAfterCurrent
+    readonly property bool canStopAfterCurrent: demo || player.state.canStopAfterCurrent
     readonly property var labels: ({
             home: "Accueil",
             albums: "Albums",
@@ -108,8 +131,10 @@ QtObject {
     }
     function navigate(s) {
         if (s.page === page && s.detail.key === detail.key && s.query === query
-                && (page !== "search" || (s.category || "all") === category))
+                && (page !== "search" || (s.category || "all") === category)) {
+            stayed();
             return;
+        }
         history = history.concat([snapshot()]).slice(-25);
         future = [];
         load(s);
@@ -376,6 +401,31 @@ QtObject {
             demoQueue = demoQueue.filter(row => row.id !== item.id);
         else
             player.removeUpcoming(item.output, item.queue, item.id);
+    }
+    function clearUpcoming() {
+        if (demo)
+            demoQueue = [];
+        else
+            player.clearUpcoming();
+    }
+    function numberQueue(wanted) {
+        if (!demo)
+            player.numberQueue(wanted);
+    }
+    // The source lists a part of a long queue.
+    function listMore(earlier) {
+        if (!demo)
+            player.listMore(earlier);
+    }
+    function listLess() {
+        if (!demo)
+            player.listLess();
+    }
+    function stopAfterCurrent(stop) {
+        if (demo)
+            demoStops = stop;
+        else
+            player.stopAfterCurrent(stop);
     }
     function enqueue(item, next = false) {
         if (!canQueueItem(item))
