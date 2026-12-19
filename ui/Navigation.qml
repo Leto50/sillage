@@ -43,6 +43,14 @@ QtObject {
         pinned: () => n.page === "search" ? [n.query] : []
         onUpdated: query => n.searchUpdated(query)
     }
+    property PlaylistStore playlists: PlaylistStore {
+        demo: n.demo
+        onNotice: message => n.alert(message)
+        onCreated: playlist => n.open(playlist)
+        onRenamed: (key, title) => n.retitle(key, title)
+        onRemoved: key => n.forget(key)
+        onEdited: n.refresh()
+    }
     property var detail: ({})
     signal navigated()
     // The requested page is already open.
@@ -267,13 +275,13 @@ QtObject {
         if (page === "settings" || !(page === "home" ? canHome : canBrowse))
             return;
         if (demo) {
-            sidebarPlaylists.replace(Demo.list("playlists"));
+            sidebarPlaylists.replace(playlists.demoPlaylists);
             if (page === "detail")
-                publish(Demo.detail(detail));
+                publish(detail.kind === "playlist" ? playlists.tracks(detail) : Demo.detail(detail));
             else if (paginated)
-                catalog.replace(Demo.list(page));
+                catalog.replace(page === "playlists" ? playlists.demoPlaylists : Demo.list(page));
             else if (page === "home")
-                home.preview(Demo.home());
+                home.preview(Demo.home(playlists.demoPlaylists));
             return;
         }
         if (page === "home") {
@@ -281,6 +289,9 @@ QtObject {
             home.refresh();
             return;
         }
+        // The rights and the name of a playlist may have changed with its tracks.
+        if (page === "detail" && detail.kind === "playlist" && playlists.available)
+            player.resolveMedia(detail.key, true);
         loading = true;
         targetCount = paginated ? Math.max(catalog.count, resumeView?.count || 0) : 0;
         if (page === "playlists")
@@ -328,8 +339,28 @@ QtObject {
         if (dirty && !loading)
             refresh();
     }
+    function retitle(key, title) {
+        const patch = item => item.key === key ? Object.assign({}, item, {title}) : item;
+        history = history.map(view => Object.assign({}, view, {detail: patch(view.detail)}));
+        future = future.map(view => Object.assign({}, view, {detail: patch(view.detail)}));
+        detail = patch(detail);
+    }
+    // Leaves a deleted playlist, and never comes back to it.
+    function forget(key) {
+        history = history.filter(view => view.detail.key !== key);
+        future = future.filter(view => view.detail.key !== key);
+        if (detail.key !== key || page !== "detail")
+            return;
+        if (history.length) {
+            const view = history[history.length - 1];
+            history = history.slice(0, -1);
+            load(view);
+        } else {
+            load({page: "playlists", detail: {}, query: ""});
+        }
+    }
     function detailHeader() {
-        if (detail.kind !== "artist" || !detail.key)
+        if (!["artist", "playlist"].includes(detail.kind) || !detail.key || demo)
             return detail;
         player.detailsRevision;
         const profile = player.resolvedMedia(detail.key);
@@ -355,6 +386,10 @@ QtObject {
     function resolveMediaDetails(item) {
         if (demo || !item.key)
             return;
+        if (item.kind === "playlist" && playlists.available && !playlists.rights(item.key).known) {
+            player.resolveMedia(item.key, true);
+            return;
+        }
         const details = withMediaDetails(item);
         const needsRelationships = details.kind === "track" && !player.resolvedMedia(item.key).key
             && (!details.album?.key || !details.artists?.length
@@ -468,7 +503,7 @@ QtObject {
             return;
         // The page shows the media, not a queue entry that may move or be removed.
         const media = Object.assign({}, item);
-        for (const field of ["id", "queue", "output", "index", "place"])
+        for (const field of ["id", "queue", "output", "index", "place", "playlist", "entry"])
             delete media[field];
         visit("track", media);
     }

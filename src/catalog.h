@@ -1,6 +1,7 @@
 #pragma once
 #include <QAbstractListModel>
 #include <QVariant>
+#include <algorithm>
 
 // Reconcile snapshots without invalidating surviving indexes or their delegates.
 class Catalog final : public QAbstractListModel {
@@ -19,6 +20,7 @@ class Catalog final : public QAbstractListModel {
             return {};
         return items.value(index.row());
     }
+    Q_INVOKABLE QVariantMap at(int row) const { return items.value(row).toMap(); }
     Q_INVOKABLE void clear() { replace({}); }
     Q_INVOKABLE void append(const QVariantList &page) {
         if (page.isEmpty())
@@ -40,20 +42,31 @@ class Catalog final : public QAbstractListModel {
         }
         const int previousCount = count();
         const auto previousFirst = first();
-        // Keep repeated tracks in occurrence order when no queue entry ID is available.
-        QHash<QString, int> remaining;
-        for (const auto &row : rows)
-            ++remaining[identity(row)];
-        QStringList keys;
+        QStringList keys, wanted;
         for (const auto &row : std::as_const(items))
             keys.append(identity(row));
-        for (int i = 0; i < count();) {
+        for (const auto &row : rows)
+            wanted.append(identity(row));
+        // Rows before and after a change stay in place. Without this, removing one copy of a
+        // repeated track would take out its last copy and shift every copy in between.
+        const auto shortest = std::min(keys.size(), wanted.size());
+        qsizetype head = 0, tail = 0;
+        while (head < shortest && keys[head] == wanted[head])
+            ++head;
+        while (tail < shortest - head &&
+               keys[keys.size() - 1 - tail] == wanted[wanted.size() - 1 - tail])
+            ++tail;
+        // Keep repeated tracks in occurrence order when no queue entry ID is available.
+        QHash<QString, int> remaining;
+        for (auto i = head; i < wanted.size() - tail; ++i)
+            ++remaining[wanted[i]];
+        for (int i = int(head); i < count() - tail;) {
             if (remaining[keys[i]]-- > 0) {
                 ++i;
                 continue;
             }
             int end = i + 1;
-            while (end < count() && remaining.value(keys[end]) <= 0)
+            while (end < count() - tail && remaining.value(keys[end]) <= 0)
                 ++end;
             beginRemoveRows({}, i, end - 1);
             items.remove(i, end - i);
@@ -61,9 +74,11 @@ class Catalog final : public QAbstractListModel {
             endRemoveRows();
         }
         for (int i = 0; i < rows.size(); ++i) {
-            const auto key = identity(rows[i]);
-            const auto from = keys.indexOf(key, i);
-            if (from < 0) {
+            const auto key = wanted[i];
+            // Past the changed part, every row is already at its place.
+            const bool settled = i < head || i >= rows.size() - tail;
+            const auto from = settled ? i : keys.indexOf(key, i);
+            if (from < 0 || (!settled && from >= count() - tail)) {
                 beginInsertRows({}, i, i);
                 items.insert(i, rows[i]);
                 keys.insert(i, key);

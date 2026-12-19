@@ -18,6 +18,10 @@ ListView {
     Keys.forwardTo: searchReady && currentItem && Window.window?.activeFocusItem === view
         ? [currentItem] : []
     readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
+    readonly property bool readOnly: {
+        const rights = playlistPage ? n.playlists.rights(n.detail.key) : n.playlists.none;
+        return rights.known && !rights.tracks;
+    }
     readonly property bool artistPage: n.page === "detail" && n.detail.kind === "artist"
     property var featured: n.detailHeader()
     function capturePosition() {
@@ -119,7 +123,8 @@ ListView {
                     visible: !!text
                     Layout.fillWidth: true
                     text: [catalog.count ? qsTr("%1 tracks").arg(catalog.count) : "",
-                           view.playlistPage ? view.featured.artist : view.featured.year].filter(Boolean).join("  ·  ")
+                           view.playlistPage ? view.featured.artist : view.featured.year,
+                           view.readOnly ? qsTr("Read-only") : ""].filter(Boolean).join("  ·  ")
                     color: T.dim
                     font.pixelSize: T.small
                 }

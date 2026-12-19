@@ -16,8 +16,10 @@ Menu {
     readonly property var favorite: n.preference(item, false)
     readonly property var dislike: n.preference(item, true)
 
+    readonly property var playlistRights: item.kind === "playlist" ? n.playlists.rights(item.key) : n.playlists.none
+
     function available(entry) {
-        return !!entry.key && (n.canPlay || n.canBrowse || n.canRemove(entry)
+        return !!entry.key && (n.playlists.canAdd(entry) || n.canPlay || n.canBrowse || n.canRemove(entry)
             || n.canSetPreference(entry, false) || n.canSetPreference(entry, true));
     }
     function showFor(entry, anchor, position = null, inDetail = false) {
@@ -87,6 +89,38 @@ Menu {
         text: qsTr("Add to queue")
         enabled: n.canQueueItem(menu.item)
         onTriggered: n.enqueue(menu.item)
+    }
+    Choice {
+        objectName: "addToPlaylistChoice"
+        text: qsTr("Add to playlist…")
+        visible: n.playlists.canAdd(menu.item)
+        height: visible ? implicitHeight : 0
+        enabled: visible
+        onTriggered: playlistDialogs.choose([menu.details])
+    }
+    Choice {
+        objectName: "removeFromPlaylistChoice"
+        text: qsTr("Remove from playlist")
+        visible: !!menu.item.entry && n.playlists.rights(menu.item.playlist).tracks
+        height: visible ? implicitHeight : 0
+        enabled: visible && n.playlists.canRemove(menu.item)
+        onTriggered: n.playlists.remove(menu.item)
+    }
+    Choice {
+        objectName: "renamePlaylistChoice"
+        text: qsTr("Rename playlist…")
+        visible: menu.playlistRights.rename
+        height: visible ? implicitHeight : 0
+        enabled: visible
+        onTriggered: playlistDialogs.rename(menu.item)
+    }
+    Choice {
+        objectName: "deletePlaylistChoice"
+        text: qsTr("Delete playlist…")
+        visible: menu.playlistRights.erase
+        height: visible ? implicitHeight : 0
+        enabled: visible
+        onTriggered: playlistDialogs.erase(menu.item)
     }
     Choice {
         objectName: "favoriteChoice"

@@ -18,7 +18,7 @@ class Session : public QObject {
     void request(QString command, QJsonObject args = {}, Callback done = {},
                  std::function<void()> failed = {}, bool patient = false);
     bool online = false;
-    QString role;
+    QString role, user;
     QSet<QString> playerFilter;
     QUrl base, internalUrl;
   signals:

@@ -1,4 +1,5 @@
 #pragma once
+#include "maplaylists.h"
 #include "masession.h"
 #include "provider.h"
 #include <QHash>
@@ -17,13 +18,14 @@ class MusicAssistant final : public Provider {
                 Feature::Seeking,       Feature::VolumeControl, Feature::Shuffling,
                 Feature::Repeating,     Feature::Favorites,     Feature::QueueRemoval,
                 Feature::QueueClearing, Feature::Lyrics,        Feature::Analysis,
-                Feature::Waveform,      Feature::Discovery};
+                Feature::Waveform,      Feature::Discovery,     Feature::PlaylistEditing};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
     QNetworkAccessManager *artworkNetwork(QObject *parent) const override;
     SearchScope searchScope() const override;
     Session &session = settings.transport;
+    MaPlaylists playlists{session};
     void browse(int, Section, QString, QString, int) override;
     void select(QString) override;
     void play(QString, QString, bool) override;
@@ -49,6 +51,22 @@ class MusicAssistant final : public Provider {
     void requestWaveform(int ticket, QString key) override;
     void requestShelves(int ticket) override;
     void requestShelf(int ticket, QString id) override;
+    bool canCreatePlaylist() const override { return playlists.writer; }
+    QStringList playlistContent() const override { return {"track", "album"}; }
+    std::optional<PlaylistRights> playlistRights(const QString &key) const override {
+        return playlists.rights(key);
+    }
+    void createPlaylist(int ticket, QString name) override { playlists.create(ticket, name); }
+    void renamePlaylist(int ticket, QString key, QString name) override {
+        playlists.rename(ticket, key, name);
+    }
+    void addToPlaylist(int ticket, QString key, QStringList media) override {
+        playlists.add(ticket, key, media);
+    }
+    void removeFromPlaylist(int ticket, PlaylistOccurrence occurrence) override {
+        playlists.remove(ticket, occurrence);
+    }
+    void deletePlaylist(int ticket, QString key) override { playlists.erase(ticket, key); }
     // A recommendation entry with an action that Sillage supports, or nothing.
     std::optional<Media> shelfMedia(const QJsonObject &item) const;
 
