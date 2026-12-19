@@ -23,6 +23,13 @@ class ProviderTest : public QObject {
         return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() &&
                file.commit();
     }
+    // The text item of a lyric line.
+    static QQuickItem *lyricText(QQuickItem *line) {
+        for (auto child : line ? line->childItems() : QList<QQuickItem *>())
+            if (child->property("lineCount").isValid())
+                return child;
+        return nullptr;
+    }
 
   private slots:
     void initTestCase() {
@@ -1202,6 +1209,33 @@ class ProviderTest : public QObject {
         idle->setProperty("interval", 60);
         QTRY_VERIFY(!second->property("lit").toBool());
         idle->setProperty("interval", 3500);
+        // Scaled native glyphs are jagged, so the sung line is drawn at its own size and the
+        // ones that stand back with full motion are smooth textures.
+        const auto sungText = lyricText(line);
+        const auto restingText = lyricText(second);
+        QVERIFY(sungText && restingText);
+        const auto layered = [](QQuickItem *text) {
+            return QQmlProperty::read(text, "layer.enabled").toBool();
+        };
+        for (auto text : {sungText, restingText}) {
+            QCOMPARE(text->property("renderType").toInt(), 1); // Text.NativeRendering
+            QCOMPARE(text->scale(), 1.0);
+            QVERIFY(!layered(text));
+        }
+        ui.system.setPreference("motion", "full");
+        QTRY_COMPARE(restingText->scale(), 0.91);
+        QVERIFY(layered(restingText));
+        QVERIFY(QQmlProperty::read(restingText, "layer.smooth").toBool());
+        QCOMPARE(sungText->scale(), 1.0);
+        QVERIFY(!layered(sungText));
+        // The padding keeps overhanging letters inside the texture without moving the words.
+        for (auto text : {sungText, restingText}) {
+            const auto padding = text->property("leftPadding").toReal();
+            QVERIFY(padding > 0);
+            QCOMPARE(text->x() + padding * text->scale(), line->property("indent").toReal());
+        }
+        ui.system.setPreference("motion", "off");
+        QTRY_COMPARE(restingText->scale(), 1.0);
         list->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
@@ -1514,10 +1548,11 @@ class ProviderTest : public QObject {
         QCOMPARE(source.lyricTickets.size(), 2);
         QString lrc;
         for (int i = 0; i < 40; ++i)
-            lrc += QString("[%1:%2.00]Synthetic line %3\n")
+            lrc += QString("[%1:%2.00]Synthetic line %3%4\n")
                        .arg(i * 2 / 60 + 0, 2, 10, QChar('0'))
                        .arg((1 + i * 2) % 60, 2, 10, QChar('0'))
-                       .arg(i);
+                       .arg(i)
+                       .arg(i == 9 ? " is long enough to wrap" : "");
         emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(lrc, 120000));
         QTRY_COMPARE(list->property("count").toInt(), 40);
         QVERIFY(list->isVisible() && !state->isVisible());
@@ -1532,6 +1567,8 @@ class ProviderTest : public QObject {
             return item;
         };
         QTRY_VERIFY(line(3));
+        QTRY_VERIFY(line(9));
+        const auto restingHeight = line(9)->height();
         click(line(3));
         QCOMPARE(source.actions, QList<Action>{Action::Seek});
         QCOMPARE(source.values.last(), 7);
@@ -1548,6 +1585,27 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(follow->isVisible());
         click(follow);
         QTRY_VERIFY(!follow->isVisible());
+
+        // Lines use native glyphs, because the default renderer keeps a large glyph for every
+        // character shown. They must not stay transformed. The sung line is larger, but it must
+        // neither move the others nor reach past the list, which would cut its last letters.
+        const auto words = [&line](int index) { return lyricText(line(index)); };
+        const auto typeSize = [](QQuickItem *text) {
+            return text->property("font").value<QFont>().pixelSize();
+        };
+        QTRY_VERIFY(words(9) && words(10));
+        QTRY_COMPARE(typeSize(words(9)), typeSize(words(10)) + 1);
+        for (const int index : {9, 10}) {
+            QCOMPARE(words(index)->property("renderType").toInt(), 1); // Text.NativeRendering
+            QTRY_COMPARE(words(index)->scale(), 1.0);
+        }
+        QVERIFY(words(9)->property("lineCount").toInt() > 1);
+        QCOMPARE(line(9)->height(), restingHeight);
+        QVERIFY(line(9)->height() > line(10)->height());
+        // The bounding rectangle of a Text ignores its padding.
+        const auto drawn =
+            words(9)->boundingRect().translated(words(9)->property("leftPadding").toReal(), 0);
+        QVERIFY(words(9)->mapRectToItem(list, drawn).right() <= list->width());
 
         // The keyboard cursor starts on the current line (line 9 at 20.5 s).
         list->forceActiveFocus();

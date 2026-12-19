@@ -174,9 +174,13 @@ ColumnLayout {
         visible: panel.readable
         Layout.fillWidth: true
         Layout.fillHeight: true
+        // Panel lines keep the panel width. The sung one grows into this margin instead of being cut.
+        readonly property int growthMargin: panel.immersive ? 0 : T.gap
+        Layout.rightMargin: -growthMargin
         clip: true
-        spacing: panel.immersive ? panel.typeSize * 0.46 : T.gap / 2
-        topMargin: panel.immersive && panel.synced ? height / 2 : 0
+        // Native glyphs snap to whole pixels, so rows must sit on them to scroll together.
+        spacing: Math.round(panel.immersive ? panel.typeSize * 0.46 : T.gap / 2)
+        topMargin: panel.immersive && panel.synced ? Math.round(height / 2) : 0
         bottomMargin: topMargin
         onHeightChanged: if (panel.immersive && panel.follow && panel.synced)
             Qt.callLater(panel.recenter)
@@ -210,7 +214,7 @@ ColumnLayout {
             easing.type: T.curve
         }
         delegate: LyricLine {
-            width: ListView.view.width
+            width: ListView.view.width - list.growthMargin
             immersive: panel.immersive
             typeSize: panel.typeSize
             distance: panel.follow && panel.synced ? Math.abs(index - Math.max(0, lyrics.current)) : 0

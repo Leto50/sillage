@@ -510,6 +510,21 @@ On 17 December 2026, the owner ran the branch build on Hyprland against their ow
 
 The panel adds no polling. The engine sends no request and runs no timer unless the panel is open and the window visible. While playing, it wakes once per line and once per playback tick. In two 15-second samples per case with `tests/measure.py`, offscreen with the software renderer during playback, Sillage used 0.13% of one core and about 118 MiB RSS with the panel closed, and 0.40% and about 127 MiB with it open. These short runs give an order of magnitude, not a GPU measurement.
 
+### Memory with Chinese and Japanese lyrics (issue #61)
+
+Qt's default text renderer keeps a large scalable glyph for every character it has shown, and recycles unused ones only once three textures of the largest size the GPU supports are full. Lyric lines therefore use native glyphs, which Qt also keeps but which are small bitmaps at the displayed size. The resting and the sung line are each drawn at their own type size, and a line becomes a smooth texture only while it moves between the two. In the fullscreen player, the sung line is drawn at its own size and the lines that stand back from it are smooth textures.
+
+On 18 December 2026, the production QML played generated lyrics in a 1320 × 820 window under headless gamescope, with Qt 6.12.1, OpenGL, an NVIDIA RTX 4060 and a 2.2 GiB memory limit. A temporary harness linked to the `provider_ui` objects drove the panel and is not in the repository. Values are the PSS of the process before the first song and after the last one.
+
+| Lyrics | `main` at `73feb76` | This change |
+| --- | --- | --- |
+| 10 songs in Chinese, 1,834 distinct characters | 262 → 892 MiB after 2 songs. The next ones exceeded the limit and the process was stopped | 257 → 276 MiB |
+| 14 songs, 5,253 distinct characters | Not measured | 264 → 285 MiB |
+
+The final captures showed the expected characters, also at a scale factor of 1.25 for one Japanese song. In 4,000 generated phrases, the two type sizes wrapped to a different number of lines once with the default hinting and 23 times with full hinting. Such a line changes height while it is sung. Other GPUs, drivers and Qt versions were not tested.
+
+The fullscreen player was measured the same way at 1920 × 1080 on 18 and 19 December 2026, with 10 songs in Japanese and 921 distinct characters. It went from 256 to 758 MiB after 6 songs and was then stopped by the limit. With native glyphs it went from 248 to 324 MiB after all 10. Timed words, background vocals in italics, Vietnamese, Thai, Arabic and Japanese lines were inspected at scale factors of 1 and 1.25 and with the software renderer.
+
 ### Interface strings
 
 The new strings are English. French translations for #7:
