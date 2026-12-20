@@ -1,6 +1,6 @@
 import QtQuick
 
-// A square image that opens into the title area. Sample the decoded texture directly.
+// An image that opens into the title area. Sample the decoded texture directly.
 Item {
     id: portrait
     required property string art
@@ -20,8 +20,8 @@ Item {
     Image {
         id: picture
         source: portrait.art
-        width: parent.height
-        height: width
+        anchors.fill: parent
+        clip: true
         sourceSize: width > 260 ? Qt.size(512, 512) : Qt.size(320, 320)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -34,7 +34,6 @@ Item {
         property vector2d size: Qt.vector2d(width, height)
         property vector2d pixels: Qt.vector2d(Math.max(1, picture.paintedWidth), Math.max(1, picture.paintedHeight))
         property real radius: T.radius * 2
-        property real tintStrength: T.artOpacity
         property real blur: T.theme.blur ? 1 : 0
         fragmentShader: "qrc:/shaders/portrait.frag.qsb"
     }

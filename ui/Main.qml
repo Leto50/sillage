@@ -181,6 +181,11 @@ ApplicationWindow {
         height: win.shellHeight
         enabled: T.showSidebar
         clip: true
+        Atmosphere {
+            paletteImage: effect
+            start: side.x
+            strength: 0.59
+        }
         Behavior on reveal {
             enabled: T.slow > 0 && !systemApp.updatingTheme
             NumberAnimation {
@@ -399,51 +404,35 @@ ApplicationWindow {
         objectName: "stage"
         visible: !win.immersive
         x: T.sidebarRight ? 0 : side.width
-        y: win.shellTop + T.gap
-        width: parent.width - side.width - T.gap - panel.reservedWidth
-        height: win.shellHeight - T.pad
-        radius: T.radius * 1.6
+        y: win.shellTop
+        width: parent.width - side.width - panel.reservedWidth
+        height: win.shellHeight
         color: T.bg
         clip: true
-        readonly property bool playlistBackdrop: n.page === "detail" && n.detail.kind === "playlist"
-            && T.theme.blur && !!feature.art
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
             }) : n.page === "detail" ? n.detailHeader() : n.page === "track" ? n.detail
-                : n.page === "home" ? home.backdrop : catalog.first
+                : n.page === "home" ? ((content.item as HomePage)?.spotlight ?? home.backdrop) : catalog.first
         Image {
             id: artwork
             objectName: "backdrop"
             anchors.fill: parent
-            visible: !effect.item
+            visible: !effect.active
             source: T.artOpacity > 0 ? stage.feature.art || "" : ""
             sourceSize: T.theme.blur ? Qt.size(128, 128) : Qt.size(768, 768)
             asynchronous: true
             smooth: true
-            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
+            opacity: T.artOpacity
             fillMode: Image.PreserveAspectCrop
         }
-        Loader {
+        BackdropBlur {
             id: effect
             objectName: "backdropEffect"
-            anchors.fill: parent
             active: T.theme.blur && artwork.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
-            source: "BackdropBlur.qml"
-            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
         }
-        Rectangle {
-            anchors.fill: parent
-            visible: T.artOpacity > 0
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: stage.playlistBackdrop ? Qt.alpha(T.accent, 0.20) : T.artShade
-                }
-                GradientStop {
-                    position: T.artFade
-                    color: T.bg
-                }
-            }
+        Atmosphere {
+            paletteImage: effect
+            start: stage.x
         }
         Loader {
             id: content
@@ -501,7 +490,7 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: Qt.alpha(T.topShade, 0.22)
+                    color: Qt.alpha(T.topShade, 0.08)
                 }
                 GradientStop {
                     position: 1
@@ -509,20 +498,9 @@ ApplicationWindow {
                 }
             }
         }
-        // Let scrolling artwork recede behind the floating player.
-        Rectangle {
-            visible: !T.fixed && !T.playerTop
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: T.dock + T.margin
-            gradient: Gradient {
-                GradientStop { position: 0; color: T.artShade }
-                GradientStop { position: 0.65; color: T.bg }
-            }
-        }
         Row {
             x: T.margin - T.gap
-            y: T.gap
+            y: T.pad
             spacing: 0
             ActionButton {
                 objectName: "toggleSidebar"
@@ -546,7 +524,7 @@ ApplicationWindow {
         Row {
             anchors.right: parent.right
             anchors.rightMargin: T.margin - T.gap + panel.width - panel.reservedWidth
-            y: T.gap
+            y: T.pad
             spacing: 0
             ActionButton {
                 glyph: "refresh-cw"
@@ -579,42 +557,6 @@ ApplicationWindow {
                 onClicked: n.showLyrics()
             }
         }
-        // Qt Quick clips children to a rectangle. Cover only the four corners
-        // so scrolling doesn't require a texture the size of the whole page.
-        Repeater {
-            model: stage.radius > 0 ? 4 : 0
-            delegate: Canvas {
-                required property int index
-                readonly property color outside: win.color
-                readonly property real curve: stage.radius
-                width: Math.ceil(curve)
-                height: width
-                x: index === 1 || index === 2 ? stage.width - width : 0
-                y: index >= 2 ? stage.height - height : 0
-                rotation: index * 90
-                antialiasing: true
-                onOutsideChanged: requestPaint()
-                onCurveChanged: requestPaint()
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(curve, 0);
-                    ctx.arc(curve, curve, curve, -Math.PI / 2, -Math.PI, true);
-                    ctx.closePath();
-                    ctx.fillStyle = outside;
-                    ctx.fill();
-                }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: "transparent"
-            radius: parent.radius
-            border.width: T.border
-            border.color: T.hairline
-        }
     }
     Loader {
         objectName: "playerDock"
@@ -626,6 +568,20 @@ ApplicationWindow {
         width: T.fixed ? win.width : stage.width - inset * 2
         height: T.dock
         sourceComponent: win.playbackControls
+    }
+    // A soft edge separates the overlay from the part of the page behind it.
+    Rectangle {
+        visible: panel.visible && opacity > 0
+        opacity: panel.overlayClearance * panel.reveal
+        x: panel.x - width
+        y: panel.y
+        width: T.margin * 2
+        height: panel.height
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: T.artShade }
+            GradientStop { position: 1; color: Qt.alpha(T.bg, 0.94) }
+        }
     }
     Item {
         id: panel
@@ -661,6 +617,11 @@ ApplicationWindow {
             width: Math.round(panel.fullWidth)
             height: parent.height
             color: T.rail
+            Atmosphere {
+                paletteImage: effect
+                start: panel.x
+                strength: 0.78
+            }
             MouseArea {
                 // Consume input over the overlay's empty areas, too.
                 anchors.fill: parent

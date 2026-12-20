@@ -20,7 +20,7 @@ Control {
     Keys.forwardTo: [context]
     background: Rectangle {
         radius: T.radius
-        color: Qt.alpha(T.text, hover.hovered ? 0.10 : 0.05)
+        color: hover.hovered ? T.glass : "transparent"
         border.width: card.visualFocus ? T.border : 0
         border.color: T.focusRing
     }
@@ -43,11 +43,10 @@ Control {
         y: T.pad
         width: card.width - 2 * T.pad
         spacing: T.pad
-        Cover {
+        Portrait {
             Layout.preferredWidth: T.dock + T.pad
             Layout.preferredHeight: Layout.preferredWidth
             art: card.entry.art || ""
-            round: card.entry.kind === "artist"
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -59,7 +58,7 @@ Control {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
-                font.pixelSize: T.heading
+                font.pixelSize: T.heading + 4
                 font.weight: Font.ExtraBold
             }
             MediaCredits {
@@ -80,7 +79,7 @@ Control {
             visible: n.canPlay
             focusPolicy: Qt.TabFocus
             pill: true
-            primary: true
+            playback: true
             glyph: "play"
             hint: qsTr("Play now")
             onClicked: n.play(card.entry, false, false)

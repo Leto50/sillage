@@ -96,10 +96,13 @@ Item {
         art: n.now.art || ""
         split: view.split
         veiled: view.focused
-        // Above the title card, so that nothing covers the artwork at rest.
+        // On short displays reserve more of the open controls' footprint. Keep this
+        // independent of idle collapse so the image never moves as the pointer rests.
+        readonly property real clearance: card.restingHeight + Math.max(0,
+            Math.min(1, (820 - view.height) / 280)) * (card.fullHeight - card.restingHeight) * 0.7
         area: view.stacked
             ? Qt.rect(view.inset, view.inset, width - 2 * view.inset, text.y - 2.5 * view.inset)
-            : Qt.rect(view.inset, view.inset, width / 2 - 2 * view.inset, height - 3 * view.inset - card.restingHeight)
+            : Qt.rect(view.inset, view.inset, width / 2 - 2 * view.inset, height - 3 * view.inset - clearance)
         heading: view.stacked ? Qt.vector2d(0, 1) : Qt.vector2d(1, 0)
         cardArea: Qt.rect(card.x, card.y, card.width, card.height)
         cardRadius: card.radius
@@ -192,7 +195,7 @@ Item {
         open: view.controls
         glass: backdrop.frosted
         overArtwork: backdrop.hasArt
-        width: Math.min(420, view.width * (view.stacked ? 0.9 : 0.46))
+        width: Math.min(480, view.width * (view.stacked ? 0.9 : 0.46))
         x: (parent.width * (view.stacked || view.focused ? 1 : 0.5) - width) / 2
         Behavior on x { NumberAnimation { duration: T.slow; easing.type: T.curve } }
         y: parent.height - height - view.inset

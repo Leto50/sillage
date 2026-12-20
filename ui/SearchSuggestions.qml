@@ -41,9 +41,9 @@ Popup {
     focus: false
     closePolicy: Popup.CloseOnPressOutsideParent
     background: Rectangle {
-        color: T.surface
-        radius: T.radius
-        border.color: T.line
+        color: T.sheet
+        radius: T.radius * 1.8
+        border.color: T.glassEdge
         border.width: T.border
     }
     contentItem: ColumnLayout {

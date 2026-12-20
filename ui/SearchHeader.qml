@@ -37,7 +37,7 @@ Column {
             delegate: ActionButton {
                 required property string modelData
                 objectName: "category-" + modelData
-                pill: true
+                pill: false
                 focusPolicy: Qt.StrongFocus
                 text: header.label(modelData)
                 active: n.category === modelData

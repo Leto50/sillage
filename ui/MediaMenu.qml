@@ -61,9 +61,9 @@ Menu {
     padding: T.gap
     implicitWidth: Math.max(T.railWidth + T.margin, implicitContentWidth + 2 * padding)
     background: Rectangle {
-        color: T.surface
-        radius: T.radius
-        border.color: T.line
+        color: T.sheet
+        radius: T.radius * 1.8
+        border.color: T.glassEdge
         border.width: T.border
     }
     component Choice: MenuItem {

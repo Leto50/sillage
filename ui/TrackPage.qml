@@ -138,7 +138,7 @@ ListView {
                     Layout.topMargin: T.gap
                     spacing: T.gap
                     ActionButton {
-                        primary: true
+                        playback: true
                         pill: true
                         enabled: n.canPlay && (!view.artistPage || catalog.count > 0)
                         glyph: "play"

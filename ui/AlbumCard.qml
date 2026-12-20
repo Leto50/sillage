@@ -28,16 +28,9 @@ Control {
         id: context
         entry: card.entry
     }
-    background: Rectangle {
-        visible: card.featured
-        radius: T.radius * 2
-        color: T.bg
-        border.width: T.border
-        border.color: hover.hovered ? T.line : T.hairline
-    }
     Loader {
         id: cover
-        width: card.width
+        width: card.featured ? card.width * 0.48 : card.width
         height: card.featured ? card.height : width
         sourceComponent: card.featured ? panorama : square
         scale: !card.featured && hover.hovered ? T.coverScale : 1
@@ -70,10 +63,10 @@ Control {
     }
     LabelText {
         id: title
-        x: card.featured ? cover.height + T.gap : 0
+        x: card.featured ? cover.width + T.pad : 0
         y: card.featured ? Math.max(T.gap, (card.height - height - T.row - T.body - T.pad * 2) / 2) : cover.height + T.gap
         width: parent.width - x - (card.featured ? T.pad : 0)
-        font.pixelSize: card.featured ? Math.min(T.heading + 4, Math.max(T.body + 2, card.width / 21)) : T.body
+        font.pixelSize: card.featured ? Math.min(56, card.height * 0.17, card.width / 16) : T.body
         text: entry.title
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -90,7 +83,7 @@ Control {
         anchors.topMargin: card.featured ? T.gap / 2 : 0
         x: title.x
         width: title.width
-        fontSize: card.featured ? T.body : T.small
+        fontSize: card.featured ? T.body + 2 : T.small
         entry: card.entry
         lines: card.featured ? 1 : 2
         fallback: T.kind(card.entry.kind)
@@ -114,7 +107,8 @@ Control {
                 && (card.featured || hover.hovered || context.focusWithin || activeFocus)
             focusPolicy: Qt.TabFocus
             pill: true
-            primary: card.featured
+            playback: card.featured
+            text: card.featured ? qsTr("Play") : ""
             glyph: "play"
             hint: qsTr("Play now")
             onClicked: card.play()

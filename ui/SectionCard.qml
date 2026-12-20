@@ -9,8 +9,8 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: body.implicitHeight + 2 * T.pad
     radius: T.radius * 1.6
-    color: Qt.alpha(T.surface, 0.72)
-    border.color: T.hairline
+    color: Qt.alpha(T.text, 0.045)
+    border.color: T.glassEdge
     border.width: T.border
     ColumnLayout {
         id: body

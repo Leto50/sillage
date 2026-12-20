@@ -22,23 +22,29 @@ Column {
     readonly property int listRows: 5
     // Give the opening row a panoramic format without changing the source order.
     readonly property bool featured: index === 0 && form === "row"
-    readonly property real featureWidth: width >= 850 ? (width - T.pad) / 2 : width * 0.88
-    readonly property real featureHeight: Math.max(164, Math.min(250,
-        Math.round(featureWidth * 0.44), Math.round((Window.window?.height ?? 780) * 0.32)))
+    readonly property real featureWidth: width
+    readonly property real featureHeight: Math.max(186, Math.min(390,
+        Math.round(width * 0.43), Math.round((Window.window?.height ?? 780) * 0.37)))
     readonly property int columns: Math.max(3, Math.floor((width + T.pad) / T.cardMinWidth))
     readonly property real side: (width - (columns - 1) * T.pad) / columns
     readonly property real cardHeight: featured ? featureHeight : side + T.cardCaptionHeight
     readonly property int count: items ? items.count : 0
-    readonly property Item rail: body.item?.rail ?? null
+    readonly property ListView rail: body.item?.rail ?? null
 
     function railOffset() {
-        return rail ? rail.contentX - rail.originX : 0;
+        if (!rail)
+            return 0;
+        const offset = rail.contentX - rail.originX;
+        return featured ? Math.round(offset / Math.max(1, rail.width)) : offset;
     }
     function restoreRail() {
         if (!rail || rails[shelfId] === undefined)
             return;
         rail.forceLayout();
-        rail.contentX = rail.originX + rails[shelfId];
+        if (featured)
+            rail.currentIndex = Math.min(rail.count - 1, rails[shelfId]);
+        else
+            rail.contentX = rail.originX + rails[shelfId];
         rail.returnToBounds();
     }
 
@@ -54,13 +60,16 @@ Column {
         spacing: T.gap
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.minimumHeight: T.row
             spacing: 0
             LabelText {
                 objectName: "shelfTitle"
                 Layout.fillWidth: true
                 text: shelf.title
                 textFormat: Text.PlainText
-                font.pixelSize: shelf.featured ? T.pageTitle : T.heading
+                font.pixelSize: shelf.featured ? T.body : T.heading
+                font.letterSpacing: shelf.featured ? 1.8 : 0
+                font.capitalization: shelf.featured ? Font.AllUppercase : Font.MixedCase
                 font.bold: true
             }
             LabelText {
@@ -74,6 +83,12 @@ Column {
                 font.pixelSize: T.small
             }
         }
+        LabelText {
+            visible: shelf.featured && shelf.count > 1
+            color: T.dim
+            text: ((shelf.rail?.currentIndex ?? 0) + 1) + "  /  " + shelf.count
+            font.pixelSize: T.small
+        }
         ActionButton {
             visible: shelf.form === "row" && shelf.status === "ready" && !!shelf.rail
                 && shelf.rail.contentWidth > shelf.rail.width
@@ -85,6 +100,7 @@ Column {
         ActionButton {
             visible: shelf.form === "row" && shelf.status === "ready" && !!shelf.rail
                 && shelf.rail.contentWidth > shelf.rail.width
+            objectName: "shelfNext"
             glyph: "chevron-right"
             hint: qsTr("Next")
             enabled: !!shelf.rail && !shelf.rail.atXEnd
@@ -141,11 +157,15 @@ Column {
         Item {
             readonly property alias rail: cards
             function advance(direction) {
+                if (shelf.featured) {
+                    cards.currentIndex = Math.max(0, Math.min(cards.count - 1, cards.currentIndex + direction));
+                    return;
+                }
                 if (T.fullMotion)
                     cards.flick(-direction * 1600, 0);
                 else
                     cards.contentX = Math.max(cards.originX, Math.min(cards.originX + cards.contentWidth - cards.width,
-                                              cards.contentX + direction * ((shelf.featured ? shelf.featureWidth : shelf.side) + cards.spacing)));
+                                              cards.contentX + direction * (shelf.side + cards.spacing)));
             }
             implicitHeight: shelf.cardHeight
             ListView {
@@ -154,7 +174,13 @@ Column {
                 anchors.fill: parent
                 orientation: ListView.Horizontal
                 clip: true
-                spacing: T.pad
+                spacing: shelf.featured ? 0 : T.pad
+                snapMode: shelf.featured ? ListView.SnapOneItem : ListView.NoSnap
+                highlightRangeMode: shelf.featured ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
+                preferredHighlightBegin: 0
+                preferredHighlightEnd: width
+                highlightMoveDuration: T.slow
+                highlightMoveVelocity: -1
                 reuseItems: true
                 model: shelf.items
                 delegate: AlbumCard {
@@ -175,6 +201,7 @@ Column {
         GridView {
             objectName: "shelfGrid"
             interactive: false
+            cacheBuffer: 0
             cellWidth: width / shelf.columns
             cellHeight: shelf.cardHeight
             // Two rows at most. "See all" opens the rest when the source has a listing.
@@ -199,6 +226,7 @@ Column {
         ListView {
             objectName: "shelfList"
             interactive: false
+            cacheBuffer: 0
             implicitHeight: Math.min(shelf.listRows, count) * T.track
             model: shelf.items
             delegate: Track {

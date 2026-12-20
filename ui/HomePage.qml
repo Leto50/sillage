@@ -7,6 +7,7 @@ ListView {
     id: view
     objectName: "homePage"
     property var rails: ({})
+    property var spotlight: null
     function shelves() {
         return Array.from(contentItem.children).filter(item => item.objectName === "homeShelf");
     }
@@ -43,8 +44,15 @@ ListView {
         }
     }
     delegate: HomeShelf {
+        id: shelf
         width: view.width - 2 * T.margin
         rails: view.rails
+        Binding {
+            target: view
+            property: "spotlight"
+            when: shelf.featured && !!shelf.rail?.currentItem
+            value: shelf.rail?.currentItem?.entry ?? null
+        }
     }
     footer: ColumnLayout {
         width: view.width - 2 * T.margin
