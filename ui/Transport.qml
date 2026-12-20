@@ -33,6 +33,9 @@ RowLayout {
     }
     Step {
         enabled: n.canPlay
+        primary: !transport.roomy
+        implicitHeight: transport.roomy ? implicitWidth : transport.buttonWidth
+        pill: !transport.roomy
         readonly property bool canPause: n.demo || player.state.canPause
         glyph: player.state.pending ? "pause" : !n.playing ? "play" : canPause ? "pause" : "stop"
         size: transport.roomy ? T.title : T.heading + 4

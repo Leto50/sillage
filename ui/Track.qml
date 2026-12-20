@@ -7,6 +7,8 @@ Control {
     objectName: "mediaRow"
     required property var entry
     property int number: 0
+    // The album header already supplies its artwork and link.
+    property bool albumRow: false
     property bool alternate: false
     property bool current: false
     property bool compact: false
@@ -18,7 +20,7 @@ Control {
     // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
     property bool immersive: false
     property bool pointing: true
-    readonly property int coverSize: immersive ? T.track - T.gap : T.row
+    readonly property int coverSize: immersive || compact && current ? T.track - T.gap : T.row
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
@@ -49,7 +51,7 @@ Control {
         color: r.immersive ? "transparent"
             : r.lifted ? T.surface
             : r.revealActions ? Qt.alpha(T.text, 0.10)
-            : r.current ? Qt.alpha(T.accent, 0.12)
+            : r.current && !r.compact && !r.albumRow ? Qt.alpha(T.accent, 0.12)
             : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
         border.width: r.visualFocus ? T.border : 0
         border.color: T.focusRing
@@ -100,12 +102,12 @@ Control {
 
         Item {
             id: gutter
-            visible: r.number > 0 || !r.compact && r.isTrack && n.hasFavorites
+            visible: !r.albumRow && r.number > 0 || !r.compact && r.isTrack && n.hasFavorites
             implicitWidth: r.compact ? T.row / 2 : T.row - T.gap
             implicitHeight: T.row
             LabelText {
                 anchors.fill: parent
-                visible: !favoriteButton.visible && !r.gripped
+                visible: !r.albumRow && !favoriteButton.visible && !r.gripped
                 text: r.number > 0 ? r.number : ""
                 color: T.dim
                 horizontalAlignment: Text.AlignHCenter
@@ -130,12 +132,22 @@ Control {
             Layout.preferredHeight: r.coverSize
             Cover {
                 id: cover
+                visible: !r.albumRow
                 anchors.centerIn: parent
                 // The current cover grows in place on the scene, so the titles stay aligned.
                 width: r.coverSize + T.gap * 1.5 * r.growth
-                art: r.entry.art || ""
+                art: r.albumRow ? "" : r.entry.art || ""
+            }
+            LabelText {
+                anchors.fill: parent
+                visible: r.albumRow && !playShortcut.visible
+                text: r.number
+                color: r.current ? T.accent : T.dim
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: T.body
             }
             ActionButton {
+                id: playShortcut
                 objectName: "trackPlayShortcut"
                 property bool mediaTarget: true
                 anchors.fill: cover
@@ -144,10 +156,10 @@ Control {
                 focusPolicy: Qt.TabFocus
                 glyph: r.compact && r.current && n.playing ? "pause" : "play"
                 hint: glyph === "pause" ? qsTr("Pause") : qsTr("Play track")
-                tint: "white"
+                tint: r.albumRow ? T.text : "white"
                 background: Rectangle {
                     radius: Math.min(T.radius, width / 6)
-                    color: Qt.rgba(0, 0, 0, 0.52)
+                    color: r.albumRow ? "transparent" : Qt.rgba(0, 0, 0, 0.52)
                     border.width: parent.visualFocus ? T.border : 0
                     border.color: T.focusRing
                 }
@@ -206,7 +218,7 @@ Control {
                     textFormat: Text.PlainText
                     color: r.current ? T.accent : T.text
                     font.weight: Font.DemiBold
-                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact ? T.small + 1 : T.body
+                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact && r.current ? T.body + 2 : r.compact ? T.small + 1 : T.body
                     // The text has its final size at once and only looks like it grows.
                     transformOrigin: Item.Left
                     scale: r.immersive ? (T.body + 3 + 5 * r.growth) / font.pixelSize : 1
@@ -239,7 +251,7 @@ Control {
             }
             Loader {
                 Layout.fillWidth: true
-                visible: !r.wide && !r.immersive && !!r.details.album?.title
+                visible: !r.wide && !r.immersive && !r.albumRow && !!r.details.album?.title
                 active: visible
                 sourceComponent: MediaCredits {
                     entry: r.details
@@ -275,7 +287,7 @@ Control {
         Loader {
             Layout.preferredWidth: Math.round(r.textWidth * 0.32)
             Layout.minimumWidth: 0
-            visible: r.wide
+            visible: r.wide && !r.albumRow
             active: visible
             sourceComponent: MediaCredits {
                 entry: r.details

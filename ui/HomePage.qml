@@ -42,13 +42,6 @@ ListView {
             Qt.callLater(view.positionViewAtBeginning);
         }
     }
-    header: LabelText {
-        width: view.width - 2 * T.margin
-        height: T.headingHeight
-        text: n.labels.home
-        font.pixelSize: T.pageTitle
-        font.bold: true
-    }
     delegate: HomeShelf {
         width: view.width - 2 * T.margin
         rails: view.rails

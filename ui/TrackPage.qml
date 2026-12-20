@@ -84,25 +84,23 @@ ListView {
         RowLayout {
             visible: !!view.featured.title
             width: parent.width
-            spacing: T.pad * 1.6
+            spacing: T.pad
             Item {
                 objectName: "featuredCover"
-                Layout.preferredWidth: view.playlistPage
-                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, (view.height + T.pageTop) * 0.37)
-                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, (view.height + T.pageTop) * 0.33)
+                Layout.preferredWidth: Math.min(T.compact ? 318 : 390,
+                    view.inner * 0.42, (view.height + T.pageTop) * 0.42)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 MediaContext { entry: view.featured }
-                Cover {
-                    width: parent.width
+                Portrait {
+                    anchors.fill: parent
                     art: view.featured.art || ""
-                    round: view.artistPage
                 }
             }
             ColumnLayout {
                 objectName: "featuredDetails"
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignBottom
+                Layout.alignment: Qt.AlignVCenter
                 spacing: T.gap
                 LabelText {
                     visible: !view.playlistPage
@@ -118,14 +116,14 @@ ListView {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
-                    font.pixelSize: Math.min(T.title, view.inner / 18)
+                    font.pixelSize: Math.min(T.title + 16, view.inner / 16)
                     font.weight: Font.ExtraBold
                 }
                 MediaCredits {
                     visible: !view.playlistPage
                     Layout.fillWidth: true
                     entry: view.featured
-                    fontSize: T.body + 1
+                    fontSize: T.body + 3
                 }
                 LabelText {
                     visible: !!text
@@ -144,7 +142,8 @@ ListView {
                         pill: true
                         enabled: n.canPlay && (!view.artistPage || catalog.count > 0)
                         glyph: "play"
-                        text: "Lecture"
+                        text: view.inner > 520 ? "Lecture" : ""
+                        hint: qsTr("Play")
                         onClicked: n.play(view.featured)
                     }
                     ActionButton {
@@ -153,7 +152,7 @@ ListView {
                         enabled: !view.artistPage || catalog.count > 0
                         glyph: "shuffle"
                         hint: qsTr("Shuffle")
-                        text: view.inner > 650 ? "Aléatoire" : ""
+                        text: view.inner > 780 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
                     }
                     MediaActions {
@@ -231,7 +230,8 @@ ListView {
         entry: modelData
         width: view.inner
         number: entry.kind === "track" && !view.searching ? index + 1 : 0
-        alternate: index % 2 === 0
+        albumRow: n.page === "detail" && view.featured.kind === "album" && entry.kind === "track"
+        alternate: !albumRow && index % 2 === 0
         current: entry.key === n.now.key && !!entry.key
         onClicked: n.open(entry)
         Rectangle {

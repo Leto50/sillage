@@ -20,9 +20,14 @@ Column {
     readonly property string form: layout === "list" || layout === "grid" ? layout : "row"
     readonly property bool hidden: status === "empty"
     readonly property int listRows: 5
+    // Give the opening row a panoramic format without changing the source order.
+    readonly property bool featured: index === 0 && form === "row"
+    readonly property real featureWidth: width >= 850 ? (width - T.pad) / 2 : width * 0.88
+    readonly property real featureHeight: Math.max(164, Math.min(250,
+        Math.round(featureWidth * 0.44), Math.round((Window.window?.height ?? 780) * 0.32)))
     readonly property int columns: Math.max(3, Math.floor((width + T.pad) / T.cardMinWidth))
     readonly property real side: (width - (columns - 1) * T.pad) / columns
-    readonly property real cardHeight: side + T.cardCaptionHeight
+    readonly property real cardHeight: featured ? featureHeight : side + T.cardCaptionHeight
     readonly property int count: items ? items.count : 0
     readonly property Item rail: body.item?.rail ?? null
 
@@ -55,7 +60,7 @@ Column {
                 Layout.fillWidth: true
                 text: shelf.title
                 textFormat: Text.PlainText
-                font.pixelSize: T.heading
+                font.pixelSize: shelf.featured ? T.pageTitle : T.heading
                 font.bold: true
             }
             LabelText {
@@ -140,7 +145,7 @@ Column {
                     cards.flick(-direction * 1600, 0);
                 else
                     cards.contentX = Math.max(cards.originX, Math.min(cards.originX + cards.contentWidth - cards.width,
-                                              cards.contentX + direction * (shelf.side + cards.spacing)));
+                                              cards.contentX + direction * ((shelf.featured ? shelf.featureWidth : shelf.side) + cards.spacing)));
             }
             implicitHeight: shelf.cardHeight
             ListView {
@@ -154,7 +159,8 @@ Column {
                 model: shelf.items
                 delegate: AlbumCard {
                     required property var modelData
-                    width: shelf.side
+                    featured: shelf.featured
+                    width: featured ? shelf.featureWidth : shelf.side
                     height: cards.height
                     entry: modelData
                     onClicked: n.open(entry)

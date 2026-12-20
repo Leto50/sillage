@@ -399,7 +399,8 @@ class ProviderTest : public QObject {
         auto field = window->findChild<QQuickItem *>("searchField");
         auto volume = window->findChild<QQuickItem *>("volumeSlider");
         auto title = window->findChild<QQuickItem *>("dockTitle");
-        QVERIFY(nav && dock && side && stage && panel && field && volume && title);
+        auto transport = window->findChild<QQuickItem *>("dockTransport");
+        QVERIFY(nav && dock && side && stage && panel && field && volume && title && transport);
         field->forceActiveFocus();
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
@@ -429,6 +430,8 @@ class ProviderTest : public QObject {
                     QTRY_VERIFY_WITH_TIMEOUT(bounds(dock).contains(bounds(volume)), 250);
                     QTRY_VERIFY_WITH_TIMEOUT(title->width() >= 60, 250);
                     QVERIFY(bounds(dock).contains(bounds(title)));
+                    QVERIFY(bounds(title).right() <= bounds(transport).left());
+                    QVERIFY(bounds(transport).right() <= bounds(volume).left());
                 }
             }
         }

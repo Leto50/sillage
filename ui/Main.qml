@@ -242,6 +242,31 @@ ApplicationWindow {
             y: T.pad
             height: parent.height - 2 * y
             spacing: Math.ceil(T.gap / 2)
+            RowLayout {
+                visible: side.height >= 540
+                Layout.bottomMargin: T.gap
+                Layout.leftMargin: T.gap
+                spacing: T.gap
+                Image {
+                    source: "../assets/icon.svg"
+                    sourceSize.width: T.row - T.gap
+                    sourceSize.height: T.row - T.gap
+                }
+                ColumnLayout {
+                    spacing: 0
+                    LabelText {
+                        text: "Sillage"
+                        font.pixelSize: T.heading
+                        font.bold: true
+                    }
+                    LabelText {
+                        Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
+                        text: n.demo ? "Démonstration" : sourceSession.status
+                        color: T.dim
+                        font.pixelSize: T.small
+                    }
+                }
+            }
             SearchBox {
                 id: search
                 objectName: "searchField"
@@ -249,7 +274,7 @@ ApplicationWindow {
                 enabled: n.canSearch && T.showSidebar
                 Layout.fillWidth: true
                 // Stop above the player when it sits at the bottom.
-                selectorHeight: win.shellHeight - T.pad - height - 2 * T.gap
+                selectorHeight: win.shellHeight - T.pad - y - height - 2 * T.gap
                     - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
                 onResultsRequested: content.item?.focusSearchResults?.()
                 onEntityOpened: stage.forceActiveFocus()
@@ -366,29 +391,6 @@ ApplicationWindow {
                 text: "Réglages"
                 active: n.page === "settings"
                 onClicked: n.visit("settings")
-            }
-            RowLayout {
-                visible: side.height >= 540
-                Layout.leftMargin: T.gap
-                spacing: T.gap
-                Image {
-                    source: "../assets/icon.svg"
-                    sourceSize.width: T.row - T.gap
-                    sourceSize.height: T.row - T.gap
-                }
-                ColumnLayout {
-                    spacing: 0
-                    LabelText {
-                        text: "Sillage"
-                        font.bold: true
-                    }
-                    LabelText {
-                        Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
-                        text: n.demo ? "Démonstration" : sourceSession.status
-                        color: T.dim
-                        font.pixelSize: T.small
-                    }
-                }
             }
         }
     }
@@ -519,25 +521,22 @@ ApplicationWindow {
             }
         }
         Row {
-            x: T.pad
+            x: T.margin - T.gap
             y: T.gap
-            spacing: T.gap
+            spacing: 0
             ActionButton {
                 objectName: "toggleSidebar"
-                pill: true
                 glyph: "panel-left"
                 hint: "Barre latérale"
                 onClicked: T.showSidebar = !T.showSidebar
             }
             ActionButton {
-                pill: true
                 glyph: "chevron-left"
                 enabled: n.history.length > 0
                 hint: "Précédent"
                 onClicked: n.back(false)
             }
             ActionButton {
-                pill: true
                 glyph: "chevron-right"
                 enabled: n.future.length > 0
                 hint: "Suivant"
@@ -546,11 +545,10 @@ ApplicationWindow {
         }
         Row {
             anchors.right: parent.right
-            anchors.rightMargin: T.pad + panel.width - panel.reservedWidth
+            anchors.rightMargin: T.margin - T.gap + panel.width - panel.reservedWidth
             y: T.gap
-            spacing: T.gap
+            spacing: 0
             ActionButton {
-                pill: true
                 glyph: "refresh-cw"
                 hint: "Actualiser"
                 visible: n.page !== "settings"
@@ -558,7 +556,6 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "toggleOutputs"
-                pill: true
                 visible: n.canOutput
                 glyph: "monitor"
                 hint: "Lecteurs"
@@ -567,7 +564,6 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "toggleQueue"
-                pill: true
                 visible: n.canQueue
                 glyph: "list-end"
                 hint: "File d’attente"
@@ -576,7 +572,6 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "toggleLyrics"
-                pill: true
                 visible: n.canLyrics
                 glyph: "mic-vocal"
                 hint: qsTr("Lyrics")

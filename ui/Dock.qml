@@ -11,30 +11,20 @@ Rectangle {
     border.width: T.border
     readonly property var details: n.withMediaDetails(n.now)
     readonly property int buttonWidth: Math.max(26, Math.min(T.row, Math.floor(width / 20)))
-    readonly property real volumeWidth: Math.min(T.dock, width * 0.16 - T.margin)
-    readonly property int controlCount: 2 + Number(n.canOutput)
+    readonly property real volumeWidth: Math.min(T.dock, Math.max(34, width * 0.13 - T.margin))
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: T.gap
         spacing: 0
-        PlaybackProgress {}
         RowLayout {
             Layout.fillWidth: true
             spacing: 0
-            Transport {
-                id: transport
-                buttonWidth: dock.buttonWidth
-            }
             Item {
+                // Both wings have equal space until the utilities need more than half.
                 Layout.fillWidth: true
-            }
-            Rectangle {
-                Layout.preferredWidth: Math.min(dock.width * 0.53,
-                    dock.width - 2 * T.pad - transport.implicitWidth
-                    - T.row - (dock.controlCount - 1) * dock.buttonWidth - dock.volumeWidth)
-                Layout.preferredHeight: T.track - T.gap
-                color: Qt.alpha(T.text, 0.055)
-                radius: T.radius
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: utilities.implicitWidth
+                Layout.fillHeight: true
                 MediaContext { entry: n.now }
                 RowLayout {
                     id: meta
@@ -42,9 +32,9 @@ Rectangle {
                     anchors.margins: T.border * 4
                     spacing: T.gap
                     Cover {
-                        visible: meta.width >= 280
-                        Layout.preferredWidth: T.row
-                        Layout.preferredHeight: T.row
+                        visible: meta.width >= 210
+                        Layout.preferredWidth: T.track - T.gap
+                        Layout.preferredHeight: T.track - T.gap
                         art: n.now.art || ""
                         MouseArea {
                             anchors.fill: parent
@@ -73,7 +63,7 @@ Rectangle {
                                     Accessible.role: Accessible.Button
                                     Accessible.name: qsTr("Toggle playback for %1").arg(text)
                                     tint: T.text
-                                    font.pixelSize: T.body + 1
+                                    font.pixelSize: T.body + 2
                                     font.weight: Font.DemiBold
                                     onClicked: n.cmd(Source.Toggle)
                                 }
@@ -99,6 +89,23 @@ Rectangle {
                         entry: n.now
                         alwaysShowMenu: true
                     }
+                }
+            }
+            Transport {
+                id: transport
+                objectName: "dockTransport"
+                buttonWidth: dock.buttonWidth
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredWidth: utilities.implicitWidth
+                Layout.minimumWidth: utilities.implicitWidth
+                Layout.fillHeight: true
+                RowLayout {
+                    id: utilities
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 0
                     ActionButton {
                         implicitWidth: dock.buttonWidth
                         objectName: "dockLyrics"
@@ -115,30 +122,28 @@ Rectangle {
                         hint: "File d’attente"
                         onClicked: n.showPanel(false)
                     }
+                    VolumeControl {
+                        sliderWidth: dock.volumeWidth
+                        Layout.rightMargin: T.gap
+                    }
+                    ActionButton {
+                        implicitWidth: dock.buttonWidth
+                        visible: n.canOutput
+                        glyph: player.state.local ? "monitor" : "speaker"
+                        active: player.state.local
+                        hint: player.state.device || "Lecteurs"
+                        onClicked: n.showPanel(true)
+                    }
+                    ActionButton {
+                        objectName: "enterImmersive"
+                        implicitWidth: dock.buttonWidth
+                        glyph: "expand"
+                        hint: qsTr("Fullscreen player (F11)")
+                        onClicked: win.enterImmersive()
+                    }
                 }
             }
-            Item {
-                Layout.fillWidth: true
-            }
-            VolumeControl {
-                sliderWidth: dock.volumeWidth
-                Layout.rightMargin: T.gap
-            }
-            ActionButton {
-                implicitWidth: dock.buttonWidth
-                visible: n.canOutput
-                glyph: player.state.local ? "monitor" : "speaker"
-                active: player.state.local
-                hint: player.state.device || "Lecteurs"
-                onClicked: n.showPanel(true)
-            }
-            ActionButton {
-                objectName: "enterImmersive"
-                implicitWidth: dock.buttonWidth
-                glyph: "expand"
-                hint: qsTr("Fullscreen player (F11)")
-                onClicked: win.enterImmersive()
-            }
         }
+        PlaybackProgress {}
     }
 }
