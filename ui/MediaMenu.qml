@@ -12,14 +12,17 @@ Menu {
     property var item: ({})
     property bool playInDetail: false
     readonly property var details: n.withMediaDetails(item)
-    readonly property bool canOpenEntity: n.browsable(item)
     readonly property var favorite: n.preference(item, false)
     readonly property var dislike: n.preference(item, true)
 
     readonly property var playlistRights: item.kind === "playlist" ? n.playlists.rights(item.key) : n.playlists.none
 
     function available(entry) {
-        return !!entry.key && (n.playlists.canAdd(entry) || n.canPlay || n.canBrowse || n.canRemove(entry)
+        // Where the entry leads. Opening the entry itself takes a click, not the menu.
+        const leads = n.canBrowse && (entry.kind === "track" || !!entry.artists?.some(artist => artist.key));
+        const rights = entry.kind === "playlist" ? n.playlists.rights(entry.key) : n.playlists.none;
+        return !!entry.key && (n.playlists.canAdd(entry) || n.canPlay || leads || n.canRemove(entry)
+            || rights.rename || rights.erase
             || n.canSetPreference(entry, false) || n.canSetPreference(entry, true));
     }
     function showFor(entry, anchor, position = null, inDetail = false) {
@@ -149,15 +152,6 @@ Menu {
         height: visible ? implicitHeight : 0
         enabled: visible && n.canRemove(menu.item)
         onTriggered: n.removeUpcoming(menu.item)
-    }
-    Choice {
-        objectName: "goToEntityChoice"
-        text: menu.item.kind === "artist" ? qsTr("Go to %1").arg(menu.item.title)
-            : menu.item.kind === "playlist" ? qsTr("Go to playlist") : qsTr("Go to album")
-        visible: menu.canOpenEntity
-        height: visible ? implicitHeight : 0
-        enabled: visible
-        onTriggered: n.open(menu.item)
     }
     Choice {
         objectName: "goToSongChoice"

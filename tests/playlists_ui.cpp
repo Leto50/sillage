@@ -90,6 +90,19 @@ struct Window {
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
     }
+    // The entries of the open menu that lead to another page.
+    QStringList destinations() {
+        QStringList found;
+        for (int index = 0; index < menu->property("count").toInt(); ++index) {
+            QQuickItem *choice = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, choice),
+                                      Q_ARG(int, index));
+            if (choice && choice->isVisible() &&
+                choice->property("text").toString().startsWith("Go to"))
+                found << choice->property("text").toString();
+        }
+        return found;
+    }
     void pick(const QString &choice) {
         QTRY_VERIFY(item(choice));
         // Let the menu place the entries that it shows.
@@ -273,6 +286,27 @@ class PlaylistUiTest : public QObject {
         w.source.rights["shared"].erase = true;
         emit w.source.mediaActionsChanged();
         QTRY_VERIFY(w.item("deletePlaylistChoice"));
+    }
+    // A click opens the entry itself, so its menu only leads elsewhere.
+    void destinations() {
+        Window w;
+        w.open({1280, 800});
+        const QVariantMap artist{{"key", "r"}, {"title", "Artist"}, {"kind", "artist"}};
+        const QVariantMap album{
+            {"key", "l"}, {"title", "Album"}, {"kind", "album"}, {"artists", QVariantList{artist}}};
+        auto song = track;
+        song["album"] = album;
+        song["artists"] = QVariantList{artist};
+        const QList<std::pair<QVariantMap, QStringList>> menus{
+            {Window::list("mine", "Mine").view(), {}},
+            {artist, {}},
+            {album, {"Go to Artist"}},
+            {song, {"Go to song", "Go to album", "Go to Artist"}}};
+        for (const auto &[media, expected] : menus) {
+            w.openMenu(media);
+            QTRY_COMPARE(w.destinations(), expected);
+            w.menu->setProperty("visible", false);
+        }
     }
     void unsupported() {
         Window w;
