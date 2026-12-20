@@ -28,13 +28,7 @@ QtObject {
     readonly property color topShade: bg
     readonly property color artShade: Qt.alpha(bg, 0)
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0
-    readonly property color glass: Qt.alpha(text, 0.085)
-    readonly property color glassHover: Qt.alpha(text, 0.14)
-    readonly property color glassEdge: Qt.alpha(text, 0.15)
-    readonly property color sheet: Qt.tint(bg, Qt.alpha(surface, 0.86))
-    readonly property color hairline: Qt.alpha(line, line.a * 0.45)
-    readonly property color selected: glassHover
-    readonly property int focusWidth: immersive ? border : border * 2
+    readonly property real artFade: 0.68
     readonly property bool compact: theme.density === "compact"
     readonly property bool fixed: theme.playerStyle === "fixed"
     readonly property bool fullMotion: theme.motion === "full"
@@ -50,8 +44,6 @@ QtObject {
     readonly property int small: body - 2
     readonly property int heading: body + 8
     readonly property int title: body + 24
-    readonly property int pageTitle: title + 2
-    readonly property int headingHeight: row + pad + gap
     readonly property int gap: compact ? 6 : 9
     readonly property int pad: gap * 2
     readonly property int margin: gap * 4

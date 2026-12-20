@@ -57,10 +57,10 @@ GridView {
     Component {
         id: heading
         Item {
-            height: T.headingHeight
+            height: T.dock
             LabelText {
                 text: n.labels[n.page] || ""
-                font.pixelSize: T.pageTitle
+                font.pixelSize: T.title
                 font.bold: true
                 height: parent.height
             }

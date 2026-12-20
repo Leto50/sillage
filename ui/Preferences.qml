@@ -5,16 +5,17 @@ import QtQuick.Layouts
 Flickable {
     objectName: "preferencesPage"
     clip: true
-    contentHeight: form.height + T.pageBottom + T.margin
+    contentHeight: form.height + T.pageBottom + T.margin + form.y
     ScrollBar.vertical: ThemeScrollBar {}
     ColumnLayout {
         id: form
         x: T.margin
+        y: T.pageTop
         width: Math.min(parent.width - x * 2, 720)
         spacing: T.pad
         LabelText {
             text: sourceSession.connected || n.demo ? qsTr("Settings") : qsTr("Welcome to Sillage")
-            font.pixelSize: T.pageTitle
+            font.pixelSize: T.title
             font.bold: true
             Layout.fillWidth: true
         }

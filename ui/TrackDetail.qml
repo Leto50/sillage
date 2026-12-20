@@ -184,12 +184,12 @@ Flickable {
                 spacing: T.pad
                 Item {
                     objectName: "trackCover"
-                    Layout.preferredWidth: Math.min(T.compact ? 196 : 254, page.inner * 0.35)
+                    Layout.preferredWidth: Math.min(T.compact ? 150 : 180, page.inner * 0.3)
                     Layout.preferredHeight: Layout.preferredWidth
-                    Layout.alignment: Qt.AlignVCenter
+                    Layout.alignment: Qt.AlignTop
                     MediaContext { entry: page.entry }
-                    Portrait {
-                        anchors.fill: parent
+                    Cover {
+                        width: parent.width
                         art: page.entry.art || ""
                     }
                 }

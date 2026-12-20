@@ -26,7 +26,7 @@ Column {
         width: parent.width
         text: qsTr("Results for “%1”").arg(n.query)
         textFormat: Text.PlainText
-        font.pixelSize: T.pageTitle
+        font.pixelSize: T.heading
         font.bold: true
     }
     Flow {
@@ -37,7 +37,7 @@ Column {
             delegate: ActionButton {
                 required property string modelData
                 objectName: "category-" + modelData
-                pill: false
+                pill: true
                 focusPolicy: Qt.StrongFocus
                 text: header.label(modelData)
                 active: n.category === modelData

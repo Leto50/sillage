@@ -6,8 +6,7 @@ ColumnLayout {
     spacing: T.gap
     LabelText {
         text: qsTr("Now playing")
-        font.weight: Font.DemiBold
-        font.pixelSize: T.body + 2
+        font.bold: true
         Layout.topMargin: T.pad
     }
     Track {
@@ -25,8 +24,7 @@ ColumnLayout {
     }
     LabelText {
         text: qsTr("Up next")
-        font.weight: Font.DemiBold
-        font.pixelSize: T.body + 2
+        font.bold: true
         Layout.topMargin: T.pad
     }
     ListView {

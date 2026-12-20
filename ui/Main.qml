@@ -181,11 +181,6 @@ ApplicationWindow {
         height: win.shellHeight
         enabled: T.showSidebar
         clip: true
-        Atmosphere {
-            paletteImage: effect
-            start: side.x
-            strength: 0.59
-        }
         Behavior on reveal {
             enabled: T.slow > 0 && !systemApp.updatingTheme
             NumberAnimation {
@@ -246,32 +241,7 @@ ApplicationWindow {
             x: T.gap
             y: T.pad
             height: parent.height - 2 * y
-            spacing: Math.ceil(T.gap / 2)
-            RowLayout {
-                visible: side.height >= 540
-                Layout.bottomMargin: T.gap
-                Layout.leftMargin: T.gap
-                spacing: T.gap
-                Image {
-                    source: "../assets/icon.svg"
-                    sourceSize.width: T.row - T.gap
-                    sourceSize.height: T.row - T.gap
-                }
-                ColumnLayout {
-                    spacing: 0
-                    LabelText {
-                        text: "Sillage"
-                        font.pixelSize: T.heading
-                        font.bold: true
-                    }
-                    LabelText {
-                        Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
-                        text: n.demo ? "Démonstration" : sourceSession.status
-                        color: T.dim
-                        font.pixelSize: T.small
-                    }
-                }
-            }
+            spacing: T.gap
             SearchBox {
                 id: search
                 objectName: "searchField"
@@ -279,7 +249,7 @@ ApplicationWindow {
                 enabled: n.canSearch && T.showSidebar
                 Layout.fillWidth: true
                 // Stop above the player when it sits at the bottom.
-                selectorHeight: win.shellHeight - T.pad - y - height - 2 * T.gap
+                selectorHeight: win.shellHeight - T.pad - height - 2 * T.gap
                     - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
                 onResultsRequested: content.item?.focusSearchResults?.()
                 onEntityOpened: stage.forceActiveFocus()
@@ -397,6 +367,29 @@ ApplicationWindow {
                 active: n.page === "settings"
                 onClicked: n.visit("settings")
             }
+            RowLayout {
+                visible: side.height >= 540
+                Layout.leftMargin: T.gap
+                spacing: T.gap
+                Image {
+                    source: "../assets/icon.svg"
+                    sourceSize.width: T.row - T.gap
+                    sourceSize.height: T.row - T.gap
+                }
+                ColumnLayout {
+                    spacing: 0
+                    LabelText {
+                        text: "Sillage"
+                        font.bold: true
+                    }
+                    LabelText {
+                        Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
+                        text: n.demo ? "Démonstration" : sourceSession.status
+                        color: T.dim
+                        font.pixelSize: T.small
+                    }
+                }
+            }
         }
     }
     Rectangle {
@@ -404,43 +397,57 @@ ApplicationWindow {
         objectName: "stage"
         visible: !win.immersive
         x: T.sidebarRight ? 0 : side.width
-        y: win.shellTop
-        width: parent.width - side.width - panel.reservedWidth
-        height: win.shellHeight
+        y: win.shellTop + T.gap
+        width: parent.width - side.width - T.gap - panel.reservedWidth
+        height: win.shellHeight - T.pad
+        radius: T.radius * 1.6
         color: T.bg
         clip: true
+        readonly property bool playlistBackdrop: n.page === "detail" && n.detail.kind === "playlist"
+            && T.theme.blur && !!feature.art
         property var feature: n.page === "settings" ? ({
                 art: "qrc:/assets/art/0.jpg"
             }) : n.page === "detail" ? n.detailHeader() : n.page === "track" ? n.detail
-                : n.page === "home" ? ((content.item as HomePage)?.spotlight ?? home.backdrop) : catalog.first
+                : n.page === "home" ? home.backdrop : catalog.first
         Image {
             id: artwork
             objectName: "backdrop"
             anchors.fill: parent
-            visible: !effect.active
+            visible: !effect.item
             source: T.artOpacity > 0 ? stage.feature.art || "" : ""
             sourceSize: T.theme.blur ? Qt.size(128, 128) : Qt.size(768, 768)
             asynchronous: true
             smooth: true
-            opacity: T.artOpacity
+            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
             fillMode: Image.PreserveAspectCrop
         }
-        BackdropBlur {
+        Loader {
             id: effect
             objectName: "backdropEffect"
+            anchors.fill: parent
             active: T.theme.blur && artwork.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
+            source: "BackdropBlur.qml"
+            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
         }
-        Atmosphere {
-            paletteImage: effect
-            start: stage.x
+        Rectangle {
+            anchors.fill: parent
+            visible: T.artOpacity > 0
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: stage.playlistBackdrop ? Qt.alpha(T.accent, 0.20) : T.artShade
+                }
+                GradientStop {
+                    position: T.artFade
+                    color: T.bg
+                }
+            }
         }
         Loader {
             id: content
             objectName: "pageContent"
             anchors.fill: parent
-            anchors.topMargin: T.pageTop
-            // Keep detail actions reachable beside an overlay without shrinking the dock.
-            anchors.rightMargin: n.page === "detail" ? panel.width - panel.reservedWidth : 0
+            anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
             sourceComponent: n.page === "settings" ? preferences
                 : n.page === "home" ? homePage
                 : n.page === "track" ? trackDetail
@@ -492,7 +499,7 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: Qt.alpha(T.topShade, 0.08)
+                    color: T.topShade
                 }
                 GradientStop {
                     position: 1
@@ -501,22 +508,25 @@ ApplicationWindow {
             }
         }
         Row {
-            x: T.margin - T.gap
-            y: T.pad
-            spacing: 0
+            x: T.pad
+            y: T.gap
+            spacing: T.gap
             ActionButton {
                 objectName: "toggleSidebar"
+                pill: true
                 glyph: "panel-left"
                 hint: "Barre latérale"
                 onClicked: T.showSidebar = !T.showSidebar
             }
             ActionButton {
+                pill: true
                 glyph: "chevron-left"
                 enabled: n.history.length > 0
                 hint: "Précédent"
                 onClicked: n.back(false)
             }
             ActionButton {
+                pill: true
                 glyph: "chevron-right"
                 enabled: n.future.length > 0
                 hint: "Suivant"
@@ -525,10 +535,11 @@ ApplicationWindow {
         }
         Row {
             anchors.right: parent.right
-            anchors.rightMargin: T.margin - T.gap + panel.width - panel.reservedWidth
-            y: T.pad
-            spacing: 0
+            anchors.rightMargin: T.pad + panel.width - panel.reservedWidth
+            y: T.gap
+            spacing: T.gap
             ActionButton {
+                pill: true
                 glyph: "refresh-cw"
                 hint: "Actualiser"
                 visible: n.page !== "settings"
@@ -536,6 +547,7 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "toggleOutputs"
+                pill: true
                 visible: n.canOutput
                 glyph: "monitor"
                 hint: "Lecteurs"
@@ -544,6 +556,7 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "toggleQueue"
+                pill: true
                 visible: n.canQueue
                 glyph: "list-end"
                 hint: "File d’attente"
@@ -552,6 +565,7 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "toggleLyrics"
+                pill: true
                 visible: n.canLyrics
                 glyph: "mic-vocal"
                 hint: qsTr("Lyrics")
@@ -559,31 +573,52 @@ ApplicationWindow {
                 onClicked: n.showLyrics()
             }
         }
+        // Qt Quick clips children to a rectangle. Cover only the four corners
+        // so scrolling doesn't require a texture the size of the whole page.
+        Repeater {
+            model: stage.radius > 0 ? 4 : 0
+            delegate: Canvas {
+                required property int index
+                readonly property color outside: win.color
+                readonly property real curve: stage.radius
+                width: Math.ceil(curve)
+                height: width
+                x: index === 1 || index === 2 ? stage.width - width : 0
+                y: index >= 2 ? stage.height - height : 0
+                rotation: index * 90
+                antialiasing: true
+                onOutsideChanged: requestPaint()
+                onCurveChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(curve, 0);
+                    ctx.arc(curve, curve, curve, -Math.PI / 2, -Math.PI, true);
+                    ctx.closePath();
+                    ctx.fillStyle = outside;
+                    ctx.fill();
+                }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            radius: parent.radius
+            border.width: T.border
+            border.color: T.line
+        }
     }
     Loader {
         objectName: "playerDock"
         visible: !win.immersive
-        readonly property int inset: Math.min(T.margin, Math.max(T.gap, (stage.width - 560) / 2))
-        x: T.fixed ? 0 : stage.x + inset
+        x: T.fixed ? 0 : stage.x + T.margin
         y: T.fixed ? (T.playerTop ? 0 : win.height - height)
                    : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
-        width: T.fixed ? win.width : stage.width - inset * 2
+        width: T.fixed ? win.width : stage.width - T.margin * 2
         height: T.dock
         sourceComponent: win.playbackControls
-    }
-    // A soft edge separates the overlay from the part of the page behind it.
-    Rectangle {
-        visible: panel.visible && opacity > 0
-        opacity: panel.overlayClearance * panel.reveal
-        x: panel.x - width
-        y: panel.y
-        width: n.page === "detail" ? T.margin : T.margin * 2
-        height: panel.height
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: T.artShade }
-            GradientStop { position: 1; color: Qt.alpha(T.bg, 0.94) }
-        }
     }
     Item {
         id: panel
@@ -619,11 +654,6 @@ ApplicationWindow {
             width: Math.round(panel.fullWidth)
             height: parent.height
             color: T.rail
-            Atmosphere {
-                paletteImage: effect
-                start: panel.x
-                strength: 0.78
-            }
             MouseArea {
                 // Consume input over the overlay's empty areas, too.
                 anchors.fill: parent

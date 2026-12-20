@@ -54,13 +54,6 @@ ListView {
         view: view
         cellHeight: T.track
     }
-    // Linked details reuse this list. Keep the top anchored when late credits grow the header.
-    property real previousOrigin: 0
-    onOriginYChanged: {
-        if (headerItem && !moving && contentY === previousOrigin)
-            contentY = originY;
-        previousOrigin = originY;
-    }
     onModelChanged: Qt.callLater(positionViewAtBeginning)
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
@@ -84,30 +77,32 @@ ListView {
         RowLayout {
             visible: !!view.featured.title
             width: parent.width
-            spacing: T.pad
+            spacing: T.pad * 1.6
             Item {
                 objectName: "featuredCover"
-                Layout.preferredWidth: Math.min(T.compact ? 318 : 390,
-                    view.inner * 0.42, (view.height + T.pageTop) * 0.42)
+                Layout.preferredWidth: view.playlistPage
+                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, (view.height + T.pageTop) * 0.37)
+                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, (view.height + T.pageTop) * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 MediaContext { entry: view.featured }
-                Portrait {
-                    anchors.fill: parent
+                Cover {
+                    width: parent.width
                     art: view.featured.art || ""
+                    round: view.artistPage
                 }
             }
             ColumnLayout {
                 objectName: "featuredDetails"
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: Qt.AlignBottom
                 spacing: T.gap
                 LabelText {
                     visible: !view.playlistPage
-                    color: T.dim
+                    color: T.text
                     font.pixelSize: T.small
                     font.weight: Font.Bold
-                    font.letterSpacing: 1
+                    font.letterSpacing: 1.6
                     text: T.kind(view.featured.kind).toUpperCase()
                 }
                 LabelText {
@@ -116,14 +111,13 @@ ListView {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
-                    font.pixelSize: Math.max(T.heading, Math.min(T.title + 16, view.inner / 16))
+                    font.pixelSize: Math.min(T.title, view.inner / 18)
                     font.weight: Font.ExtraBold
                 }
                 MediaCredits {
                     visible: !view.playlistPage
                     Layout.fillWidth: true
                     entry: view.featured
-                    fontSize: T.body + 3
                 }
                 LabelText {
                     visible: !!text
@@ -138,21 +132,19 @@ ListView {
                     Layout.topMargin: T.gap
                     spacing: T.gap
                     ActionButton {
-                        playback: true
+                        primary: true
                         pill: true
-                        enabled: n.canPlay && (!view.artistPage || catalog.count > 0)
+                        enabled: n.canPlay && (!view.artistPage || view.count > 0)
                         glyph: "play"
-                        text: view.inner > 520 ? "Lecture" : ""
-                        hint: qsTr("Play")
+                        text: "Lecture"
                         onClicked: n.play(view.featured)
                     }
                     ActionButton {
                         pill: true
                         visible: n.canShuffle
-                        enabled: !view.artistPage || catalog.count > 0
+                        enabled: !view.artistPage || view.count > 0
                         glyph: "shuffle"
-                        hint: qsTr("Shuffle")
-                        text: view.inner > 780 ? "Aléatoire" : ""
+                        text: view.inner > 650 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
                     }
                     MediaActions {
@@ -173,13 +165,11 @@ ListView {
             }
             ActionButton {
                 glyph: "chevron-left"
-                hint: qsTr("Previous albums")
                 enabled: !rail.atXBeginning
                 onClicked: rail.advance(-1)
             }
             ActionButton {
                 glyph: "chevron-right"
-                hint: qsTr("Next albums")
                 enabled: !rail.atXEnd
                 onClicked: rail.advance(1)
             }
@@ -198,7 +188,7 @@ ListView {
             orientation: ListView.Horizontal
             clip: true
             spacing: T.pad
-            property int columns: Math.max(2, Math.floor((width + spacing) / T.cardMinWidth))
+            property int columns: Math.max(3, Math.floor((width + spacing) / T.cardMinWidth))
             property real side: (width - (columns - 1) * spacing) / columns
             height: side + T.cardCaptionHeight
             model: albumRail
@@ -214,7 +204,7 @@ ListView {
         LabelText {
             visible: !view.searching
             width: parent.width
-            font.pixelSize: n.page === "detail" ? T.heading : T.pageTitle
+            font.pixelSize: T.heading
             font.bold: true
             text: n.page === "detail" ? "Titres" : n.labels[n.page] || ""
         }
@@ -230,8 +220,7 @@ ListView {
         entry: modelData
         width: view.inner
         number: entry.kind === "track" && !view.searching ? index + 1 : 0
-        albumRow: n.page === "detail" && view.featured.kind === "album" && entry.kind === "track"
-        alternate: !albumRow && index % 2 === 0
+        alternate: index % 2 === 0
         current: entry.key === n.now.key && !!entry.key
         onClicked: n.open(entry)
         Rectangle {

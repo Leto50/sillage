@@ -5,7 +5,6 @@ import QtQuick.Layouts
 Control {
     id: card
     required property var entry
-    property bool featured: false
     readonly property bool mediaTarget: true
     signal clicked
     signal play
@@ -28,12 +27,12 @@ Control {
         id: context
         entry: card.entry
     }
-    Loader {
+    Cover {
         id: cover
-        width: card.featured ? card.width * 0.48 : card.width
-        height: card.featured ? card.height : width
-        sourceComponent: card.featured ? panorama : square
-        scale: !card.featured && hover.hovered ? T.coverScale : 1
+        width: parent.width
+        art: entry.art || ""
+        round: entry.kind === "artist"
+        scale: hover.hovered ? T.coverScale : 1
         Behavior on scale {
             enabled: T.fast > 0
             NumberAnimation {
@@ -41,51 +40,35 @@ Control {
                 easing.type: T.curve
             }
         }
-        Component {
-            id: panorama
-            Portrait { art: card.entry.art || "" }
-        }
-        Component {
-            id: square
-            Cover {
-                art: card.entry.art || ""
-                round: card.entry.kind === "artist"
-            }
-        }
     }
     Rectangle {
-        anchors.fill: card.featured ? card : cover
+        anchors.fill: cover
         visible: card.visualFocus
         color: "transparent"
-        radius: card.featured ? T.radius * 2 : card.entry.kind === "artist" ? width / 2 : T.radius
-        border.width: T.focusWidth
+        radius: T.radius
+        border.width: T.border
         border.color: T.focusRing
     }
     LabelText {
         id: title
-        x: card.featured ? cover.width + T.pad : 0
-        y: card.featured ? Math.max(T.gap, (card.height - height - T.row - T.body - T.pad * 2) / 2) : cover.height + T.gap
-        width: parent.width - x - (card.featured ? T.pad : 0)
-        font.pixelSize: card.featured ? Math.min(56, card.height * 0.17, card.width / 16) : T.body
+        anchors.top: cover.bottom
+        anchors.topMargin: T.gap
+        width: parent.width
         text: entry.title
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         maximumLineCount: 2
-        font.weight: card.featured ? Font.Bold : Font.DemiBold
+        font.weight: Font.DemiBold
         ToolTip.visible: truncated && titleHover.hovered
         ToolTip.text: text
         ToolTip.delay: T.tooltipDelay
         HoverHandler { id: titleHover }
     }
     MediaCredits {
-        id: credits
         anchors.top: title.bottom
-        anchors.topMargin: card.featured ? T.gap / 2 : 0
-        x: title.x
-        width: title.width
-        fontSize: card.featured ? T.body + 2 : T.small
+        width: parent.width
         entry: card.entry
-        lines: card.featured ? 1 : 2
+        lines: 2
         fallback: T.kind(card.entry.kind)
     }
     HoverHandler {
@@ -93,29 +76,22 @@ Control {
         cursorShape: n.canOpen(card.entry) ? Qt.PointingHandCursor : undefined
     }
     RowLayout {
-        anchors.right: card.featured ? undefined : parent.right
-        anchors.left: card.featured ? title.left : undefined
-        anchors.bottom: card.featured ? undefined : cover.bottom
-        anchors.top: card.featured ? credits.bottom : undefined
-        anchors.topMargin: T.pad
-        anchors.rightMargin: T.gap
-        anchors.bottomMargin: T.gap
+        anchors.right: cover.right
+        anchors.bottom: cover.bottom
+        anchors.margins: T.gap
         spacing: T.gap
         ActionButton {
             property bool mediaTarget: true
             visible: n.canPlay && card.entry.playable !== false
-                && (card.featured || hover.hovered || context.focusWithin || activeFocus)
+                && (hover.hovered || context.focusWithin || activeFocus)
             focusPolicy: Qt.TabFocus
             pill: true
-            playback: card.featured
-            text: card.featured ? qsTr("Play") : ""
             glyph: "play"
             hint: qsTr("Play now")
             onClicked: card.play()
         }
         MediaActions {
             entry: card.entry
-            alwaysShowMenu: card.featured
             reveal: hover.hovered || context.focusWithin
         }
     }

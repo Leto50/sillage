@@ -386,18 +386,6 @@ class HomeTest : public QObject {
             stations, [](QQuickItem *item) { return item->objectName() == "shelfCaption"; });
         QCOMPARE(captions.size(), 1);
         QCOMPARE(captions.first()->property("text").toString(), "Live  ·  Service");
-        auto *rail = stations->property("rail").value<QQuickItem *>();
-        QVERIFY(rail);
-        const auto next = findItems(
-            stations, [](QQuickItem *item) { return item->objectName() == "shelfNext"; });
-        QCOMPARE(next.size(), 1);
-        click(window, next.first());
-        QTRY_COMPARE(rail->property("currentIndex").toInt(), 1);
-        QTRY_COMPARE(rail->property("contentX").toReal() - rail->property("originX").toReal(),
-                     rail->width());
-        QTRY_COMPARE(page->property("spotlight").toMap()["key"].toString(), "radio-1");
-        rail->setProperty("currentIndex", 0);
-        QTRY_VERIFY(rail->property("atXBeginning").toBool());
         QVERIFY(!shelfItem(page, "source/nothing"));
         QQuickItem *broken = shelfItem(page, "source/broken");
         QVERIFY(broken);
