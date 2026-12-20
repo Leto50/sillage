@@ -450,6 +450,7 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(pane->property("hasPalette").toBool());
         QCOMPARE(artwork->property("source").toUrl(), QUrl("qrc:/assets/art/0.jpg"));
         QVERIFY(!artwork->isVisible());
+        QCOMPARE(artwork->property("mipmap"), QVariant(false));
         system.setPreference("blur", false);
         QVERIFY(pane->property("hasPalette").toBool());
         QVERIFY(system.appearance()["showBackdrop"].toBool());

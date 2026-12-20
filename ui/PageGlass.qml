@@ -15,21 +15,20 @@ Item {
         objectName: "backdrop"
         visible: false
         asynchronous: true
-        mipmap: true
         sourceSize: Qt.size(128, 128)
         source: T.theme.showBackdrop && pane.art ? player.artwork(pane.art, 128) : ""
     }
-    // Same 16 chroma-weighted colours as ImmersiveArtwork with blur off.
-    // The pane shader has no access to the original image.
+    // Average local colours once per cover. Mipmaps plus a positive LOD bias
+    // would average the whole image before the shader could weight its colours.
     ShaderEffect {
         id: swatches
-        width: 4
+        width: 32
         height: width
         visible: false
         fragmentShader: "qrc:/shaders/soften.frag.qsb"
         property var cover: picture
-        property real gap: 0.024
-        property real detail: 2
+        property real gap: 0.012
+        property real detail: 0
         property real vividness: 1
         layer.enabled: pane.accelerated && pane.hasPalette
         layer.textureSize: Qt.size(width, height)
@@ -53,7 +52,7 @@ Item {
         fragmentShader: "qrc:/shaders/page.frag.qsb"
         property color base: T.bg
         property color primary: pane.primary
-        property var tones: pane.hasPalette ? swatches : null
+        property var tones: pane.hasPalette ? swatches : picture
         property real hasPalette: pane.hasPalette ? 1 : 0
         property vector2d extent: Qt.vector2d(width, height)
         property real radius: pane.radius

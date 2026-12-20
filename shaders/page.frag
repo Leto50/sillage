@@ -14,7 +14,7 @@ layout(std140, binding = 0) uniform buf {
 layout(binding = 1) uniform sampler2D tones;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
-// Use the fullscreen scene at rest, with its unblurred 4 x 4 palette.
+// Hold the fullscreen atmosphere at its initial phase.
 const float phase = 0.0;
 
 // Stay on the cover, mirrored at its edges.
@@ -28,13 +28,13 @@ mat2 turn(float angle) {
 }
 
 vec3 tint(vec2 at) {
+    if (hasPalette > 0.0)
+        return texture(tones, mirror(at)).rgb;
     vec2 cell = mirror(at) * 4.0 - 0.5;
     at = (floor(cell) + smoothstep(0.0, 1.0, fract(cell)) + 0.5) / 4.0;
     // Without a cover, feed a neutral ramp through the same folds. Its output
     // controls only the amount of accent mixed into the theme background.
-    if (hasPalette == 0.0)
-        return vec3(smoothstep(0.75, 1.35, at.x + at.y));
-    return texture(tones, at).rgb;
+    return vec3(smoothstep(0.75, 1.35, at.x + at.y));
 }
 
 // Yellow and orange turn to olive and brown when they get darker. Lean them towards red, or
@@ -103,9 +103,10 @@ void main() {
     vec3 average = 0.25 * (tint(vec2(0.28)) + tint(vec2(0.72)) + tint(vec2(0.28, 0.72))
                            + tint(vec2(0.72, 0.28)));
     vec3 air = atmosphere(uv, average, 0.17);
-    // Fullscreen's lyric veil leaves 62% of the light under text.
+    // Keep the header luminous and dim the folds behind the track list.
+    float transmission = mix(0.78, 0.52, smoothstep(0.08, 0.45, p.y));
     vec3 ink = hasPalette == 0.0 ? mix(base.rgb, primary.rgb, 0.62 * dot(air, LUMA))
-                            : mix(0.62 * air, mix(base.rgb, air, 0.24), light);
+                                 : mix(air * transmission, mix(base.rgb, air, 0.24), light);
 
     // Soft reflection across the face and a fine directional highlight on the lip.
     float facing = dot(normal, vec2(-0.53, -0.85));
