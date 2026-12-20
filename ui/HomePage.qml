@@ -44,9 +44,9 @@ ListView {
     }
     header: LabelText {
         width: view.width - 2 * T.margin
-        height: T.dock
+        height: T.headingHeight
         text: n.labels.home
-        font.pixelSize: T.title
+        font.pixelSize: T.pageTitle
         font.bold: true
     }
     delegate: HomeShelf {

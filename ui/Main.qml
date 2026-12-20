@@ -241,7 +241,7 @@ ApplicationWindow {
             x: T.gap
             y: T.pad
             height: parent.height - 2 * y
-            spacing: T.gap
+            spacing: Math.ceil(T.gap / 2)
             SearchBox {
                 id: search
                 objectName: "searchField"
@@ -447,7 +447,7 @@ ApplicationWindow {
             id: content
             objectName: "pageContent"
             anchors.fill: parent
-            anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
+            anchors.topMargin: T.pageTop
             sourceComponent: n.page === "settings" ? preferences
                 : n.page === "home" ? homePage
                 : n.page === "track" ? trackDetail
@@ -499,12 +499,23 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: T.topShade
+                    color: Qt.alpha(T.topShade, 0.22)
                 }
                 GradientStop {
                     position: 1
                     color: "transparent"
                 }
+            }
+        }
+        // Let scrolling artwork recede behind the floating player.
+        Rectangle {
+            visible: !T.fixed && !T.playerTop
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: T.dock + T.margin
+            gradient: Gradient {
+                GradientStop { position: 0; color: T.artShade }
+                GradientStop { position: 0.65; color: T.bg }
             }
         }
         Row {
@@ -607,16 +618,17 @@ ApplicationWindow {
             color: "transparent"
             radius: parent.radius
             border.width: T.border
-            border.color: T.line
+            border.color: T.hairline
         }
     }
     Loader {
         objectName: "playerDock"
         visible: !win.immersive
-        x: T.fixed ? 0 : stage.x + T.margin
+        readonly property int inset: Math.min(T.margin, Math.max(T.gap, (stage.width - 560) / 2))
+        x: T.fixed ? 0 : stage.x + inset
         y: T.fixed ? (T.playerTop ? 0 : win.height - height)
                    : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
-        width: T.fixed ? win.width : stage.width - T.margin * 2
+        width: T.fixed ? win.width : stage.width - inset * 2
         height: T.dock
         sourceComponent: win.playbackControls
     }

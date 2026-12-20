@@ -7,4 +7,5 @@ MultiEffect {
     blurEnabled: true
     blurMax: 32
     blur: 1
+    saturation: 0.45
 }

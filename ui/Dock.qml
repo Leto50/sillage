@@ -5,11 +5,12 @@ import QtQuick.Layouts
 Rectangle {
     id: dock
     height: T.dock
-    radius: T.fixed ? 0 : T.radius * 1.7
-    color: T.surface
-    border.color: T.line
+    radius: T.fixed ? 0 : T.radius * 2
+    color: T.fixed ? T.surface : Qt.tint(T.bg, Qt.alpha(T.surface, 0.72))
+    border.color: T.hairline
     border.width: T.border
     readonly property var details: n.withMediaDetails(n.now)
+    readonly property int buttonWidth: Math.max(26, Math.min(T.row, Math.floor(width / 20)))
     readonly property real volumeWidth: Math.min(T.dock, width * 0.16 - T.margin)
     readonly property int controlCount: 2 + Number(n.canOutput)
     ColumnLayout {
@@ -20,18 +21,20 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 0
-            Transport { id: transport }
+            Transport {
+                id: transport
+                buttonWidth: dock.buttonWidth
+            }
             Item {
                 Layout.fillWidth: true
             }
             Rectangle {
                 Layout.preferredWidth: Math.min(dock.width * 0.53,
-                    dock.width - 2 * T.pad - transport.implicitWidth - dock.controlCount * T.row - dock.volumeWidth)
+                    dock.width - 2 * T.pad - transport.implicitWidth
+                    - T.row - (dock.controlCount - 1) * dock.buttonWidth - dock.volumeWidth)
                 Layout.preferredHeight: T.track - T.gap
-                color: T.hover
+                color: Qt.alpha(T.text, 0.055)
                 radius: T.radius
-                border.color: T.line
-                border.width: T.border
                 MediaContext { entry: n.now }
                 RowLayout {
                     id: meta
@@ -39,7 +42,7 @@ Rectangle {
                     anchors.margins: T.border * 4
                     spacing: T.gap
                     Cover {
-                        visible: meta.width >= 190
+                        visible: meta.width >= 280
                         Layout.preferredWidth: T.row
                         Layout.preferredHeight: T.row
                         art: n.now.art || ""
@@ -57,6 +60,7 @@ Rectangle {
                         spacing: 0
                         Loader {
                             id: titleLoader
+                            objectName: "dockTitle"
                             Layout.fillWidth: true
                             readonly property string title: player.state.waiting
                                 ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…")
@@ -69,7 +73,7 @@ Rectangle {
                                     Accessible.role: Accessible.Button
                                     Accessible.name: qsTr("Toggle playback for %1").arg(text)
                                     tint: T.text
-                                    font.pixelSize: T.body
+                                    font.pixelSize: T.body + 1
                                     font.weight: Font.DemiBold
                                     onClicked: n.cmd(Source.Toggle)
                                 }
@@ -88,7 +92,7 @@ Rectangle {
                             fallback: player.state.waiting ? "Démarrage de la sortie locale"
                                 : (player.state.local ? "Ce PC" : player.state.device)
                                     || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
-                            showAlbum: true
+                            showAlbum: width >= 160 || !entry.artist && !entry.artists?.length
                         }
                     }
                     MediaActions {
@@ -96,6 +100,7 @@ Rectangle {
                         alwaysShowMenu: true
                     }
                     ActionButton {
+                        implicitWidth: dock.buttonWidth
                         objectName: "dockLyrics"
                         visible: n.canLyrics
                         glyph: "mic-vocal"
@@ -104,6 +109,7 @@ Rectangle {
                         onClicked: n.showLyrics()
                     }
                     ActionButton {
+                        implicitWidth: dock.buttonWidth
                         visible: n.canQueue
                         glyph: "audio-lines"
                         hint: "File d’attente"
@@ -119,6 +125,7 @@ Rectangle {
                 Layout.rightMargin: T.gap
             }
             ActionButton {
+                implicitWidth: dock.buttonWidth
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
                 active: player.state.local
@@ -127,6 +134,7 @@ Rectangle {
             }
             ActionButton {
                 objectName: "enterImmersive"
+                implicitWidth: dock.buttonWidth
                 glyph: "expand"
                 hint: qsTr("Fullscreen player (F11)")
                 onClicked: win.enterImmersive()

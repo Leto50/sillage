@@ -28,7 +28,10 @@ QtObject {
     readonly property color topShade: bg
     readonly property color artShade: Qt.alpha(bg, 0)
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0
-    readonly property real artFade: 0.68
+    readonly property real artFade: 0.82
+    readonly property color hairline: Qt.alpha(line, line.a * 0.45)
+    readonly property color selected: Qt.tint(surface, Qt.alpha(mark, 0.12))
+    readonly property int focusWidth: border * 2
     readonly property bool compact: theme.density === "compact"
     readonly property bool fixed: theme.playerStyle === "fixed"
     readonly property bool fullMotion: theme.motion === "full"
@@ -44,6 +47,8 @@ QtObject {
     readonly property int small: body - 2
     readonly property int heading: body + 8
     readonly property int title: body + 24
+    readonly property int pageTitle: title - 4
+    readonly property int headingHeight: row + pad + gap
     readonly property int gap: compact ? 6 : 9
     readonly property int pad: gap * 2
     readonly property int margin: gap * 4

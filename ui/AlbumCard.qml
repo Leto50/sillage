@@ -45,8 +45,8 @@ Control {
         anchors.fill: cover
         visible: card.visualFocus
         color: "transparent"
-        radius: T.radius
-        border.width: T.border
+        radius: cover.radius
+        border.width: T.focusWidth
         border.color: T.focusRing
     }
     LabelText {

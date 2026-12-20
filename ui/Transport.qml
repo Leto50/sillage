@@ -6,15 +6,17 @@ RowLayout {
     id: transport
     // Larger, evenly spaced buttons for the fullscreen player.
     property bool roomy: false
+    property int buttonWidth: T.row
     readonly property int skip: roomy ? T.heading + 4 : T.icon
     spacing: roomy ? T.pad * 1.5 : 0
     component Step: ActionButton {
         size: transport.skip
-        implicitWidth: transport.roomy ? T.row + T.gap / 2 : T.row
-        implicitHeight: implicitWidth
+        implicitWidth: transport.roomy ? T.row + T.gap / 2 : transport.buttonWidth
+        implicitHeight: transport.roomy ? implicitWidth : T.row
     }
     component Mode: ActionButton {
-        tint: active ? T.mark : transport.roomy ? T.dim : T.text
+        implicitWidth: transport.buttonWidth
+        tint: active ? T.mark : T.dim
     }
     Mode {
         visible: n.canShuffle

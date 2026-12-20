@@ -15,7 +15,7 @@ TextField {
     background: Rectangle {
         color: T.hover
         radius: T.radius
-        border.color: f.activeFocus ? T.focusRing : T.line
-        border.width: T.border
+        border.color: f.activeFocus ? T.focusRing : f.hovered ? T.line : T.hairline
+        border.width: f.activeFocus ? T.focusWidth : T.border
     }
 }

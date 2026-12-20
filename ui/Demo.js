@@ -7,8 +7,8 @@ function make(kind,i){
  const n=i%12
  const title=({album:albums,artist:artists,track:songs,playlist:playlists})[kind][n]
  return {title,kind,key:kind+i,artist:kind==="artist"?"":kind==="playlist"?"Sillage":artists[n],
-    artists:kind==="artist"||kind==="playlist"?[]:[{title:artists[n],key:"artist"+n,kind:"artist"}],
-    album:kind==="track"?{title:albums[n],key:"album"+n,kind:"album"}:null,art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5}
+    artists:kind==="artist"||kind==="playlist"?[]:[make("artist",n)],
+    album:kind==="track"?make("album",n):null,art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5}
 }
 function list(k){
  const kind=k.slice(0,-1)
@@ -31,7 +31,7 @@ function detail(item){
  } else if (item.kind === "artist") {
   t.art = item.art || t.art
   t.artist = item.title
-  t.artists = [{title: item.title, key: item.key, kind: "artist"}]
+  t.artists = [item]
  }
  return t
  })

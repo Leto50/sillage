@@ -26,7 +26,7 @@ Column {
         width: parent.width
         text: qsTr("Results for “%1”").arg(n.query)
         textFormat: Text.PlainText
-        font.pixelSize: T.heading
+        font.pixelSize: T.pageTitle
         font.bold: true
     }
     Flow {

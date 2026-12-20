@@ -54,6 +54,13 @@ ListView {
         view: view
         cellHeight: T.track
     }
+    // Linked details reuse this list. Keep the top anchored when late credits grow the header.
+    property real previousOrigin: 0
+    onOriginYChanged: {
+        if (headerItem && !moving && contentY === previousOrigin)
+            contentY = originY;
+        previousOrigin = originY;
+    }
     onModelChanged: Qt.callLater(positionViewAtBeginning)
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
@@ -99,10 +106,10 @@ ListView {
                 spacing: T.gap
                 LabelText {
                     visible: !view.playlistPage
-                    color: T.text
+                    color: T.dim
                     font.pixelSize: T.small
                     font.weight: Font.Bold
-                    font.letterSpacing: 1.6
+                    font.letterSpacing: 1
                     text: T.kind(view.featured.kind).toUpperCase()
                 }
                 LabelText {
@@ -118,6 +125,7 @@ ListView {
                     visible: !view.playlistPage
                     Layout.fillWidth: true
                     entry: view.featured
+                    fontSize: T.body + 1
                 }
                 LabelText {
                     visible: !!text
@@ -134,7 +142,7 @@ ListView {
                     ActionButton {
                         primary: true
                         pill: true
-                        enabled: n.canPlay && (!view.artistPage || view.count > 0)
+                        enabled: n.canPlay && (!view.artistPage || catalog.count > 0)
                         glyph: "play"
                         text: "Lecture"
                         onClicked: n.play(view.featured)
@@ -142,8 +150,9 @@ ListView {
                     ActionButton {
                         pill: true
                         visible: n.canShuffle
-                        enabled: !view.artistPage || view.count > 0
+                        enabled: !view.artistPage || catalog.count > 0
                         glyph: "shuffle"
+                        hint: qsTr("Shuffle")
                         text: view.inner > 650 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
                     }
@@ -165,11 +174,13 @@ ListView {
             }
             ActionButton {
                 glyph: "chevron-left"
+                hint: qsTr("Previous albums")
                 enabled: !rail.atXBeginning
                 onClicked: rail.advance(-1)
             }
             ActionButton {
                 glyph: "chevron-right"
+                hint: qsTr("Next albums")
                 enabled: !rail.atXEnd
                 onClicked: rail.advance(1)
             }
@@ -204,7 +215,7 @@ ListView {
         LabelText {
             visible: !view.searching
             width: parent.width
-            font.pixelSize: T.heading
+            font.pixelSize: n.page === "detail" ? T.heading : T.pageTitle
             font.bold: true
             text: n.page === "detail" ? "Titres" : n.labels[n.page] || ""
         }
