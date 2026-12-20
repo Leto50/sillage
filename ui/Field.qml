@@ -13,9 +13,9 @@ TextField {
     selectionColor: T.accent
     selectedTextColor: T.ink
     background: Rectangle {
-        color: f.activeFocus ? T.surface : f.hovered ? T.glassHover : T.glass
-        radius: T.row / 2
-        border.color: f.activeFocus ? T.focusRing : f.hovered ? T.line : T.hairline
-        border.width: f.activeFocus ? T.focusWidth : T.border
+        color: T.hover
+        radius: T.radius
+        border.color: f.activeFocus ? T.focusRing : T.line
+        border.width: T.border
     }
 }

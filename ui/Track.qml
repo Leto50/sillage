@@ -216,7 +216,7 @@ Control {
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                     text: r.entry.title || qsTr("Untitled")
                     textFormat: Text.PlainText
-                    color: r.current && !r.compact ? T.accent : T.text
+                    color: r.current && (r.immersive || !r.compact) ? T.accent : T.text
                     font.weight: Font.DemiBold
                     font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact && r.current ? T.body + 2 : r.compact ? T.small + 1 : T.body
                     // The text has its final size at once and only looks like it grows.

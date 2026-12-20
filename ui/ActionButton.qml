@@ -4,7 +4,6 @@ import QtQuick.Controls
 Button {
     id: b
     property string glyph: ""
-    hoverEnabled: true
     property bool active: false
     property bool primary: false
     property bool playback: false
@@ -33,12 +32,13 @@ Button {
     background: Rectangle {
         radius: b.pill ? T.pill : T.radius
         // Over the artwork the colour of the icon is enough to show that a button is on.
-        color: b.playback ? (b.hovered ? Qt.tint(T.text, Qt.alpha(T.bg, 0.10)) : T.text)
+        color: T.immersive ? (b.primary ? T.accent : b.hovered ? T.hover : b.pill ? T.shade : "transparent")
+            : b.playback ? (b.hovered ? Qt.tint(T.text, Qt.alpha(T.bg, 0.10)) : T.text)
             : b.primary ? (b.hovered ? Qt.tint(T.accent, Qt.alpha(T.ink, 0.08)) : T.accent)
-            : b.active && !T.immersive ? (b.hovered ? T.hover : T.selected)
+            : b.active ? (b.hovered ? T.hover : T.selected)
             : b.hovered ? T.glassHover : b.pill ? T.shade : "transparent"
         border.width: b.visualFocus ? T.focusWidth : b.pill && !b.primary && !b.playback && !T.immersive ? T.border : 0
-        border.color: b.visualFocus ? (b.playback ? T.bg : b.primary ? T.ink : T.focusRing) : T.hairline
+        border.color: b.visualFocus ? (b.playback ? T.bg : b.primary ? T.ink : T.focusRing) : T.immersive ? T.line : T.hairline
         Behavior on color {
             enabled: T.fast > 0
             ColorAnimation {

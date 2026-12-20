@@ -34,7 +34,7 @@ QtObject {
     readonly property color sheet: Qt.tint(bg, Qt.alpha(surface, 0.86))
     readonly property color hairline: Qt.alpha(line, line.a * 0.45)
     readonly property color selected: glassHover
-    readonly property int focusWidth: border * 2
+    readonly property int focusWidth: immersive ? border : border * 2
     readonly property bool compact: theme.density === "compact"
     readonly property bool fixed: theme.playerStyle === "fixed"
     readonly property bool fullMotion: theme.motion === "full"

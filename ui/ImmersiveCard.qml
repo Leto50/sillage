@@ -52,7 +52,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: n.now.title || qsTr("Nothing playing")
                 textFormat: Text.PlainText
-                font.pixelSize: T.body + (card.width >= 450 ? 6 : 4)
+                font.pixelSize: T.body + 4
                 font.weight: Font.DemiBold
             }
             MediaCredits {

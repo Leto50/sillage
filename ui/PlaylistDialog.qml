@@ -18,9 +18,9 @@ Popup {
         color: T.scrim
     }
     background: Rectangle {
-        color: T.sheet
-        radius: T.radius * 2
-        border.color: T.glassEdge
+        color: T.surface
+        radius: T.radius * 1.5
+        border.color: T.line
         border.width: T.border
     }
     contentItem: ColumnLayout {
