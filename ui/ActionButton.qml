@@ -10,6 +10,7 @@ Button {
     property bool alignLeft: false
     property string hint: ""
     property int size: T.icon
+    property int cursor: Qt.PointingHandCursor
     property color tint: primary ? T.ink : active ? T.mark : T.text
     implicitHeight: T.row
     implicitWidth: text ? implicitContentWidth + T.pad * 2 : T.row
@@ -56,6 +57,6 @@ Button {
     Accessible.name: hint || text
     HoverHandler {
         enabled: b.enabled
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: b.cursor
     }
 }

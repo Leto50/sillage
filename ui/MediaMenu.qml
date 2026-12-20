@@ -145,6 +145,23 @@ Menu {
         enabled: menu.dislike !== undefined && n.canSetPreference(menu.item, true)
         onTriggered: n.setPreference(menu.item, true, !menu.dislike)
     }
+    component Step: Choice {
+        required property int steps
+        visible: n.canMove(menu.item)
+        height: visible ? implicitHeight : 0
+        enabled: visible && !!n.upcomingNear(menu.item, steps)
+        onTriggered: n.stepUpcoming(menu.item, steps)
+    }
+    Step {
+        objectName: "moveUpChoice"
+        text: qsTr("Move up")
+        steps: -1
+    }
+    Step {
+        objectName: "moveDownChoice"
+        text: qsTr("Move down")
+        steps: 1
+    }
     Choice {
         objectName: "removeChoice"
         text: qsTr("Remove from queue")

@@ -11,7 +11,7 @@ Item {
     readonly property bool loading: win.showWords && n.canLyrics && lyrics.status === Lyrics.Loading
     readonly property bool split: (words || loading || queue) && !focused
     readonly property bool controls: awake || card.busy || overModes.hovered
-        || overCorner.hovered || mediaMenu.visible || keyboard
+        || overCorner.hovered || mediaMenu.visible || keyboard || !!n.mover
     readonly property string trackKey: n.now.key || ""
     // Restarting a timer stops it for an instant, so its running state would flicker.
     property bool awake: true
@@ -58,7 +58,7 @@ Item {
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !playlistDialogs.active && !card.choosing
+        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !playlistDialogs.active && !card.choosing && !n.mover
         onActivated: win.exitImmersive()
     }
     Shortcut {

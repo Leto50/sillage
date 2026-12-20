@@ -18,6 +18,7 @@ Playback::Playback(Provider &source)
             time = {};
             timer.stop();
             listed.clear();
+            moves.clear();
             settled = true;
             unlisted = {};
             updateQueue();
@@ -107,6 +108,9 @@ Playback::Playback(Provider &source)
         settled = true;
         updateQueue();
     });
+    connect(&source, &Provider::queueMoved, this, [this](int ticket) { endMove(ticket, true); });
+    connect(&source, &Provider::queueMoveFailed, this,
+            [this](int ticket) { endMove(ticket, false); });
     connect(&source, &Provider::unlisted, this, [this](int count, int seconds, bool partial) {
         unlisted = {count, seconds, partial};
         updateExtent();
@@ -114,15 +118,19 @@ Playback::Playback(Provider &source)
     connect(&timer, &QTimer::timeout, this, &Playback::tick);
 }
 void Playback::updateQueue() {
+    shown = listed;
+    for (const auto &move : std::as_const(moves))
+        if (auto next = moved(shown, move))
+            shown = std::move(*next);
     QVariantList upcoming, rows;
     int current = -1;
     const auto addCurrent = [&](QVariantMap row) {
         row["place"] = "current";
-        row["removable"] = false;
+        row["removable"] = row["movable"] = false;
         current = int(rows.size());
         rows << row;
     };
-    for (const auto &item : std::as_const(listed)) {
+    for (const auto &item : std::as_const(shown)) {
         auto row = item.media.view();
         row["index"] = item.index;
         row["number"] = item.number;
@@ -130,6 +138,7 @@ void Playback::updateQueue() {
         row["queue"] = item.queue;
         row["playable"] = item.playable;
         row["removable"] = item.removable && item.index > time.index && item.occurrence().valid();
+        row["movable"] = movable(item);
         if (!item.id.isEmpty())
             row["id"] = item.id;
         if (item.index == time.index) {
@@ -244,8 +253,13 @@ void Playback::resolveOutput() {
         return;
     if (!device.id.isEmpty())
         startup.stop();
-    if (different)
+    if (different) {
+        if (!moves.isEmpty()) {
+            moves.clear();
+            updateQueue();
+        }
         source.select(device.id);
+    }
     if (!device.id.isEmpty() && !pendingKey.isEmpty()) {
         const QString key = std::exchange(pendingKey, QString());
         source.play(key, pendingStart, pendingRandom);
@@ -400,6 +414,98 @@ bool Playback::canRemoveUpcoming(QString output, QString queueId, QString id) co
 void Playback::removeUpcoming(QString output, QString queueId, QString id) {
     if (canRemoveUpcoming(output, queueId, id))
         source.removeUpcoming({output, queueId, id});
+}
+bool Playback::movable(const QueueItem &item) const {
+    return supports(Feature::QueueReordering) && item.movable && item.index > time.index &&
+           item.occurrence().valid();
+}
+bool Playback::canMoveUpcoming(QString output, QString queueId, QString id) const {
+    const QueueOccurrence occurrence{output, queueId, id};
+    return source.sessionState().connected() && output == device.id &&
+           std::ranges::any_of(shown, [&](const QueueItem &item) {
+               return item.occurrence() == occurrence && movable(item);
+           });
+}
+QString Playback::upcomingNear(QString id, int steps) const {
+    const auto at = std::ranges::find(shown, id, &QueueItem::id);
+    if (at == shown.cend() || !movable(*at))
+        return {};
+    const auto to = at - shown.cbegin() + steps;
+    // What follows the last listed entry is unknown, so nothing can go behind it yet.
+    if (to < 0 || to >= shown.size() - (unlisted.count > 0 ? 1 : 0))
+        return {};
+    return movable(shown[to]) ? shown[to].id : QString();
+}
+std::optional<QList<QueueItem>> Playback::moved(QList<QueueItem> rows,
+                                                const QueueMove &move) const {
+    const auto place = [&](const QString &id) {
+        const auto found = std::ranges::find(rows, id, &QueueItem::id);
+        return found == rows.end() ? -1 : int(found - rows.begin());
+    };
+    const auto before = rows;
+    const int from = place(move.entry.id);
+    if (from < 0 || rows[from].occurrence() != move.entry || !movable(rows[from]))
+        return {};
+    const auto entry = rows.takeAt(from);
+    const int previous = move.after.isEmpty() ? -1 : place(move.after);
+    const int to = move.after.isEmpty() ? place(move.before) : previous + 1;
+    if (to < 0 || (!move.after.isEmpty() && previous < 0) || !movable(before[to]) ||
+        (to < rows.size() ? rows[to].id : QString()) != move.before)
+        return {};
+    rows.insert(to, entry);
+    // The places keep their numbers. Only the entries change.
+    for (int at = qMin(from, to); at <= qMax(from, to); ++at)
+        rows[at].index = before[at].index;
+    return rows;
+}
+void Playback::moveUpcoming(QString output, QString queueId, QString id, QString place) {
+    if (!canMoveUpcoming(output, queueId, id))
+        return;
+    const auto find = [&](const QString &wanted) {
+        return int(std::ranges::find(shown, wanted, &QueueItem::id) - shown.begin());
+    };
+    const int from = find(id);
+    int to = find(place);
+    if (to >= shown.size() || !movable(shown[to]))
+        return;
+    if (unlisted.count > 0 && to == shown.size() - 1 && to > from)
+        --to;
+    if (to == from)
+        return;
+    const auto neighbour = [&](int at) { return at < 0 ? QString() : shown.value(at).id; };
+    const QueueMove move{{output, queueId, id},
+                         neighbour(to > from ? to : to - 1),
+                         neighbour(to > from ? to + 1 : to)};
+    // Only the last wish counts for an entry that moves again before its turn.
+    if (moves.size() > 1 && moves.last().entry == move.entry)
+        moves.last() = move;
+    else
+        moves.append(move);
+    updateQueue();
+    if (moves.size() == 1)
+        sendMove();
+}
+void Playback::sendMove() {
+    moving = ticket();
+    source.moveUpcoming(moving, moves.first());
+}
+void Playback::endMove(int ticket, bool done) {
+    // The output or the connection may have changed since.
+    if (moves.isEmpty() || ticket != moving)
+        return;
+    moving = 0;
+    if (!done) {
+        // Later moves started from an order that does not exist.
+        moves.clear();
+        updateQueue();
+        return;
+    }
+    // The next report of the source says the same. Until then, the rows stay where they are.
+    if (auto next = moved(listed, moves.takeFirst()))
+        listed = std::move(*next);
+    updateQueue();
+    if (!moves.isEmpty())
+        sendMove();
 }
 bool Playback::canClearUpcoming() const {
     return supports(Feature::QueueClearing) && source.sessionState().connected() &&

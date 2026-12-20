@@ -14,12 +14,12 @@ Item {
     // then catch up with the playback.
     property bool browsing: false
     readonly property bool held: browsing
-        || list.activeFocus && !!Window.activeFocusItem?.visualFocus
+        || list.activeFocus && !!Window.activeFocusItem?.visualFocus || reorder.dragging
     property bool late: false
     // The entry that the user chose to play. The list goes there with the playback.
     property string picked: ""
     readonly property int current: n.currentEntry
-    readonly property bool scrolling: list.moving || wheel.moving || bar.pressed
+    readonly property bool scrolling: list.moving || wheel.moving || bar.pressed || reorder.scrolling
     signal scrolled
 
     readonly property int rowHeight: T.track + T.pad
@@ -49,7 +49,7 @@ Item {
     // Text and covers share the left edge of the lyrics.
     readonly property int indent: T.margin * 0.75
     // Entries further from the current one fade, until the user looks through the list.
-    property real depth: browsing || !following ? 0 : 1
+    property real depth: browsing || reorder.dragging || !following ? 0 : 1
     Behavior on depth {
         NumberAnimation {
             duration: T.slow || T.fast
@@ -269,9 +269,16 @@ Item {
             readonly property bool earlier: modelData.place === "earlier"
             readonly property bool opensNext: modelData.place === "upcoming" && index === panel.current + 1
             readonly property bool current: modelData.place === "current"
+            readonly property bool held: !!modelData.id && reorder.held === modelData.id
+            readonly property real rowTop: row.y
+            readonly property Item target: row
+            readonly property QueueSlide slide: QueueSlide {
+                mover: reorder
+                index: slot.index
+            }
             // Everything dissolves at both ends of the list, below the name of the earlier entries.
             function edge(item) {
-                const top = y + item.y - list.contentY;
+                const top = y + item.y + slide.y - list.contentY;
                 return Math.max(0, Math.min(1, 1 + 2 * Math.min(top - panel.naming * panel.earlierHeight,
                     list.height - top - item.height) / item.height));
             }
@@ -324,7 +331,8 @@ Item {
             // A playlist numbers its tracks in the margin, where nothing moves for them.
             LabelText {
                 objectName: "queueNumber"
-                visible: n.originSize > 0 && slot.modelData.number > 0 && row.growth < 1
+                visible: n.originSize > 0 && slot.modelData.number > 0 && row.growth < 1 && !row.gripped
+                transform: slot.slide
                 width: panel.indent - T.gap
                 y: row.y
                 height: row.height
@@ -345,8 +353,9 @@ Item {
                     NumberAnimation { duration: T.slow || T.fast; easing.type: T.curve }
                 }
                 y: slot.restTop
+                transform: slot.slide
                 Behavior on y {
-                    enabled: T.slow > 0
+                    enabled: T.slow > 0 && !reorder.quiet
                     NumberAnimation {
                         duration: T.slow * 2
                         easing.type: T.curve
@@ -359,7 +368,8 @@ Item {
                 pointing: panel.pointing
                 current: slot.current
                 upcoming: slot.modelData.place === "upcoming"
-                opacity: (marked ? 1 : edge) * (1 - dim * (slot.earlier ? 1 : panel.depth))
+                opacity: slot.held ? 0 : (marked ? 1 : edge) * (1 - dim * (slot.earlier ? 1 : panel.depth))
+                    * reorder.clearing(slot.y + y + slot.slide.y)
                 onClicked: {
                     panel.picked = current ? "" : entry.key || "";
                     if (current)
@@ -389,6 +399,27 @@ Item {
                 text: qsTr("No upcoming tracks")
                 color: T.dim
             }
+        }
+    }
+    QueueMover {
+        id: reorder
+        objectName: "immersiveQueueMover"
+        view: list
+        rowHeight: panel.rowHeight
+        // The current entry stays the highest one.
+        ceiling: () => {
+            const slot = list.itemAtIndex(panel.current);
+            return slot ? panel.place(slot) : list.originY;
+        }
+        onScrolled: {
+            wheel.stop();
+            panel.leave(panel.following);
+        }
+        row: Track {
+            entry: reorder.entry
+            immersive: true
+            compact: true
+            lifted: true
         }
     }
     WheelScroll {

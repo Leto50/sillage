@@ -13,12 +13,13 @@ class MusicAssistant final : public Provider {
                 QUrl("qrc:/ui/CertificatePrompt.qml")};
     }
     QSet<Feature> capabilities() const override {
-        return {Feature::Catalog,       Feature::Searchable,    Feature::Playback,
-                Feature::Queue,         Feature::Outputs,       Feature::LocalAudio,
-                Feature::Seeking,       Feature::VolumeControl, Feature::Shuffling,
-                Feature::Repeating,     Feature::Favorites,     Feature::QueueRemoval,
-                Feature::QueueClearing, Feature::Lyrics,        Feature::Analysis,
-                Feature::Waveform,      Feature::Discovery,     Feature::PlaylistEditing};
+        return {Feature::Catalog,        Feature::Searchable,    Feature::Playback,
+                Feature::Queue,          Feature::Outputs,       Feature::LocalAudio,
+                Feature::Seeking,        Feature::VolumeControl, Feature::Shuffling,
+                Feature::Repeating,      Feature::Favorites,     Feature::QueueRemoval,
+                Feature::QueueClearing,  Feature::Lyrics,        Feature::Analysis,
+                Feature::Waveform,       Feature::Discovery,     Feature::PlaylistEditing,
+                Feature::QueueReordering};
     }
     MaSession settings;
     ProviderSession &sessionState() override { return settings; }
@@ -40,6 +41,7 @@ class MusicAssistant final : public Provider {
     QString artwork(const QString &art, int edge) const override;
     void removeUpcoming(QueueOccurrence occurrence) override;
     void clearUpcoming() override;
+    void moveUpcoming(int ticket, QueueMove move) override;
     void stopAfterCurrent(bool stop) override;
     void measureQueue(bool wanted) override;
     void listQueue(int earlier, int upcoming) override;
@@ -103,7 +105,17 @@ class MusicAssistant final : public Provider {
     bool canEditQueue(const QString &id) const;
     void actOnOccurrence(QueueOccurrence occurrence, bool remove);
     // Reads the queue again before an edit. Reports a failure when another one took its place.
-    void confirmQueue(std::function<void(QJsonValue)> done);
+    void confirmQueue(std::function<void(QJsonValue)> done, std::function<void()> failed = {});
+    // A move on its way to the server. The boundary is the last entry that the player owns.
+    struct Moving {
+        int ticket;
+        QueueMove move;
+        int boundary = -1;
+        bool sent = false;
+    };
+    // Reads the entries around the move, then sends it, or checks that the server made it.
+    void placeEntry(Moving moving);
+    void endMove(int ticket, const QString &problem = {});
     // What an edit or a sum needs to know about an entry.
     struct Entry {
         QString id;
@@ -124,7 +136,7 @@ class MusicAssistant final : public Provider {
     // Where the playback stands in the queue, from its latest report.
     struct Standing {
         int index = -1, boundary = -1, size = 0;
-        bool removable = false, playable = false;
+        bool editable = false, playable = false;
     };
     Standing standing;
     // Entries listed on each side of the current one, unless the display needs more.

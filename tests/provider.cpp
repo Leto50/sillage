@@ -878,7 +878,8 @@ class ProviderTest : public QObject {
              ++step)
             QTest::keyClick(window, Qt::Key_Up);
         QCOMPARE(menu->property("currentIndex").toInt(), 0);
-        for (int step = 0; step < 5; ++step)
+        for (int step = 0; step < menu->property("count").toInt() && !remove->hasActiveFocus();
+             ++step)
             QTest::keyClick(window, Qt::Key_Down);
         QVERIFY(remove->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_Enter);

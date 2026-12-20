@@ -563,7 +563,7 @@ void MusicAssistant::sync() {
                 return;
             }
             const bool playable = canEditQueue(queue);
-            const bool removable = playable && !q["is_dynamic"].toBool();
+            const bool editable = playable && !q["is_dynamic"].toBool();
             int index = q["current_index"].toInt(-1);
             auto state = q["state"].toString();
             double elapsed = q["elapsed_time"].toDouble();
@@ -604,7 +604,7 @@ void MusicAssistant::sync() {
             const int size = q["items"].toInt();
             if (size != standing.size)
                 forgetEntries();
-            standing = {index, committedIndex(q), size, removable, playable};
+            standing = {index, committedIndex(q), size, editable, playable};
             // The server completes entries when they are about to play, so read those again. Others
             // change only with the queue itself.
             const int first = qMax(0, index - earlierLimit), last = index + 1 + upcomingLimit;
@@ -667,11 +667,12 @@ void MusicAssistant::trimListing() {
 void MusicAssistant::reportListing() {
     for (qsizetype at = 0; at < listing.rows.size(); ++at) {
         const auto &row = listing.rows.at(at);
-        const bool removable = standing.removable && row.index > standing.boundary;
-        if (row.removable == removable && row.playable == standing.playable)
+        const bool editable = standing.editable && row.index > standing.boundary;
+        if (row.removable == editable && row.movable == editable &&
+            row.playable == standing.playable)
             continue;
         auto &changed = listing.rows[at];
-        changed.removable = removable;
+        changed.removable = changed.movable = editable;
         changed.playable = standing.playable;
     }
     emit queued(listing.rows);
@@ -1112,16 +1113,21 @@ void MusicAssistant::requestEnvelope(int ticket, QList<QJsonObject> mappings, qi
 bool MusicAssistant::canEditQueue(const QString &id) const {
     return queueControl && (session.playerFilter.isEmpty() || session.playerFilter.contains(id));
 }
-void MusicAssistant::confirmQueue(std::function<void(QJsonValue)> done) {
-    session.request("player_queues/get_active_queue", {{"player_id", player}},
-                    [this, done = std::move(done), expected = queue,
-                     revision = routeRevision](QJsonValue active) {
-                        if (revision == routeRevision && active["queue_id"] == expected)
-                            done(active);
-                        else
-                            emit settings.failure(
-                                {ErrorKind::Playback, tr("The playback queue has changed.")});
-                    });
+void MusicAssistant::confirmQueue(std::function<void(QJsonValue)> done,
+                                  std::function<void()> failed) {
+    session.request(
+        "player_queues/get_active_queue", {{"player_id", player}},
+        [this, done = std::move(done), failed, expected = queue,
+         revision = routeRevision](QJsonValue active) {
+            if (revision == routeRevision && active["queue_id"] == expected) {
+                done(active);
+                return;
+            }
+            emit settings.failure({ErrorKind::Playback, tr("The playback queue has changed.")});
+            if (failed)
+                failed();
+        },
+        failed);
 }
 void MusicAssistant::actOnOccurrence(QueueOccurrence occurrence, bool remove) {
     if (!canEditQueue(occurrence.queue) || !occurrence.valid() || occurrence.output != player ||
@@ -1171,6 +1177,102 @@ void MusicAssistant::actOnOccurrence(QueueOccurrence occurrence, bool remove) {
 }
 void MusicAssistant::removeUpcoming(QueueOccurrence occurrence) {
     actOnOccurrence(occurrence, true);
+}
+void MusicAssistant::moveUpcoming(int ticket, QueueMove move) {
+    if (!canEditQueue(move.entry.queue) || !move.valid() || move.entry.output != player ||
+        move.entry.queue != queue) {
+        endMove(ticket, tr("The playback queue has changed."));
+        return;
+    }
+    confirmQueue(
+        [this, ticket, move](QJsonValue active) {
+            if (active["is_dynamic"].toBool())
+                endMove(ticket, tr("This queue manages upcoming tracks automatically."));
+            else
+                placeEntry({ticket, move, committedIndex(active)});
+        },
+        [this, ticket] { emit queueMoveFailed(ticket); });
+}
+void MusicAssistant::placeEntry(Moving moving) {
+    // Entries may have moved a little since the listing.
+    constexpr int margin = 50;
+    int first = moving.boundary + 1, last = first;
+    for (bool found = false; const auto &row : std::as_const(listing.rows)) {
+        if (row.id != moving.move.entry.id && row.id != moving.move.after &&
+            row.id != moving.move.before)
+            continue;
+        first = found ? first : row.index;
+        last = row.index;
+        found = true;
+    }
+    const int from = qMax(0, first - margin), limit = last + margin + 1 - from;
+    session.request(
+        "player_queues/items", {{"queue_id", queue}, {"offset", from}, {"limit", limit}},
+        [this, moving, from, limit, revision = routeRevision](QJsonValue data) mutable {
+            const auto &[ticket, move, boundary, sent] = moving;
+            if (revision != routeRevision) {
+                emit queueMoveFailed(ticket);
+                return;
+            }
+            QStringList ids;
+            for (QJsonValue item : data.toArray())
+                ids << item["queue_item_id"].toString();
+            const bool whole = ids.size() < limit;
+            const auto at = ids.indexOf(move.entry.id);
+            if (at >= 0)
+                ids.removeAt(at);
+            if (sent) {
+                // The server ignores some moves without an error. One neighbour is enough here,
+                // since another client may have changed the other side in between.
+                const bool there = at >= 0 && ((at > 0 && ids[at - 1] == move.after) ||
+                                               (at < ids.size() && ids[at] == move.before));
+                endMove(ticket, there ? QString()
+                                      : tr("The queue changed during this move. Check its order."));
+                return;
+            }
+            const auto previous = ids.indexOf(move.after);
+            const auto to = move.after.isEmpty() ? ids.indexOf(move.before) : previous + 1;
+            const bool kept =
+                to >= 0 && (move.after.isEmpty() || previous >= 0) &&
+                (to < ids.size() ? ids[to] == move.before : move.before.isEmpty() && whole);
+            if (at < 0 || !kept) {
+                endMove(ticket, tr("The queue changed in the meantime. Nothing was moved."));
+                return;
+            }
+            if (from + qMin(at, to) <= boundary) {
+                endMove(ticket, tr("The next track is already loaded. Nothing was moved."));
+                return;
+            }
+            // A shift of zero means the first place for the server.
+            if (to == at) {
+                endMove(ticket);
+                return;
+            }
+            moving.sent = true;
+            session.request(
+                "player_queues/move_item",
+                {{"queue_id", move.entry.queue},
+                 {"queue_item_id", move.entry.id},
+                 {"pos_shift", int(to - at)}},
+                [this, moving](QJsonValue) { placeEntry(moving); },
+                [this, ticket = ticket] {
+                    // The session reports the reason of the server.
+                    forgetEntries();
+                    sync();
+                    emit queueMoveFailed(ticket);
+                });
+        },
+        [this, ticket = moving.ticket] { emit queueMoveFailed(ticket); });
+}
+void MusicAssistant::endMove(int ticket, const QString &problem) {
+    forgetEntries();
+    sync();
+    if (problem.isEmpty()) {
+        emit queueMoved(ticket);
+        return;
+    }
+    emit settings.failure({ErrorKind::Playback, problem});
+    emit queueMoveFailed(ticket);
 }
 void MusicAssistant::readEntries(int from, QList<Entry> found,
                                  std::function<void(QList<Entry>)> done) {

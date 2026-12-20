@@ -29,6 +29,7 @@ class FakeProvider : public Provider {
     bool hasWaveform = false;
     bool hasRemoval = false;
     bool hasClearing = false;
+    bool hasReordering = false;
     QList<int> lyricTickets, analysisTickets, waveformTickets;
     int lastTicket = 0, lastOffset = 0;
     int searchCap = 0;
@@ -51,6 +52,8 @@ class FakeProvider : public Provider {
             features.insert(Feature::QueueRemoval);
         if (hasClearing)
             features.insert(Feature::QueueClearing);
+        if (hasReordering)
+            features.insert(Feature::QueueReordering);
         if (hasSearch)
             features.insert(Feature::Searchable);
         if (hasLyrics)
@@ -108,8 +111,17 @@ class FakeProvider : public Provider {
         return edge > 512 ? largeArt.value(art, art) : art;
     }
     QList<int> values;
+    QList<QueueOccurrence> removals;
+    void removeUpcoming(QueueOccurrence entry) override { removals << entry; }
     int clearings = 0;
     void clearUpcoming() override { ++clearings; }
+    // Moves that the source received, and the ticket of the latest one.
+    QList<QueueMove> moves;
+    int moving = 0;
+    void moveUpcoming(int ticket, QueueMove move) override {
+        moving = ticket;
+        moves << move;
+    }
     QList<bool> stops;
     void stopAfterCurrent(bool stop) override { stops << stop; }
     bool measuring = false;
