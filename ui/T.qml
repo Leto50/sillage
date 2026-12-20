@@ -26,9 +26,7 @@ QtObject {
     // Dims the window behind a dialog.
     readonly property color scrim: Qt.rgba(0, 0, 0, 0.5)
     readonly property color topShade: bg
-    readonly property color artShade: Qt.alpha(bg, 0)
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0
-    readonly property real artFade: 0.68
     readonly property bool compact: theme.density === "compact"
     readonly property bool fixed: theme.playerStyle === "fixed"
     readonly property bool fullMotion: theme.motion === "full"

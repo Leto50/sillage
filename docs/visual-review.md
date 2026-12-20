@@ -8,7 +8,7 @@ Each row names the visible elements first and the QML files that own them second
 
 | Area | Elements and states | Owners |
 | --- | --- | --- |
-| Window | Background, artwork, upper fade, page transition, navigation and panel reveal, resize handle, transient notice, focus restoration | Main, BackdropBlur |
+| Window | Glass surface, colour palette, page transition, navigation and panel reveal, resize handle, transient notice, focus restoration | Main, PageGlass |
 | Sidebar | Search, home, library groups, active destination, playlist creation, playlist artwork and names, settings, product identity, connection status | Main, SearchBox |
 | Toolbars | Sidebar toggle, history, refresh, output, queue, lyrics, panel title, close | Main |
 | Home | Page title, shelf heading, subtitle and origin, arrows, see all, rows, grids, lists, opening, empty, incomplete and retry states | HomePage, HomeShelf |
@@ -28,7 +28,7 @@ Each row names the visible elements first and the QML files that own them second
 | Fullscreen | Artwork, dissolve, focus veil, fallback, resting and expanded card, output popup, mode group, time, stop after current, exit, idle, queue and lyrics | ImmersivePlayer, ImmersiveArtwork, ImmersiveCard, ImmersiveQueue, TimeLeft |
 | Shared presentation | Text, icon and text buttons, focus, tooltips, scroll thumb, wheel and keyboard movement | LabelText, ActionButton, GlassButton, ThemeScrollBar, WheelScroll |
 
-**Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The implementation adds three consumers of the reference styles, `DockGlass.qml`, `ArtworkWash.qml` and `PanelButton.qml`.
+**Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The implementation adds three consumers of the reference styles, `DockGlass.qml`, `PageGlass.qml` and `PanelButton.qml`.
 
 ## 2. What fullscreen actually defines
 
@@ -67,7 +67,7 @@ Each row names the visible elements first and the QML files that own them second
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
 | Window, sidebar, page and top fade | Retain `T.bg`, `T.rail`, `T.topShade`, `T.artShade` | Fullscreen has no sidebar or page frame. |
-| Page artwork and missing artwork | Adopt the ready-before-fade behaviour of ImmersiveArtwork with `T.slow` and `T.fast`. Retain `T.artOpacity`, `T.artFade` and the backdrop setting. | Keep captions readable while artwork is missing. Avoid a continuously animated browsing background. |
+| Page artwork and missing artwork | Adopt the ready-before-fade behaviour of ImmersiveArtwork with `T.slow` and `T.fast`. Use its 4 × 4 palette for detail pages and derive the fallback from the theme accent and background. | Keep captions readable while artwork is missing. Avoid a continuously animated browsing background. |
 | Sidebar toggle, back, forward, refresh, close and expand | Adopt GlassButton on artwork, with `T.pill`, `T.icon`, `T.text`, `T.hover`, `2 × T.border` and `T.focusRing`. | Use the exit control as reference. On flat surfaces use ActionButton and `T.muted` when unavailable. |
 | Queue, lyrics and outputs in both toolbars | Adopt mode switch colours `T.dim` → `T.mark`. Use the same audio-lines, microphone and device glyphs at `T.icon`. | Show the open mode consistently. An active output device and an open output picker are different states. |
 | Home, library destinations and settings | Adopt the switcher's `T.mark` for the active glyph, `T.text` for its label, `T.dim` for inactive glyphs, `T.hover` for pointer feedback. | Keep a persistent selection and a separate keyboard ring. |
@@ -139,7 +139,7 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The implementation follows the inventory above. The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. The queue and lyrics share a low-resolution palette from the playing track. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles. The regular queue keeps separate artist and album lines because combining them truncated both credits.
+The implementation follows the inventory above. The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. Queue, lyrics and outputs use the same sidebar colour as navigation. The centre uses the stationary folds, exposure control and grain of the fullscreen scene, with a bevel around the page. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles. The regular queue keeps separate artist and album lines because combining them truncated both credits.
 
 The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen QML files and shader sources match the baseline.
 
@@ -163,7 +163,7 @@ The previous narrow detail view lost its title and actions behind the panel. Its
 
 A temporary Qt driver ran the same demo sequence on the baseline and working copy under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the working copy at 24 fps, encoded at 960 × 600. It includes fullscreen, reduced and disabled motion and player variants. It is not a performance measurement.
 
-- Ran `cmake --build build --parallel 4`, `ctest --test-dir build -j4 --output-on-failure` and `git diff --check`. All 18 suites passed after updating the overflow test to check the SVG and its accessible hint. Added checks for slider handles, title clearance and narrow panel geometry.
-- The demo driver also ran on Hyprland with the Wayland and XCB plugins on an NVIDIA GeForce RTX 4060 Laptop GPU. The compositor assigned 939 × 1004. Standalone Xorg, HiDPI and other GPUs remain unverified.
+- Ran `cmake --build build --parallel 4`, `ctest --test-dir build -j4 --output-on-failure` and `git diff --check`. All 18 suites passed after updating the overflow test to check the SVG and its accessible hint. Added checks for slider handles, title clearance narrow panel geometry, sidebar colour, artwork selection and fallback.
+- The demo driver also ran on Hyprland with the Wayland and XCB plugins on an NVIDIA GeForce RTX 4060 Laptop GPU. The latest startup checks used 939 × 495. Standalone Xorg, HiDPI and other GPUs remain unverified.
 - An isolated Music Assistant startup with local playback disabled loaded playlists, recommendations and artwork. Private data is excluded. No live edits, audio output changes or Discord publishing were tested.
 - This pass leaves scrolling content behind the floating player and may elide long metadata in narrow lists. Custom theme contrast, sustained GPU cost, and final layout review remain open. No new queue actions were introduced.

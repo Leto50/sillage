@@ -236,7 +236,6 @@ void Home::compose() {
     if (previousCount != count())
         emit countChanged();
     setListing(false, roundFailed);
-    updateBackdrop();
 }
 
 void Home::remove(int row) {
@@ -307,7 +306,6 @@ void Home::loaded(int ticket, const QVariantList &rows) {
     const auto items = usable(rows);
     entries[row].items->replace(items);
     setStatus(row, items.isEmpty() ? Status::Empty : Status::Ready);
-    updateBackdrop();
 }
 
 void Home::loadFailed(int ticket) {
@@ -347,25 +345,6 @@ void Home::setListing(bool active, bool failed) {
     emit statusChanged();
 }
 
-void Home::updateBackdrop() {
-    QVariantMap next;
-    for (const auto &entry : std::as_const(entries)) {
-        if (entry.status != Status::Ready)
-            continue;
-        for (int i = 0; i < entry.items->count() && next.isEmpty(); ++i) {
-            const auto item = entry.items->data(entry.items->index(i), Qt::UserRole).toMap();
-            if (!item.value("art").toString().isEmpty())
-                next = item;
-        }
-        if (!next.isEmpty())
-            break;
-    }
-    if (next == cover)
-        return;
-    cover = next;
-    emit backdropChanged();
-}
-
 QVariantMap Home::first(const QString &kind) const {
     for (const auto &entry : entries) {
         for (int i = 0; i < entry.items->count(); ++i) {
@@ -394,7 +373,6 @@ void Home::clear() {
         emit countChanged();
     }
     setListing(false, false);
-    updateBackdrop();
 }
 
 void Home::preview(const QVariantList &shelves) {
@@ -418,5 +396,4 @@ void Home::preview(const QVariantList &shelves) {
     }
     endResetModel();
     emit countChanged();
-    updateBackdrop();
 }

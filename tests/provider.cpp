@@ -435,14 +435,27 @@ class ProviderTest : public QObject {
                 }
             }
         }
-        auto effect = window->findChild<QQuickItem *>("backdropEffect");
+        auto pane = window->findChild<QQuickItem *>("pageGlass");
         auto artwork = window->findChild<QQuickItem *>("backdrop");
-        QVERIFY(artwork && effect);
+        auto panelSurface = panel->findChild<QQuickItem *>("panelSurface");
+        QVERIFY(artwork && pane && panelSurface);
+        QCOMPARE(panelSurface->property("color").value<QColor>(), window->color());
+        QVERIFY(artwork->property("source").toUrl().isEmpty());
+        const auto accent = system.appearance()["accent"].value<QColor>();
+        QCOMPARE(pane->property("primary").value<QColor>(), accent);
+        const QVariantMap album{{"key", "cover"}, {"kind", "album"}, {"title", "Album"},
+                                {"art", "qrc:/assets/art/0.jpg"}};
+        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
+                                          Q_ARG(QVariant, album), Q_ARG(QVariant, "")));
+        QTRY_VERIFY(pane->property("hasPalette").toBool());
+        QCOMPARE(artwork->property("source").toUrl(), QUrl("qrc:/assets/art/0.jpg"));
+        QVERIFY(!artwork->isVisible());
         system.setPreference("blur", false);
-        QVERIFY(!effect->property("active").toBool());
+        QVERIFY(pane->property("hasPalette").toBool());
         QVERIFY(system.appearance()["showBackdrop"].toBool());
         system.setPreference("showBackdrop", false);
         QVERIFY(artwork->property("source").toUrl().isEmpty());
+        QCOMPARE(pane->property("primary").value<QColor>(), accent);
         System restored(source);
         QCOMPARE(restored.appearance(), system.appearance());
         QVERIFY(!restored.appearance()["blur"].toBool());

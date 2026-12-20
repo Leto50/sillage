@@ -406,45 +406,13 @@ ApplicationWindow {
         radius: T.radius * 1.6
         color: T.bg
         clip: true
-        readonly property bool playlistBackdrop: n.page === "detail" && n.detail.kind === "playlist"
-            && T.theme.blur && !!feature.art
-        property var feature: n.page === "settings" ? ({
-                art: "qrc:/assets/art/0.jpg"
-            }) : n.page === "detail" ? n.detailHeader() : n.page === "track" ? n.detail
-                : n.page === "home" ? home.backdrop : catalog.first
-        Image {
-            id: artwork
-            objectName: "backdrop"
+        PageGlass {
+            id: pane
             anchors.fill: parent
-            visible: !effect.item
-            source: T.artOpacity > 0 ? stage.feature.art || "" : ""
-            sourceSize: T.theme.blur ? Qt.size(128, 128) : Qt.size(768, 768)
-            asynchronous: true
-            smooth: true
-            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
-            fillMode: Image.PreserveAspectCrop
-        }
-        Loader {
-            id: effect
-            objectName: "backdropEffect"
-            anchors.fill: parent
-            active: T.theme.blur && artwork.status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
-            source: "BackdropBlur.qml"
-            opacity: T.artOpacity * (stage.playlistBackdrop ? 0.50 : 1)
-        }
-        Rectangle {
-            anchors.fill: parent
-            visible: T.artOpacity > 0
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: stage.playlistBackdrop ? Qt.alpha(T.accent, 0.20) : T.artShade
-                }
-                GradientStop {
-                    position: T.artFade
-                    color: T.bg
-                }
-            }
+            radius: stage.radius
+            // Only the subject of a detail page owns artwork. Lists have no cover.
+            art: n.page === "detail" ? n.detailHeader().art || ""
+                : n.page === "track" ? (content.item as TrackDetail)?.entry.art || "" : ""
         }
         Loader {
             id: content
@@ -495,20 +463,6 @@ ApplicationWindow {
                     to: 0
                     duration: T.slow
                     easing.type: T.curve
-                }
-            }
-        }
-        Rectangle {
-            width: parent.width
-            height: T.header
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: T.topShade
-                }
-                GradientStop {
-                    position: 1
-                    color: "transparent"
                 }
             }
         }
@@ -604,7 +558,7 @@ ApplicationWindow {
             anchors.fill: parent
             color: "transparent"
             radius: parent.radius
-            border.width: T.border
+            border.width: pane.accelerated ? 0 : T.border
             border.color: T.line
         }
     }
@@ -651,14 +605,8 @@ ApplicationWindow {
         Rectangle {
             width: Math.round(panel.fullWidth)
             height: parent.height
-            color: T.rail
-            // The queue and lyrics belong to the current track, independent of the page.
-            Loader {
-                anchors.fill: parent
-                active: panel.visible && !n.outputs && T.theme.showBackdrop && T.theme.blur
-                    && !!n.now.art && GraphicsInfo.api !== GraphicsInfo.Software
-                sourceComponent: ArtworkWash { art: n.now.art }
-            }
+            objectName: "panelSurface"
+            color: win.color
             MouseArea {
                 // Consume input over the overlay's empty areas, too.
                 anchors.fill: parent

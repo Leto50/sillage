@@ -369,6 +369,7 @@ class HomeTest : public QObject {
         };
         auto station = item("station-1", "station", "Night station");
         station.browsable = false;
+        station.art = "qrc:/assets/art/3.jpg";
         auto stream = item("radio-1", "radio", "Live stream");
         stream.browsable = false;
         answer("stations", {station, stream});
@@ -382,6 +383,8 @@ class HomeTest : public QObject {
 
         QQuickItem *stations = nullptr;
         QTRY_VERIFY((stations = shelfItem(page, "source/stations")));
+        auto backdrop = window->findChild<QQuickItem *>("backdrop");
+        QVERIFY(backdrop && backdrop->property("source").toUrl().isEmpty());
         auto captions = findItems(
             stations, [](QQuickItem *item) { return item->objectName() == "shelfCaption"; });
         QCOMPARE(captions.size(), 1);
