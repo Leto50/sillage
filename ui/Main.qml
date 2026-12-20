@@ -439,6 +439,8 @@ ApplicationWindow {
             objectName: "pageContent"
             anchors.fill: parent
             anchors.topMargin: T.pageTop
+            // Keep detail actions reachable beside an overlay without shrinking the dock.
+            anchors.rightMargin: n.page === "detail" ? panel.width - panel.reservedWidth : 0
             sourceComponent: n.page === "settings" ? preferences
                 : n.page === "home" ? homePage
                 : n.page === "track" ? trackDetail
@@ -575,7 +577,7 @@ ApplicationWindow {
         opacity: panel.overlayClearance * panel.reveal
         x: panel.x - width
         y: panel.y
-        width: T.margin * 2
+        width: n.page === "detail" ? T.margin : T.margin * 2
         height: panel.height
         gradient: Gradient {
             orientation: Gradient.Horizontal

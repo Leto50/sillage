@@ -132,6 +132,7 @@ Rectangle {
             implicitWidth: dock.buttonWidth
             visible: n.canQueue
             glyph: "audio-lines"
+            active: n.panel && !n.outputs && !n.lyricsPanel
             hint: "File d’attente"
             onClicked: n.showPanel(false)
         }

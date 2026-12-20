@@ -116,7 +116,7 @@ ListView {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
-                    font.pixelSize: Math.min(T.title + 16, view.inner / 16)
+                    font.pixelSize: Math.max(T.heading, Math.min(T.title + 16, view.inner / 16))
                     font.weight: Font.ExtraBold
                 }
                 MediaCredits {
@@ -198,7 +198,7 @@ ListView {
             orientation: ListView.Horizontal
             clip: true
             spacing: T.pad
-            property int columns: Math.max(3, Math.floor((width + spacing) / T.cardMinWidth))
+            property int columns: Math.max(2, Math.floor((width + spacing) / T.cardMinWidth))
             property real side: (width - (columns - 1) * spacing) / columns
             height: side + T.cardCaptionHeight
             model: albumRail

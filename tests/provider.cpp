@@ -998,6 +998,10 @@ class ProviderTest : public QObject {
         if (animations)
             QVERIFY(stageRight() < 1120 - gap - 300);
         QTRY_COMPARE(stageRight(), 1120 - gap);
+        const auto detailsFit = [details, panel] {
+            return details->mapToScene({details->width(), 0}).x() <= panel->x();
+        };
+        QTRY_VERIFY(detailsFit());
         QTRY_VERIFY(coverFits());
         for (auto button : {queueButton, outputsButton})
             QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
@@ -1011,9 +1015,11 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(stageRight(), panel->x() - gap);
         QTRY_COMPARE(panel->height(), 720);
 
+        window->resize(900, 580);
+        QTRY_COMPARE(panel->width(), 279);
+        QTRY_VERIFY(coverFits() && detailsFit());
         click(sidebarButton);
         QTRY_COMPARE(sidebar->width(), 0);
-        window->resize(900, 580);
         QTRY_COMPARE(panel->width(), 279);
         QTRY_COMPARE(stageRight(), 900 - gap);
         click(closeButton);
