@@ -8,7 +8,7 @@ ApplicationWindow {
     readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
     readonly property bool shown: visible && visibility !== Window.Minimized
-    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !immersive
+    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !playlistDialogs.active && !immersive
     property bool immersive: false
     property int priorVisibility: Window.Windowed
     property Item priorFocus
@@ -35,7 +35,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F11"
-        enabled: !sourcePrompt.blocking && !mediaMenu.visible
+        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !playlistDialogs.active
         onActivated: win.immersive ? win.exitImmersive() : win.enterImmersive()
     }
     // Supplied by trusted application code.
@@ -73,6 +73,10 @@ ApplicationWindow {
     MediaMenu {
         id: mediaMenu
         windowContent: win.contentItem
+    }
+    PlaylistDialogs {
+        id: playlistDialogs
+        anchors.fill: parent
     }
     onActiveChanged: if (!active && mediaMenu.visible)
         mediaMenu.close()
@@ -276,14 +280,27 @@ ApplicationWindow {
                     }
                 }
             }
-            LabelText {
-                visible: sidebarPlaylists.count > 0
-                text: "Mes playlists"
-                font.pixelSize: T.small
-                font.bold: true
-                color: T.dim
+            RowLayout {
+                visible: sidebarPlaylists.count > 0 || newPlaylist.visible
                 Layout.leftMargin: T.gap
-                Layout.topMargin: T.gap
+                Layout.topMargin: newPlaylist.visible ? 0 : T.gap
+                LabelText {
+                    Layout.fillWidth: true
+                    text: "Mes playlists"
+                    font.pixelSize: T.small
+                    font.bold: true
+                    color: T.dim
+                }
+                ActionButton {
+                    id: newPlaylist
+                    objectName: "newPlaylist"
+                    visible: n.canBrowse && n.playlists.canCreate
+                    glyph: "plus"
+                    size: T.icon - 2
+                    tint: T.dim
+                    hint: qsTr("New playlist")
+                    onClicked: playlistDialogs.create()
+                }
             }
             ListView {
                 id: playlistList

@@ -58,12 +58,12 @@ Item {
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !card.choosing
+        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !playlistDialogs.active && !card.choosing
         onActivated: win.exitImmersive()
     }
     Shortcut {
         sequence: "Ctrl+L"
-        enabled: n.canLyrics && !sourcePrompt.blocking && !card.choosing && !mediaMenu.visible
+        enabled: n.canLyrics && !sourcePrompt.blocking && !card.choosing && !mediaMenu.visible && !playlistDialogs.active
         onActivated: view.toggleLyrics()
     }
     Connections {

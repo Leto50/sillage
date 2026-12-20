@@ -56,11 +56,25 @@ GridView {
     }
     Component {
         id: heading
-        LabelText {
-            text: n.labels[n.page] || ""
-            font.pixelSize: T.title
-            font.bold: true
+        Item {
             height: T.dock
+            LabelText {
+                text: n.labels[n.page] || ""
+                font.pixelSize: T.title
+                font.bold: true
+                height: parent.height
+            }
+            ActionButton {
+                objectName: "createPlaylist"
+                anchors.right: parent.right
+                anchors.rightMargin: T.pad
+                anchors.verticalCenter: parent.verticalCenter
+                visible: n.page === "playlists" && n.playlists.canCreate
+                pill: true
+                glyph: "plus"
+                text: qsTr("New playlist")
+                onClicked: playlistDialogs.create()
+            }
         }
     }
     delegate: Item {

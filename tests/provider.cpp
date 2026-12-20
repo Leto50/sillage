@@ -817,12 +817,18 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(menu->property("opened").toBool());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
         QTRY_VERIFY_WITH_TIMEOUT(!menu->property("visible").toBool(), 1000);
+        QCOMPARE(nav->property("now").toMap()["key"], current);
 
         // A click on a playback target outside the modal menu is dismissal only.
         QTest::mouseMove(window, point(row));
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
         QTRY_VERIFY(menu->property("opened").toBool());
-        const auto rowOutsideMenu = row->mapToScene({row->width() / 2, 4}).toPoint();
+        // The menu never opens under the pointer, where releasing the button would pick an entry.
+        const auto menuEnd = menu->property("x").toReal() + menu->property("width").toReal();
+        QVERIFY(menuEnd <= point(row).x() + 1);
+        QCOMPARE(nav->property("now").toMap()["key"], current);
+        const auto rowOutsideMenu = row->mapToScene({row->width() - 4, 4}).toPoint();
+        QVERIFY(rowOutsideMenu.x() > menuEnd);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rowOutsideMenu);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(nav->property("now").toMap()["key"], current);
@@ -846,7 +852,7 @@ class ProviderTest : public QObject {
         QVERIFY(favorite && remove);
         QVERIFY(favorite->isEnabled() && remove->isEnabled());
         QVERIFY(menu->property("activeFocus").toBool());
-        for (int step = 0; step < 3; ++step)
+        for (int step = 0; step < 4; ++step)
             QTest::keyClick(window, Qt::Key_Down);
         QTRY_VERIFY(favorite->hasActiveFocus());
         QSignalSpy activation(favorite, SIGNAL(triggered()));
@@ -872,7 +878,7 @@ class ProviderTest : public QObject {
              ++step)
             QTest::keyClick(window, Qt::Key_Up);
         QCOMPARE(menu->property("currentIndex").toInt(), 0);
-        for (int step = 0; step < 4; ++step)
+        for (int step = 0; step < 5; ++step)
             QTest::keyClick(window, Qt::Key_Down);
         QVERIFY(remove->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_Enter);
