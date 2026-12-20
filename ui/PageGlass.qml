@@ -54,11 +54,7 @@ Item {
         property color base: T.bg
         property color primary: pane.primary
         property var tones: pane.hasPalette ? swatches : null
-        property real blend: pane.hasPalette ? 1 : 0
-        Behavior on blend {
-            enabled: pane.hasPalette
-            NumberAnimation { duration: T.slow || T.fast; easing.type: T.curve }
-        }
+        property real hasPalette: pane.hasPalette ? 1 : 0
         property vector2d extent: Qt.vector2d(width, height)
         property real radius: pane.radius
     }

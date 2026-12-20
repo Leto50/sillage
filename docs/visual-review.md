@@ -67,7 +67,7 @@ Each row names the visible elements first and the QML files that own them second
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
 | Window, sidebar, page and top fade | Retain `T.bg`, `T.rail`, `T.topShade`, `T.artShade` | Fullscreen has no sidebar or page frame. |
-| Page artwork and missing artwork | Adopt the ready-before-fade behaviour of ImmersiveArtwork with `T.slow` and `T.fast`. Use its 4 × 4 palette for detail pages and derive the fallback from the theme accent and background. | Keep captions readable while artwork is missing. Avoid a continuously animated browsing background. |
+| Page artwork and missing artwork | Use the fullscreen atmosphere at phase zero. Use its 4 × 4 palette for detail pages and derive the fallback from the theme accent and background. | Keep captions readable while artwork is missing. Avoid a continuously animated browsing background. |
 | Sidebar toggle, back, forward, refresh, close and expand | Adopt GlassButton on artwork, with `T.pill`, `T.icon`, `T.text`, `T.hover`, `2 × T.border` and `T.focusRing`. | Use the exit control as reference. On flat surfaces use ActionButton and `T.muted` when unavailable. |
 | Queue, lyrics and outputs in both toolbars | Adopt mode switch colours `T.dim` → `T.mark`. Use the same audio-lines, microphone and device glyphs at `T.icon`. | Show the open mode consistently. An active output device and an open output picker are different states. |
 | Home, library destinations and settings | Adopt the switcher's `T.mark` for the active glyph, `T.text` for its label, `T.dim` for inactive glyphs, `T.hover` for pointer feedback. | Keep a persistent selection and a separate keyboard ring. |
