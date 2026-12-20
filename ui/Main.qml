@@ -264,14 +264,15 @@ ApplicationWindow {
                     LabelText {
                         visible: modelData[0] === "albums"
                         text: "Bibliothèque"
-                        font.pixelSize: T.small
-                        font.bold: true
+                        font.pixelSize: T.body
+                        font.weight: Font.DemiBold
                         color: T.dim
                         Layout.leftMargin: T.gap
                         Layout.topMargin: T.gap
                     }
                     ActionButton {
                         alignLeft: true
+                        navigation: true
                         Layout.fillWidth: true
                         text: n.labels[modelData[0]]
                         glyph: modelData[1]
@@ -287,8 +288,8 @@ ApplicationWindow {
                 LabelText {
                     Layout.fillWidth: true
                     text: "Mes playlists"
-                    font.pixelSize: T.small
-                    font.bold: true
+                    font.pixelSize: T.body
+                    font.weight: Font.DemiBold
                     color: T.dim
                 }
                 ActionButton {
@@ -333,9 +334,9 @@ ApplicationWindow {
                     height: T.row
                     verticalPadding: (height - coverSize) / 2
                     background: Rectangle {
-                        color: playlist.selected ? Qt.alpha(T.accent, 0.16) : playlist.hovered ? T.hover : "transparent"
+                        color: playlist.selected ? T.selection : playlist.hovered ? T.hover : "transparent"
                         radius: T.radius
-                        border.width: playlist.visualFocus ? T.border : 0
+                        border.width: playlist.visualFocus ? T.focusWidth : 0
                         border.color: T.focusRing
                     }
                     contentItem: RowLayout {
@@ -351,9 +352,9 @@ ApplicationWindow {
                             objectName: "sidebarPlaylistTitle"
                             Layout.fillWidth: true
                             text: modelData.title
-                            color: playlist.selected ? T.accent : T.text
+                            color: playlist.selected ? T.mark : T.text
                             textFormat: Text.PlainText
-                            font.pixelSize: T.body - 1
+                            font.pixelSize: T.body
                         }
                     }
                     onClicked: n.open(modelData)
@@ -362,6 +363,7 @@ ApplicationWindow {
             ActionButton {
                 Layout.fillWidth: true
                 alignLeft: true
+                navigation: true
                 glyph: "settings-2"
                 text: "Réglages"
                 active: n.page === "settings"
@@ -380,7 +382,8 @@ ApplicationWindow {
                     spacing: 0
                     LabelText {
                         text: "Sillage"
-                        font.bold: true
+                        font.pixelSize: T.mediaTitle
+                        font.weight: Font.DemiBold
                     }
                     LabelText {
                         Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
@@ -448,6 +451,8 @@ ApplicationWindow {
             objectName: "pageContent"
             anchors.fill: parent
             anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
+            // A narrow panel overlaps the stage. Keep detail actions beside it.
+            anchors.rightMargin: n.page === "detail" ? panel.width - panel.reservedWidth : 0
             sourceComponent: n.page === "settings" ? preferences
                 : n.page === "home" ? homePage
                 : n.page === "track" ? trackDetail
@@ -511,22 +516,19 @@ ApplicationWindow {
             x: T.pad
             y: T.gap
             spacing: T.gap
-            ActionButton {
+            PanelButton {
                 objectName: "toggleSidebar"
-                pill: true
                 glyph: "panel-left"
                 hint: "Barre latérale"
                 onClicked: T.showSidebar = !T.showSidebar
             }
-            ActionButton {
-                pill: true
+            PanelButton {
                 glyph: "chevron-left"
                 enabled: n.history.length > 0
                 hint: "Précédent"
                 onClicked: n.back(false)
             }
-            ActionButton {
-                pill: true
+            PanelButton {
                 glyph: "chevron-right"
                 enabled: n.future.length > 0
                 hint: "Suivant"
@@ -538,34 +540,30 @@ ApplicationWindow {
             anchors.rightMargin: T.pad + panel.width - panel.reservedWidth
             y: T.gap
             spacing: T.gap
-            ActionButton {
-                pill: true
+            PanelButton {
                 glyph: "refresh-cw"
                 hint: "Actualiser"
                 visible: n.page !== "settings"
                 onClicked: n.refresh()
             }
-            ActionButton {
+            PanelButton {
                 objectName: "toggleOutputs"
-                pill: true
                 visible: n.canOutput
                 glyph: "monitor"
                 hint: "Lecteurs"
                 active: n.panel && n.outputs && !n.lyricsPanel
                 onClicked: n.showPanel(true)
             }
-            ActionButton {
+            PanelButton {
                 objectName: "toggleQueue"
-                pill: true
                 visible: n.canQueue
-                glyph: "list-end"
+                glyph: "audio-lines"
                 hint: "File d’attente"
                 active: n.panel && !n.outputs && !n.lyricsPanel
                 onClicked: n.showPanel(false)
             }
-            ActionButton {
+            PanelButton {
                 objectName: "toggleLyrics"
-                pill: true
                 visible: n.canLyrics
                 glyph: "mic-vocal"
                 hint: qsTr("Lyrics")
@@ -654,6 +652,13 @@ ApplicationWindow {
             width: Math.round(panel.fullWidth)
             height: parent.height
             color: T.rail
+            // The queue and lyrics belong to the current track, independent of the page.
+            Loader {
+                anchors.fill: parent
+                active: panel.visible && !n.outputs && T.theme.showBackdrop && T.theme.blur
+                    && !!n.now.art && GraphicsInfo.api !== GraphicsInfo.Software
+                sourceComponent: ArtworkWash { art: n.now.art }
+            }
             MouseArea {
                 // Consume input over the overlay's empty areas, too.
                 anchors.fill: parent
@@ -672,7 +677,7 @@ ApplicationWindow {
                         font.pixelSize: T.heading
                         font.bold: true
                     }
-                    ActionButton {
+                    PanelButton {
                         objectName: "closeRightPanel"
                         glyph: "x"
                         hint: "Fermer le panneau"

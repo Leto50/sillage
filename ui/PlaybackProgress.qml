@@ -26,7 +26,7 @@ GridLayout {
         Layout.column: bar.stacked ? 0 : 1
         Layout.columnSpan: bar.stacked ? 3 : 1
         Layout.fillWidth: true
-        anchored: bar.stacked
+        anchored: true
         enabled: n.canPlay && player.supports(Source.Seeking) && to > 0
         to: n.now.duration || 0
         value: n.demo ? 62 : player.position
@@ -44,7 +44,7 @@ GridLayout {
         Layout.row: bar.stacked ? 1 : 0
         Layout.column: 2
         Layout.alignment: Qt.AlignRight
-        text: bar.stacked && n.now.duration ? "−" + T.clock(n.now.duration - bar.elapsed)
+        text: n.now.duration ? "−" + T.clock(n.now.duration - bar.elapsed)
             : T.clock(n.now.duration)
         font.pixelSize: T.small
         color: T.dim

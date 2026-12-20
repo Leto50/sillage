@@ -69,7 +69,7 @@ Column {
                 font.pixelSize: T.small
             }
         }
-        ActionButton {
+        PanelButton {
             visible: shelf.form === "row" && shelf.status === "ready" && !!shelf.rail
                 && shelf.rail.contentWidth > shelf.rail.width
             glyph: "chevron-left"
@@ -77,7 +77,7 @@ Column {
             enabled: !!shelf.rail && !shelf.rail.atXBeginning
             onClicked: body.item.advance(-1)
         }
-        ActionButton {
+        PanelButton {
             visible: shelf.form === "row" && shelf.status === "ready" && !!shelf.rail
                 && shelf.rail.contentWidth > shelf.rail.width
             glyph: "chevron-right"

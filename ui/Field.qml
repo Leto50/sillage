@@ -13,9 +13,9 @@ TextField {
     selectionColor: T.accent
     selectedTextColor: T.ink
     background: Rectangle {
-        color: T.hover
+        color: f.activeFocus ? T.surface : T.hover
         radius: T.radius
         border.color: f.activeFocus ? T.focusRing : T.line
-        border.width: T.border
+        border.width: f.activeFocus && !T.immersive ? T.focusWidth : T.border
     }
 }

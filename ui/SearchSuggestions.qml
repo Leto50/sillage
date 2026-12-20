@@ -42,7 +42,7 @@ Popup {
     closePolicy: Popup.CloseOnPressOutsideParent
     background: Rectangle {
         color: T.surface
-        radius: T.radius
+        radius: T.popupRadius
         border.color: T.line
         border.width: T.border
     }
@@ -77,9 +77,9 @@ Popup {
                     MediaContext { entry: row.modelData }
                     background: Rectangle {
                         radius: T.radius
-                        color: row.highlighted ? Qt.alpha(T.accent, 0.16)
+                        color: row.highlighted ? T.selection
                             : row.hovered ? T.hover : "transparent"
-                        border.width: row.highlighted ? T.border : 0
+                        border.width: row.highlighted ? T.focusWidth : 0
                         border.color: T.focusRing
                     }
                     contentItem: RowLayout {

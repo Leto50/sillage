@@ -62,7 +62,7 @@ Menu {
     implicitWidth: Math.max(T.railWidth + T.margin, implicitContentWidth + 2 * padding)
     background: Rectangle {
         color: T.surface
-        radius: T.radius
+        radius: T.immersive ? T.radius : T.popupRadius
         border.color: T.line
         border.width: T.border
     }

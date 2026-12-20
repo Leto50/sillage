@@ -5,13 +5,26 @@ import QtQuick.Layouts
 Rectangle {
     id: dock
     height: T.dock
-    radius: T.fixed ? 0 : T.radius * 1.7
-    color: T.surface
+    radius: T.fixed ? 0 : T.playerRadius
+    readonly property bool glass: !T.fixed && T.theme.blur && T.text.hslLightness > 0.8
+        && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+        && GraphicsInfo.api !== GraphicsInfo.Null && pane.status !== ShaderEffect.Error
+    color: glass ? "transparent" : T.surface
     border.color: T.line
-    border.width: T.border
+    border.width: glass ? 0 : T.border
+    DockGlass {
+        id: pane
+        visible: dock.glass
+        page: stage
+        host: dock.parent
+        radius: dock.radius
+    }
+    readonly property int button: Math.min(T.row, Math.max(T.heading + 4, Math.floor(width / 20)))
+    readonly property string trackKey: n.now.key || ""
+    onTrackKeyChanged: if (visible && T.fast) titleFade.restart()
     readonly property var details: n.withMediaDetails(n.now)
-    readonly property real volumeWidth: Math.min(T.dock, width * 0.16 - T.margin)
-    readonly property int controlCount: 2 + Number(n.canOutput)
+    readonly property real volumeWidth: Math.min(T.dock, Math.max(T.row, width * 0.14 - T.margin))
+    readonly property int controlCount: 1 + Number(n.canOutput)
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: T.gap
@@ -20,26 +33,26 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 0
-            Transport { id: transport }
+            Transport {
+                id: transport
+                buttonWidth: dock.button
+                spacing: dock.width >= 950 ? T.gap : 0
+            }
             Item {
                 Layout.fillWidth: true
             }
-            Rectangle {
+            Item {
                 Layout.preferredWidth: Math.min(dock.width * 0.53,
-                    dock.width - 2 * T.pad - transport.implicitWidth - dock.controlCount * T.row - dock.volumeWidth)
+                    dock.width - 2 * T.pad - transport.implicitWidth - dock.controlCount * dock.button - volume.implicitWidth)
                 Layout.preferredHeight: T.track - T.gap
-                color: T.hover
-                radius: T.radius
-                border.color: T.line
-                border.width: T.border
                 MediaContext { entry: n.now }
                 RowLayout {
                     id: meta
                     anchors.fill: parent
                     anchors.margins: T.border * 4
-                    spacing: T.gap
+                    spacing: meta.width < 350 ? 0 : T.gap
                     Cover {
-                        visible: meta.width >= 190
+                        visible: meta.width >= 350
                         Layout.preferredWidth: T.row
                         Layout.preferredHeight: T.row
                         art: n.now.art || ""
@@ -55,8 +68,16 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         spacing: 0
+                        NumberAnimation on opacity {
+                            id: titleFade
+                            running: false
+                            from: 0.4
+                            to: 1
+                            duration: T.slow || T.fast
+                        }
                         Loader {
                             id: titleLoader
+                            objectName: "dockTitle"
                             Layout.fillWidth: true
                             readonly property string title: player.state.waiting
                                 ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…")
@@ -69,7 +90,7 @@ Rectangle {
                                     Accessible.role: Accessible.Button
                                     Accessible.name: qsTr("Toggle playback for %1").arg(text)
                                     tint: T.text
-                                    font.pixelSize: T.body
+                                    font.pixelSize: T.mediaTitle
                                     font.weight: Font.DemiBold
                                     onClicked: n.cmd(Source.Toggle)
                                 }
@@ -88,14 +109,33 @@ Rectangle {
                             fallback: player.state.waiting ? "Démarrage de la sortie locale"
                                 : (player.state.local ? "Ce PC" : player.state.device)
                                     || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
-                            showAlbum: true
+                            fontSize: T.body
+                            showAlbum: width >= 200
                         }
                     }
-                    MediaActions {
-                        entry: n.now
-                        alwaysShowMenu: true
+                    ActionButton {
+                        objectName: "dockFavorite"
+                        implicitWidth: dock.button
+                        readonly property var preference: n.preference(n.now, false)
+                        readonly property bool liked: preference === true
+                        visible: meta.width >= 290 && n.hasFavorites && preference !== undefined
+                        enabled: n.canSetPreference(n.now, false)
+                        glyph: liked ? "heart-filled" : "heart"
+                        tint: liked ? T.mark : T.text
+                        hint: liked ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+                        onClicked: n.setPreference(n.now, false, !liked)
                     }
                     ActionButton {
+                        implicitWidth: dock.button
+                        id: overflow
+                        objectName: "mediaOverflow"
+                        visible: mediaMenu.available(n.now)
+                        glyph: "ellipsis"
+                        hint: qsTr("Media actions")
+                        onClicked: mediaMenu.showFor(n.now, overflow)
+                    }
+                    PanelButton {
+                        implicitWidth: dock.button
                         objectName: "dockLyrics"
                         visible: n.canLyrics
                         glyph: "mic-vocal"
@@ -103,9 +143,11 @@ Rectangle {
                         hint: qsTr("Lyrics")
                         onClicked: n.showLyrics()
                     }
-                    ActionButton {
+                    PanelButton {
+                        implicitWidth: dock.button
                         visible: n.canQueue
                         glyph: "audio-lines"
+                        active: n.panel && !n.outputs && !n.lyricsPanel
                         hint: "File d’attente"
                         onClicked: n.showPanel(false)
                     }
@@ -115,17 +157,21 @@ Rectangle {
                 Layout.fillWidth: true
             }
             VolumeControl {
+                id: volume
                 sliderWidth: dock.volumeWidth
                 Layout.rightMargin: T.gap
             }
             ActionButton {
+                implicitWidth: dock.button
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
                 active: player.state.local
                 hint: player.state.device || "Lecteurs"
                 onClicked: n.showPanel(true)
             }
-            ActionButton {
+            GlassButton {
+                fill: "transparent"
+                implicitWidth: dock.button
                 objectName: "enterImmersive"
                 glyph: "expand"
                 hint: qsTr("Fullscreen player (F11)")

@@ -45,8 +45,8 @@ Control {
         anchors.fill: cover
         visible: card.visualFocus
         color: "transparent"
-        radius: T.radius
-        border.width: T.border
+        radius: cover.radius
+        border.width: T.focusWidth
         border.color: T.focusRing
     }
     LabelText {
@@ -80,18 +80,19 @@ Control {
         anchors.bottom: cover.bottom
         anchors.margins: T.gap
         spacing: T.gap
-        ActionButton {
+        GlassButton {
+            fill: T.overlay
             property bool mediaTarget: true
             visible: n.canPlay && card.entry.playable !== false
                 && (hover.hovered || context.focusWithin || activeFocus)
             focusPolicy: Qt.TabFocus
-            pill: true
             glyph: "play"
             hint: qsTr("Play now")
             onClicked: card.play()
         }
         MediaActions {
             entry: card.entry
+            overArt: true
             reveal: hover.hovered || context.focusWithin
         }
     }

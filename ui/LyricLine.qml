@@ -23,7 +23,7 @@ Item {
     readonly property bool karaoke: immersive && sung && modelData.words.length > 0
     property int through: -1
     readonly property int restingSize: immersive ? Math.round(typeSize * (modelData.secondary ? 0.7 : 1))
-        : modelData.secondary ? T.body : T.body + 4
+        : modelData.secondary ? T.body : T.mediaTitle
     readonly property int restingLeading: Math.round(restingSize * 1.45)
     // In the panel, the sung line grows by one pixel of type size, from 0 (resting) to 1 (sung).
     property real growth: !immersive && sung && T.fullMotion ? 1 : 0
@@ -133,7 +133,7 @@ Item {
         font.family: T.family
         font.pixelSize: line.growth > 0 ? line.restingSize + 1 : line.restingSize
         font.italic: line.modelData.secondary
-        font.weight: line.immersive ? Font.Bold : Font.DemiBold
+        font.weight: line.immersive || line.sung ? Font.Bold : Font.DemiBold
         lineHeightMode: line.immersive ? Text.ProportionalHeight : Text.FixedHeight
         lineHeight: line.immersive ? 1 : line.restingLeading * enlarged
         renderType: Text.NativeRendering
@@ -141,7 +141,7 @@ Item {
         opacity: !line.dimmed || line.sung || line.focused || line.lit && !line.immersive ? 1
             : line.lit ? 0.86
             : line.immersive ? Math.max(line.browsing ? 0.42 : 0.13, (line.past ? 0.52 : 0.72) - line.distance * 0.135)
-            : line.past ? 0.45 : 0.7
+            : Math.max(line.browsing ? 0.7 : 0.45, (line.past ? 0.65 : 0.9) - line.distance * 0.1)
         transformOrigin: line.immersive ? Item.Left : Item.TopLeft
         scale: line.growth > 0 ? (line.restingSize + line.growth) / font.pixelSize : line.recession
         layer.enabled: scale !== 1

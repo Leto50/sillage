@@ -398,7 +398,11 @@ class ProviderTest : public QObject {
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         auto field = window->findChild<QQuickItem *>("searchField");
         auto volume = window->findChild<QQuickItem *>("volumeSlider");
-        QVERIFY(nav && dock && side && stage && panel && field && volume);
+        auto title = window->findChild<QQuickItem *>("dockTitle");
+        auto progress = window->findChild<QQuickItem *>("progressSlider");
+        QVERIFY(nav && dock && side && stage && panel && field && volume && title && progress);
+        QVERIFY(progress->property("anchored").toBool());
+        QVERIFY(volume->property("anchored").toBool());
         field->forceActiveFocus();
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
@@ -426,6 +430,8 @@ class ProviderTest : public QObject {
                     QVERIFY(fixed ? !bounds(stage).intersects(bounds(dock))
                                   : bounds(stage).contains(bounds(dock)));
                     QTRY_VERIFY_WITH_TIMEOUT(bounds(dock).contains(bounds(volume)), 250);
+                    QTRY_VERIFY_WITH_TIMEOUT(title->width() >= 60, 250);
+                    QVERIFY(bounds(dock).contains(bounds(title)));
                 }
             }
         }
@@ -809,7 +815,8 @@ class ProviderTest : public QObject {
 
         auto overflow = row->findChild<QQuickItem *>("mediaOverflow");
         QVERIFY(overflow);
-        QCOMPARE(overflow->property("text").toString(), "⋯");
+        QCOMPARE(overflow->property("glyph").toString(), "ellipsis");
+        QVERIFY(!overflow->property("hint").toString().isEmpty());
         QTest::mouseMove(window, point(overflow));
         QTRY_VERIFY(overflow->isVisible());
         QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
@@ -862,7 +869,8 @@ class ProviderTest : public QObject {
         QCOMPARE(activation.size(), 1);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(favorite->property("text").toString(), "Remove from favorites");
-        QCOMPARE(overflow->property("text").toString(), "⋯");
+        QCOMPARE(overflow->property("glyph").toString(), "ellipsis");
+        QVERIFY(!overflow->property("hint").toString().isEmpty());
         auto favoriteShortcut = row->findChild<QQuickItem *>("favoriteShortcut");
         QVERIFY(favoriteShortcut && !favoriteShortcut->isVisible());
 
@@ -989,6 +997,10 @@ class ProviderTest : public QObject {
         if (animations)
             QVERIFY(stageRight() < 1120 - gap - 300);
         QTRY_COMPARE(stageRight(), 1120 - gap);
+        const auto detailsFit = [details, panel] {
+            return details->mapToScene({details->width(), 0}).x() <= panel->x();
+        };
+        QTRY_VERIFY(detailsFit());
         QTRY_VERIFY(coverFits());
         for (auto button : {queueButton, outputsButton})
             QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
@@ -1002,9 +1014,12 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(stageRight(), panel->x() - gap);
         QTRY_COMPARE(panel->height(), 720);
 
+        window->resize(900, 580);
+        QTRY_COMPARE(panel->width(), 279);
+        QTRY_COMPARE(stageRight(), 900 - gap);
+        QTRY_VERIFY(coverFits() && detailsFit());
         click(sidebarButton);
         QTRY_COMPARE(sidebar->width(), 0);
-        window->resize(900, 580);
         QTRY_COMPARE(panel->width(), 279);
         QTRY_COMPARE(stageRight(), 900 - gap);
         click(closeButton);

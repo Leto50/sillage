@@ -221,11 +221,11 @@ ColumnLayout {
             // Fade lines that would otherwise be cut through the middle of a word.
             // Keep the full viewport readable when scrolling by hand.
             opacity: {
-                if (!immersive || !panel.follow || !panel.synced || sung)
+                if (!panel.follow || !panel.synced || sung || (!immersive && (focused || browsing)))
                     return 1;
                 const top = y - list.contentY;
                 const clearance = Math.min(top, list.height - top - height);
-                return Math.max(0, Math.min(1, 0.6 + clearance / panel.typeSize));
+                return Math.max(0, Math.min(1, 0.6 + clearance / (immersive ? panel.typeSize : restingSize)));
             }
             sung: panel.synced && lyrics.current >= 0 && index >= lyrics.current && index <= lyrics.currentLast
             past: panel.synced && lyrics.current >= 0 && index < lyrics.current

@@ -19,7 +19,7 @@ Popup {
     }
     background: Rectangle {
         color: T.surface
-        radius: T.radius * 1.5
+        radius: T.immersive ? T.radius * 1.5 : T.popupRadius
         border.color: T.line
         border.width: T.border
     }

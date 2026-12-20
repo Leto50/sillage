@@ -54,6 +54,13 @@ ListView {
         view: view
         cellHeight: T.track
     }
+    // A linked credit or a wrapped title can change the height of the list header.
+    property real previousOrigin: 0
+    onOriginYChanged: {
+        if (headerItem && !moving && contentY === previousOrigin)
+            contentY = originY;
+        previousOrigin = originY;
+    }
     onModelChanged: Qt.callLater(positionViewAtBeginning)
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
@@ -111,13 +118,14 @@ ListView {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
-                    font.pixelSize: Math.min(T.title, view.inner / 18)
-                    font.weight: Font.ExtraBold
+                    font.pixelSize: Math.max(T.heading, Math.min(T.title, view.inner / 18))
+                    font.weight: Font.Bold
                 }
                 MediaCredits {
                     visible: !view.playlistPage
                     Layout.fillWidth: true
                     entry: view.featured
+                    fontSize: T.body
                 }
                 LabelText {
                     visible: !!text
@@ -136,7 +144,8 @@ ListView {
                         pill: true
                         enabled: n.canPlay && (!view.artistPage || view.count > 0)
                         glyph: "play"
-                        text: "Lecture"
+                        text: view.inner >= 440 ? "Lecture" : ""
+                        hint: qsTr("Play")
                         onClicked: n.play(view.featured)
                     }
                     ActionButton {
@@ -144,6 +153,7 @@ ListView {
                         visible: n.canShuffle
                         enabled: !view.artistPage || view.count > 0
                         glyph: "shuffle"
+                        hint: qsTr("Shuffle")
                         text: view.inner > 650 ? "Aléatoire" : ""
                         onClicked: n.play(view.featured, true)
                     }
@@ -163,12 +173,12 @@ ListView {
                 font.bold: true
                 Layout.fillWidth: true
             }
-            ActionButton {
+            PanelButton {
                 glyph: "chevron-left"
                 enabled: !rail.atXBeginning
                 onClicked: rail.advance(-1)
             }
-            ActionButton {
+            PanelButton {
                 glyph: "chevron-right"
                 enabled: !rail.atXEnd
                 onClicked: rail.advance(1)
@@ -188,7 +198,7 @@ ListView {
             orientation: ListView.Horizontal
             clip: true
             spacing: T.pad
-            property int columns: Math.max(3, Math.floor((width + spacing) / T.cardMinWidth))
+            property int columns: Math.max(2, Math.floor((width + spacing) / T.cardMinWidth))
             property real side: (width - (columns - 1) * spacing) / columns
             height: side + T.cardCaptionHeight
             model: albumRail

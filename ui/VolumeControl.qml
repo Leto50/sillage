@@ -25,7 +25,7 @@ RowLayout {
         objectName: "volumeSlider"
         Layout.preferredWidth: control.sliderWidth
         Layout.fillWidth: control.stretched
-        anchored: control.stretched
+        anchored: true
         enabled: n.canPlay && player.supports(Source.VolumeControl) && control.volume >= 0
         to: 100
         stepSize: 5

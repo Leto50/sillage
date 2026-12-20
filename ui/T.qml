@@ -48,6 +48,13 @@ QtObject {
     readonly property int pad: gap * 2
     readonly property int margin: gap * 4
     readonly property int radius: 10
+    // Browsing equivalents of the fullscreen card, mode group and round focus ring.
+    readonly property int playerRadius: radius * 2
+    readonly property int popupRadius: Math.round(radius * 1.6)
+    readonly property int focusWidth: border * 2
+    readonly property int mediaTitle: body + 4
+    readonly property color selection: Qt.alpha(mark, 0.14)
+    readonly property color overlay: Qt.alpha(surface, 0.9)
     readonly property int pill: 100
     readonly property int row: compact ? 33 : 39
     readonly property int track: row + 22

@@ -143,7 +143,7 @@ Item {
                 background: Rectangle {
                     radius: T.radius
                     color: choice.hovered ? T.hover : "transparent"
-                    border.width: choice.ListView.isCurrentItem && choices.activeFocus ? T.border : 0
+                    border.width: choice.ListView.isCurrentItem && choices.activeFocus ? (T.immersive ? T.border : T.focusWidth) : 0
                     border.color: T.focusRing
                 }
                 contentItem: RowLayout {

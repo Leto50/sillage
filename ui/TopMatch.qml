@@ -19,9 +19,9 @@ Control {
     Keys.onSpacePressed: card.clicked()
     Keys.forwardTo: [context]
     background: Rectangle {
-        radius: T.radius
+        radius: T.popupRadius
         color: Qt.alpha(T.text, hover.hovered ? 0.10 : 0.05)
-        border.width: card.visualFocus ? T.border : 0
+        border.width: card.visualFocus ? T.focusWidth : 0
         border.color: T.focusRing
     }
     HoverHandler {
@@ -60,11 +60,12 @@ Control {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 font.pixelSize: T.heading
-                font.weight: Font.ExtraBold
+                font.weight: Font.Bold
             }
             MediaCredits {
                 Layout.fillWidth: true
                 entry: card.entry
+                fontSize: T.body
                 fallback: T.kind(card.entry.kind)
             }
             LabelText {

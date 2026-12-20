@@ -18,7 +18,7 @@ Control {
     // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
     property bool immersive: false
     property bool pointing: true
-    readonly property int coverSize: immersive ? T.track - T.gap : T.row
+    readonly property int coverSize: immersive || compact && current ? T.track - T.gap : T.row
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
@@ -49,7 +49,7 @@ Control {
         color: r.immersive ? "transparent"
             : r.lifted ? T.surface
             : r.revealActions ? Qt.alpha(T.text, 0.10)
-            : r.current ? Qt.alpha(T.accent, 0.12)
+            : r.current ? (r.compact ? "transparent" : T.selection)
             : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
         border.width: r.visualFocus ? T.border : 0
         border.color: T.focusRing
@@ -119,8 +119,8 @@ Control {
                 visible: r.favoriteAvailable && (r.revealActions || activeFocus)
                 enabled: n.canSetPreference(r.entry, false)
                 focusPolicy: Qt.TabFocus
-                text: r.favorite === true ? "♥" : "♡"
-                tint: r.favorite === true ? T.accent : T.dim
+                glyph: r.favorite === true ? "heart-filled" : "heart"
+                tint: r.favorite === true ? T.mark : T.dim
                 hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
                 onClicked: n.setPreference(r.entry, false, r.favorite !== true)
             }
@@ -204,9 +204,10 @@ Control {
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                     text: r.entry.title || qsTr("Untitled")
                     textFormat: Text.PlainText
-                    color: r.current ? T.accent : T.text
+                    color: r.current && !r.compact ? T.mark : T.text
                     font.weight: Font.DemiBold
-                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact ? T.small + 1 : T.body
+                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3)
+                        : r.compact && r.current ? T.mediaTitle : T.body
                     // The text has its final size at once and only looks like it grows.
                     transformOrigin: Item.Left
                     scale: r.immersive ? (T.body + 3 + 5 * r.growth) / font.pixelSize : 1
