@@ -46,28 +46,26 @@ vec3 atmosphere(vec2 p, float light) {
     float twist = 1.5 * exp(-1.3 * dot(f, f));
     float fold = smoothstep(0.0, 1.0, 0.5 + 0.5 * sin(dot(f, vec2(3.1, -2.2))));
     float glow = 0.5 + 0.5 * sin(dot(f, vec2(-2.0, 3.4)) + 0.8);
-    // With no cover, split the accent into neighbouring hues around the grey axis.
-    // Neutral themes remain neutral. Lit folds keep the original accent.
-    vec3 axis = vec3(0.57735027);
-    float angle = -1.05 * (1.0 - glow) - 0.35 * fold;
-    vec3 neutral = vec3(dot(primary.rgb, vec3(1.0 / 3.0)));
-    vec3 tint = neutral + (primary.rgb - neutral) * cos(angle)
-                + cross(axis, primary.rgb) * sin(angle);
-    if (blend > 0.0) {
-        vec3 a = texture(tones, turn(twist) * f * 0.62 + 0.5).rgb;
-        vec3 b = texture(tones, turn(2.4 - twist) * f * 0.95 + vec2(0.36, 0.61)).rgb;
-        tint = mix(tint, mix(a, b, fold), blend);
-    }
-    float level = dot(tint, LUMA);
-    vec3 vivid = max(vec3(0.0), mix(vec3(level), tint, 1.45));
-    vivid = warm(vivid, 0.64 - 0.42 * glow);
     float energy = (0.06 + 0.94 * glow) * (0.20 + 0.80 * fold);
     float crest = sin(5.2 * f.x + 3.0 * f.y + 0.65);
     energy = mix(energy, smoothstep(-0.45, 1.0, crest), 0.32);
     energy *= 1.0 - 0.68 * smoothstep(0.14, 0.92, p.y);
+
+    // Folds vary only the proportion of the two theme colours.
+    vec3 theme = mix(base.rgb, primary.rgb, 0.015 + 0.30 * energy);
+    if (blend <= 0.0)
+        return theme;
+
+    vec3 a = texture(tones, turn(twist) * f * 0.62 + 0.5).rgb;
+    vec3 b = texture(tones, turn(2.4 - twist) * f * 0.95 + vec2(0.36, 0.61)).rgb;
+    vec3 tint = mix(a, b, fold);
+    float level = dot(tint, LUMA);
+    vec3 vivid = max(vec3(0.0), mix(vec3(level), tint, 1.45));
+    vivid = warm(vivid, 0.64 - 0.42 * glow);
     vec3 dark = expose(vivid, 0.062) * (0.035 + 0.965 * energy);
     vec3 pale = mix(base.rgb, vivid, 0.015 + 0.34 * energy);
-    return mix(base.rgb + dark * (1.0 - base.rgb), pale, light);
+    vec3 artwork = mix(base.rgb + dark * (1.0 - base.rgb), pale, light);
+    return mix(theme, artwork, blend);
 }
 
 // Signed distance and outward normal of the rounded pane, as on the fullscreen card.
