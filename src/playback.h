@@ -65,6 +65,12 @@ class Playback : public QObject {
     Q_INVOKABLE void setPreference(QString key, bool negative, bool value);
     Q_INVOKABLE bool canRemoveUpcoming(QString output, QString queueId, QString id) const;
     Q_INVOKABLE void removeUpcoming(QString output, QString queueId, QString id);
+    Q_INVOKABLE bool canMoveUpcoming(QString output, QString queueId, QString id) const;
+    // Moves an upcoming entry to the place of another one, which makes room for it. The rows show
+    // it there at once, and go back if the source refuses.
+    Q_INVOKABLE void moveUpcoming(QString output, QString queueId, QString id, QString place);
+    // The entry this many places further, if both can change places, or nothing.
+    Q_INVOKABLE QString upcomingNear(QString id, int steps) const;
     Q_INVOKABLE bool canClearUpcoming() const;
     Q_INVOKABLE void clearUpcoming();
     bool canStopAfterCurrent() const;
@@ -122,7 +128,17 @@ class Playback : public QObject {
     QString pendingKey, pendingStart, localOutputId;
     bool pendingRandom = false;
     void resolveOutput();
-    QList<QueueItem> listed;
+    // Entries as the source reports them, and as they are displayed, with the moves that it has not
+    // confirmed yet.
+    QList<QueueItem> listed, shown;
+    // The first move is at the source, under this ticket. The others wait for its answer.
+    QList<QueueMove> moves;
+    int moving = 0;
+    bool movable(const QueueItem &item) const;
+    // The entries after this move, or nothing when they changed too much for it.
+    std::optional<QList<QueueItem>> moved(QList<QueueItem> rows, const QueueMove &move) const;
+    void sendMove();
+    void endMove(int ticket, bool done);
     int currentRow = -1;
     struct Extent {
         int count = 0, seconds = 0;

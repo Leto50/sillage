@@ -154,7 +154,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Escape"
-        enabled: win.windowShortcutsEnabled && !mediaMenu.visible
+        enabled: win.windowShortcutsEnabled && !mediaMenu.visible && !n.mover
         onActivated: {
             if (search.suggesting) {
                 search.dismiss();

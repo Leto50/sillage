@@ -112,6 +112,15 @@ struct QueueOccurrence {
     bool valid() const { return !output.isEmpty() && !queue.isEmpty() && !id.isEmpty(); }
     bool operator==(const QueueOccurrence &) const = default;
 };
+// An upcoming entry and the place it goes to, named by its neighbours there as the user sees them.
+// The source can then refuse a move when its queue changed since. The entry itself is never one of
+// them. An empty neighbour is an end of the queue.
+struct QueueMove {
+    QueueOccurrence entry;
+    QString after, before;
+    bool valid() const { return entry.valid() && !(after.isEmpty() && before.isEmpty()); }
+    bool operator==(const QueueMove &) const = default;
+};
 // One row of a playlist. The entry is opaque, and the key is the media that the user sees there, so
 // that a source can refuse an edit when its playlist changed since.
 struct PlaylistOccurrence {
@@ -138,6 +147,8 @@ struct QueueItem {
     // Place in the playlist that this entry comes from, from one, or zero when it is unknown. The
     // queue may hold only a part of the playlist, in another order.
     int number = 0;
+    // It can change places with the other movable entries.
+    bool movable = false;
     bool operator==(const QueueItem &) const = default;
     QueueOccurrence occurrence() const { return {output, queue, id}; }
 };
@@ -213,6 +224,8 @@ class Provider : public QObject {
         // these.
         QueueRemoval,
         QueueClearing,
+        // Move one upcoming entry to another place.
+        QueueReordering,
         Lyrics,
         Analysis,
         Waveform,
@@ -258,6 +271,10 @@ class Provider : public QObject {
     // For sources with Feature::QueueClearing. Drop everything after the current entry, unlisted
     // entries included. The current one plays on.
     virtual void clearUpcoming() {}
+    // For sources with Feature::QueueReordering. Answer with queueMoved(ticket) once the source
+    // holds the entry there, or with queueMoveFailed(ticket) after the session reported why. Move
+    // nothing when the neighbours are no longer side by side. Sillage sends one move at a time.
+    virtual void moveUpcoming(int, QueueMove) {}
     // For outputs that report stopsAfterCurrent.
     virtual void stopAfterCurrent(bool) {}
     // The playing time of unlisted entries is needed only while it is displayed.
@@ -313,6 +330,8 @@ class Provider : public QObject {
     // Upcoming entries that queued() left out, and their playing time, or -1 while it is unknown.
     // It is partial when some of them have no known time. A report holds until the next one.
     void unlisted(int count, int seconds, bool partial = false);
+    void queueMoved(int ticket);
+    void queueMoveFailed(int ticket);
     void libraryChanged();
     void mediaActionsChanged();
     void preferenceChanged(Preference, QStringList keys, bool value);

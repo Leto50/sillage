@@ -11,6 +11,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout.
+- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` case is opt-in and skips by default.
 - **home_ui** drives the home composer and the production QML with scripted producers. It covers shelf identity, order and limits, item deduplication, the four-load limit, listing and load failures with retry, in-place refreshes without model resets, stale tickets, disconnection, a catalog-only source, a discovery source without catalog in the composer and in the application, the row, grid and list forms in both player styles, stations that play without a detail page, **See all**, and position restoration after opening an item and after a background refresh.
 - **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
@@ -783,6 +784,59 @@ Not checked live: accounts without administrator rights, playlists of a music se
 | This playlist changed in the meantime. Nothing was removed. | Cette playlist a changé entre-temps. Rien n’a été retiré. |
 | The source did not confirm this change. | La source n’a pas confirmé cette modification. |
 | The playlist could not be changed. | La playlist n’a pas pu être modifiée. |
+
+## Queue reordering (issue #36)
+
+| Side panel | Fullscreen |
+|---|---|
+| ![Dragging a row in the side panel](screenshots/queue-reorder.png) | ![Dragging a row in fullscreen](screenshots/queue-reorder-fullscreen.png) |
+
+The screenshots show demo data under Xvfb.
+
+### Music Assistant API
+
+Read in the source code of 2.10.16 and 2.11.0, then checked on 20 December 2026 against a disposable server of each version.
+
+| Step | Command | Notes |
+|---|---|---|
+| Confirm the route | `player_queues/get_active_queue` | Also gives the last entry that the player holds. |
+| Read the order | `player_queues/items` | A window around the entry and its destination. |
+| Move | `player_queues/move_item` | `queue_item_id` and a relative `pos_shift`. Needs `queues.control`. |
+| Verify | `player_queues/items` | A shift out of the queue returns success without moving anything. |
+
+- **The next track stays in place once the player has loaded it**, usually near the end of the current one. Both servers refuse to move it, and Sillage then hides its handle.
+- **Shuffle.** A move changes the shuffled play order. When shuffle is switched off, 2.10.16 goes back to its own order and forgets every move made by hand, earlier ones included. 2.11.0 kept the moves made before the shuffle, but not those made during it. Repeat makes no difference.
+- Queues that Music Assistant fills by itself (`is_dynamic`) cannot be reordered.
+- Two simultaneous edits from different clients remain possible between the read and the move, since the server has no conditional move. Sillage detects the result, shows the order of the server and says so.
+
+### Automated coverage
+
+`queue` checks the moves in `Playback` and the Music Assistant adapter against a scripted server: duplicates, invalid places, one request at a time, refusals and late answers, concurrent changes, unlisted entries, dynamic queues, disconnection and another output. `queue_ui` drags, cancels, scrolls at the edges and moves rows from the keyboard and the menu in the side panel and in fullscreen, at 1280 × 800, 900 × 600 and 760 × 1300. It also checks that clicks, links, removal and the menu still work, a source without reordering, and the demo. Both suites passed with Qt 6.12.1 on Arch Linux and Qt 6.8.2 on Debian 13.
+
+### Live check
+
+`liveReorder` passed on 2.10.16 and 2.11.0 with silent tracks and a sendspin-cli 1.0.1 null output. A second connection read the order of the server after each step. Exactly the named one of three entries of the same track moved, the current entry, state and position went on, and the order survived a reconnection. An outdated move was refused, shuffle and repeat behaved as above, the loaded next track was locked, and removal, play next and jump still found the right entries.
+
+```sh
+SILLAGE_TEST_QUEUE_OUTPUT='<disposable output ID>' SILLAGE_TEST_URL=http://127.0.0.1:8095 \
+  QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME=/tmp/sillage-queue \
+  ./build/queue_test liveReorder < token.txt
+```
+
+The test replaces the queue of that output and needs four tracks longer than a minute.
+
+With Qt 6.12.1, a headless test compositor also sent native Wayland pointer events to both queue views: drag and drop, the closed-hand cursor, scrolling at the edge, a drop beside the list, and plain and shaky clicks. Not checked: a Hyprland session, touch and stylus, screen readers, HiDPI, audible output and grouped players.
+
+### Interface strings
+
+| English | Français |
+|---|---|
+| Drag to reorder · Alt+↑ or Alt+↓ | Glisser pour réorganiser · Alt+↑ ou Alt+↓ |
+| Alt+Up and Alt+Down move this track in the queue | Alt+Haut et Alt+Bas déplacent ce morceau dans la file |
+| Move up / Move down | Monter / Descendre |
+| The queue changed in the meantime. Nothing was moved. | La file a changé entre-temps. Rien n’a été déplacé. |
+| The queue changed during this move. Check its order. | La file a changé pendant ce déplacement. Vérifiez son ordre. |
+| The next track is already loaded. Nothing was moved. | Le morceau suivant est déjà chargé. Rien n’a été déplacé. |
 
 ## Recorded measurements
 

@@ -45,7 +45,7 @@ The owner asked for a glass playback card arranged like Apple Music's, without c
 | Card material | The artwork behind the card stays visible through a blur. The rim bends and gathers its colours, a light from the upper left catches the edge, and a soft shadow lifts the card. The tone curve keeps the area behind the text dark. |
 | Card layout | Title and round actions, full-width progress with elapsed and remaining time below, large centred transport, then volume with the output button. At rest only the title and credits stay. |
 | Queue | Earlier tracks above the current one, upcoming tracks below. The current entry stays at the same height while tracks advance, like the current lyric. The list holds still while the pointer or the keyboard is browsing it, then catches up. This replaces the list of upcoming tracks from the first review. |
-| Queue actions | Click an earlier or upcoming track to play it, or the current one to pause. Only upcoming tracks can be removed. Reordering is not available in Sillage. |
+| Queue actions | Click an earlier or upcoming track to play it, or the current one to pause. Only upcoming tracks can be removed or [moved](validation.md#queue-reordering-issue-36). |
 
 ### Third owner review
 

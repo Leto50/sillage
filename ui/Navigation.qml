@@ -83,7 +83,7 @@ QtObject {
     property var now: demo ? sample : player.state.current
     property bool playing: demo ? !paused : player.state.playing
     property var demoQueue: Demo.list("tracks").slice(1).map((item, index) =>
-        Object.assign(item, {id: "demo-entry-" + index, removable: true}))
+        Object.assign(item, {id: "demo-entry-" + index, removable: true, movable: true}))
     property var demoFavorites: ({})
     property var next: demo ? demoQueue : player.queue
     readonly property var demoEarlier: ["demo-earlier-0", "demo-earlier-1"].map((id, index) =>
@@ -436,6 +436,43 @@ QtObject {
             demoQueue = demoQueue.filter(row => row.id !== item.id);
         else
             player.removeUpcoming(item.output, item.queue, item.id);
+    }
+    // The view where the user drags an entry of the queue, if any.
+    property Item mover
+    // An entry moves by one step, around the change of the queue.
+    signal stepping(string id, string place)
+    signal stepped(string id)
+    function canMove(item) {
+        player.mediaRevision;
+        return !!item.id && (demo ? demoQueue.some(row => row.id === item.id)
+                                  : online && player.canMoveUpcoming(item.output || "", item.queue || "", item.id));
+    }
+    // The entry takes the place of another one, which makes room for it.
+    function moveUpcoming(item, place) {
+        if (!canMove(item))
+            return;
+        if (!demo) {
+            player.moveUpcoming(item.output, item.queue, item.id, place);
+            return;
+        }
+        const rows = demoQueue.filter(row => row.id !== item.id);
+        rows.splice(demoQueue.findIndex(row => row.id === place), 0, demoQueue.find(row => row.id === item.id));
+        demoQueue = rows;
+    }
+    // The entry this many places further, or nothing at an end of what can move.
+    function upcomingNear(item, steps) {
+        if (!canMove(item))
+            return "";
+        return demo ? demoQueue[demoQueue.findIndex(row => row.id === item.id) + steps]?.id ?? ""
+                    : player.upcomingNear(item.id, steps);
+    }
+    function stepUpcoming(item, steps) {
+        const place = upcomingNear(item, steps);
+        if (!place)
+            return;
+        stepping(item.id, place);
+        moveUpcoming(item, place);
+        stepped(item.id);
     }
     function clearUpcoming() {
         if (demo)

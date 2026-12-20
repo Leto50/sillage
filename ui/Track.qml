@@ -11,6 +11,10 @@ Control {
     property bool current: false
     property bool compact: false
     property bool upcoming: false
+    // An upcoming entry that can change places, and the copy of it under the pointer.
+    readonly property bool movable: upcoming && entry.movable === true
+    property bool lifted: false
+    readonly property bool gripped: lifted || movable && revealActions
     // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
     property bool immersive: false
     property bool pointing: true
@@ -19,7 +23,7 @@ Control {
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
     readonly property bool wide: !compact && isTrack && width >= 700
-    readonly property bool revealActions: hover.hovered && pointing || context.focusWithin
+    readonly property bool revealActions: !lifted && (hover.hovered && pointing || context.focusWithin)
     readonly property var details: n.withMediaDetails(entry)
     readonly property var favorite: compact ? undefined : n.preference(entry, false)
     readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
@@ -43,6 +47,7 @@ Control {
     background: Rectangle {
         radius: T.radius
         color: r.immersive ? "transparent"
+            : r.lifted ? T.surface
             : r.revealActions ? Qt.alpha(T.text, 0.10)
             : r.current ? Qt.alpha(T.accent, 0.12)
             : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
@@ -58,11 +63,19 @@ Control {
     }
     Accessible.role: isTrack ? Accessible.Button : Accessible.Link
     Accessible.name: entry.title || ""
+    Accessible.description: movable ? qsTr("Alt+Up and Alt+Down move this track in the queue") : ""
     Accessible.onPressAction: if (actionable) r.clicked()
     Keys.onReturnPressed: if (actionable) r.clicked()
     Keys.onEnterPressed: if (actionable) r.clicked()
     Keys.onSpacePressed: if (actionable) r.clicked()
     Keys.forwardTo: [context]
+    Keys.onPressed: event => {
+        const steps = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0;
+        if (!steps || !movable || event.modifiers !== Qt.AltModifier)
+            return;
+        event.accepted = true;
+        n.stepUpcoming(entry, steps);
+    }
     HoverHandler {
         id: hover
         cursorShape: !r.pointing ? Qt.BlankCursor : r.actionable ? Qt.PointingHandCursor : undefined
@@ -92,7 +105,7 @@ Control {
             implicitHeight: T.row
             LabelText {
                 anchors.fill: parent
-                visible: !favoriteButton.visible
+                visible: !favoriteButton.visible && !r.gripped
                 text: r.number > 0 ? r.number : ""
                 color: T.dim
                 horizontalAlignment: Text.AlignHCenter
@@ -287,5 +300,23 @@ Control {
             alwaysShowMenu: !r.compact
             duration: r.isTrack && (!r.compact || r.immersive && r.entry.duration) ? T.clock(r.entry.duration) : ""
         }
+    }
+    // In the place of the number. The whole row can be dragged, and this says so.
+    ActionButton {
+        objectName: "queueGrip"
+        property bool mediaTarget: true
+        visible: r.gripped
+        x: r.immersive ? 0 : T.gap
+        width: r.immersive ? T.margin * 0.75 : gutter.implicitWidth
+        height: parent.height
+        focusPolicy: Qt.NoFocus
+        glyph: "grip-vertical"
+        size: T.icon - 2
+        tint: T.dim
+        cursor: Qt.OpenHandCursor
+        hint: qsTr("Drag to reorder · Alt+↑ or Alt+↓")
+        Accessible.ignored: true
+        opacity: 1
+        background: null
     }
 }
