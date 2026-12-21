@@ -37,18 +37,35 @@ vec3 toLinear(vec3 rgb) {
                lessThanEqual(rgb, vec3(0.04045)));
 }
 
-// Include the reflection in the contrast check. In either direction, mix
-// only enough theme background to reach the foreground's luminance bound.
+// Compress the whole tonal range into the readable interval instead of
+// clipping every failing pixel to the same luminance.
 vec3 preserveContrast(vec3 rgb) {
     vec3 surface = toLinear(rgb);
-    float luminance = dot(surface, LUMA);
-    float delta = abs(pageLuminance) - luminance;
-    if (delta * pageLuminance <= 0.0)
-        return rgb;
-
+    float y = dot(surface, LUMA);
+    float bound = abs(pageLuminance);
     vec3 background = toLinear(base.rgb);
-    float amount = delta / (dot(background, LUMA) - luminance);
-    vec3 result = mix(surface, background, clamp(amount, 0.0, 1.0));
+    float bg = dot(background, LUMA);
+    float direction = sign(pageLuminance);
+    float range = direction * (bg - bound);
+    float distance = direction * (bg - y);
+    if (distance <= 0.0)
+        return rgb;
+    float span = pageLuminance > 0.0 ? bg : 1.0 - bg;
+    // A theme-only gradient already has the intended range and hue.
+    float weight = hasPalette > 0.0
+        ? range / (range + distance * (1.0 - range / span))
+        : min(1.0, range / distance);
+    vec3 result = mix(background, surface, weight);
+
+    // Scale chroma with the available light, then fit all three channels
+    // together so a saturated highlight keeps its hue and luminance.
+    vec3 chroma = rgb - dot(rgb, LUMA);
+    float peak = max(rgb.r, max(rgb.g, rgb.b));
+    float gain = sqrt(max(result.r, max(result.g, result.b)) / max(peak, 0.001));
+    vec3 offset = chroma * (1.0 - weight) * gain * hasPalette;
+    vec3 room = mix(result, 1.0 - result, greaterThan(offset, vec3(0.0)));
+    vec3 fit = room / max(abs(offset), vec3(0.00001));
+    result = clamp(result + offset * min(1.0, min(fit.r, min(fit.g, fit.b))), 0.0, 1.0);
     return mix(1.055 * pow(result, vec3(1.0 / 2.4)) - 0.055, 12.92 * result,
                lessThanEqual(result, vec3(0.0031308)));
 }
