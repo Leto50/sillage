@@ -122,3 +122,7 @@ void System::resetAppearance(bool useFile) {
     preferences.clear();
     setPreference("mode", useFile ? "custom" : "dark");
 }
+
+bool System::prefersLightText(const QImage &sample) const {
+    return Theme::prefersLightText(sample);
+}

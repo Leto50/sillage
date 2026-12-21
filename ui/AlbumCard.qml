@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Control {
     id: card
+    property QtObject colors: T
     required property var entry
     readonly property bool mediaTarget: true
     signal clicked
@@ -47,10 +48,11 @@ Control {
         color: "transparent"
         radius: cover.radius
         border.width: T.focusWidth
-        border.color: T.focusRing
+        border.color: card.colors.focusRing
     }
     LabelText {
         id: title
+        color: card.colors.text
         anchors.top: cover.bottom
         anchors.topMargin: T.gap
         width: parent.width
@@ -65,6 +67,7 @@ Control {
         HoverHandler { id: titleHover }
     }
     MediaCredits {
+        colors: card.colors
         anchors.top: title.bottom
         width: parent.width
         entry: card.entry

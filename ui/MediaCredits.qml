@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 RowLayout {
     id: credits
+    property QtObject colors: T
     required property var entry
     property string fallback: ""
     property bool showArtists: true
@@ -20,7 +21,7 @@ RowLayout {
         wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
         maximumLineCount: credits.lines
         font.pixelSize: credits.fontSize
-        color: T.dim
+        color: credits.colors.dim
         HoverHandler { id: plainHover }
         ToolTip.visible: plainText.truncated && plainHover.hovered
         ToolTip.text: plainText.text
@@ -37,6 +38,7 @@ RowLayout {
         Component {
             id: linked
             MediaLink {
+                colors: credits.colors
                 objectName: "mediaCredit"
                 text: prefix + reference.title + suffix
                 label: reference.title

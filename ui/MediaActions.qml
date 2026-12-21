@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 RowLayout {
     id: actions
+    property QtObject colors: T
     required property var entry
     property bool overArt: false
     property bool playInDetail: false
@@ -18,6 +19,7 @@ RowLayout {
         implicitHeight: T.row
 
         ActionButton {
+            colors: actions.colors
             objectName: "enqueueShortcut"
             property bool mediaTarget: true
             anchors.fill: parent
@@ -35,7 +37,7 @@ RowLayout {
         horizontalAlignment: Text.AlignRight
         text: actions.duration
         font.pixelSize: T.small
-        color: T.dim
+        color: actions.colors.dim
     }
     Item {
         visible: mediaMenu.available(actions.entry)
@@ -44,6 +46,7 @@ RowLayout {
 
         ActionButton {
             id: overflow
+            colors: actions.colors
             overArt: actions.overArt
             objectName: "mediaOverflow"
             property bool mediaTarget: true

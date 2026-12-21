@@ -5,13 +5,14 @@ import QtQuick.Layouts
 Rectangle {
     id: card
     property string title
+    property bool framed: true
     default property alias content: body.data
     Layout.fillWidth: true
     implicitHeight: body.implicitHeight + 2 * T.pad
     radius: T.radius * 1.6
-    color: Qt.alpha(T.surface, 0.72)
+    color: framed ? Qt.alpha(T.surface, 0.72) : "transparent"
     border.color: T.line
-    border.width: T.border
+    border.width: framed ? T.border : 0
     ColumnLayout {
         id: body
         x: T.pad

@@ -18,6 +18,24 @@ QtObject {
     readonly property color accent: immersive ? "#ffffff" : theme.accent
     // Buttons that are on. Sliders stay white over the artwork, but these keep the accent.
     readonly property color mark: immersive ? theme.litAccent : theme.accent
+    // A cover can be dark in a light window, or luminous in a dark one.
+    // These roles belong only to controls painted directly on the glass.
+    component ArtworkInk: QtObject {
+        required property var roles
+        readonly property color bg: roles.background
+        readonly property color text: roles.text
+        readonly property color dim: roles.dim
+        readonly property color focusRing: text
+        readonly property color hover: Qt.alpha(text, 0.10)
+        readonly property color accent: text
+        readonly property color mark: roles.mark
+        readonly property color selection: Qt.alpha(mark, 0.14)
+        readonly property real pageLuminance: roles.pageLuminance
+    }
+    readonly property ArtworkInk onDark: ArtworkInk { roles: T.theme.darkGlass }
+    readonly property ArtworkInk onLight: ArtworkInk { roles: T.theme.lightGlass }
+    readonly property real pageLuminance: theme.pageLuminance
+
     // Warns before something is lost, in text that stays readable on the dark scene.
     readonly property color danger: "#ff7a70"
     readonly property color ink: immersive ? "#111216" : theme.onAccent

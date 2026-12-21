@@ -471,18 +471,21 @@ ApplicationWindow {
             y: T.gap
             spacing: T.gap
             PanelButton {
+                colors: pane.colors
                 objectName: "toggleSidebar"
                 glyph: "panel-left"
                 hint: "Barre latérale"
                 onClicked: T.showSidebar = !T.showSidebar
             }
             PanelButton {
+                colors: pane.colors
                 glyph: "chevron-left"
                 enabled: n.history.length > 0
                 hint: "Précédent"
                 onClicked: n.back(false)
             }
             PanelButton {
+                colors: pane.colors
                 glyph: "chevron-right"
                 enabled: n.future.length > 0
                 hint: "Suivant"
@@ -495,12 +498,14 @@ ApplicationWindow {
             y: T.gap
             spacing: T.gap
             PanelButton {
+                colors: pane.colors
                 glyph: "refresh-cw"
                 hint: "Actualiser"
                 visible: n.page !== "settings"
                 onClicked: n.refresh()
             }
             PanelButton {
+                colors: pane.colors
                 objectName: "toggleOutputs"
                 visible: n.canOutput
                 glyph: "monitor"
@@ -509,6 +514,7 @@ ApplicationWindow {
                 onClicked: n.showPanel(true)
             }
             PanelButton {
+                colors: pane.colors
                 objectName: "toggleQueue"
                 visible: n.canQueue
                 glyph: "audio-lines"
@@ -517,6 +523,7 @@ ApplicationWindow {
                 onClicked: n.showPanel(false)
             }
             PanelButton {
+                colors: pane.colors
                 objectName: "toggleLyrics"
                 visible: n.canLyrics
                 glyph: "mic-vocal"
@@ -677,11 +684,11 @@ ApplicationWindow {
     }
     Component {
         id: tracks
-        TrackPage {}
+        TrackPage { colors: pane.colors }
     }
     Component {
         id: trackDetail
-        TrackDetail {}
+        TrackDetail { colors: pane.colors }
     }
     Component {
         id: defaultPlaybackControls

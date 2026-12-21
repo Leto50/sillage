@@ -8,6 +8,7 @@
 #include <QLocale>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSaveFile>
@@ -16,6 +17,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <algorithm>
 
 class ProviderTest : public QObject {
     Q_OBJECT
@@ -484,6 +486,99 @@ class ProviderTest : public QObject {
         QCOMPARE(system.appearance(), Theme::read("").values);
         System fresh(source);
         QCOMPARE(fresh.appearance(), Theme::read("").values);
+    }
+    void artworkContrast() {
+        QImage sample(4, 4, QImage::Format_ARGB32);
+        sample.fill(Qt::black);
+        sample.setPixelColor(0, 0, Qt::white);
+        QVERIFY(Theme::prefersLightText(sample));
+        sample.fill(Qt::yellow);
+        sample.setPixelColor(0, 0, Qt::black);
+        QVERIFY(!Theme::prefersLightText(sample));
+        sample.fill(Qt::transparent);
+        sample.setPixelColor(0, 0, Qt::white);
+        QVERIFY(!Theme::prefersLightText(sample));
+
+        const auto light = Theme::read("", {{"mode", "light"}}).values;
+        const auto dark = Theme::read("", {{"mode", "dark"}}).values;
+        for (const auto key : {"darkGlass", "lightGlass"}) {
+            const auto ink = light[key].toMap();
+            const auto other = dark[key].toMap();
+            QCOMPARE(ink["pageLuminance"], other["pageLuminance"]);
+            QCOMPARE(ink["text"], other["text"]);
+            QCOMPARE(ink["dim"], other["dim"]);
+        }
+        QVERIFY(light["darkGlass"].toMap()["pageLuminance"].toDouble() < 0);
+        QVERIFY(light["lightGlass"].toMap()["pageLuminance"].toDouble() > 0);
+    }
+    void pageGlassRendering() {
+        if (qgetenv("QT_QUICK_BACKEND") == "software")
+            QSKIP("Page glass requires a shader backend. Run this slot under Xvfb with OpenGL.");
+
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("page_glass_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        Interface ui(source);
+        ui.system.setPreference("mode", "light");
+        ui.system.setPreference("motion", "off");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto nav = window->findChild<QObject *>("navigation");
+        auto pane = window->findChild<QQuickItem *>("pageGlass");
+        QVERIFY(nav && pane && pane->property("accelerated").toBool());
+        const auto colors = [pane] { return pane->property("colors").value<QObject *>(); };
+        auto theme = colors();
+        QVERIFY(theme);
+        const auto open = [nav](const QString &art) {
+            const QVariantMap album{
+                {"key", art}, {"kind", "album"}, {"title", "Test"}, {"art", art}};
+            return QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
+                                             Q_ARG(QVariant, album), Q_ARG(QVariant, ""));
+        };
+        const QString sunset = "qrc:/assets/art/0.jpg", daylight = "qrc:/assets/art/2.jpg";
+        QVERIFY(open(sunset));
+        QTRY_COMPARE(pane->property("sampledSource").toString(), sunset);
+        QVERIFY(pane->property("darkArtwork").toBool());
+        QVERIFY(colors() && colors()->property("text").value<QColor>().lightnessF() > 0.5);
+
+        // Sample only the glass, excluding text, the cover and the reflective rim.
+        // The sunset should retain both dark reds and a range of shades in a light window.
+        const auto grab = pane->grabToImage(QSize(64, 40));
+        QVERIFY(grab);
+        QTRY_VERIFY(!grab->image().isNull());
+        const auto image = grab->image();
+        QList<int> reds;
+        int warm = 0;
+        for (int y = 4; y < image.height() - 4; ++y)
+            for (int x = 4; x < image.width() - 4; ++x) {
+                const auto color = image.pixelColor(x, y);
+                reds.append(color.red());
+                if (color.red() > color.blue() + 30 && color.lightness() < 128)
+                    ++warm;
+            }
+        QVERIFY(warm > reds.size() / 3);
+        std::sort(reds.begin(), reds.end());
+        QVERIFY(reds[reds.size() * 9 / 10] - reds[reds.size() / 10] > 15);
+
+        QVERIFY(open(daylight));
+        QTRY_COMPARE(pane->property("sampledSource").toString(), daylight);
+        QVERIFY(!pane->property("darkArtwork").toBool());
+        QVERIFY(colors() && colors()->property("text").value<QColor>().lightnessF() < 0.5);
+        QVERIFY(open(sunset));
+        ui.system.setPreference("showBackdrop", false);
+        QVERIFY(!pane->property("hasPalette").toBool());
+        QVERIFY(pane->property("sampledSource").toString().isEmpty());
+        QCOMPARE(colors(), theme);
     }
     void discordSettings() {
         const auto previous = QCoreApplication::applicationName();

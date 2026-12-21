@@ -9,9 +9,9 @@ ActionButton {
     background: Rectangle {
         radius: T.pill
         color: button.fill.a ? Qt.alpha(button.fill, Math.min(1, button.fill.a
-            + (button.hovered ? 0.2 : 0))) : button.hovered ? T.hover : "transparent"
+            + (button.hovered ? 0.2 : 0))) : button.hovered ? button.colors.hover : "transparent"
         border.width: button.visualFocus ? T.border * 2 : 0
-        border.color: T.focusRing
+        border.color: button.colors.focusRing
         Behavior on color {
             enabled: T.fast > 0
             ColorAnimation {

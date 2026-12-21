@@ -7,6 +7,7 @@
 #include <QFontMetrics>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -71,6 +72,35 @@ QColor litAccent(const QColor &accent) {
     return contrast(lit, glass) < 3 ? Qt::white : lit;
 }
 
+// Keep the album palette independent of the window. Bound the glass by
+// the secondary label at its lowest contrast and give accent text at least
+// the same contrast, retaining the chosen hue.
+QVariantMap glassInk(QColor accent, bool onDark) {
+    const QColor text = onDark ? QColor(Qt::white) : QColor("#111216");
+    const QColor base = onDark ? Qt::black : Qt::white;
+    constexpr double opacity = 0.8;
+    const auto channel = [onDark](double value) {
+        return value * opacity + (onDark ? 0.0 : 1.0 - opacity);
+    };
+    const QColor dim =
+        QColor::fromRgbF(channel(text.redF()), channel(text.greenF()), channel(text.blueF()));
+    const double limit = luminance(dim);
+    const double bound = (limit + 0.05) * (onDark ? 1.0 / 4.5 : 4.5) - 0.05;
+    const auto hue = accent.hslHueF();
+    const auto saturation = accent.hslSaturationF();
+    while (onDark ? luminance(accent) < limit : luminance(accent) > limit) {
+        const float next = accent.lightnessF() + (onDark ? 0.02f : -0.02f);
+        accent = QColor::fromHslF(hue, saturation, std::clamp(next, 0.0f, 1.0f));
+    }
+    QColor secondary = text;
+    secondary.setAlphaF(opacity);
+    return {{"text", text},
+            {"dim", secondary},
+            {"background", base},
+            {"mark", accent},
+            {"pageLuminance", onDark ? -bound : bound}};
+}
+
 QJsonObject load(const QString &path, Theme::Result &result) {
     QFileInfo info(path);
     if (!info.exists() && !info.isSymLink())
@@ -123,6 +153,19 @@ bool usableFont(const QString &name) {
            metrics.inFont('A') && metrics.inFont('0');
 }
 } // namespace
+
+bool Theme::prefersLightText(const QImage &sample) {
+    // Each swatch votes for the higher contrast. A small highlight should
+    // not turn a predominantly dark cover into a light page.
+    qint64 votes = 0;
+    for (int y = 0; y < sample.height(); ++y)
+        for (int x = 0; x < sample.width(); ++x) {
+            const QColor pixel = sample.pixelColor(x, y);
+            const double level = luminance(pixel) + 0.05;
+            votes += 1.05 / level > level / 0.05 ? pixel.alpha() : -pixel.alpha();
+        }
+    return votes > 0;
+}
 
 Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     Result result;
@@ -219,5 +262,7 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     }
     values["pageLuminance"] = lightPage ? bound : -bound;
     values["litAccent"] = litAccent(colors["accent"]);
+    values["darkGlass"] = glassInk(colors["accent"], true);
+    values["lightGlass"] = glassInk(colors["accent"], false);
     return result;
 }

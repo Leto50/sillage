@@ -7,6 +7,7 @@ import "Demo.js" as Demo
 // One song: who made it, the albums it appears on, its audio analysis and the editions behind it.
 Flickable {
     id: page
+    property QtObject colors: T
     objectName: "trackDetail"
     // The row that opened the page, completed by the source's full description when it arrives.
     readonly property var entry: {
@@ -136,7 +137,7 @@ Flickable {
     contentHeight: column.implicitHeight + T.pageBottom
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ThemeScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar { colors: page.colors }
 
     component Fact: Rectangle {
         id: fact
@@ -179,6 +180,7 @@ Flickable {
         spacing: T.pad
 
         SectionCard {
+            framed: page.colors === T
             RowLayout {
                 Layout.fillWidth: true
                 spacing: T.pad
@@ -198,6 +200,7 @@ Flickable {
                     spacing: T.gap
                     LabelText {
                         objectName: "trackTitle"
+                        color: page.colors.text
                         Layout.fillWidth: true
                         text: page.entry.title || ""
                         textFormat: Text.PlainText
@@ -208,11 +211,13 @@ Flickable {
                         font.weight: Font.ExtraBold
                     }
                     MediaCredits {
+                        colors: page.colors
                         Layout.fillWidth: true
                         entry: page.entry
                         fontSize: T.body
                     }
                     MediaCredits {
+                        colors: page.colors
                         visible: !!page.entry.album?.title
                         Layout.fillWidth: true
                         entry: page.entry
@@ -226,7 +231,7 @@ Flickable {
                         Layout.fillWidth: true
                         text: [page.released, page.entry.duration ? T.clock(page.entry.duration) : ""]
                             .filter(Boolean).join("  ·  ")
-                        color: T.dim
+                        color: page.colors.dim
                     }
                     Flow {
                         Layout.fillWidth: true
@@ -259,6 +264,7 @@ Flickable {
                             onClicked: n.showLyrics()
                         }
                         MediaActions {
+                            colors: page.colors
                             entry: page.entry
                             alwaysShowMenu: true
                         }

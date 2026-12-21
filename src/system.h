@@ -1,6 +1,7 @@
 #pragma once
 #include "provider.h"
 #include <QFileSystemWatcher>
+#include <QImage>
 #include <QTimer>
 
 class System : public QObject {
@@ -25,6 +26,7 @@ class System : public QObject {
     bool isUpdatingTheme() const { return updatingTheme; }
     int navigationWidth() const { return sidebarWidth; }
     void setSidebarWidth(int width);
+    Q_INVOKABLE bool prefersLightText(const QImage &sample) const;
     Q_INVOKABLE void reload();
     Q_INVOKABLE void copyText(const QString &text) const;
     Q_INVOKABLE void setPreference(const QString &key, const QVariant &value);

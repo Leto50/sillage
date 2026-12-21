@@ -3,6 +3,7 @@ import QtQuick.Controls
 
 Button {
     id: b
+    property QtObject colors: T
     property string glyph: ""
     property bool active: false
     property bool primary: false
@@ -13,7 +14,7 @@ Button {
     property string hint: ""
     property int size: T.icon
     property int cursor: Qt.PointingHandCursor
-    property color tint: primary ? T.ink : active ? T.mark : T.text
+    property color tint: primary ? T.ink : active ? b.colors.mark : b.colors.text
     implicitHeight: T.row
     implicitWidth: text ? implicitContentWidth + T.pad * 2 : T.row
     padding: 0
@@ -23,11 +24,11 @@ Button {
     icon.source: glyph ? "../assets/icons/" + glyph + ".svg" : ""
     icon.width: size
     icon.height: size
-    icon.color: navigation ? (active ? T.mark : hovered ? T.text : T.dim) : tint
+    icon.color: navigation ? (active ? b.colors.mark : hovered ? b.colors.text : b.colors.dim) : tint
     font.family: T.family
     font.pixelSize: T.body
     font.weight: primary || navigation && active ? Font.Bold : Font.Medium
-    palette.buttonText: navigation ? T.text : tint
+    palette.buttonText: navigation ? b.colors.text : tint
     Component.onCompleted: if (alignLeft)
         contentItem.alignment = Qt.AlignLeft | Qt.AlignVCenter
     background: Rectangle {
@@ -35,11 +36,11 @@ Button {
         // Over the artwork the colour of the icon is enough to show that a button is on.
         color: b.overArt ? (b.hovered ? T.surface : T.overlay)
             : b.primary ? (b.hovered && !T.immersive ? Qt.tint(T.accent, Qt.alpha(T.ink, 0.1)) : T.accent)
-            : b.active && !T.immersive ? T.selection
-            : b.hovered ? T.hover : b.pill ? T.shade : "transparent"
+            : b.active && !T.immersive ? b.colors.selection
+            : b.hovered ? b.colors.hover : b.pill ? T.shade : "transparent"
         border.width: b.visualFocus ? (T.immersive ? T.border : T.focusWidth)
             : b.pill && !b.primary && !T.immersive && !b.active ? T.border : 0
-        border.color: b.visualFocus ? (b.primary ? T.ink : T.focusRing) : T.line
+        border.color: b.visualFocus ? (b.primary ? T.ink : b.colors.focusRing) : T.line
         Behavior on color {
             enabled: T.fast > 0
             ColorAnimation {

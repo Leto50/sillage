@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ListView {
     id: view
+    property QtObject colors: T
     objectName: "trackPage"
     readonly property bool searching: n.page === "search"
     readonly property bool searchReady: searching && !n.loading && !n.searchFailed && count > 0
@@ -49,7 +50,7 @@ ListView {
     model: catalog
     clip: true
     reuseItems: true
-    ScrollBar.vertical: ThemeScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar { colors: view.colors }
     ThemeScrollAnchor {
         view: view
         cellHeight: T.track
@@ -106,7 +107,7 @@ ListView {
                 spacing: T.gap
                 LabelText {
                     visible: !view.playlistPage
-                    color: T.text
+                    color: view.colors.text
                     font.pixelSize: T.small
                     font.weight: Font.Bold
                     font.letterSpacing: 1.6
@@ -114,6 +115,7 @@ ListView {
                 }
                 LabelText {
                     Layout.fillWidth: true
+                    color: view.colors.text
                     text: view.featured.title || ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
@@ -122,6 +124,7 @@ ListView {
                     font.weight: Font.Bold
                 }
                 MediaCredits {
+                    colors: view.colors
                     visible: !view.playlistPage
                     Layout.fillWidth: true
                     entry: view.featured
@@ -133,7 +136,7 @@ ListView {
                     text: [catalog.count ? qsTr("%1 tracks").arg(catalog.count) : "",
                            view.playlistPage ? view.featured.artist : view.featured.year,
                            view.readOnly ? qsTr("Read-only") : ""].filter(Boolean).join("  ·  ")
-                    color: T.dim
+                    color: view.colors.dim
                     font.pixelSize: T.small
                 }
                 RowLayout {
@@ -158,6 +161,7 @@ ListView {
                         onClicked: n.play(view.featured, true)
                     }
                     MediaActions {
+                        colors: view.colors
                         entry: view.featured
                         alwaysShowMenu: true
                     }
@@ -168,17 +172,20 @@ ListView {
             visible: rail.visible
             width: parent.width
             LabelText {
+                color: view.colors.text
                 text: qsTr("Albums")
                 font.pixelSize: T.heading
                 font.bold: true
                 Layout.fillWidth: true
             }
             PanelButton {
+                colors: view.colors
                 glyph: "chevron-left"
                 enabled: !rail.atXBeginning
                 onClicked: rail.advance(-1)
             }
             PanelButton {
+                colors: view.colors
                 glyph: "chevron-right"
                 enabled: !rail.atXEnd
                 onClicked: rail.advance(1)
@@ -204,6 +211,7 @@ ListView {
             model: albumRail
             delegate: AlbumCard {
                 required property var modelData
+                colors: view.colors
                 width: rail.side
                 height: rail.height
                 entry: modelData
@@ -216,6 +224,7 @@ ListView {
             width: parent.width
             font.pixelSize: T.heading
             font.bold: true
+            color: view.colors.text
             text: n.page === "detail" ? "Titres" : n.labels[n.page] || ""
         }
         Item {
@@ -227,6 +236,7 @@ ListView {
         id: row
         required property var modelData
         required property int index
+        colors: view.colors
         entry: modelData
         width: view.inner
         number: entry.kind === "track" && !view.searching ? index + 1 : 0
@@ -238,7 +248,7 @@ ListView {
             visible: view.searchReady && view.activeFocus && row.ListView.isCurrentItem
             radius: T.radius
             color: "transparent"
-            border.color: T.focusRing
+            border.color: view.colors.focusRing
             border.width: T.border
         }
     }
@@ -246,7 +256,7 @@ ListView {
         width: view.inner
         height: view.searching ? 0 : T.track
         visible: !view.searching
-        color: T.dim
+        color: view.colors.dim
         text: n.loading ? "Chargement…" : view.count ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
     }
 }

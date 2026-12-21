@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Control {
     id: r
+    property QtObject colors: T
     objectName: "mediaRow"
     required property var entry
     property int number: 0
@@ -48,12 +49,12 @@ Control {
         radius: T.radius
         color: r.immersive ? "transparent"
             : r.lifted ? T.surface
-            : r.revealActions ? Qt.tint(Qt.alpha(T.bg, 0.55), Qt.alpha(T.text, 0.10))
-            : r.current ? (r.compact ? "transparent" : Qt.tint(Qt.alpha(T.bg, 0.55), T.selection))
-            : r.alternate && !r.compact ? Qt.tint(Qt.alpha(T.bg, 0.18), Qt.alpha(T.text, 0.035))
+            : r.revealActions ? Qt.tint(Qt.alpha(r.colors.bg, 0.55), Qt.alpha(r.colors.text, 0.10))
+            : r.current ? (r.compact ? "transparent" : Qt.tint(Qt.alpha(r.colors.bg, 0.55), r.colors.selection))
+            : r.alternate && !r.compact ? Qt.tint(Qt.alpha(r.colors.bg, 0.18), Qt.alpha(r.colors.text, 0.035))
             : "transparent"
         border.width: r.visualFocus ? T.border : 0
-        border.color: T.focusRing
+        border.color: r.colors.focusRing
         Behavior on color {
             enabled: T.fast > 0
             ColorAnimation {
@@ -108,12 +109,13 @@ Control {
                 anchors.fill: parent
                 visible: !favoriteButton.visible && !r.gripped
                 text: r.number > 0 ? r.number : ""
-                color: T.dim
+                color: r.colors.dim
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: T.small
             }
             ActionButton {
                 id: favoriteButton
+                colors: r.colors
                 objectName: "favoriteShortcut"
                 property bool mediaTarget: true
                 anchors.fill: parent
@@ -121,7 +123,7 @@ Control {
                 enabled: n.canSetPreference(r.entry, false)
                 focusPolicy: Qt.TabFocus
                 glyph: r.favorite === true ? "heart-filled" : "heart"
-                tint: r.favorite === true ? T.mark : T.dim
+                tint: r.favorite === true ? r.colors.mark : r.colors.dim
                 hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
                 onClicked: n.setPreference(r.entry, false, r.favorite !== true)
             }
@@ -150,7 +152,7 @@ Control {
                     radius: Math.min(T.radius, width / 6)
                     color: Qt.rgba(0, 0, 0, 0.52)
                     border.width: parent.visualFocus ? T.border : 0
-                    border.color: T.focusRing
+                    border.color: r.colors.focusRing
                 }
                 onClicked: r.clicked()
             }
@@ -174,7 +176,7 @@ Control {
                         height: width
                         radius: width / 2
                         color: remove.hovered ? "#c92d28" : "#e43f38"
-                        border.color: remove.visualFocus ? T.focusRing : "white"
+                        border.color: remove.visualFocus ? r.colors.focusRing : "white"
                         border.width: T.border
                         Rectangle {
                             objectName: "removeGlyph"
@@ -205,7 +207,7 @@ Control {
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                     text: r.entry.title || qsTr("Untitled")
                     textFormat: Text.PlainText
-                    color: r.current && !r.compact ? T.mark : T.text
+                    color: r.current && !r.compact ? r.colors.mark : r.colors.text
                     font.weight: Font.DemiBold
                     font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3)
                         : r.compact && r.current ? T.mediaTitle : T.body
@@ -223,7 +225,7 @@ Control {
                     visible: !r.compact && r.favorite === true
                     opacity: favoriteButton.visible ? 0 : 1
                     text: "♥"
-                    color: T.accent
+                    color: r.colors.accent
                     font.pixelSize: T.small
                 }
                 Item { Layout.fillWidth: true }
@@ -233,6 +235,7 @@ Control {
                 visible: !r.wide
                 active: visible
                 sourceComponent: MediaCredits {
+                    colors: r.colors
                     entry: r.details
                     fallback: T.kind(r.entry.kind)
                     showAlbum: r.immersive
@@ -244,6 +247,7 @@ Control {
                 visible: !r.wide && !r.immersive && !!r.details.album?.title
                 active: visible
                 sourceComponent: MediaCredits {
+                    colors: r.colors
                     entry: r.details
                     showArtists: false
                     showAlbum: true
@@ -259,6 +263,7 @@ Control {
                 readonly property var artistLinks: r.details.artists || []
                 spacing: 0
                 MediaCredits {
+                    colors: r.colors
                     Layout.fillWidth: true
                     entry: r.details
                     artistCredits: parent.artistLinks.slice(0, 1)
@@ -266,6 +271,7 @@ Control {
                     fontSize: T.body - 1
                 }
                 MediaCredits {
+                    colors: r.colors
                     Layout.fillWidth: true
                     visible: parent.artistLinks.length > 1
                     entry: r.details
@@ -280,6 +286,7 @@ Control {
             visible: r.wide
             active: visible
             sourceComponent: MediaCredits {
+                colors: r.colors
                 entry: r.details
                 showArtists: false
                 showAlbum: true
@@ -291,9 +298,10 @@ Control {
             visible: !r.compact && !r.isTrack
             text: T.kind(r.entry.kind)
             font.pixelSize: T.small
-            color: T.dim
+            color: r.colors.dim
         }
         MediaActions {
+            colors: r.colors
             id: trailing
             entry: r.entry
             playInDetail: !r.compact
@@ -314,7 +322,7 @@ Control {
         focusPolicy: Qt.NoFocus
         glyph: "grip-vertical"
         size: T.icon - 2
-        tint: T.dim
+        tint: r.colors.dim
         cursor: Qt.OpenHandCursor
         hint: qsTr("Drag to reorder · Alt+↑ or Alt+↓")
         Accessible.ignored: true

@@ -51,8 +51,9 @@ vec3 atmosphere(vec2 p) {
     if (hasPalette > 0.0) {
         // Follow the perimeter, as in the spill beside fullscreen artwork.
         // Pull colours from a narrow strip, never the shapes in the centre.
-        vec2 wave = 0.04 * sin(f.yx * 5.0) + 0.02 * sin(f.yx * 9.0);
-        vec2 at = p + wave;
+        vec2 wave = sin(5.0 * p.yx + 8.0 * p)
+                  + 0.6 * sin(9.0 * p.yx - 11.0 * p + 1.3);
+        vec2 at = p + 0.10 * wave;
         vec3 left = tint(vec2(0.028, at.y));
         vec3 right = tint(vec2(0.972, at.y));
         vec3 across = mix(left, right, smoothstep(0.15, 0.85, at.x));
@@ -60,7 +61,10 @@ vec3 atmosphere(vec2 p) {
                          smoothstep(0.1, 0.9, at.y));
         float side = smoothstep(0.08, 0.44, abs(at.x - 0.5));
         vec3 spill = mix(along, across, side);
-        ink = mix(ink, spill, 0.78);
+        // Preserve the cover's dark edges and bright streaks as they cross
+        // the pane, without projecting the subject itself.
+        ink = mix(ink, spill, 0.55 + 0.4 * side);
+        ink = smoothstep(vec3(0.0), vec3(1.0), ink);
         return clamp(mix(vec3(dot(ink, LUMA)), ink, 1.22), 0.0, 1.0);
     }
 
