@@ -50,7 +50,8 @@ Control {
             : r.lifted ? T.surface
             : r.revealActions ? Qt.tint(Qt.alpha(T.bg, 0.55), Qt.alpha(T.text, 0.10))
             : r.current ? (r.compact ? "transparent" : Qt.tint(Qt.alpha(T.bg, 0.55), T.selection))
-            : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
+            : r.alternate && !r.compact ? Qt.tint(Qt.alpha(T.bg, 0.18), Qt.alpha(T.text, 0.035))
+            : "transparent"
         border.width: r.visualFocus ? T.border : 0
         border.color: T.focusRing
         Behavior on color {

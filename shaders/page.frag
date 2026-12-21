@@ -29,22 +29,28 @@ vec3 glass(vec2 uv) {
         ink = mix(ink, neighbours * 0.25, 0.6);
     }
 
-    // Work in linear light. Lift the colour before scattering theme light on light
-    // themes, and attenuate bright patches behind light text on dark themes.
-    if (pageLuminance > 0.0)
-        ink /= max(0.48, max(ink.r, max(ink.g, ink.b)));
-    vec3 linear = pow((ink + 0.055) / 1.055, vec3(2.4));
-    float luma = dot(linear, LUMA);
-    if (pageLuminance > 0.0) {
-        float floorY = min(1.0, pageLuminance + 0.075);
-        vec3 scatter = pow((base.rgb + 0.055) / 1.055, vec3(2.4));
-        float lift = clamp((floorY - luma) / max(0.001, dot(scatter, LUMA) - luma), 0.0, 1.0);
-        linear = mix(linear, scatter, lift);
-    } else {
-        float ceiling = max(0.001, -pageLuminance * 0.76);
-        linear *= ceiling * (1.0 - exp(-luma / ceiling)) / max(luma, 0.00001);
-    }
-    return max(vec3(0.0), 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055);
+    return ink;
+}
+
+vec3 toLinear(vec3 rgb) {
+    return mix(pow((rgb + 0.055) / 1.055, vec3(2.4)), rgb / 12.92,
+               lessThanEqual(rgb, vec3(0.04045)));
+}
+
+// Include the reflection in the contrast check. In either direction, mix
+// only enough theme background to reach the foreground's luminance bound.
+vec3 preserveContrast(vec3 rgb) {
+    vec3 surface = toLinear(rgb);
+    float luminance = dot(surface, LUMA);
+    float delta = abs(pageLuminance) - luminance;
+    if (delta * pageLuminance <= 0.0)
+        return rgb;
+
+    vec3 background = toLinear(base.rgb);
+    float amount = delta / (dot(background, LUMA) - luminance);
+    vec3 result = mix(surface, background, clamp(amount, 0.0, 1.0));
+    return mix(1.055 * pow(result, vec3(1.0 / 2.4)) - 0.055, 12.92 * result,
+               lessThanEqual(result, vec3(0.0031308)));
 }
 
 // Signed distance and outward normal of the rounded pane, as on the fullscreen card.
@@ -71,6 +77,7 @@ void main() {
     float facing = dot(normal, vec2(-0.53, -0.85));
     float shine = 1.0 - smoothstep(0.0, 0.52, abs(uv.x + 0.78 * uv.y - 0.36));
     ink = mix(ink, vec3(1.0), (0.024 + 0.038 * shine) * (1.0 - uv.y));
+    ink = preserveContrast(ink);
     ink += bevel * (0.022 + 0.065 * max(0.0, facing));
     float rim = 1.0 - smoothstep(0.45, 1.55, edge);
     ink = mix(ink, vec3(1.0 - light), rim * (0.16 + 0.32 * max(0.0, facing)));
