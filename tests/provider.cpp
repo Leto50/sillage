@@ -570,6 +570,19 @@ class ProviderTest : public QObject {
         std::sort(reds.begin(), reds.end());
         QVERIFY(reds[reds.size() * 9 / 10] - reds[reds.size() / 10] > 15);
 
+        // The rail masks and glass must form one opaque surface. A second
+        // alpha ramp on the glass leaves translucent pixels along each arc.
+        const auto stage = pane->parentItem()->grabToImage();
+        QVERIFY(stage);
+        QTRY_VERIFY(!stage->image().isNull());
+        const auto frame = stage->image();
+        const int radius = qRound(pane->property("radius").toReal() * frame.devicePixelRatio());
+        for (int y = 0; y < radius; ++y)
+            for (int x = 0; x < radius; ++x)
+                for (int row : {y, frame.height() - 1 - y})
+                    for (int column : {x, frame.width() - 1 - x})
+                        QCOMPARE(frame.pixelColor(column, row).alpha(), 255);
+
         QVERIFY(open(daylight));
         QTRY_COMPARE(pane->property("sampledSource").toString(), daylight);
         QVERIFY(!pane->property("darkArtwork").toBool());
