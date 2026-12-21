@@ -5,81 +5,46 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec4 base;
-    vec4 primary;
     float hasPalette;
+    float pageLuminance;
     vec2 extent;
     float radius;
+    float diffusion;
 };
 
-layout(binding = 1) uniform sampler2D tones;
+layout(binding = 1) uniform sampler2D field;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
-// Hold the fullscreen atmosphere at its initial phase.
-const float phase = 0.0;
+// Transmit the colour field through the pane. Scatter nearby light without
+// washing the whole surface with a fixed percentage of the theme background.
+vec3 glass(vec2 uv) {
+    vec3 ink = texture(field, uv).rgb;
+    if (hasPalette == 0.0)
+        return ink;
+    if (diffusion > 0.0) {
+        vec2 d = vec2(diffusion) / extent;
+        vec3 neighbours = texture(field, uv + d).rgb + texture(field, uv - d).rgb
+                        + texture(field, uv + vec2(d.x, -d.y)).rgb
+                        + texture(field, uv + vec2(-d.x, d.y)).rgb;
+        ink = mix(ink, neighbours * 0.25, 0.6);
+    }
 
-// Stay on the cover, mirrored at its edges.
-vec2 mirror(vec2 at) {
-    return 1.0 - abs(mod(at, 2.0) - 1.0);
-}
-
-mat2 turn(float angle) {
-    float s = sin(angle), c = cos(angle);
-    return mat2(c, s, -s, c);
-}
-
-vec3 tint(vec2 at) {
-    if (hasPalette > 0.0)
-        return texture(tones, mirror(at)).rgb;
-    vec2 cell = mirror(at) * 4.0 - 0.5;
-    at = (floor(cell) + smoothstep(0.0, 1.0, fract(cell)) + 0.5) / 4.0;
-    // Without a cover, feed a neutral ramp through the same folds. Its output
-    // controls only the amount of accent mixed into the theme background.
-    return vec3(smoothstep(0.75, 1.35, at.x + at.y));
-}
-
-// Yellow and orange turn to olive and brown when they get darker. Lean them towards red, or
-// towards green on the other side of yellow, to keep them looking like colours.
-vec3 warm(vec3 ink, float amount) {
-    float yellow = clamp(2.0 * (min(ink.r, ink.g) - ink.b) / (ink.r + ink.g + 0.02), 0.0, 1.0);
-    float red = smoothstep(-0.30, -0.05, (ink.r - ink.g) / (max(ink.r, ink.g) + 0.02));
-    ink.rg *= 1.0 - amount * yellow * vec2(1.0 - red, red);
-    return ink;
-}
-
-// Roll off towards the luminance that white text needs behind it. Measuring the light instead
-// of the strongest channel leaves red, orange and blue vivid.
-vec3 expose(vec3 ink, float limit) {
-    float light = dot(ink * ink, LUMA) + 0.0001;
-    ink *= sqrt(limit * (1.0 - exp(-light / limit)) / light);
-    return min(ink, 0.96);
-}
-
-// Keep this function identical to atmosphere() in immersive.frag.
-vec3 atmosphere(vec2 p, vec3 average, float limit) {
-    vec2 f = (p - 0.5) * vec2(extent.x / extent.y, 1.0);
-    f += 0.30 * sin(2.3 * f.yx + phase * vec2(9.0, -11.0) + vec2(0.0, 1.7));
-    f += 0.17 * sin(4.1 * f.yx + phase * vec2(-14.0, 10.0) + vec2(2.1, 0.4));
-    f += 0.08 * sin(7.3 * f.yx + phase * vec2(13.0, 19.0));
-    float twist = 1.5 * exp(-1.3 * dot(f, f));
-    vec3 near = tint(turn(4.0 * phase + twist) * f * 0.62 + 0.5);
-    vec3 far = tint(turn(2.4 - 5.0 * phase - twist) * f * 0.95 + vec2(0.36, 0.61));
-    float fold = 0.5 + 0.5 * sin(dot(f, vec2(3.1, -2.2)) + 8.0 * phase);
-    vec3 ink = mix(near, far, smoothstep(0.15, 0.85, fold));
-
-    // Expose dark and light covers alike. Muted hues need help, since blurring
-    // averages them to grey, while vivid ones are left close to the original.
-    float level = dot(average, LUMA);
-    float light = dot(ink, LUMA);
-    float peak = max(ink.r, max(ink.g, ink.b));
-    float vivid = (peak - min(ink.r, min(ink.g, ink.b))) / (peak + 0.02);
-    ink = max(vec3(0.0), mix(vec3(light), ink, mix(3.8, 1.15, smoothstep(0.05, 0.90, vivid))));
-    ink *= clamp(0.44 / (level + 0.09), 0.7, 2.6);
-    // Brown is a dark orange, so light the warm shades. What is nearly black stays black.
-    float brown = smoothstep(0.25, 0.75, (min(ink.r, 1.4 * ink.g) - ink.b) / (peak + 0.05));
-    ink *= 1.0 + 1.5 * brown * (1.0 - smoothstep(0.05, 0.50, light));
-    float glow = smoothstep(0.0, 1.0, 0.5 + 0.5 * sin(dot(f, vec2(-2.0, 3.4)) - 7.0 * phase));
-    ink = warm(ink * mix(0.50 + 0.26 * brown, 1.20, glow), 0.52 - 0.18 * glow);
-    return expose(ink, limit) + vec3(0.012, 0.013, 0.017);
+    // Work in linear light. Lift the colour before scattering theme light on light
+    // themes, and attenuate bright patches behind light text on dark themes.
+    if (pageLuminance > 0.0)
+        ink /= max(0.48, max(ink.r, max(ink.g, ink.b)));
+    vec3 linear = pow((ink + 0.055) / 1.055, vec3(2.4));
+    float luma = dot(linear, LUMA);
+    if (pageLuminance > 0.0) {
+        float floorY = min(1.0, pageLuminance + 0.075);
+        vec3 scatter = pow((base.rgb + 0.055) / 1.055, vec3(2.4));
+        float lift = clamp((floorY - luma) / max(0.001, dot(scatter, LUMA) - luma), 0.0, 1.0);
+        linear = mix(linear, scatter, lift);
+    } else {
+        float ceiling = max(0.001, -pageLuminance * 0.76);
+        linear *= ceiling * (1.0 - exp(-luma / ceiling)) / max(luma, 0.00001);
+    }
+    return max(vec3(0.0), 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055);
 }
 
 // Signed distance and outward normal of the rounded pane, as on the fullscreen card.
@@ -100,13 +65,7 @@ void main() {
     bevel *= bevel;
     vec2 uv = p + normal * bevel * radius / extent;
     float light = smoothstep(0.0, 1.0, dot(base.rgb, LUMA));
-    vec3 average = 0.25 * (tint(vec2(0.28)) + tint(vec2(0.72)) + tint(vec2(0.28, 0.72))
-                           + tint(vec2(0.72, 0.28)));
-    vec3 air = atmosphere(uv, average, 0.17);
-    // Keep the header luminous and dim the folds behind the track list.
-    float transmission = mix(0.78, 0.52, smoothstep(0.08, 0.45, p.y));
-    vec3 ink = hasPalette == 0.0 ? mix(base.rgb, primary.rgb, 0.62 * dot(air, LUMA))
-                                 : mix(air * transmission, mix(base.rgb, air, 0.24), light);
+    vec3 ink = glass(uv);
 
     // Soft reflection across the face and a fine directional highlight on the lip.
     float facing = dot(normal, vec2(-0.53, -0.85));

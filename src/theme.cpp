@@ -206,6 +206,18 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     }
     for (auto it = colors.cbegin(); it != colors.cend(); ++it)
         values[it.key()] = it.value();
+    // A positive bound is the minimum luminance behind dark ink. A negative
+    // bound is the negated maximum behind light ink.
+    const double bg = luminance(colors["background"]);
+    const bool lightPage = bg > luminance(colors["text"]);
+    double bound = lightPage ? 0.0 : 1.0;
+    for (const auto key : {"text", "secondary", "accent", "focus"}) {
+        const double ink = luminance(colors[key]) + 0.05;
+        const double ratio = key == QStringLiteral("focus") ? 3.0 : 4.5;
+        bound = lightPage ? std::max(bound, ink * ratio - 0.05)
+                          : std::min(bound, ink / ratio - 0.05);
+    }
+    values["pageLuminance"] = lightPage ? bound : -bound;
     values["litAccent"] = litAccent(colors["accent"]);
     return result;
 }

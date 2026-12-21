@@ -25,7 +25,7 @@ set_property(SOURCE src/creditsengine.cpp PROPERTY COMPILE_DEFINITIONS
 add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/maplaylists.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
 target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
-set(player_shaders shaders/page.frag shaders/round.frag shaders/soften.frag shaders/immersive.frag)
+set(player_shaders shaders/atmosphere.frag shaders/page.frag shaders/round.frag shaders/soften.frag shaders/immersive.frag)
 qt_add_shaders(sillage rounded PREFIX "/" FILES ${player_shaders})
 target_link_libraries(sillage PRIVATE musicassistant Qt6::QuickControls2 Qt6::Svg)
 file(GLOB resources CONFIGURE_DEPENDS ui/* assets/icons/*.svg assets/art/*.jpg assets/icon.svg)

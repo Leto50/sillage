@@ -176,6 +176,12 @@ class ProviderTest : public QObject {
         // The fullscreen scene keeps an accent that is already light and lifts a dark one.
         QCOMPARE(defaults.values.value("litAccent"), defaults.values.value("accent"));
         const auto bright = Theme::read(path, {{"mode", "light"}}).values;
+        QVERIFY(defaults.values["pageLuminance"].toDouble() < 0);
+        QVERIFY(bright["pageLuminance"].toDouble() > 0);
+        const auto custom = Theme::read(path, {{"mode", "light"}, {"background", "#e3f3ff"},
+                                               {"secondary", "#303844"}, {"accent", "#302060"}});
+        QVERIFY(custom.diagnostics.isEmpty());
+        QVERIFY(custom.values["pageLuminance"].toDouble() < bright["pageLuminance"].toDouble());
         const auto dark = bright.value("accent").value<QColor>();
         const auto lit = bright.value("litAccent").value<QColor>();
         QVERIFY(lit.lightnessF() > 0.6 && lit.hslSaturationF() > 0.8);
