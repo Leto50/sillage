@@ -73,6 +73,10 @@ QtObject {
     property int ticket: -1
     property bool loading: false
     property bool more: false
+    // How many items the open library section holds, or 0 while the source has not told.
+    property int counted: 0
+    property int countTicket: -1
+    readonly property int total: counted || (paginated && !more && !loading ? catalog.count : 0)
     property bool panel: false
     property bool outputs: false
     // The right panel shows lyrics instead of the queue or outputs.
@@ -84,7 +88,7 @@ QtObject {
     property bool playing: demo ? !paused : player.state.playing
     property var demoQueue: Demo.list("tracks").slice(1).map((item, index) =>
         Object.assign(item, {id: "demo-entry-" + index, removable: true, movable: true}))
-    property var demoFavorites: ({})
+    property var demoFavorites: ({track2: true, track6: true})
     property var next: demo ? demoQueue : player.queue
     readonly property var demoEarlier: ["demo-earlier-0", "demo-earlier-1"].map((id, index) =>
         Object.assign(Demo.make("track", 10 + index), {id, place: "earlier"}))
@@ -201,6 +205,8 @@ QtObject {
         albumRail.clear();
         albumsKey = "";
         albumsTicket = -1;
+        counted = 0;
+        countTicket = -1;
         detail = s.detail;
         query = s.query;
         // Set before the page so that entering search builds only the requested view.
@@ -297,6 +303,10 @@ QtObject {
         if (page === "playlists")
             playlistsTicket = -1;
         requestPage(0);
+        if (paginated) {
+            countTicket = player.ticket();
+            player.count(countTicket, sections[page]);
+        }
     }
     function refreshSidebar() {
         if (demo || !canBrowse)
@@ -640,6 +650,10 @@ QtObject {
                 n.more = n.paginated && canContinue && data.length > 0;
                 n.finish();
             }
+        }
+        function onCounted(id, total) {
+            if (id === n.countTicket)
+                n.counted = total;
         }
         function onBrowseFailed(id) {
             if (n.searches.fail(id))

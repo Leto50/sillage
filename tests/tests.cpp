@@ -1160,6 +1160,11 @@ class Tests : public QObject {
                 } else if (cmd == "music/artists/library_items") {
                     response["error_code"] = 1;
                     response["details"] = "Access denied";
+                } else if (cmd == "music/albums/count") {
+                    response["result"] = 340;
+                } else if (cmd == "music/tracks/count") {
+                    response["error_code"] = 1;
+                    response["details"] = "Invalid command";
                 } else if (cmd == "music/search") {
                     response["result"] =
                         QJsonObject{{"tracks", QJsonArray{QJsonObject{{"name", "Test"}}}}};
@@ -1187,6 +1192,16 @@ class Tests : public QObject {
         p.browse(14, Section::Albums, "", "", 60);
         QTRY_COMPARE(rows.size(), 3);
         QCOMPARE(calls["music/albums/library_items"]["offset"].toInt(), 60);
+        QSignalSpy totals(&p, &Playback::counted), refusals(&p, &Playback::failure);
+        p.count(18, Section::Albums);
+        QTRY_COMPARE(totals.size(), 1);
+        QCOMPARE(totals.first(), QVariantList({18, 340}));
+        // An older server refuses the command. The library then shows no total, and no error.
+        p.count(19, Section::Tracks);
+        p.count(20, Section::Albums);
+        QTRY_COMPARE(totals.size(), 2);
+        QCOMPARE(totals.last()[0].toInt(), 20);
+        QVERIFY(refusals.isEmpty());
         const QString artist = "remote://artist/mapped";
         p.browse(16, Section::Detail, "", artist, 0);
         QTRY_COMPARE(rows.size(), 4);

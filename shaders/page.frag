@@ -37,35 +37,32 @@ vec3 toLinear(vec3 rgb) {
                lessThanEqual(rgb, vec3(0.04045)));
 }
 
-// Compress the whole tonal range into the readable interval instead of
-// clipping every failing pixel to the same luminance.
-vec3 preserveContrast(vec3 rgb) {
-    vec3 surface = toLinear(rgb);
-    float y = dot(surface, LUMA);
+float encode(float level) {
+    return level <= 0.0031308 ? 12.92 * level : 1.055 * pow(level, 1.0 / 2.4) - 0.055;
+}
+
+// The colours of a cover, held within the luminance that the page ink allows. A dark page dims
+// bright colours along one curve instead of clipping them. A pale page lets a share of them
+// through its paper.
+vec3 settle(vec3 rgb) {
     float bound = abs(pageLuminance);
-    vec3 background = toLinear(base.rgb);
+    float y = dot(toLinear(rgb), LUMA);
+    if (pageLuminance < 0.0)
+        return rgb * pow(bound / (bound + y * (1.0 - bound)), 0.441);
+    return mix(base.rgb, rgb, 1.0 - encode(bound) - 0.062 * y);
+}
+
+// Without a cover the gradient already has the hues of the theme. Bring back only what passes the
+// bound.
+vec3 preserveContrast(vec3 rgb) {
+    vec3 surface = toLinear(rgb), background = toLinear(base.rgb);
     float bg = dot(background, LUMA);
     float direction = sign(pageLuminance);
-    float range = direction * (bg - bound);
-    float distance = direction * (bg - y);
-    if (distance <= 0.0)
+    float range = direction * (bg - abs(pageLuminance));
+    float distance = direction * (bg - dot(surface, LUMA));
+    if (distance <= range)
         return rgb;
-    float span = pageLuminance > 0.0 ? bg : 1.0 - bg;
-    // A theme-only gradient already has the intended range and hue.
-    float weight = hasPalette > 0.0
-        ? range / (range + distance * (1.0 - range / span))
-        : min(1.0, range / distance);
-    vec3 result = mix(background, surface, weight);
-
-    // Scale chroma with the available light, then fit all three channels
-    // together so a saturated highlight keeps its hue and luminance.
-    vec3 chroma = rgb - dot(rgb, LUMA);
-    float peak = max(rgb.r, max(rgb.g, rgb.b));
-    float gain = sqrt(max(result.r, max(result.g, result.b)) / max(peak, 0.001));
-    vec3 offset = chroma * (1.0 - weight) * gain * hasPalette;
-    vec3 room = mix(result, 1.0 - result, greaterThan(offset, vec3(0.0)));
-    vec3 fit = room / max(abs(offset), vec3(0.00001));
-    result = clamp(result + offset * min(1.0, min(fit.r, min(fit.g, fit.b))), 0.0, 1.0);
+    vec3 result = clamp(mix(background, surface, range / distance), 0.0, 1.0);
     return mix(1.055 * pow(result, vec3(1.0 / 2.4)) - 0.055, 12.92 * result,
                lessThanEqual(result, vec3(0.0031308)));
 }
@@ -94,7 +91,7 @@ void main() {
     float facing = dot(normal, vec2(-0.53, -0.85));
     float shine = 1.0 - smoothstep(0.0, 0.52, abs(uv.x + 0.78 * uv.y - 0.36));
     ink = mix(ink, vec3(1.0), (0.024 + 0.038 * shine) * (1.0 - uv.y));
-    ink = preserveContrast(ink);
+    ink = hasPalette > 0.0 ? settle(ink) : preserveContrast(ink);
     ink += bevel * (0.022 + 0.065 * max(0.0, facing));
     // Integrate the inner edge of the one-unit highlight over a screen pixel.
     float pixel = max(fwidth(edge), 0.0001);

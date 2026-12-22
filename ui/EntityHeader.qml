@@ -1,0 +1,88 @@
+import QtQuick
+
+// The top of an album, a playlist, an artist or a song: its picture, its name, what is known about
+// it, and what can be done with it.
+Item {
+    id: header
+    property QtObject colors: T
+    required property var entry
+    readonly property bool round: entry.kind === "artist"
+    property Component facts
+    property Component actions
+    readonly property int gap: T.tight ? 18 : 30
+    readonly property int cover: Math.round(Math.max(T.tight ? 98 : 165, Math.min(T.tight ? 135 : 252, width * 0.207)))
+    readonly property real nameSize: T.tight ? 29 : Math.max(34, Math.min(53, cover * 0.224))
+    // A long name is smaller, so that it seldom needs a third line.
+    readonly property int titleSize: Math.round(nameSize * (words.width > 0 && measure.advanceWidth > words.width * 1.9 ? 0.7 : 1))
+    implicitHeight: Math.max(cover, words.height)
+
+    TextMetrics {
+        id: measure
+        text: header.entry.title || ""
+        font.family: T.family
+        font.pixelSize: header.nameSize
+        font.weight: Font.Bold
+    }
+    Item {
+        objectName: "featuredCover"
+        y: header.height - height
+        width: header.cover
+        height: width
+        MediaContext { entry: header.entry }
+        Portrait {
+            anchors.fill: parent
+            colors: header.colors
+            name: header.entry.title || ""
+            art: header.entry.art || ""
+            round: header.round
+        }
+    }
+    Column {
+        id: words
+        objectName: "featuredDetails"
+        x: header.cover + header.gap
+        y: header.height - height
+        width: header.width - x
+        LabelText {
+            width: parent.width
+            text: T.kind(header.entry.kind).toUpperCase()
+            color: header.colors.text
+            font.pixelSize: T.tight ? 10 : 12
+            font.weight: Font.Bold
+            font.letterSpacing: T.tight ? 1.24 : 1.55
+        }
+        Item {
+            width: parent.width
+            height: (T.tight ? 5 : 10) + name.lineCount * name.lineHeight + (T.tight ? 7 : 16)
+            LabelText {
+                id: name
+                // A fixed line height leaves the text where the taller natural line puts it.
+                y: Math.round((T.tight ? 5 : 10) - header.titleSize * 0.13)
+                width: parent.width
+                text: header.entry.title || ""
+                textFormat: Text.PlainText
+                color: header.colors.text
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                verticalAlignment: Text.AlignTop
+                font.pixelSize: header.titleSize
+                font.weight: Font.Bold
+                font.letterSpacing: header.titleSize * -0.043
+                lineHeightMode: Text.FixedHeight
+                lineHeight: Math.round(header.titleSize * 1.1)
+            }
+        }
+        Loader {
+            width: parent.width
+            sourceComponent: header.facts
+        }
+        Item {
+            width: 1
+            height: T.tight ? 11 : 17
+        }
+        Loader {
+            width: parent.width
+            sourceComponent: header.actions
+        }
+    }
+}

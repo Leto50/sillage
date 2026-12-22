@@ -19,6 +19,12 @@ QtObject {
     readonly property color surface: immersive ? "#1d1e22" : theme.surface
     readonly property color hover: immersive ? Qt.rgba(1, 1, 1, 0.1) : theme.hover
     readonly property color line: immersive ? Qt.rgba(1, 1, 1, 0.1) : theme.border
+    // Every second row of a list, the current row and the row under the pointer.
+    readonly property color band: Qt.alpha(theme.text, 0.043)
+    readonly property color lit: Qt.alpha(text, 0.09)
+    readonly property color hot: Qt.alpha(text, 0.141)
+    // Separators and outlines on glass and on the page itself.
+    readonly property color hair: Qt.alpha(text, 0.13)
     // The unplayed part of sliders and waveforms.
     readonly property color groove: immersive ? Qt.rgba(1, 1, 1, 0.28) : theme.border
     readonly property color text: immersive ? "#ffffff" : theme.text
@@ -26,8 +32,7 @@ QtObject {
     readonly property color accent: immersive ? "#ffffff" : theme.accent
     // Buttons that are on. Sliders stay white over the artwork, but these keep the accent.
     readonly property color mark: immersive ? theme.litAccent : theme.accent
-    // A cover can be dark in a light window, or luminous in a dark one.
-    // These roles belong only to controls painted directly on the glass.
+    // Ink for what is painted straight on a picture, or on a page that takes its colours from one.
     component ArtworkInk: QtObject {
         required property var roles
         readonly property color bg: roles.background
@@ -40,14 +45,28 @@ QtObject {
         readonly property color selection: Qt.alpha(mark, 0.14)
         readonly property color raised: Qt.tint(bg, Qt.alpha(text, 0.08))
         readonly property real pageLuminance: roles.pageLuminance
+        // Rows of a list. See the same names below.
+        readonly property color band: Qt.alpha("#ffffff", pageLuminance < 0 ? 0.047 : 0.26)
+        readonly property color lit: Qt.alpha("#ffffff", pageLuminance < 0 ? 0.09 : 0.52)
+        readonly property color hot: Qt.alpha("#ffffff", pageLuminance < 0 ? 0.141 : 0.72)
+        readonly property color hair: Qt.alpha(text, 0.18)
+        readonly property color line: hair
+        readonly property color groove: Qt.alpha(text, 0.21)
+        readonly property color shade: pageLuminance < 0 ? Qt.alpha("#161b22", 0.82) : Qt.alpha("#fefdfb", 0.82)
     }
     readonly property ArtworkInk onDark: ArtworkInk { roles: T.theme.darkGlass }
     readonly property ArtworkInk onLight: ArtworkInk { roles: T.theme.lightGlass }
+    // The page behind an album, an artist, a playlist or a song. It stays dark or light as the theme.
+    readonly property ArtworkInk tinted: ArtworkInk { roles: T.theme.pageInk }
     readonly property real pageLuminance: theme.pageLuminance
 
     // Warns before something is lost, in text that stays readable on the dark scene.
     readonly property color danger: "#ff7a70"
     readonly property color ink: immersive ? "#111216" : theme.onAccent
+    // The main button of a page and the text on it. The light theme darkens the accent to write
+    // with it, but not to fill with it.
+    readonly property color fill: immersive ? "#ffffff" : theme.glassAccent
+    readonly property color onFill: immersive ? "#111216" : theme.glassInk
     readonly property color focusRing: immersive ? "#ffffff" : theme.focus
     readonly property color shade: immersive ? Qt.rgba(0.05, 0.052, 0.06, 0.24) : surface
     // Dims the window behind a dialog.
@@ -88,6 +107,8 @@ QtObject {
     readonly property int pill: 100
     readonly property int row: compact ? 33 : 39
     readonly property int track: row + 22
+    // A song on one line, in the lists that name their columns.
+    readonly property int song: tight ? 48 : 56
     // Page titles, the rows of the home page and the cards of every page.
     readonly property int pageTitle: tight ? 28 : 36
     readonly property int shelfTitle: tight ? 18 : 21
@@ -114,6 +135,8 @@ QtObject {
     readonly property int pageTop: header + (playerTop && !fixed ? dock + gap : 0)
     // A title may start closer to the toolbar than a row of controls, but not to the player.
     readonly property int titleTop: pageTop - (playerTop && !fixed ? 0 : pad) + (tight ? 0 : 6)
+    // The picture at the top of an album, a playlist or a song starts closer in a low window.
+    readonly property int headTop: pageTop - (tight ? 12 : 0)
     readonly property int pageBottom: margin + (playerTop ? 0 : playerSpace)
     readonly property int icon: compact ? 16 : 18
     readonly property int border: 1
@@ -131,6 +154,14 @@ QtObject {
     function span(s) {
         const minutes = Math.max(1, Math.round(s / 60)), hours = Math.floor(minutes / 60);
         return hours ? qsTr("%1h %2m").arg(hours).arg(minutes % 60) : qsTr("%1m").arg(minutes);
+    }
+    // The playing time of a whole list.
+    function length(s) {
+        const minutes = Math.max(1, Math.round(s / 60)), hours = Math.floor(minutes / 60);
+        return hours ? qsTr("%1 h %2 min").arg(hours).arg(minutes % 60) : qsTr("%1 min").arg(minutes);
+    }
+    function tracks(count) {
+        return count > 1 ? qsTr("%1 tracks").arg(count) : count === 1 ? qsTr("1 track") : "";
     }
     function kind(k) {
         return ({

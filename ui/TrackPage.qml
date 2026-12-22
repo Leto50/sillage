@@ -7,7 +7,9 @@ ListView {
     property QtObject colors: T
     objectName: "trackPage"
     readonly property bool searching: n.page === "search"
-    readonly property bool searchReady: searching && !n.loading && !n.searchFailed && count > 0
+    // The view does not report a list that is emptied and filled again with as many rows.
+    readonly property bool filled: catalog.count > 0
+    readonly property bool searchReady: searching && !n.loading && !n.searchFailed && filled
     function focusSearchResults() {
         if (!searchReady)
             return;
@@ -34,14 +36,17 @@ ListView {
     property var featured: n.detailHeader()
     function capturePosition() {
         const rail = headerItem?.albumList;
-        return {offset: contentY - originY, index: currentIndex, count: count,
+        return {offset: contentY - originY, header: headerItem?.height || 0, index: currentIndex, count: count,
                 railOffset: rail ? rail.contentX - rail.originX : 0};
     }
     function restorePosition(position) {
+        headerItem?.forceLayout();
         forceLayout();
         cancelFlick();
         currentIndex = position.index >= 0 && position.index < count ? position.index : -1;
-        contentY = originY + position.offset;
+        // Past the header, count from the first row: the header may still change height.
+        const rows = position.offset - position.header;
+        contentY = originY + (rows > 0 ? (headerItem?.height || 0) + rows : position.offset);
         returnToBounds();
         const rail = headerItem?.albumList;
         if (artistPage && rail) {
@@ -63,7 +68,7 @@ ListView {
     }
     ThemeScrollAnchor {
         view: view
-        cellHeight: T.track
+        cellHeight: T.song + view.spacing
         inset: T.pageTop
     }
     // A linked credit or a wrapped title can change the height of the list header.
@@ -78,102 +83,63 @@ ListView {
     }
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
+    readonly property bool album: n.page === "detail" && n.detail.kind === "album"
+    readonly property bool listed: filled && !artistPage && !album
+    readonly property SongColumns places: SongColumns {
+        width: view.inner
+        form: view.album || view.artistPage ? SongColumns.Album : SongColumns.Library
+        numbered: view.album || view.artistPage || view.playlistPage
+        hearts: n.hasFavorites
+    }
     header: Column {
         property alias albumList: rail
         width: view.inner
-        topPadding: T.pageTop
-        spacing: T.pad
+        topPadding: view.featured.title ? T.headTop : view.searching ? T.pageTop : T.titleTop
         Loader {
             width: parent.width
             active: view.searching
             visible: active
-            sourceComponent: SearchHeader {}
+            sourceComponent: SearchHeader {
+                bottomPadding: T.pad
+            }
         }
-        RowLayout {
-            visible: !!view.featured.title
+        Loader {
             width: parent.width
-            spacing: T.pad * 1.6
-            Item {
-                objectName: "featuredCover"
-                Layout.preferredWidth: view.playlistPage
-                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, view.height * 0.37)
-                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, view.height * 0.33)
-                Layout.preferredHeight: Layout.preferredWidth
-                clip: true
-                MediaContext { entry: view.featured }
-                Cover {
-                    width: parent.width
-                    art: view.featured.art || ""
-                    round: view.artistPage
-                }
+            active: !view.searching && !view.featured.title
+            visible: active
+            sourceComponent: PageHead {
+                text: n.labels[n.page] || ""
+                tally: T.tracks(n.total)
             }
-            ColumnLayout {
-                objectName: "featuredDetails"
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignBottom
-                spacing: T.gap
-                LabelText {
-                    visible: !view.playlistPage
-                    color: view.colors.text
-                    font.pixelSize: T.small
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1.6
-                    text: T.kind(view.featured.kind).toUpperCase()
-                }
-                LabelText {
-                    Layout.fillWidth: true
-                    color: view.colors.text
-                    text: view.featured.title || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    font.pixelSize: Math.max(T.heading, Math.min(T.title, view.inner / 18))
-                    font.weight: Font.Bold
-                }
-                MediaCredits {
+        }
+        Loader {
+            width: parent.width
+            active: !!view.featured.title
+            visible: active
+            sourceComponent: EntityHeader {
+                colors: view.colors
+                entry: view.featured
+                facts: FactLine {
                     colors: view.colors
-                    visible: !view.playlistPage
-                    Layout.fillWidth: true
+                    links: view.featured.artists || []
+                    notes: [view.playlistPage || !(view.featured.artists || []).length ? view.featured.artist : "",
+                            view.album && view.featured.year ? String(view.featured.year) : "",
+                            T.tracks(catalog.count),
+                            view.playlistPage && catalog.duration ? T.length(catalog.duration) : "",
+                            view.readOnly ? qsTr("Read-only") : ""]
+                }
+                actions: EntityActions {
+                    colors: view.colors
                     entry: view.featured
-                    fontSize: T.body
-                }
-                LabelText {
-                    visible: !!text
-                    Layout.fillWidth: true
-                    text: [catalog.count ? qsTr("%1 tracks").arg(catalog.count) : "",
-                           view.playlistPage ? view.featured.artist : view.featured.year,
-                           view.readOnly ? qsTr("Read-only") : ""].filter(Boolean).join("  ·  ")
-                    color: view.colors.dim
-                    font.pixelSize: T.small
-                }
-                RowLayout {
-                    Layout.topMargin: T.gap
-                    spacing: T.gap
-                    ActionButton {
-                        primary: true
-                        pill: true
-                        enabled: n.canPlay && (!view.artistPage || view.count > 0)
-                        glyph: "play"
-                        text: view.inner >= 440 ? "Lecture" : ""
-                        hint: qsTr("Play")
-                        onClicked: n.play(view.featured)
-                    }
-                    ActionButton {
-                        pill: true
-                        visible: n.canShuffle
-                        enabled: !view.artistPage || view.count > 0
-                        glyph: "shuffle"
-                        hint: qsTr("Shuffle")
-                        text: view.inner > 650 ? "Aléatoire" : ""
-                        onClicked: n.play(view.featured, true)
-                    }
-                    MediaActions {
-                        colors: view.colors
-                        entry: view.featured
-                        alwaysShowMenu: true
-                    }
+                    ready: !view.artistPage || view.filled
+                    onPlay: shuffle => n.play(view.featured, shuffle)
                 }
             }
+        }
+        Item {
+            visible: !!view.featured.title
+            width: 1
+            height: T.tight ? 18 : 30
         }
         RowLayout {
             visible: rail.visible
@@ -181,7 +147,7 @@ ListView {
             LabelText {
                 color: view.colors.text
                 text: qsTr("Albums")
-                font.pixelSize: T.heading
+                font.pixelSize: T.shelfTitle
                 font.bold: true
                 Layout.fillWidth: true
             }
@@ -227,27 +193,33 @@ ListView {
             }
         }
         LabelText {
-            visible: !view.searching
-            width: parent.width
-            font.pixelSize: T.heading
+            visible: (view.album || view.artistPage) && view.filled
+            height: implicitHeight + (T.tight ? 11 : 12)
+            verticalAlignment: Text.AlignTop
+            font.pixelSize: T.shelfTitle
             font.bold: true
+            font.letterSpacing: -0.65
             color: view.colors.text
-            text: n.page === "detail" ? "Titres" : n.labels[n.page] || ""
+            text: "Titres"
         }
-        Item {
+        SongNames {
             width: parent.width
-            height: T.border
+            visible: view.listed
+            colors: view.colors
+            columns: view.places
         }
     }
-    delegate: Track {
+    spacing: 2
+    delegate: SongRow {
         id: row
         required property var modelData
         required property int index
         colors: view.colors
+        columns: view.places
         entry: modelData
         width: view.inner
-        number: entry.kind === "track" && !view.searching ? index + 1 : 0
-        alternate: index % 2 === 0
+        number: index + 1
+        banded: index % 2 === 0
         current: entry.key === n.now.key && !!entry.key
         onClicked: n.open(entry)
         Rectangle {
@@ -264,6 +236,6 @@ ListView {
         height: view.searching ? 0 : T.track
         visible: !view.searching
         color: view.colors.dim
-        text: n.loading ? "Chargement…" : view.count ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
+        text: n.loading ? "Chargement…" : view.filled ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
     }
 }

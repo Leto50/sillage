@@ -138,6 +138,20 @@ QString providerName(const QString &domain) {
         words[0] = words[0].toUpper();
     return words;
 }
+QString librarySection(Section section) {
+    switch (section) {
+    case Section::Albums:
+        return "albums";
+    case Section::Artists:
+        return "artists";
+    case Section::Tracks:
+        return "tracks";
+    case Section::Playlists:
+        return "playlists";
+    default:
+        return {};
+    }
+}
 bool losslessFormat(const QString &format) {
     static const QStringList lossless{"flac", "alac",    "wav", "aiff",
                                       "ape",  "wavpack", "dsf", "dff"};
@@ -363,23 +377,9 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         if (playlists.takeStale(parent))
             args["force_refresh"] = true;
     } else {
-        QString name;
-        switch (category) {
-        case Section::Albums:
-            name = "albums";
-            break;
-        case Section::Artists:
-            name = "artists";
-            break;
-        case Section::Tracks:
-            name = "tracks";
-            break;
-        case Section::Playlists:
-            name = "playlists";
-            break;
-        default:
+        const auto name = librarySection(category);
+        if (name.isEmpty())
             return;
-        }
         command = "music/" + name + "/library_items";
         args = {{"limit", page}, {"offset", offset}};
     }
@@ -415,6 +415,18 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         [this, ticket] { emit browseFailed(ticket); },
         // The server searches every music service for a track's albums.
         command == "music/tracks/track_albums");
+}
+void MusicAssistant::requestCount(int ticket, Section section) {
+    const auto name = librarySection(section);
+    if (name.isEmpty())
+        return;
+    session.request(
+        "music/" + name + "/count", {},
+        [this, ticket](QJsonValue total) {
+            if (total.isDouble())
+                emit counted(ticket, total.toInt());
+        },
+        {}, true);
 }
 void MusicAssistant::browseArtist(int ticket, const QString &key) {
     const auto requestCredits = [this, ticket, key](const QString &resolvedKey) {

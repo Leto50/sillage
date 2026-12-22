@@ -89,6 +89,12 @@ class FakeProvider : public Provider {
             items.append({"opaque", "Titre", "Artiste", "", "track", 45});
         emit results(ticket, items, false);
     }
+    // Sizes of the library sections. A section that is not listed has no answer.
+    QHash<Section, int> sizes;
+    void requestCount(int ticket, Section section) override {
+        if (sizes.contains(section))
+            emit counted(ticket, sizes.value(section));
+    }
     void play(QString key, QString, bool) override {
         played = key;
         Timeline t;

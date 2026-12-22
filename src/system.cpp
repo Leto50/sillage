@@ -85,7 +85,9 @@ void System::reload() {
     }
 }
 
-void System::copyText(const QString &text) const { QGuiApplication::clipboard()->setText(text); }
+void System::copyText(const QString &text) const {
+    QGuiApplication::clipboard()->setText(text);
+}
 
 void System::setPreference(const QString &key, const QVariant &value) {
     if (!theme.contains(key))
@@ -121,10 +123,6 @@ void System::resetAppearance(bool useFile) {
     setSidebarWidth(0);
     preferences.clear();
     setPreference("mode", useFile ? "custom" : "dark");
-}
-
-bool System::prefersLightText(const QImage &sample) const {
-    return Theme::prefersLightText(sample);
 }
 
 QVariantMap System::columnColors(const QVariant &sample) const {

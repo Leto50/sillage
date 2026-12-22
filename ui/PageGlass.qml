@@ -11,11 +11,8 @@ Item {
         && glass.status !== ShaderEffect.Error
     readonly property color primary: T.glassAccent
     readonly property bool hasPalette: picture.status === Image.Ready
-    readonly property bool canSample: accelerated && hasPalette && visible && !!Window.window?.visible
-    readonly property bool ready: accelerated && hasPalette && sampledSource === picture.source.toString()
-    readonly property QtObject colors: ready ? (darkArtwork ? T.onDark : T.onLight) : T
-    property string sampledSource: ""
-    property bool darkArtwork: false
+    readonly property bool ready: accelerated && hasPalette
+    readonly property QtObject colors: ready ? T.tinted : T
 
     // A seed selects one instant of the fullscreen cycle. Random draws once
     // per window and stays still across navigation, resizing and track changes.
@@ -53,30 +50,11 @@ Item {
         systemApp.setPreference("glassMode", "fixed");
     }
 
-    // Read one small sample of the already-rendered palette per cover.
-    // The ink and the field switch together, even across cached image loads.
-    function sample() {
-        const url = picture.source.toString();
-        if (!canSample || sampledSource === url)
-            return;
-        swatches.grabToImage(result => {
-            if (hasPalette && picture.source.toString() === url) {
-                darkArtwork = systemApp.prefersLightText(result.image);
-                sampledSource = url;
-            }
-        }, Qt.size(16, 16));
-    }
-    onCanSampleChanged: if (canSample) Qt.callLater(sample)
-
     Image {
         id: picture
         objectName: "backdrop"
         visible: false
         asynchronous: true
-        onSourceChanged: {
-            pane.sampledSource = "";
-            Qt.callLater(pane.sample);
-        }
         sourceSize: Qt.size(128, 128)
         source: T.theme.showBackdrop && pane.art ? player.artwork(pane.art, 128) : ""
     }

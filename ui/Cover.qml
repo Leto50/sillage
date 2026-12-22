@@ -11,12 +11,12 @@ Rectangle {
     height: width
     radius: round ? width / 2 : Math.min(corner, width / 6)
     color: T.hover
-    ActionButton {
+    Glyph {
         anchors.centerIn: parent
         visible: im.status !== Image.Ready
-        enabled: false
         glyph: "disc-3"
         size: Math.min(c.width / 2, T.margin)
+        opacity: T.muted
     }
     Image {
         id: im

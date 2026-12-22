@@ -1,0 +1,43 @@
+import QtQuick
+
+// Where the parts of a song go in a list. The rows and the names above them share one of these, so
+// that they line up and a list measures its columns once.
+QtObject {
+    id: columns
+    enum Form { Library, Album, Brief }
+    required property real width
+    property int form: SongColumns.Library
+    property bool numbered: false
+    // A source without favourites leaves no gap for them.
+    property bool hearts: true
+    readonly property bool library: form === SongColumns.Library
+    readonly property bool brief: form === SongColumns.Brief
+    // Not enough room for every column. The library drops the album, and an album puts the artist
+    // under the title.
+    readonly property bool slim: width < 760
+    readonly property bool stacked: brief || !library && slim
+    readonly property int height: brief ? (T.tight ? 47 : 54) : T.song
+
+    readonly property int pad: brief || T.tight ? 10 : 14
+    readonly property int gap: brief ? 12 : library ? (T.tight ? 12 : 16) : (T.tight ? 11 : 14)
+    readonly property int number: numbered ? 19 : 0
+    readonly property int cover: brief || library ? (T.tight ? 36 : 40) : 0
+    readonly property int heart: hearts ? 16 : 0
+    readonly property int time: library ? 42 : 38
+    readonly property int menu: 17
+
+    readonly property real coverX: pad + (number ? number + gap : 0)
+    readonly property real titleX: coverX + (cover ? cover + gap : 0)
+    readonly property real menuX: width - pad - menu
+    readonly property real timeX: menuX - gap - time
+    readonly property real heartX: timeX - (heart ? gap + heart : 0)
+    // The library shares what is left between its columns. An album keeps most of it for titles.
+    readonly property real room: Math.max(0, heartX - gap - titleX)
+    readonly property real share: slim ? (room - gap) / 2.3 : (room - 2 * gap) / 3.55
+    readonly property real artistWidth: stacked ? 0 : library ? share : (width - 2 * pad) * 0.33
+    readonly property real albumWidth: library && !slim ? share : 0
+    readonly property real titleWidth: Math.max(0, room - (artistWidth ? artistWidth + gap : 0)
+        - (albumWidth ? albumWidth + gap : 0))
+    readonly property real artistX: titleX + titleWidth + gap
+    readonly property real albumX: artistX + artistWidth + gap
+}

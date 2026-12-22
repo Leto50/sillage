@@ -2,15 +2,19 @@
 #include <QAbstractListModel>
 #include <QVariant>
 #include <algorithm>
+#include <utility>
 
 // Reconcile snapshots without invalidating surviving indexes or their delegates.
 class Catalog final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(QVariantMap first READ first NOTIFY firstChanged)
+    // Playing time of all rows, in seconds. Zero when one of them does not tell its own.
+    Q_PROPERTY(int duration READ duration NOTIFY durationChanged)
   public:
     int count() const { return items.size(); }
     QVariantMap first() const { return items.value(0).toMap(); }
+    int duration() const { return seconds; }
     int rowCount(const QModelIndex &parent = {}) const override {
         return parent.isValid() ? 0 : count();
     }
@@ -32,6 +36,7 @@ class Catalog final : public QAbstractListModel {
         emit countChanged();
         if (empty)
             emit firstChanged();
+        measure();
     }
     Q_INVOKABLE void replace(const QVariantList &rows) {
         if (rows == items)
@@ -100,15 +105,31 @@ class Catalog final : public QAbstractListModel {
             emit countChanged();
         if (previousFirst != first())
             emit firstChanged();
+        measure();
     }
   signals:
     void countChanged();
     void firstChanged();
+    void durationChanged();
 
   private:
+    void measure() {
+        int total = 0;
+        for (const auto &item : std::as_const(items)) {
+            const int time = item.toMap().value("duration").toInt();
+            if (time <= 0) {
+                total = 0;
+                break;
+            }
+            total += time;
+        }
+        if (std::exchange(seconds, total) != total)
+            emit durationChanged();
+    }
     static QString identity(const QVariant &item) {
         const auto row = item.toMap();
         return row.value("id", row.value("key")).toString();
     }
     QVariantList items;
+    int seconds = 0;
 };

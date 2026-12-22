@@ -11,6 +11,9 @@ RowLayout {
     property bool showAlbum: false
     property int lines: 1
     property int fontSize: T.small
+    property color tint: colors.dim
+    // Plain text after the credits, such as a year.
+    property string note: ""
     property var artistCredits: entry.artists || []
     readonly property var artists: showArtists ? artistCredits : []
     readonly property var album: entry.album || ({})
@@ -21,7 +24,7 @@ RowLayout {
         wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
         maximumLineCount: credits.lines
         font.pixelSize: credits.fontSize
-        color: credits.colors.dim
+        color: credits.tint
         HoverHandler { id: plainHover }
         ToolTip.visible: plainText.truncated && plainHover.hovered
         ToolTip.text: plainText.text
@@ -39,6 +42,7 @@ RowLayout {
             id: linked
             MediaLink {
                 colors: credits.colors
+                tint: credits.tint
                 objectName: "mediaCredit"
                 text: prefix + reference.title + suffix
                 label: reference.title
@@ -74,6 +78,10 @@ RowLayout {
         visible: credits.showAlbum && !!reference.title
         reference: credits.album
         prefix: credits.showArtists && (credits.artists.length || credits.entry.artist || credits.fallback) ? "  ·  " : ""
+    }
+    PlainCredit {
+        visible: !!credits.note
+        text: "  ·  " + credits.note
     }
     Item {
         Layout.fillWidth: true

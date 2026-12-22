@@ -108,9 +108,8 @@ QColor litAccent(const QColor &accent) {
     return contrast(lit, glass) < 3 ? Qt::white : lit;
 }
 
-// Keep the album palette independent of the window. Bound the glass by
-// the secondary label at its lowest contrast and give accent text at least
-// the same contrast, retaining the chosen hue.
+// Ink over a picture whatever the theme, as on a station card. The bound comes from the secondary
+// label at its lowest contrast. Accent text gets at least the same contrast and keeps its hue.
 QVariantMap glassInk(QColor accent, bool onDark) {
     const QColor text = onDark ? QColor(Qt::white) : QColor("#111216");
     const QColor base = onDark ? Qt::black : Qt::white;
@@ -135,6 +134,28 @@ QVariantMap glassInk(QColor accent, bool onDark) {
             {"background", base},
             {"mark", accent},
             {"pageLuminance", onDark ? -bound : bound}};
+}
+
+// A page tinted by a cover keeps the theme's side: white ink on a dark page, black ink on a pale
+// one. page.frag holds any cover within the extremes below, so the inks do not depend on it. The
+// accent keeps its hue and moves until it stands out on the hardest cover.
+QVariantMap pageInk(QColor accent, bool onDark) {
+    const QColor text(onDark ? "#ffffff" : "#080602"), dim(onDark ? "#e8eaf0" : "#25272d");
+    const QColor base(onDark ? "#000000" : "#fefdfb");
+    // The page behind a white cover, or behind a black one.
+    const QColor extreme = onDark ? QColor(91, 91, 91) : QColor(153, 152, 151);
+    const double ratio = onDark ? 5.2 : 4.7;
+    const float hue = std::max(accent.hslHueF(), 0.0f), saturation = accent.hslSaturationF();
+    for (float lightness = accent.lightnessF();
+         contrast(accent, extreme) < ratio && lightness > 0 && lightness < 1;
+         accent = QColor::fromHslF(hue, saturation, lightness))
+        lightness = std::clamp(lightness + (onDark ? 0.01f : -0.01f), 0.0f, 1.0f);
+    return {{"text", text},
+            {"dim", dim},
+            {"background", base},
+            {"mark", accent},
+            // Glass on a dark page keeps the tones it has over any picture, see glassInk().
+            {"pageLuminance", onDark ? -0.096 : luminance(extreme)}};
 }
 
 QJsonObject load(const QString &path, Theme::Result &result) {
@@ -189,19 +210,6 @@ bool usableFont(const QString &name) {
            metrics.inFont('A') && metrics.inFont('0');
 }
 } // namespace
-
-bool Theme::prefersLightText(const QImage &sample) {
-    // Each swatch votes for the higher contrast. A small highlight should
-    // not turn a predominantly dark cover into a light page.
-    qint64 votes = 0;
-    for (int y = 0; y < sample.height(); ++y)
-        for (int x = 0; x < sample.width(); ++x) {
-            const QColor pixel = sample.pixelColor(x, y);
-            const double level = luminance(pixel) + 0.05;
-            votes += 1.05 / level > level / 0.05 ? pixel.alpha() : -pixel.alpha();
-        }
-    return votes > 0;
-}
 
 // Three stops for each column, from top to bottom, and the window around the page, into which they
 // fade. Light falls from above. The two columns take the same two hues in opposite order.
@@ -363,6 +371,7 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     }
     values["pageLuminance"] = lightPage ? bound : -bound;
     values["litAccent"] = litAccent(colors["accent"]);
+    values["pageInk"] = pageInk(colors["accent"], !lightPage);
     values["darkGlass"] = glassInk(colors["accent"], true);
     values["lightGlass"] = glassInk(colors["accent"], false);
     return result;

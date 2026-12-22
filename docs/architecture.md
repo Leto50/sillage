@@ -41,6 +41,9 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/HomePage.qml` and `ui/HomeShelf.qml` | Home page and shelf renderer: row, grid and list layouts, per-shelf loading and failure, **See all**, and restoration of the page and rail positions. |
 | `ui/StationCard.qml` and `ui/StationArt.qml` | A station on the home page, as a wide card, a tile or a low strip, and its artwork, drawn by `station.frag`. |
 | `ui/PageTitle.qml` and `ui/HeaderAnchor.qml` | The title of the home, library and settings pages, and the rule that keeps a page at its beginning when its header changes height. |
+| `ui/SongRow.qml`, `ui/SongColumns.qml` and `ui/SongNames.qml` | A song on one line, the place of each of its columns, and their names above the list. See [lists of songs](#lists-of-songs). |
+| `ui/EntityHeader.qml`, `ui/EntityActions.qml`, `ui/FactLine.qml` and `ui/Portrait.qml` | The top of an album, an artist, a playlist or a song: picture, name, facts that may lead to another page, and buttons. An artist without a picture shows initials. |
+| `ui/PageHead.qml` | The title of a library page, with the size of the library and the actions of the page. |
 | `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
@@ -164,13 +167,13 @@ PageGlass uses the fullscreen softening shader to derive a 32 × 32 palette from
 
 `glassSeed` selects a position in the 120-second cycle. Fixed and Random hold that position across navigation. Random draws once per window or on demand. Keeping a pattern saves its position as Fixed. The motion timer runs only for Animated with full motion, a nonzero tint and a visible, non-minimized accelerated pane. Its 34 ms interval limits updates on high-refresh screens. The fullscreen clock remains independent.
 
-When a cover loads, PageGlass reads a 16 × 16 sample of that palette. Each swatch votes for light or dark text by contrast, weighted by opacity. The page applies the field and the foreground roles together, ignoring results for previous covers. Theme validation computes both sets of roles and adjusts the chosen accent for legibility. The glass bounds luminance after reflection using the same curve in both window themes. The sidebars and player retain the window theme.
+A page tinted by a cover stays dark in a dark window and light in a light one, whatever the cover. `page.frag` holds the colours of the cover between two extremes, the page behind a white cover and the page behind a black one, and `Theme::pageInk` picks inks that stay readable on both. A dark page dims bright colours along one curve instead of clipping them. A pale page lets a share of them through its paper. The inks therefore never wait for the picture and never change between two covers. The accent keeps its hue and moves until it stands out on the harder extreme.
 
 Home, search, settings, collections and missing covers use the theme background, accent and reflection. Turning off artwork clears the source. Software rendering uses a static theme gradient.
 
 Pages fill the stage and scroll behind the toolbar and the floating player. Each page keeps the room for them inside its own content, `T.pageTop` above and `T.pageBottom` below. The large page titles start a little higher, at `T.titleTop`, and so do not move from one page to the next. Only the settings stop above a player at the bottom. Keyboard focus, restored positions and `ThemeScrollAnchor` take these two strips into account.
 
-`PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the text colour of the page: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
+`PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the theme: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
 
 The fullscreen glass shader paints a whole rectangle. `trim.frag` cuts the floating player along its rounded outline so that the page shows around the corners.
 
@@ -185,6 +188,12 @@ A preliminary #25 check used the Release demo at 1320 × 820 under Xvfb with Mes
 Library lists and grids reuse delegates and request async artwork decoding at the display size. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
 
 The [theme guide](themes.md) defines the version 2 contract, precedence, live reload, and the extension boundary for trusted components.
+
+### Lists of songs
+
+One `SongColumns` object measures the list and gives the place of every column to the rows and to the names above them. The library form has a cover, title, artist, album, favorite, time and menu. The album form has a number, title and artist. The brief form puts the album or the artist under the title, for the few songs of an artist or a search. Under 760 px, the library form drops the album, and the album form moves the artist under the title. Every second row carries a light band. Brief rows have none.
+
+`Provider::requestCount` asks how many items a library section holds, and the source answers with `counted(ticket, total)` if it can. A library page asks for it with its first rows and never waits for it. Without an answer, the page shows its total once the whole section is loaded.
 
 ### Fullscreen player
 

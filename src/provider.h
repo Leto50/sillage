@@ -258,6 +258,9 @@ class Provider : public QObject {
     virtual SearchScope searchScope() const { return {{"track", "artist", "album", "playlist"}}; }
     virtual void browse(int ticket, Section category, QString query, QString parent,
                         int offset) = 0;
+    // How many items a library section holds in all. Answer with counted(ticket, ...), or not at
+    // all when the source cannot tell.
+    virtual void requestCount(int /*ticket*/, Section) {}
     virtual void select(QString id) = 0;
     virtual void play(QString key, QString start, bool shuffle) = 0;
     virtual void enqueue(QString key, bool next) = 0;
@@ -321,6 +324,7 @@ class Provider : public QObject {
   signals:
     void browseFailed(int ticket);
     void results(int ticket, QList<Media> rows, bool more);
+    void counted(int ticket, int total);
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
     void elapsed(double seconds);

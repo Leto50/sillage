@@ -28,6 +28,7 @@ class MusicAssistant final : public Provider {
     Session &session = settings.transport;
     MaPlaylists playlists{session};
     void browse(int, Section, QString, QString, int) override;
+    void requestCount(int ticket, Section section) override;
     void select(QString) override;
     void play(QString, QString, bool) override;
     void enqueue(QString, bool) override;

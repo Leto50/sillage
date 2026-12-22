@@ -269,10 +269,13 @@ class PlaylistUiTest : public QObject {
         rows[0].playlist = "fixed";
         w.openPlaylist("fixed", rows);
         QTRY_VERIFY(w.item("featuredDetails"));
-        bool told = false;
-        for (auto *text : w.item("featuredDetails")->findChildren<QQuickItem *>())
-            told |= text->isVisible() && text->property("text").toString().contains("Read-only");
-        QVERIFY(told);
+        const auto tells = [](auto &&self, QQuickItem *item) -> bool {
+            return item->isVisible() &&
+                   (item->property("text").toString().contains("Read-only") ||
+                    std::ranges::any_of(item->childItems(),
+                                        [&](QQuickItem *child) { return self(self, child); }));
+        };
+        QVERIFY(tells(tells, w.item("featuredDetails")));
         w.openMenu(rows[0].view());
         QVERIFY(w.item("addToPlaylistChoice"));
         QVERIFY(!w.item("removeFromPlaylistChoice"));

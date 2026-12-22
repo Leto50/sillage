@@ -48,6 +48,7 @@ Playback::Playback(Provider &source)
             rows << item.view();
         emit results(ticket, rows, more);
     });
+    connect(&source, &Provider::counted, this, &Playback::counted);
     connect(&source, &Provider::libraryChanged, this, &Playback::libraryChanged);
     connect(&source, &Provider::mediaActionsChanged, this, &Playback::updateMediaActions);
     connect(&source, &Provider::preferenceChanged, this,
@@ -355,6 +356,10 @@ void Playback::browse(int ticket, Section category, QString query, QString paren
         return;
     }
     source.browse(ticket, category, query, parent, offset);
+}
+void Playback::count(int ticket, Section section) {
+    if (supports(Feature::Catalog))
+        source.requestCount(ticket, section);
 }
 bool Playback::canEnqueue() const {
     return supports(Feature::Queue) && canPlay() && source.canEnqueue();

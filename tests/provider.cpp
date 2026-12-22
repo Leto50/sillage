@@ -18,6 +18,21 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <algorithm>
+#include <cmath>
+
+// WCAG relative luminance.
+double luminance(const QColor &colour) {
+    const auto linear = [](double value) {
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(colour.redF()) + 0.7152 * linear(colour.greenF()) +
+           0.0722 * linear(colour.blueF());
+}
+
+double contrast(const QColor &a, const QColor &b) {
+    const double x = luminance(a) + 0.05, y = luminance(b) + 0.05;
+    return std::max(x, y) / std::min(x, y);
+}
 
 class ProviderTest : public QObject {
     Q_OBJECT
@@ -116,6 +131,58 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.catalog.count(), 0);
         QCOMPARE(nav->property("page").toString(), "home");
     }
+    void libraryTotals() {
+        FakeProvider source;
+        source.defer = true;
+        source.sizes = {{Section::Albums, 340}};
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *nav = engine.rootObjects().first()->findChild<QObject *>("navigation");
+        QVERIFY(nav);
+        ui.session.restore();
+        const auto visit = [nav](const char *page) {
+            return QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, page),
+                                             Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, ""));
+        };
+        const auto total = [nav] { return nav->property("total").toInt(); };
+        const Media one{"a", "A", "", "", "album"}, two{"b", "B", "", "", "album"};
+        QVERIFY(visit("albums"));
+        QCOMPARE(total(), 340);
+        emit source.results(source.lastTicket, {one, two}, true);
+        QCOMPARE(total(), 340);
+        // A source that cannot count tells its total with the last page of the listing.
+        QVERIFY(visit("artists"));
+        QCOMPARE(total(), 0);
+        emit source.results(source.lastTicket, {one, two}, true);
+        QCOMPARE(total(), 0);
+        QVERIFY(QMetaObject::invokeMethod(nav, "fetch"));
+        emit source.results(source.lastTicket, {{"c", "C", "", "", "artist"}}, false);
+        QCOMPARE(total(), 3);
+        // An answer for a page that the user left changes nothing.
+        emit source.counted(source.lastTicket, 12);
+        QCOMPARE(total(), 3);
+    }
+    void listDuration() {
+        Catalog list;
+        QSignalSpy changes(&list, &Catalog::durationChanged);
+        const auto row = [](const char *key, int seconds) {
+            return QVariant(QVariantMap{{"key", key}, {"duration", seconds}});
+        };
+        list.replace({row("a", 60), row("b", 125)});
+        QCOMPARE(list.duration(), 185);
+        list.append({row("c", 15)});
+        QCOMPARE(list.duration(), 200);
+        QCOMPARE(changes.size(), 2);
+        // One song without a time leaves the sum unknown.
+        list.append({row("d", 0)});
+        QCOMPARE(list.duration(), 0);
+        list.replace({row("a", 60)});
+        QCOMPARE(list.duration(), 60);
+        list.clear();
+        QCOMPARE(list.duration(), 0);
+    }
     void substitution() {
         FakeProvider source;
         Interface ui(source);
@@ -189,8 +256,10 @@ class ProviderTest : public QObject {
         const auto bright = Theme::read(path, {{"mode", "light"}}).values;
         QVERIFY(defaults.values["pageLuminance"].toDouble() < 0);
         QVERIFY(bright["pageLuminance"].toDouble() > 0);
-        const auto custom = Theme::read(path, {{"mode", "light"}, {"background", "#e3f3ff"},
-                                               {"secondary", "#303844"}, {"accent", "#302060"}});
+        const auto custom = Theme::read(path, {{"mode", "light"},
+                                               {"background", "#e3f3ff"},
+                                               {"secondary", "#303844"},
+                                               {"accent", "#302060"}});
         QVERIFY(custom.diagnostics.isEmpty());
         QVERIFY(custom.values["pageLuminance"].toDouble() < bright["pageLuminance"].toDouble());
         const auto dark = bright.value("accent").value<QColor>();
@@ -791,7 +860,9 @@ class ProviderTest : public QObject {
         QVERIFY(artwork->property("source").toUrl().isEmpty());
         const auto accent = system.appearance()["accent"].value<QColor>();
         QCOMPARE(pane->property("primary").value<QColor>(), accent);
-        const QVariantMap album{{"key", "cover"}, {"kind", "album"}, {"title", "Album"},
+        const QVariantMap album{{"key", "cover"},
+                                {"kind", "album"},
+                                {"title", "Album"},
                                 {"art", "qrc:/assets/art/0.jpg"}};
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
                                           Q_ARG(QVariant, album), Q_ARG(QVariant, "")));
@@ -898,17 +969,26 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.system.appearance(), Theme::read("").values);
     }
     void artworkContrast() {
-        QImage sample(4, 4, QImage::Format_ARGB32);
-        sample.fill(Qt::black);
-        sample.setPixelColor(0, 0, Qt::white);
-        QVERIFY(Theme::prefersLightText(sample));
-        sample.fill(Qt::yellow);
-        sample.setPixelColor(0, 0, Qt::black);
-        QVERIFY(!Theme::prefersLightText(sample));
-        sample.fill(Qt::transparent);
-        sample.setPixelColor(0, 0, Qt::white);
-        QVERIFY(!Theme::prefersLightText(sample));
-
+        // The page behind a cover keeps the side of the theme. Its inks stay readable on the
+        // brightest page that a white cover gives, or on the darkest one for a pale theme.
+        for (const bool pale : {false, true})
+            for (const auto accent : {"", "#fea82f", "#7a5cff", "#823b26", "#ffffff", "#000000"}) {
+                QVariantMap picks{{"mode", pale ? "light" : "dark"}};
+                if (*accent)
+                    picks["accent"] = accent;
+                const auto ink = Theme::read("", picks).values["pageInk"].toMap();
+                const double bound = ink["pageLuminance"].toDouble();
+                QCOMPARE(bound > 0, pale);
+                // The page behind a white cover, or behind a black one.
+                const QColor hardest = pale ? QColor(153, 152, 151) : QColor(91, 91, 91);
+                const auto ratio = [&](const char *role) {
+                    return contrast(ink[role].value<QColor>(), hardest);
+                };
+                QVERIFY2(ratio("text") > 6.5, accent);
+                QVERIFY2(ratio("dim") > 4.5, accent);
+                QVERIFY2(ratio("mark") > 4.5, accent);
+            }
+        // Ink that lies straight on a picture does not depend on the theme.
         const auto light = Theme::read("", {{"mode", "light"}}).values;
         const auto dark = Theme::read("", {{"mode", "dark"}}).values;
         for (const auto key : {"darkGlass", "lightGlass"}) {
@@ -970,29 +1050,50 @@ class ProviderTest : public QObject {
                                              Q_ARG(QVariant, album), Q_ARG(QVariant, ""));
         };
         const QString sunset = "qrc:/assets/art/0.jpg", daylight = "qrc:/assets/art/2.jpg";
-        QVERIFY(open(sunset));
-        QTRY_COMPARE(pane->property("sampledSource").toString(), sunset);
-        QVERIFY(pane->property("darkArtwork").toBool());
-        QVERIFY(colors() && colors()->property("text").value<QColor>().lightnessF() > 0.5);
-
-        // Sample only the glass, excluding text, the cover and the reflective rim.
-        // The sunset should retain both dark reds and a range of shades in a light window.
-        const auto grab = pane->grabToImage(QSize(64, 40));
-        QVERIFY(grab);
-        QTRY_VERIFY(!grab->image().isNull());
-        const auto image = grab->image();
-        QList<int> reds;
-        int warm = 0;
-        for (int y = 4; y < image.height() - 4; ++y)
-            for (int x = 4; x < image.width() - 4; ++x) {
-                const auto color = image.pixelColor(x, y);
-                reds.append(color.red());
-                if (color.red() > color.blue() + 30 && color.lightness() < 128)
-                    ++warm;
+        // The page without the text, the cover and the reflective rim.
+        const auto shades = [&](const QString &art) {
+            QList<QColor> result;
+            if (!open(art) || !QTest::qWaitFor([&] {
+                    return pane->property("hasPalette").toBool() &&
+                           pane->findChild<QQuickItem *>("backdrop")->property("source").toUrl() ==
+                               QUrl(art);
+                }))
+                return result;
+            const auto grab = pane->grabToImage(QSize(64, 40));
+            if (!grab || !QTest::qWaitFor([&] { return !grab->image().isNull(); }))
+                return result;
+            const auto image = grab->image();
+            for (int y = 4; y < image.height() - 4; ++y)
+                for (int x = 4; x < image.width() - 4; ++x)
+                    result << image.pixelColor(x, y);
+            return result;
+        };
+        // Any cover leaves a light window light and a dark one dark, and its inks readable. The
+        // covers still tell apart: the sunset keeps its reds and a range of shades.
+        for (const bool pale : {true, false}) {
+            ui.system.setPreference("mode", pale ? "light" : "dark");
+            for (const auto &art : {sunset, daylight}) {
+                const auto colours = shades(art);
+                QVERIFY(!colours.isEmpty());
+                QVERIFY(colors() && colors() != theme);
+                QCOMPARE(colors()->property("text").value<QColor>().lightnessF() < 0.5, pale);
+                QList<int> reds;
+                int warm = 0;
+                for (const auto &colour : colours) {
+                    for (const auto *role : {"text", "dim", "mark"})
+                        QVERIFY2(contrast(colors()->property(role).value<QColor>(), colour) > 4.5,
+                                 qPrintable(role + colour.name()));
+                    reds << colour.red();
+                    warm += colour.red() > colour.blue() + (pale ? 15 : 30);
+                }
+                if (art != sunset)
+                    continue;
+                QVERIFY(warm > reds.size() / 3);
+                std::sort(reds.begin(), reds.end());
+                QVERIFY(reds[reds.size() * 9 / 10] - reds[reds.size() / 10] > 15);
             }
-        QVERIFY(warm > reds.size() / 3);
-        std::sort(reds.begin(), reds.end());
-        QVERIFY(reds[reds.size() * 9 / 10] - reds[reds.size() / 10] > 15);
+        }
+        ui.system.setPreference("mode", "light");
 
         // The rail masks and glass must form one opaque surface. A second
         // alpha ramp on the glass leaves translucent pixels along each arc.
@@ -1007,14 +1108,8 @@ class ProviderTest : public QObject {
                     for (int column : {x, frame.width() - 1 - x})
                         QCOMPARE(frame.pixelColor(column, row).alpha(), 255);
 
-        QVERIFY(open(daylight));
-        QTRY_COMPARE(pane->property("sampledSource").toString(), daylight);
-        QVERIFY(!pane->property("darkArtwork").toBool());
-        QVERIFY(colors() && colors()->property("text").value<QColor>().lightnessF() < 0.5);
-        QVERIFY(open(sunset));
         ui.system.setPreference("showBackdrop", false);
         QVERIFY(!pane->property("hasPalette").toBool());
-        QVERIFY(pane->property("sampledSource").toString().isEmpty());
         QCOMPARE(colors(), theme);
     }
     void discordSettings() {
@@ -1193,7 +1288,9 @@ class ProviderTest : public QObject {
         };
         QQuickItem *row = nullptr;
         QTRY_VERIFY((row = firstRow()));
-        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
+        // Two artists, and the album where the list has room for its column.
+        const int credits = size.width() > 1200 ? 3 : 2;
+        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), credits);
         auto links = findVisible(row, "mediaCredit");
         for (auto *link : links) {
             auto *label = link->property("contentItem").value<QQuickItem *>();
@@ -1221,7 +1318,7 @@ class ProviderTest : public QObject {
         emit source.results(source.tickets[Section::Search], {track}, false);
         QTest::qWait(35);
         QTRY_VERIFY((row = firstRow()));
-        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
+        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), credits);
         links = findVisible(row, "mediaCredit");
         links[0]->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Return);
@@ -1232,16 +1329,18 @@ class ProviderTest : public QObject {
         QTest::qWait(35);
         QTRY_VERIFY((row = firstRow()));
         links = findVisible(row, "mediaCredit");
-        QCOMPARE(links.size(), 3);
-        click(links[2]);
-        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
-        QVERIFY(source.played.isEmpty());
-        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
-        emit source.results(source.tickets[Section::Search], {track}, false);
-        QTest::qWait(35);
-        QTRY_VERIFY((row = firstRow()));
-        links = findVisible(row, "mediaCredit");
-        QCOMPARE(links.size(), 3);
+        QCOMPARE(links.size(), credits);
+        if (credits == 3) {
+            click(links[2]);
+            QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
+            QVERIFY(source.played.isEmpty());
+            QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+            emit source.results(source.tickets[Section::Search], {track}, false);
+            QTest::qWait(35);
+            QTRY_VERIFY((row = firstRow()));
+            links = findVisible(row, "mediaCredit");
+            QCOMPARE(links.size(), credits);
+        }
         auto *artistLink = links.first();
         const auto artistPoint =
             artistLink->mapToScene({artistLink->width() / 2, artistLink->height() / 2}).toPoint();
@@ -1313,6 +1412,8 @@ class ProviderTest : public QObject {
         auto menu = window->findChild<QObject *>("mediaMenu");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(nav && queue && menu && panel);
+        // The demo starts with a few favorites.
+        nav->setProperty("demoFavorites", QVariantMap{});
         QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
         QTRY_VERIFY(queue->isVisible());
         QTRY_COMPARE(panel->property("reveal").toReal(), 1);
