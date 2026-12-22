@@ -6,6 +6,20 @@ Ouvrez les réglages avec **Ctrl+,**. Les modifications sont immédiates. Dans *
 
 Dans **Appearance**, choisissez le thème sombre, clair ou personnalisé. Sélectionnez un accent ou saisissez une couleur opaque comme `#72e0ce`. Pour la police, saisissez le nom d’une famille installée. Validez avec Entrée ou **Apply**. Videz le champ et cliquez sur **Use theme** pour annuler cette préférence. **Reduced** conserve de courts fondus et supprime les déplacements et changements d’échelle animés. **Off** désactive les transitions. La vitesse s’applique aux transitions actives. Le fond illustré et le flou ont des commandes distinctes. Le flou concerne uniquement l’image dans Sillage. Sans Qt Quick Effects ou accélération graphique, l’image reste visible sans effet.
 
+### Colonnes et verre central
+
+**Column style** règle la navigation et le panneau latéral ouvert. Le verre satiné (**Satin glass**) ajoute un dégradé discret, qui s’estompe autour de la page. Les colonnes unies (**Solid columns**) reprennent la couleur **Column base**. Le style ambre et bleu (**Amber and blue**) fait davantage ressortir les deux couleurs. Par défaut, le verre associe l’ambre `#fea82f` au bleu `#2f85fe`. Modifiez **Accent color** et **Reflection color** pour choisir votre palette. **Overall tint** dose la teinte des colonnes et de la page. **Reflection strength** règle la présence de la seconde couleur sur la page.
+
+Lorsque les illustrations sont activées, **Follow playback** teinte les dégradés avec les deux couleurs dominantes de la pochette du morceau en lecture. Elles prennent la place de l’accent et du reflet. En pause ou sans pochette, les colonnes retrouvent les couleurs du thème. Pour conserver ces couleurs pendant la lecture, choisissez **Use theme** dans **Column colors**. La page d’un album peut toujours reprendre sa propre illustration.
+
+**Glass pattern** règle le motif du verre central indépendamment des colonnes.
+
+- **Fixed** mémorise une position dans un cycle de deux minutes. Déplacez le curseur **Pattern position** pour prévisualiser le motif.
+- **Random** tire un motif immobile à l’ouverture de la fenêtre. Il reste en place quand vous changez de page ou de morceau. **New pattern** en tire un autre.
+- **Animated** parcourt le cycle avec les animations sur **Full** et l’accélération graphique activée. **Reduced** et **Off** figent le motif. Le rendu logiciel utilise un dégradé statique.
+
+En mode aléatoire ou animé, **Keep this pattern** enregistre la position actuelle et active le mode fixe.
+
 ## Fichier facultatif et restauration
 
 Copiez [Lagune](../themes/lagune.json) ou [Papier](../themes/papier.json) dans `${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage/theme.json`. Sans choix explicite, Sillage utilise **Custom** si le fichier existe, sinon **Dark**. Le mode personnalisé applique le fichier à la palette de base. Les modes sombre et clair ignorent le fichier. Les préférences individuelles enregistrées sont prioritaires dans les trois modes, sous réserve de validation.
@@ -25,6 +39,12 @@ Le fichier contient un objet JSON plat de 64 Kio maximum. Les clés facultatives
 | `playerStyle` | `floating`, `fixed` |
 | `playerPosition` | `bottom`, `top` |
 | `sidebarPosition` | `left`, `right` |
+| `columnStyle` | `satin`, `solid`, `duo` |
+| `columnTint` | `playback`, `theme` |
+| `glassMode` | `fixed`, `random`, `animated` |
+| `glassSeed` | `0` par défaut, nombre entier de 0 à 119999 en millisecondes |
+| `tintStrength`, `reflectionStrength` | `65` et `8` par défaut, pourcentages entiers de 0 à 100 |
+| `reflection` | `#2f85fe` par défaut, couleur Qt opaque. `secondary` règle la couleur du texte secondaire |
 | `density` | `standard`, `compact` |
 | `motion` | `full`, `reduced`, `off` |
 | `speed` | `normal`, `fast`, `slow` |

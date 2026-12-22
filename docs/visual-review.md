@@ -1,6 +1,6 @@
-# Sillage visual inventory and fullscreen token map · [#10](https://github.com/Leto50/sillage/issues/10)
+# Sillage visual review · [#10](https://github.com/Leto50/sillage/issues/10)
 
-This is a source audit and a proposed mapping. The baseline is [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui). It excludes the withdrawn redesign and the unreviewed local dock experiment. The fullscreen renderer, its interactions and its geometry are the reference. No layout decisions or visual approvals are recorded here.
+The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards) and [the columns](#9-columns-and-navigation) for the implemented result.
 
 ## 1. Inventory
 
@@ -28,7 +28,7 @@ Each row names the visible elements first and the QML files that own them second
 | Fullscreen | Artwork, dissolve, focus veil, fallback, resting and expanded card, output popup, mode group, time, stop after current, exit, idle, queue and lyrics | ImmersivePlayer, ImmersiveArtwork, ImmersiveCard, ImmersiveQueue, TimeLeft |
 | Shared presentation | Text, icon and text buttons, focus, tooltips, scroll thumb, wheel and keyboard movement | LabelText, ActionButton, GlassButton, ThemeScrollBar, WheelScroll |
 
-**Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The implementation adds three consumers of the reference styles, `DockGlass.qml`, `PageGlass.qml` and `PanelButton.qml`.
+**Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The implementation adds five consumers of the reference styles, `DockGlass.qml`, `PageGlass.qml`, `PageToolbar.qml`, `PanelButton.qml` and `StationCard.qml`.
 
 ## 2. What fullscreen actually defines
 
@@ -66,14 +66,14 @@ Each row names the visible elements first and the QML files that own them second
 
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
-| Window, sidebar, page and top fade | Retain `T.bg`, `T.rail`, `T.topShade`, `T.artShade` | Fullscreen has no sidebar or page frame. |
-| Page artwork and missing artwork | Use the fullscreen atmosphere at phase zero. Use a 32 × 32 palette of local colours for detail pages and derive the fallback from the theme accent and background. | Keep captions readable while artwork is missing. Avoid a continuously animated browsing background. |
+| Window, sidebar, page and top fade | Retain `T.bg` and `T.topShade`. The columns and the window around the page take their colours from `Theme::columnColors`. | Fullscreen has no sidebar or page frame. |
+| Page artwork and missing artwork | Start at phase zero of the fullscreen atmosphere. Use a 32 × 32 palette for detail pages and derive the fallback from the theme accent, reflection and background. | Keep captions readable while artwork is missing. Motion requires an explicit choice. |
 | Sidebar toggle, back, forward, refresh, close and expand | Adopt GlassButton on artwork, with `T.pill`, `T.icon`, `T.text`, `T.hover`, `2 × T.border` and `T.focusRing`. | Use the exit control as reference. On flat surfaces use ActionButton and `T.muted` when unavailable. |
 | Queue, lyrics and outputs in both toolbars | Adopt mode switch colours `T.dim` → `T.mark`. Use the same audio-lines, microphone and device glyphs at `T.icon`. | Show the open mode consistently. An active output device and an open output picker are different states. |
-| Home, library destinations and settings | Adopt the switcher's `T.mark` for the active glyph, `T.text` for its label, `T.dim` for inactive glyphs, `T.hover` for pointer feedback. | Keep a persistent selection and a separate keyboard ring. |
-| Group labels, product name and connection state | Adopt QueueHead's DemiBold `T.body` for labels and the card's `T.body + 4` for the name. Use `T.small` and `T.dim` for status. | Keep the product icon unchanged. |
-| Sidebar playlists, new playlist and resize handle | Shared Cover and `T.body` text. Adopt `T.mark` for selection, `T.dim` for plus. Retain `T.line` and `T.focusRing` for the handle. | Keep current drag limits and tooltip on truncation. |
-| Panel surface, title, reveal and page entry | Retain `T.rail` and `T.heading`. Adopt the mode group's coordinated opacity with `T.fast`, movement with `T.slow` and `T.curve`. | Preserve overlay and docked geometry. Keep focus during panel changes. |
+| Home, library destinations and settings | Light the current row with `T.glassAccent`. Adopt the switcher's `T.mark` for its glyph and `T.text` for its label. In the light theme, fill the row with the accent under `T.glassInk`. Use a trace of `T.text` for pointer feedback. | Keep a persistent selection and a separate keyboard ring. |
+| Group labels, product name and connection state | Use `T.small`, `T.semibold` and `T.dim` for labels, so that they stay below the entries they introduce. The name uses `T.body + 1`. Use `T.small` and `T.dim` for status. | Keep the product icon unchanged. |
+| Sidebar playlists, new playlist and resize handle | Shared Cover and `T.body` text, aligned with the glyphs and labels of the destinations, with the same selection. Adopt `T.dim` for plus. Retain `T.line` and `T.focusRing` for the handle. | Keep current drag limits and tooltip on truncation. |
+| Panel surface, title, reveal and page entry | Share ColumnSurface with the sidebar. Retain `T.heading`. Adopt the mode group's coordinated opacity with `T.fast`, movement with `T.slow` and `T.curve`. | Preserve overlay and docked geometry. Keep focus during panel changes. |
 | Notice, menu and popup | Shared output-popup roles `T.surface`, `T.line`, `T.border`, `T.pad`, `T.text`. Adopt popup radius `1.6 × T.radius` for transient panels. | Keep notices readable without blur. Preserve their existing duration. |
 | Scroll thumb, wheel and focus | Shared ThemeScrollBar with `T.sliderWidth + 2`, `T.dim` → `T.text`, `T.fast`. Retain ThemeScrollAnchor. | WheelScroll's queue snapping belongs to the queue. Do not steal normal list scrolling. |
 
@@ -81,11 +81,14 @@ Each row names the visible elements first and the QML files that own them second
 
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
-| Page titles, collection titles, settings title | Retain `T.title`, `T.family`, bold and `T.text`. | Fullscreen has no page title. Its responsive lyric size belongs to lyrics. |
-| Shelf, section, result group and album rail headings | Shared `T.heading`, `T.text`. Adopt the queue's secondary `T.dim` and `T.small` for provenance, counts and subtitles. | Keep recommendation order, source labels and list, grid or row choices. |
+| Home, library and settings titles | Use the shared `PageTitle` at `T.titleTop`, with `T.pageTitle`, bold and `T.text`. | Fullscreen has no page title. Its responsive lyric size belongs to lyrics. |
+| Collection titles | Retain `T.title`, `T.family`, bold and `T.text`. | They stand beside the artwork and keep their own scale. |
+| Shelf headings of the home page | Use `T.shelfTitle`, bold. Adopt the queue's secondary `T.dim` and `T.small` for provenance. | Keep recommendation order, source labels and list, grid or row choices. |
+| Section, result group and album rail headings | Shared `T.heading`, `T.text`, with `T.dim` and `T.small` for counts and subtitles. | Keep the order of the results. |
 | Arrows, see all, retry and create | Adopt `T.icon`, `T.row`, `T.dim` → `T.text`, `T.hover`, `T.focusRing`, `T.muted`. Use `T.accent` for text links. | Use the switcher's clear states. Do not mark one-shot actions as selected. |
-| Album, station, playlist and artist artwork | Shared Cover, `T.radius`, `T.line`, `T.border`, `T.slow`. Retain circular portraits, fallback glyph, `T.coverScale`, `T.fast`. | Use local artwork fade. Keep directional dissolve for a scene with adjacent text. |
-| Card title, credits and actions | Adopt card hierarchy using `T.body` DemiBold, `T.small` in `T.dim` for credits. Use GlassButton on the cover for play and overflow. | Preserve artist links, keyboard discovery and the round focus outline on portraits. |
+| Album, playlist and artist artwork | Shared Cover, `T.cardRadius` on cards and `T.radius` elsewhere, `T.line`, `T.border`, `T.slow`. Retain circular portraits, fallback glyph, `T.coverScale`, `T.fast`. | Use local artwork fade. |
+| Station artwork | Adopt the directional dissolve of the fullscreen artwork, towards a tint of the same image. | Text lies on the artwork. It stays white and readable in both themes. |
+| Card title, credits and actions | Adopt the hierarchy of the playback card with `T.cardTitle` in `T.semibold`, `T.cardCredit` in `T.dim` for credits. Use GlassButton on the cover for play and overflow. | Preserve artist links, keyboard discovery and the round focus outline on portraits. |
 | Album, artist and playlist detail | Retain title scale capped at `T.title`. Adopt `T.body` credits and `T.small` secondary metadata from the card and time labels. | Type, year, count and read-only state remain visible. Use Transport's play and shuffle glyphs. |
 | Track and search rows | Shared Track. Adopt queue hierarchy with `T.text` DemiBold title, `T.dim` credits, number and duration, `T.mark` current indicator. | Preserve row height, alternating rows where needed, numbered gutter, long-title tooltip and linked columns. |
 | Play, add, favorite, dislike, more | Adopt the card's play, heart, filled heart and ellipsis icons. Use `T.text`, `T.mark`, `T.hover`, `T.focusRing` and `T.tooltipDelay`. | Keep slots stable while revealing actions on hover or keyboard focus. Preserve capability checks. |
@@ -94,7 +97,7 @@ Each row names the visible elements first and the QML files that own them second
 | Song release, play, share and lyrics | Adopt the card title/credit contrast, `T.small` and `T.dim` for release and duration, `T.mark` for a toggled mode. | Share is a one-shot action. Preserve copy feedback. |
 | Detail sections, people and credits | Retain SectionCard's `T.surface`, `T.line`, `T.pad`. Adopt QueueHead's label weight, `T.body` names, `T.small` roles, `T.dim` attribution. | Keep initials, portrait, role badges and source links. |
 | Tempo, key, Camelot, provider and quality | Adopt TimeLeft's medium-weight value with `T.text`, labels and notes in `T.small` / `T.dim`. | Preserve unavailable markers and analysis provenance. |
-| Search input, magnifier and clear | Retain Field with `T.row`, `T.body`, `T.text`, `T.dim`, `T.hover`, `T.focusRing`. Use `T.icon` for actions. | No fullscreen input field exists. Preserve text selection and editing keys. |
+| Search input, magnifier and clear | Retain Field with `T.row`, `T.body`, `T.text`, `T.dim`, `T.hover`, `T.focusRing`. Use `T.icon` for actions. The field of the sidebar is glass and shows its shortcut at rest. | No fullscreen input field exists. Preserve text selection and editing keys. |
 | Suggestion popup and selected result | Adopt output popup surface and radius, queue-row title and credit roles, `T.hover` for highlight and `T.focusRing` for keyboard selection. | Keep draft and committed search independent. |
 | Query, category, closest match and results link | Retain `T.heading` for query and closest match. Adopt switcher `T.mark` for chosen category, `T.dim` for inactive labels and counts. | Preserve category limits, artwork, play and menu actions. |
 | Loading, stale, empty, unsupported and failure states | Adopt LyricsPanel's `T.dim` explanations and ActionButton retry using `T.text` with `T.focusRing`. | Retain readable failure details and distinguish empty data from a failed request. |
@@ -139,7 +142,7 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The implementation follows the inventory above. The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. Queue, lyrics and outputs use the same sidebar colour as navigation. The centre uses the stationary folds and grain of the fullscreen scene. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles. The regular queue keeps separate artist and album lines because combining them truncated both credits.
+The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles. The regular queue keeps separate artist and album lines because combining them truncated both credits.
 
 The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen QML files and shader sources match the baseline.
 
@@ -161,12 +164,117 @@ The previous narrow detail view lost its title and actions behind the panel. Its
 | Fixed top | [Before](screenshots/visual/small/base/fixedtop.webp) · [After](screenshots/visual/small/final/fixedtop.webp) | [Before](screenshots/visual/wide/base/fixedtop.webp) · [After](screenshots/visual/wide/final/fixedtop.webp) |
 | Blur disabled | [Before](screenshots/visual/small/base/noblur.webp) · [After](screenshots/visual/small/final/noblur.webp) | [Before](screenshots/visual/wide/base/noblur.webp) · [After](screenshots/visual/wide/final/noblur.webp) |
 
-A temporary Qt driver ran the same demo sequence on the baseline and working copy under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the working copy at 24 fps, encoded at 960 × 600. It includes fullscreen, reduced and disabled motion and player variants. It is not a performance measurement.
+A temporary Qt driver opened the demo views under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the earlier component pass at 24 fps, encoded at 960 × 600. It predates the new Home and column styles. It includes fullscreen, reduced and disabled motion and player variants.
 
-Two additional 1440 × 900 captures check [dark artwork in a light window](screenshots/visual/wide/final/album-window-light.webp) and [bright artwork in a dark window](screenshots/visual/wide/final/album-window-dark.webp). After each album loaded, a three-second idle sample with `python3 tests/measure.py PID --seconds 3` recorded no additional CPU ticks. RSS stayed at 276.7 MiB and 274.0 MiB respectively under Xvfb with software OpenGL. This sample covers idle time only. Artwork changes and hardware GPU cost still need profiling.
+Two additional 1440 × 900 captures check [dark artwork in a light window](screenshots/visual/wide/final/album-window-light.webp) and [bright artwork in a dark window](screenshots/visual/wide/final/album-window-dark.webp). In the earlier component pass, a three-second idle sample with `python3 tests/measure.py PID --seconds 3` recorded no additional CPU ticks after each album loaded. RSS stayed at 276.7 MiB and 274.0 MiB respectively under Xvfb with software OpenGL.
 
 - Ran `cmake --build build --parallel 4`, `ctest --test-dir build -j4 --output-on-failure` and `git diff --check`. All 18 suites passed after updating the overflow test to check the SVG and its accessible hint. Added checks for slider handles, title clearance narrow panel geometry, sidebar colour, artwork selection and fallback.
 - The software suite covers foreground choice and theme independence. To check the actual shader output and a change of covers, run `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a dbus-run-session -- ./build/provider_test pageGlassRendering` with `QT_QUICK_BACKEND` unset. This check uses Mesa OpenGL under Xvfb.
 - An earlier demo driver also ran on Hyprland with the Wayland and XCB plugins on an NVIDIA GeForce RTX 4060 Laptop GPU. The latest startup checks used 939 × 1004. Standalone Xorg, HiDPI and other GPUs remain unverified.
 - An isolated Music Assistant startup with local playback disabled loaded playlists, recommendations and artwork. Private data is excluded. No live edits, audio output changes or Discord publishing were tested.
-- This pass leaves scrolling content behind the floating player and may elide long metadata in narrow lists. Custom theme contrast, sustained GPU cost, and final layout review remain open. No new queue actions were introduced.
+- This pass leaves scrolling content behind the floating player and may elide long metadata in narrow lists. The review of the screens other than Home and the contrast of custom themes stay open. Resource use belongs to [#9](https://github.com/Leto50/sillage/issues/9). No new queue actions were introduced.
+
+## 6. Column styles and Home
+
+The supplied Cider Home reference guided the grouping of navigation and panel controls, the space given to artwork and the relationship between the side panels and floating player. Sillage keeps its central glass, with an amber accent and a restrained blue reflection. The default uses Satin glass, Fixed at the start of the cycle, 65% overall tint and 8% reflection. The [appearance guide](themes.md#columns-and-central-glass) covers the independent choices and how to keep a pattern.
+
+| Native demo view | 900 × 580 | 1440 × 900 |
+| --- | --- | --- |
+| Satin glass, paused | [Small](screenshots/visual/small/final/satin.webp) | [Wide](screenshots/visual/wide/final/satin.webp) |
+| Solid columns | [Small](screenshots/visual/small/final/solid.webp) | [Wide](screenshots/visual/wide/final/solid.webp) |
+| Amber and blue | [Small](screenshots/visual/small/final/duo.webp) | [Wide](screenshots/visual/wide/final/duo.webp) |
+| Satin glass during playback | [Small](screenshots/visual/small/final/playback.webp) | [Wide](screenshots/visual/wide/final/playback.webp) |
+| Appearance controls | [Small](screenshots/visual/small/final/appearance.webp) | [Wide](screenshots/visual/wide/final/appearance.webp) |
+
+The producer owns the content and order of the home page. Its layout works wherever a row appears, leaving a section editor for future work. [Section 8](#8-home-page-and-shared-cards) describes the rows. The navigation test compares the album card's screen position before opening the album and after returning.
+
+### Verification
+
+- Configured with `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, built with `cmake --build build --parallel 4` and ran `ctest --test-dir build -j4 --output-on-failure`. All 18 suites passed. Eight opt-in live cases were skipped, along with the shader case on the software backend.
+- Ran `./build/provider_test pageGlassRendering glassControls` with the Wayland and XCB plugins on Hyprland, using the RTX 4060 Laptop GPU. Both passed on each backend, including the shader case. The tests cover the animated phase, pinning a pattern, motion preferences, keyboard adjustment and saved settings. Standalone Qt 6 `qmllint` returned success with warnings about the runtime Sillage module, context properties and dynamic QML types.
+- An isolated, read-only Music Assistant startup check with local playback disabled reached Home with five ready shelves. All five reported artwork on the first item. The captures use demo data throughout. Audio output, live edits, standalone Xorg and HiDPI remain untested in this pass.
+- The optional animation timer uses a 34 ms interval. Fixed and Random keep it stopped. On native Wayland at 939 × 1004, separate demo launches sampled with `python3 tests/measure.py PID --seconds 6` after three seconds recorded 3.16% of one CPU core for Fixed, 0.00% for Random, 12.49% for Animated and 4.16% for Animated with Reduced motion. RSS ranged from 259.9 to 261.9 MiB. Short samples varied between runs. They do not establish a CPU saving or sustained GPU cost.
+
+## 7. Toolbar and player corners
+
+The page now fills the stage and scrolls behind the toolbar. Only the three groups of buttons are glass. Before, the page stopped at a straight line below them. The floating player keeps its glass. Its corners no longer show a darker square over the page. The captures above include both changes.
+
+### Verification
+
+- Built with `cmake --build build` and ran the 18 CTest suites. All passed. New cases check that every page reaches the top of the stage and starts below the toolbar or a player at the top, that clicks on the glass do not reach the page, that keyboard selection in search stays visible, and that no page pixel changes outside the outlines of the player and the groups.
+- The outline check needs a shader backend and is skipped by the software renderer. Run it with `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a dbus-run-session -- ./build/provider_test glassOutlines`. It passed with Mesa OpenGL under Xvfb and with OpenGL ES 3.2 on native Wayland, in a headless compositor on the RTX 4060 Laptop GPU. It fails with the previous player. It also checks that the glass looks the same each time it comes back.
+- Measured icon contrast on the glass over plain white, yellow, black and red pages, in the window theme that suits each one least. The lowest value for an available button was 4.9:1.
+- Replayed mouse wheel and touchpad messages through an isolated Wayland compositor. The page scrolled with the pointer over the page, an available button, a disabled button and the player.
+- Scrolled the album grid at 1920 × 1080 and 60 fps on the same GPU with Qt's Vulkan renderer, whose timestamps OpenGL ES lacks here. GPU time per frame rose from 0.26 to 0.33 ms and CPU use from 9.3% to 10.7% of one core, over runs of six seconds. A still page drew no frame.
+- Captured the album grid and a light album page at display scales of 1.5 and 2 under Xvfb. The corners and the groups stay clean.
+- Not checked in this pass: a physical HiDPI screen, other GPUs and a long session.
+- The player's glass used to turn black after leaving fullscreen, after switching blur off and on, and after going from a light to a dark theme. `DockGlass` now keeps its softened texture while the player is hidden, and the glass comes back as it was. `glassOutlines` checks the three cases and fails with the previous version. The render log shows that fullscreen draws no extra texture.
+
+## 8. Home page and shared cards
+
+The home page now follows the mockup approved for this issue: the wide station card, the tiles beside it, the headings of the rows and the size of the covers. The mockup itself is not in the repository. Page titles and album, artist and playlist cards are shared, so the library, the search results and the artist pages change with it.
+
+| Element | 1440 × 900 | 900 × 580 |
+| --- | --- | --- |
+| Page title | 36 px | 28 px |
+| Row heading | 21 px | 18 px |
+| Stations | One wide card and two tiles, 246 px high | Three strips, 55 px high |
+| Covers in a row | Six, or five beside an open panel | Four, or two beside an open panel |
+| Card title and credits | 15 and 13 px | 14 and 12 px |
+
+A station card takes its colours from its own artwork. The wide card shows the artwork on the right, dissolved into a dark tint of its average colour on the left. The name takes up to three lines, then a smaller size, before it is cut. In a strip, it takes a second line, or a slightly smaller size in a low window. The buttons that appear under the pointer always lie over the artwork, so the text does not move. Radios and stations use the same card, with or without artwork.
+
+The review of this mockup is closed. These differences stay:
+
+- The player, the content of the queue panel and the rim of the central glass keep their current form. So do the track rows of the home page. [Section 9](#9-columns-and-navigation) covers the columns.
+- At 900 × 580, the margins of the page and its toolbar are larger than in the mockup. The rows start 20 px lower and the covers are 142 px wide instead of 150.
+- The mockup uses slightly larger sizes in windows of 1800 px and more. Sillage keeps those of 1440 px.
+- A cover shrinks slightly under the pointer, as before, instead of growing.
+- The button of the wide card always reads **Listen**. No source tells Sillage which station is playing.
+- The title of **Tracks** in the library keeps its smaller size.
+
+### Verification
+
+- Built with `cmake --build build` and ran the 18 CTest suites. All passed. New cases check the size of station cards in wide and small windows, long names, **See all** only on rows with more to show, the same place for the title of the home, library and settings pages, and a page that stays at its beginning when the window changes height.
+- The `stationContrast` case needs a shader backend. Run it with `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a dbus-run-session -- ./build/home_test stationContrast`. It reads the pixels behind each text of a station card, over white, yellow, checkered and transparent images and two demo covers, in both themes and at both sizes above. The contrast is at least 4.5:1, and 3:1 for the large names.
+- Scrolled the home page at 1920 × 1080 and 60 fps on the RTX 4060 Laptop GPU with Qt's Vulkan renderer, before and after. With blur off, the new cards cost nothing measurable: 0.21 against 0.20 ms of GPU time per frame, and 10 to 11% of one core in both cases. With blur on, the glass of the toolbar from section 7 draws the page once more: 0.37 against 0.29 ms, and 16 to 17% against 13 to 14%. Each run lasted six seconds. A still page drew no frame.
+- Compared the page with the mockup side by side at 1440 × 900, with an open queue panel, at 900 × 580 and in the light theme. Also viewed missing and transparent artwork, long and Japanese names, one or two stations, keyboard focus and a display scale of 1.5.
+- Not checked in this pass: stations and artwork from a live server, a physical HiDPI screen and other GPUs.
+
+## 9. Columns and navigation
+
+The background of both columns and the rows of the navigation now follow the same mockup. The content of the queue panel does not. It waits for [#60](https://github.com/Leto50/sillage/issues/60).
+
+The tint of a satin or two-colour column used to fade to the window colour before it reached the page. It now touches the page, surrounds its corners and fades above and below it. Light falls from the top of each column and the middle is darker. The tones follow measurements of the mockup with a red and a blue cover, in both themes, during playback and on pause.
+
+The mockup gave each cover a pair of colours picked by hand. Sillage first averaged each half of the playing cover instead. That suits a cover with a single hue, but opposite colours cancel out: a violet and orange cover gave a nearly grey column. The columns now take the two colours that lead the cover, in the places of the accent and the reflection colour of the theme. The first tints the top of the navigation and the bottom of the panel, and the second the other two ends. On eleven of the twelve demo covers, both hues are within 25° of the pair picked by hand. A satin column shows them at the strength of the default amber and blue on pause. The stronger tint of the mockup turned the columns brown with yellow and orange covers.
+
+| Element | Usual window | Under 700 px high, or compact |
+| --- | --- | --- |
+| Search field | 36 px | 31 px |
+| Destinations | 37 px, 14 px text | 31 px, 13 px text |
+| Playlists | 39 px, 26 px covers | 32 px, 23 px covers |
+| Group labels | 12 px | 12 px |
+
+Playlist names start under the labels of the destinations, and covers stand under the glyphs. The five demo playlists fit in a 900 × 580 window. Before, the second one was already cut. A playlist that the edge of the list cuts fades out. The name of the application stays visible at every height. In the light theme, the current row is filled with the accent and its text turns black or white to suit it.
+
+Differences from the mockup that stay, besides those of section 8:
+
+- The page starts at the edge of the navigation. The mockup leaves 10 px between them.
+- The tint is the same across the width of a column. In the mockup it is slightly diagonal.
+- In the light theme, the active buttons of the toolbar and the player are pale brown. The mockup uses amber.
+- The first colour of a pair is the one that the cover shows most. The mockup often starts with the lighter one.
+- During playback, the tint of a satin column is as light as on pause. In the mockup it is over twice as strong.
+
+### Verification
+
+- Built with `cmake --build build` and ran the 19 CTest suites. All passed. The new `columns_ui` suite is described in the [validation guide](validation.md). It fails when the tint stops at the column, when a corner of the page keeps the window colour, when the rows return to 48 px, when the colours of a cover are averaged, swapped or left in an unstable order, when yellow stays olive, and when a cover tints a column more than the theme does.
+- The suite also passed with Mesa OpenGL, `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a ./build/columns_test`, and with OpenGL ES on an RTX 4060 Laptop GPU, on native Wayland in a headless gamescope.
+- Viewed the twelve demo covers before and after the change of colours, in both themes and in the two-colour style, and the violet and orange cover that showed the problem.
+- Followed the tint from one track to the next. It fades within 300 ms when the cover is ready, and within 500 ms when the cover takes 250 ms to arrive, without a flash. Reading the two colours takes 0.1 ms per cover.
+- Measured contrast on captures with white, yellow, cyan, black and navy covers at 100% tint, in both tinted styles and both themes. Text in the navigation reaches at least 5.1:1. The glyph of the current row and the focus ring reach at least 3.7:1.
+- Looked for a line between a column and its tint at display scales of 1.25, 1.5 and 1.75, with four widths on either side. One appeared at 1.5 and was fixed.
+- Scrolled the home page at 1320 × 820 under Xvfb with Mesa llvmpipe, twice before and twice after. A frame took 13.3 to 13.6 ms before and 13.2 to 13.4 ms after. A still page drew no frame.
+- Viewed hover, keyboard focus, long names, a long list, a widened column, navigation on the right, a fixed player in both positions and a closing column, at 900 × 580, 939 × 1004, 1300 × 800 and 1440 × 900.
+- A window connected to a live Music Assistant server showed its stations, playlists and artwork with this navigation. The new colours were not checked there.
+- Not checked in this pass: a physical HiDPI screen and other GPUs.

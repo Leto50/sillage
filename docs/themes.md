@@ -6,6 +6,20 @@ Open Settings with **Ctrl+,**. Changes apply immediately. Layout places the play
 
 Appearance offers Dark, Light and Custom. Choose an accent or enter an opaque color such as `#72e0ce` in a color field. Enter the installed font family name, then press Enter or Apply. An empty field and Use theme clear that override. Reduced keeps short fades and skips sliding, scaling and animated panel movement. Off skips transitions. Speed affects enabled transitions. Artwork and blur have separate switches. Blur applies to the artwork inside Sillage. It needs Qt Quick Effects and an accelerated renderer. Otherwise artwork is displayed without the effect.
 
+### Columns and central glass
+
+**Column style** applies to navigation and the open side panel. **Satin glass** adds a subtle gradient to each column, which fades out around the page. **Solid columns** uses **Column base** alone. **Amber and blue** makes the two colours more prominent. The built-in glass uses amber `#fea82f` and blue `#2f85fe`. Change **Accent color** and **Reflection color** to give the glass your own palette. **Overall tint** controls both the columns and the page. **Reflection strength** controls the second colour on the page.
+
+With artwork enabled, **Follow playback** tints the gradients with the two colours that lead the playing track's cover. They take the place of the accent and the reflection colour. Pausing playback or losing the cover restores the theme colours. Select **Use theme** under **Column colors** to keep those colours during playback. A detail page can still use its own artwork.
+
+**Glass pattern** controls the folds in the central pane independently of the columns.
+
+- **Fixed** remembers a position in the two-minute cycle. Drag **Pattern position** to preview a different point.
+- **Random** picks a still pattern when the window opens. It stays in place across pages and tracks. **New pattern** draws another.
+- **Animated** moves through the cycle with Full motion and graphics acceleration. Reduced and Off freeze it. Software rendering uses a static gradient.
+
+In Random or Animated, **Keep this pattern** saves the current position and selects Fixed.
+
 ## Optional file and recovery
 
 Copy [Lagune](../themes/lagune.json) or [Papier](../themes/papier.json) to `${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage/theme.json`. Until you explicitly select a mode, Sillage uses Custom when this file exists and Dark otherwise. Custom starts from the built-in base, then applies the file. Dark and Light ignore the file. Saved individual preferences take precedence in all modes, subject to validation.
@@ -25,6 +39,12 @@ Use a flat JSON object of at most 64 KiB. Keys are optional and case-sensitive. 
 | `playerStyle` | `floating`, `fixed` |
 | `playerPosition` | `bottom`, `top` |
 | `sidebarPosition` | `left`, `right` |
+| `columnStyle` | `satin`, `solid`, `duo` |
+| `columnTint` | `playback`, `theme` |
+| `glassMode` | `fixed`, `random`, `animated` |
+| `glassSeed` | `0` by default, integer from 0 to 119999 in milliseconds |
+| `tintStrength`, `reflectionStrength` | `65` and `8` by default, integer percentages from 0 to 100 |
+| `reflection` | `#2f85fe` by default, an opaque Qt colour. `secondary` controls secondary text |
 | `density` | `standard`, `compact` |
 | `motion` | `full`, `reduced`, `off` |
 | `speed` | `normal`, `fast`, `slow` |
