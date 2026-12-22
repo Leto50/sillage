@@ -8,12 +8,15 @@
 #include <QWebSocketServer>
 
 namespace {
-// Shapes recorded from Music Assistant 2.10.16 (schema 65), with synthetic names and IDs.
+// Shapes recorded from Music Assistant 2.10.16 (schema 65) and 2.11.0, with synthetic names and
+// IDs.
 QJsonObject row(const QString &provider, const QString &id, const QString &name,
                 bool enabled = true) {
-    return {{"provider", provider},          {"item_id", id},        {"name", name},
-            {"media_type", "folder"},        {"is_playable", false}, {"type", "default"},
-            {"enabled_by_default", enabled}, {"items", QJsonArray{}}};
+    return {{"provider", provider},   {"item_id", id},
+            {"name", name},           {"uri", provider + "://folder/" + id},
+            {"media_type", "folder"}, {"is_playable", false},
+            {"type", "default"},      {"enabled_by_default", enabled},
+            {"items", QJsonArray{}}};
 }
 QJsonObject entry(const QString &uri, const QString &kind, const QString &name,
                   QJsonObject extra = {}) {
@@ -38,14 +41,21 @@ class RecommendationsTest : public QObject {
         QWebSocketServer server("recommendations", QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost));
         bool providersReadable = true;
+        // What the listener turned on and off in the official client.
+        QJsonObject choices{{"shown", QJsonArray{"service--1://folder/personal_stations"}},
+                            {"hidden", QJsonArray{"service--1://folder/new_releases"}},
+                            {"order", QJsonArray{}}};
         QList<QJsonObject> itemRequests;
-        auto inlineRow = row("service--1", "personal_stations", "Personal stations");
+        auto inlineRow = row("service--1", "personal_stations", "Personal stations", false);
         inlineRow["items"] = QJsonArray{
-            entry("service--1://playlist/ra.1", "playlist", "Station", {{"is_dynamic", true}})};
+            entry("service--1://playlist/ra.1", "playlist", "Station", {{"is_dynamic", true}}),
+            entry("service--1://radio/ra.2", "radio", "Station", {{"is_dynamic", true}}),
+            entry("service--1://radio/3", "radio", "Broadcast", {{"is_dynamic", false}})};
         auto subtitled = row("recommendations", "recently_played", "Recently played");
         subtitled["subtitle"] = "Pick up where you left off";
         const QJsonArray rows{subtitled,
                               row("recommendations", "random_albums", "Random albums", false),
+                              row("service--1", "new_releases", "New releases"),
                               inlineRow,
                               row("lastfm_recommendations", "similar_tracks", "Similar"),
                               row("recommendations", "", "No ID"),
@@ -80,7 +90,10 @@ class RecommendationsTest : public QObject {
                     response["details"] = "Unavailable";
                 };
                 if (cmd == "auth") {
-                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "user"}}}};
+                    response["result"] = QJsonObject{
+                        {"user",
+                         QJsonObject{{"role", "user"},
+                                     {"preferences", QJsonObject{{"discover.rows", choices}}}}}};
                 } else if (cmd == "providers") {
                     if (providersReadable)
                         response["result"] = QJsonArray{
@@ -125,25 +138,31 @@ class RecommendationsTest : public QObject {
             ids << shelf.id;
             origins << shelf.origin;
         }
-        // Rows hidden by default and rows without an ID are left out. The server order stays.
+        // The row that the listener turned on leads, and the server order stays for the others.
+        // Rows hidden by default or by hand and rows without an ID are left out.
         QCOMPARE(ids,
-                 QStringList({"recommendations/recently_played", "service--1/personal_stations",
+                 QStringList({"service--1/personal_stations", "recommendations/recently_played",
                               "lastfm_recommendations/similar_tracks", "recommendations/broken"}));
-        QCOMPARE(origins, QStringList({"Library Recommendations", "Service", "Last.fm",
+        QCOMPARE(origins, QStringList({"Service", "Library Recommendations", "Last.fm",
                                        "Library Recommendations"}));
-        QCOMPARE(shelves.first().title, "Recently played");
-        QCOMPARE(shelves.first().subtitle, "Pick up where you left off");
-        QCOMPARE(shelves.first().layout, Shelf::Layout::Automatic);
-        QVERIFY(!shelves.first().more);
+        QCOMPARE(shelves[1].title, "Recently played");
+        QCOMPARE(shelves[1].subtitle, "Pick up where you left off");
+        QCOMPARE(shelves[1].layout, Shelf::Layout::Automatic);
+        QVERIFY(!shelves[1].more);
 
         // Items that came with the listing need no other request.
         ma.requestShelf(2, "service--1/personal_stations");
         QCOMPARE(loaded.size(), 1);
         auto items = loaded.takeFirst()[1].value<QList<Media>>();
-        QCOMPARE(items.size(), 1);
-        QCOMPARE(items.first().kind, "station");
-        QCOMPARE(items.first().browsable, false);
-        QCOMPARE(items.first().playable, true);
+        QCOMPARE(items.size(), 3);
+        // A generated station is one whether the server lists it as a playlist or as a radio.
+        QCOMPARE(items[0].kind, "station");
+        QCOMPARE(items[1].kind, "station");
+        QCOMPARE(items[2].kind, "radio");
+        for (const auto &item : std::as_const(items)) {
+            QCOMPARE(item.browsable, false);
+            QCOMPARE(item.playable, true);
+        }
         QVERIFY(itemRequests.isEmpty());
 
         ma.requestShelf(3, "lastfm_recommendations/similar_tracks");
@@ -180,18 +199,25 @@ class RecommendationsTest : public QObject {
         QCOMPARE(failed.takeFirst()[0].toInt(), 6);
         QCOMPARE(itemRequests.size(), sent);
 
-        // Without providers.read the shelves remain, without provenance.
+        // Without providers.read the shelves remain, without provenance. An account without
+        // choices of its own gets the rows that the server suggests.
         ma.session.close();
         QTRY_VERIFY(!ma.session.online);
         providersReadable = false;
+        choices = {};
         ma.session.open(url, "secret");
         QTRY_VERIFY(ma.session.online);
         ma.requestShelves(7);
         QTRY_COMPARE(listed.size(), 2);
         shelves = listed.last()[1].value<QList<Shelf>>();
-        QCOMPARE(shelves.size(), 4);
-        for (const auto &shelf : std::as_const(shelves))
+        ids.clear();
+        for (const auto &shelf : std::as_const(shelves)) {
+            ids << shelf.id;
             QVERIFY(shelf.origin.isEmpty());
+        }
+        QCOMPARE(ids,
+                 QStringList({"recommendations/recently_played", "service--1/new_releases",
+                              "lastfm_recommendations/similar_tracks", "recommendations/broken"}));
 
         ma.session.close();
     }

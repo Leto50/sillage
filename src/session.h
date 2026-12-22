@@ -21,6 +21,8 @@ class Session : public QObject {
     bool online = false;
     QString role, user;
     QSet<QString> playerFilter;
+    // Recommendation rows that the listener turned on or off in the official client.
+    QSet<QString> shownRows, hiddenRows;
     QUrl base, internalUrl;
   signals:
     void ready();

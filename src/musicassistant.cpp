@@ -1404,12 +1404,13 @@ std::optional<Media> MusicAssistant::shelfMedia(const QJsonObject &item) const {
     auto result = media(item);
     if (result.key.isEmpty() || result.kind != kind)
         return {};
-    if (kind == "track" || kind == "radio") {
-        result.browsable = false;
-    } else if (kind == "playlist" && item["is_dynamic"].toBool()) {
-        // Streaming services expose stations as dynamic playlists. Their track list is generated
-        // while playing, so Sillage plays them and does not open them as a fixed track list.
+    if ((kind == "playlist" || kind == "radio") && item["is_dynamic"].toBool()) {
+        // Streaming services expose stations as dynamic playlists, or as dynamic radios since
+        // 2.11. Their track list is generated while playing, so Sillage plays them and does not
+        // open them as a fixed track list.
         result.kind = "station";
+        result.browsable = false;
+    } else if (kind == "track" || kind == "radio") {
         result.browsable = false;
     } else if (kind == "album" || kind == "artist" || kind == "playlist") {
         result.browsable = true;
@@ -1429,16 +1430,20 @@ void MusicAssistant::requestShelves(int ticket) {
         session.request(
             "music/recommendations", {},
             [this, ticket](QJsonValue data) {
-                QList<Shelf> rows;
+                // Rows that the listener turned on by hand come before the suggested ones.
+                QList<Shelf> chosen, rows;
                 listedItems.clear();
                 for (const auto &value : data.toArray()) {
                     const auto row = value.toObject();
-                    // The server hides noisier rows, such as random picks, until users opt in.
-                    if (!row["enabled_by_default"].toBool(true))
-                        continue;
                     const auto provider = row["provider"].toString();
                     const auto id = row["item_id"].toString();
                     if (provider.isEmpty() || id.isEmpty())
+                        continue;
+                    // The server hides noisier rows, such as random picks, until users opt in.
+                    const auto uri = row["uri"].toString(provider + "://folder/" + id);
+                    const bool shown = session.shownRows.contains(uri);
+                    if (session.hiddenRows.contains(uri) ||
+                        (!shown && !row["enabled_by_default"].toBool(true)))
                         continue;
                     Shelf shelf{provider + '/' + id, row["name"].toString(),
                                 row["subtitle"].toString(), providerNames.value(provider)};
@@ -1450,9 +1455,9 @@ void MusicAssistant::requestShelves(int ticket) {
                                 entries.append(*entry);
                         listedItems.insert(shelf.id, entries);
                     }
-                    rows.append(shelf);
+                    (shown ? chosen : rows).append(shelf);
                 }
-                emit shelves(ticket, rows);
+                emit shelves(ticket, chosen + rows);
             },
             [this, ticket] { emit shelvesFailed(ticket); });
     };
