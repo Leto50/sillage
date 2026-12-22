@@ -8,6 +8,8 @@ Row {
     // There is something to play.
     property bool ready: true
     property bool canShuffle: n.canShuffle
+    // It plays now, so the main button pauses it.
+    property bool playing: false
     // The buttons lie on a wide photo. They are larger there, and made of clear glass.
     property bool onPhoto: false
     default property alias more: extras.data
@@ -26,8 +28,8 @@ Row {
         pill: true
         visible: n.canPlay
         enabled: actions.ready
-        glyph: "play"
-        text: "Lecture"
+        glyph: actions.playing ? "pause" : "play"
+        text: actions.playing ? qsTr("Pause") : "Lecture"
         font.pixelSize: actions.fontSize
         onClicked: actions.play(false)
     }

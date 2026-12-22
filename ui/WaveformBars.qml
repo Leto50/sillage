@@ -9,8 +9,10 @@ Item {
     property color base: T.groove
     property color fill: T.text
     property real progress: 0
-    // Width of one bar plus its gap, in logical pixels.
-    readonly property int step: 3
+    // Width of one bar plus its gap, and the gap, in logical pixels.
+    property int step: 3
+    property int gap: 1
+    property bool rounded: false
     readonly property int slots: Math.max(0, Math.floor(width / step))
 
     component Layer: Canvas {
@@ -28,12 +30,18 @@ Item {
                 return;
             ctx.fillStyle = tint;
             const slot = width / count;
-            const bar = Math.max(1, slot - 1);
+            const bar = Math.max(1, slot - bars.gap);
+            // Quiet passages keep a visible line, so the track length stays readable.
+            const least = bars.rounded ? bar : 2;
             for (let i = 0; i < count; ++i) {
-                // Quiet passages keep a visible line, so the track length stays readable.
-                const level = Math.max(2, Math.round(bars.values[i] * height));
-                ctx.fillRect(i * slot, Math.round((height - level) / 2), bar, level);
+                const level = Math.max(least, Math.round(bars.values[i] * height));
+                const top = Math.round((height - level) / 2);
+                if (bars.rounded)
+                    ctx.roundedRect(i * slot, top, bar, level, bar / 2, bar / 2);
+                else
+                    ctx.rect(i * slot, top, bar, level);
             }
+            ctx.fill();
         }
     }
     onValuesChanged: {

@@ -1,10 +1,10 @@
 import Sillage 1.0
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import "Demo.js" as Demo
 
-// One song: who made it, the albums it appears on, its audio analysis and the editions behind it.
+// One song: what identifies it, its loudness from start to end, who made it, where the source plays it
+// from and the albums it appears on. A source that knows less gets a shorter page.
 Flickable {
     id: page
     property QtObject colors: T
@@ -29,27 +29,16 @@ Flickable {
     }
     readonly property bool current: !!entry.key && entry.key === n.now.key
     readonly property real inner: width - 2 * T.margin
+    readonly property bool slim: inner < 760
     readonly property bool shown: visible && Window.visibility !== Window.Minimized
         && Window.visibility !== Window.Hidden
-    readonly property bool analyzable: n.demo || trackAnalysis.status !== Analysis.Unsupported
-        || trackAnalysis.waveformStatus !== Analysis.Unsupported
     readonly property real position: current ? (n.demo ? 62 : player.position) : 0
 
     // The source's description carries the identifiers that name the recording without a guess.
     // A source that does not answer soon still gets a search by title.
     property string waitedKey: ""
     readonly property string subject: entry.key || ""
-    readonly property var artists: {
-        player.detailsRevision;
-        return (entry.artists || []).filter(artist => artist.title).map(artist => Object.assign({}, artist, {
-            art: n.demo ? entry.art : artist.key ? player.resolvedMedia(artist.key).art || "" : ""
-        }));
-    }
-    readonly property string artistKeys: n.demo ? "" : artists.map(artist => artist.key || "").join("\n")
-    readonly property string released: {
-        const date = entry.releaseDate ? new Date(entry.releaseDate + "T00:00:00") : null;
-        return date && !isNaN(date) ? date.toLocaleDateString(Qt.locale(), Locale.ShortFormat) : entry.year || "";
-    }
+    readonly property var artists: (entry.artists || []).filter(artist => artist.title)
 
     function credit() {
         if (n.demo)
@@ -58,11 +47,6 @@ Flickable {
             songCredits.inspect(entry);
         else
             songCredits.inspect({});
-    }
-    function describeArtists() {
-        for (const key of artistKeys.split("\n").filter(Boolean))
-            if (!player.resolvedMedia(key).key)
-                player.resolveMedia(key, true);
     }
     function inspect() {
         if (n.demo) {
@@ -73,24 +57,16 @@ Flickable {
             trackAnalysis.inspect(entry.key || "", entry.duration || 0);
         }
     }
-    function quality(source) {
-        const parts = [source.format ? source.format.toUpperCase() : ""];
-        if (source.lossless && source.bitDepth)
-            parts.push(qsTr("%1 bit").arg(source.bitDepth));
-        if (source.lossless && source.sampleRate) {
-            const rate = source.sampleRate / 1000;
-            parts.push(qsTr("%1 kHz").arg(rate.toLocaleString(Qt.locale(), "f", rate % 1 ? 1 : 0)));
-        }
-        if (!source.lossless && source.bitRate)
-            parts.push(qsTr("%1 kbps").arg(source.bitRate));
-        return parts.filter(Boolean).join(" · ");
-    }
     function capturePosition() {
         return {offset: contentY};
     }
     function restorePosition(position) {
-        contentY = Math.max(0, Math.min(position.offset, contentHeight - height));
+        body.forceLayout();
+        cancelFlick();
+        contentY = position.offset;
+        returnToBounds();
     }
+    FocusReveal { view: page }
 
     onEntryChanged: {
         inspect();
@@ -98,11 +74,9 @@ Flickable {
     }
     onWaitedKeyChanged: credit()
     onSubjectChanged: patience.restart()
-    onArtistKeysChanged: describeArtists()
     Component.onCompleted: {
         inspect();
         credit();
-        describeArtists();
     }
     Timer {
         id: patience
@@ -134,7 +108,7 @@ Flickable {
     }
 
     contentWidth: width
-    contentHeight: column.y + column.implicitHeight + T.pageBottom
+    contentHeight: body.y + body.height + T.pageBottom
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ThemeScrollBar {
@@ -142,350 +116,111 @@ Flickable {
         topPadding: T.pageTop
     }
 
-    component Fact: Rectangle {
-        id: fact
-        property string label
-        property string value
-        Layout.fillWidth: true
-        Layout.preferredHeight: T.track + T.pad
-        radius: T.radius
-        color: T.surface
-        border.color: T.line
-        border.width: T.border
-        Accessible.role: Accessible.StaticText
-        Accessible.name: label + ": " + (value || qsTr("unknown"))
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: T.pad
-            spacing: 2
-            LabelText {
-                text: fact.label.toUpperCase()
-                color: T.dim
-                font.pixelSize: T.small
-                font.weight: Font.Bold
-                font.letterSpacing: 1.2
-            }
-            LabelText {
-                Layout.fillWidth: true
-                text: fact.value || "—"
-                color: fact.value ? T.text : T.dim
-                elide: Text.ElideRight
-                font.pixelSize: T.heading
-                font.weight: Font.ExtraBold
-            }
-        }
-    }
-
-    ColumnLayout {
-        id: column
-        y: T.pageTop
+    Column {
+        id: body
         x: T.margin
+        y: T.headTop
         width: page.inner
-        spacing: T.pad
+        spacing: T.tight ? 18 : 30
 
-        SectionCard {
-            framed: page.colors === T
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: T.pad
-                Item {
-                    objectName: "trackCover"
-                    Layout.preferredWidth: Math.min(T.compact ? 150 : 180, page.inner * 0.3)
-                    Layout.preferredHeight: Layout.preferredWidth
-                    Layout.alignment: Qt.AlignTop
-                    MediaContext { entry: page.entry }
-                    Cover {
-                        width: parent.width
-                        art: page.entry.art || ""
-                    }
+        EntityHeader {
+            width: parent.width
+            colors: page.colors
+            entry: page.entry
+            lift: T.tight ? 12 : 20
+            facts: SongSpecs {
+                colors: page.colors
+                entry: page.entry
+            }
+            actions: EntityActions {
+                colors: page.colors
+                entry: page.entry
+                ready: page.entry.playable !== false
+                canShuffle: false
+                playing: page.current && n.playing
+                onPlay: page.current ? n.cmd(Source.Toggle) : n.play(page.entry, false, false)
+                PaneButton {
+                    objectName: "trackLyrics"
+                    visible: page.current && n.canLyrics
+                    colors: page.colors
+                    width: implicitContentWidth + 2 * (T.tight ? 13 : T.pad)
+                    height: T.tight ? 33 : 39
+                    glyph: "mic-vocal"
+                    active: n.panel && n.lyricsPanel
+                    text: qsTr("Lyrics")
+                    font.pixelSize: T.body - (T.tight ? 1 : 0)
+                    onClicked: n.showLyrics()
                 }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: T.gap
-                    LabelText {
-                        objectName: "trackTitle"
-                        color: page.colors.text
-                        Layout.fillWidth: true
-                        text: page.entry.title || ""
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                        font.pixelSize: Math.min(T.title, page.inner / 18)
-                        font.weight: Font.ExtraBold
-                    }
-                    MediaCredits {
-                        colors: page.colors
-                        Layout.fillWidth: true
-                        entry: page.entry
-                        fontSize: T.body
-                    }
-                    MediaCredits {
-                        colors: page.colors
-                        visible: !!page.entry.album?.title
-                        Layout.fillWidth: true
-                        entry: page.entry
-                        showArtists: false
-                        showAlbum: true
-                        fontSize: T.body
-                    }
-                    LabelText {
-                        objectName: "trackRelease"
-                        visible: !!text
-                        Layout.fillWidth: true
-                        text: [page.released, page.entry.duration ? T.clock(page.entry.duration) : ""]
-                            .filter(Boolean).join("  ·  ")
-                        color: page.colors.dim
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.topMargin: T.gap
-                        spacing: T.gap
-                        ActionButton {
-                            objectName: "trackPlay"
-                            primary: true
-                            pill: true
-                            enabled: n.canPlay && page.entry.playable !== false
-                            glyph: page.current && n.playing ? "pause" : "play"
-                            text: page.current && n.playing ? qsTr("Pause") : "Lecture"
-                            onClicked: page.current ? n.cmd(Source.Toggle) : n.play(page.entry, false, false)
-                        }
-                        ActionButton {
-                            objectName: "trackShare"
-                            pill: true
-                            visible: !!page.entry.link
-                            glyph: "share"
-                            hint: qsTr("Copy link")
-                            onClicked: n.share(page.entry.link)
-                        }
-                        ActionButton {
-                            objectName: "trackLyrics"
-                            pill: true
-                            visible: page.current && n.canLyrics
-                            glyph: "mic-vocal"
-                            active: n.panel && n.lyricsPanel
-                            hint: qsTr("Lyrics")
-                            onClicked: n.showLyrics()
-                        }
-                        MediaActions {
-                            colors: page.colors
-                            entry: page.entry
-                            alwaysShowMenu: true
-                        }
-                    }
+                PaneButton {
+                    objectName: "trackShare"
+                    visible: !!page.entry.link
+                    colors: page.colors
+                    bare: true
+                    width: height
+                    height: T.tight ? 33 : 39
+                    glyph: "share"
+                    hint: qsTr("Copy link")
+                    onClicked: n.share(page.entry.link)
                 }
             }
         }
-        SongCredits {
-            objectName: "songCredits"
-            artists: page.artists
-            taggable: (page.entry.sources || []).some(source => source.local)
+        SongWave {
+            objectName: "songWave"
+            width: parent.width
+            colors: page.colors
+            entry: page.entry
+            current: page.current
+            position: page.position
         }
-        SectionCard {
-            objectName: "songArtists"
-            visible: page.artists.length > 0
-            title: qsTr("Artists")
-            GridLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: T.gap
-                columns: Math.max(1, Math.floor(page.inner / 320))
-                columnSpacing: T.pad
-                rowSpacing: T.pad
-                uniformCellWidths: true
-                Repeater {
-                    model: page.artists
-                    PersonRow {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        name: modelData.title
-                        art: modelData.art
-                        reference: modelData
-                    }
-                }
+        Item {
+            id: behind
+            readonly property bool beside: !page.slim && credits.shown && editions.shown
+            visible: credits.shown || editions.shown
+            width: parent.width
+            height: Math.max(credits.shown ? credits.height : 0, editions.shown ? editions.y + editions.height : 0)
+            SongCredits {
+                id: credits
+                objectName: "songCredits"
+                // An item reads as hidden while its parent is, so the parent asks this instead.
+                readonly property bool shown: songCredits.status !== Credits.Idle
+                width: behind.beside ? (parent.width - 44) * 2 / 3 : parent.width
+                height: implicitHeight
+                colors: page.colors
+                slim: page.slim
+                artists: page.artists
+                taggable: (page.entry.sources || []).some(source => source.local)
+            }
+            SongEditions {
+                id: editions
+                objectName: "songEditions"
+                readonly property bool shown: list.length > 0
+                readonly property var list: page.entry.sources || []
+                x: behind.beside ? credits.width + 44 : 0
+                y: credits.shown && !behind.beside ? credits.height + body.spacing : 0
+                width: parent.width - x
+                height: implicitHeight
+                colors: page.colors
+                editions: list
             }
         }
-        SectionCard {
+        CardShelf {
+            id: albums
             objectName: "songAlbums"
-            visible: albums.count > 0
+            width: parent.width
+            colors: page.colors
             title: qsTr("Albums")
-            ListView {
-                id: albums
-                readonly property int columns: Math.max(2, Math.floor((width + spacing) / T.cardMinWidth))
-                readonly property real side: (width - (columns - 1) * spacing) / columns
-                Layout.fillWidth: true
-                Layout.preferredHeight: side + T.cardCaptionHeight
-                orientation: ListView.Horizontal
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-                spacing: T.pad
-                model: albumRail
-                ScrollBar.horizontal: ThemeScrollBar {}
-                delegate: AlbumCard {
-                    required property var modelData
-                    width: albums.side
-                    height: albums.height
-                    entry: modelData
-                    onClicked: n.open(entry)
-                    onPlay: n.play(entry)
-                }
-            }
-        }
-        SectionCard {
-            visible: page.analyzable
-            title: qsTr("Audio analysis")
-            RowLayout {
-                objectName: "trackFacts"
-                visible: page.analyzable && trackAnalysis.status !== Analysis.Unsupported
-                Layout.fillWidth: true
-                spacing: T.pad
-                readonly property bool loading: trackAnalysis.status === Analysis.Loading
-                Fact {
-                    objectName: "tempoFact"
-                    label: qsTr("Tempo")
-                    value: parent.loading ? "…" : trackAnalysis.tempo ? qsTr("%1 BPM").arg(trackAnalysis.tempo) : ""
-                }
-                Fact {
-                    objectName: "keyFact"
-                    label: qsTr("Key")
-                    value: parent.loading ? "…" : trackAnalysis.keyName
-                }
-                Fact {
-                    objectName: "camelotFact"
-                    label: qsTr("Camelot")
-                    value: parent.loading ? "…" : trackAnalysis.camelot
-                }
-            }
-            MusicalFacts {
-                Layout.fillWidth: true
-                engine: trackAnalysis
-                showSummary: false
-            }
-            Rectangle {
-                objectName: "trackWaveformPanel"
-                visible: page.analyzable && trackAnalysis.waveformStatus !== Analysis.Unsupported
-                Layout.fillWidth: true
-                Layout.preferredHeight: waveColumn.implicitHeight + 2 * T.pad
-                radius: T.radius
-                color: T.surface
-                border.color: T.line
-                border.width: T.border
-                ColumnLayout {
-                    id: waveColumn
-                    anchors.fill: parent
-                    anchors.margins: T.pad
-                    spacing: T.gap
-                    readonly property bool ready: trackAnalysis.waveformStatus === Analysis.Ready
-                    readonly property bool seekable: page.current && n.canPlay
-                        && (n.demo || player.supports(Source.Seeking)) && (page.entry.duration || 0) > 0
-                    Scrub {
-                        id: seek
-                        objectName: "trackWaveform"
-                        visible: waveColumn.ready && waveColumn.seekable
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: T.track + T.pad
-                        to: page.entry.duration || 0
-                        value: page.position
-                        stepSize: 5
-                        envelope: visible && trackAnalysis.waveformRevision >= 0
-                            ? trackAnalysis.peaks(envelopeSlots) : []
-                        Accessible.name: qsTr("Playback position")
-                        Accessible.description: qsTr("Loudness waveform from %1").arg(trackAnalysis.waveformSource)
-                        onCommit: number => n.cmd(Source.Seek, number)
-                    }
-                    WaveformBars {
-                        id: preview
-                        objectName: "trackWaveformPreview"
-                        visible: waveColumn.ready && !waveColumn.seekable
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: T.track + T.pad
-                        values: visible && trackAnalysis.waveformRevision >= 0 ? trackAnalysis.peaks(slots) : []
-                        progress: page.entry.duration ? page.position / page.entry.duration : 0
-                        Accessible.role: Accessible.Graphic
-                        Accessible.name: qsTr("Loudness waveform from %1").arg(trackAnalysis.waveformSource)
-                    }
-                    RowLayout {
-                        visible: waveColumn.ready
-                        Layout.fillWidth: true
-                        LabelText {
-                            text: T.clock(seek.pressed ? seek.value : page.position)
-                            color: T.dim
-                            font.pixelSize: T.small
-                        }
-                        LabelText {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: waveColumn.seekable ? qsTr("Click the waveform to seek")
-                                : n.canPlay ? qsTr("Play the track to seek in its waveform") : ""
-                            color: T.dim
-                            elide: Text.ElideRight
-                            font.pixelSize: T.small
-                        }
-                        LabelText {
-                            text: T.clock(page.entry.duration)
-                            color: T.dim
-                            font.pixelSize: T.small
-                        }
-                    }
-                    LabelText {
-                        objectName: "waveformNote"
-                        visible: !!text
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        color: T.dim
-                        font.pixelSize: T.small
-                        text: {
-                            switch (trackAnalysis.waveformStatus) {
-                            case Analysis.Loading:
-                                return qsTr("Loading the waveform…");
-                            case Analysis.Unavailable:
-                                return qsTr("No waveform from the source for this track.");
-                            case Analysis.Failed:
-                                return qsTr("The waveform could not be loaded.");
-                            default:
-                                return "";
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        SectionCard {
-            visible: sources.count > 0
-            title: qsTr("Sources")
-            Repeater {
-                id: sources
-                model: page.entry.sources || []
-                delegate: RowLayout {
-                    objectName: "trackSource"
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: T.row
-                    spacing: T.pad
-                    opacity: modelData.available ? 1 : T.muted
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: [modelData.provider, page.quality(modelData),
-                                      modelData.available ? "" : qsTr("Unavailable")].filter(Boolean).join(", ")
-                    LabelText {
-                        text: modelData.provider
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        Layout.maximumWidth: page.inner * 0.4
-                    }
-                    LabelText {
-                        objectName: "sourceQuality"
-                        Layout.fillWidth: true
-                        text: page.quality(modelData)
-                        color: T.dim
-                        elide: Text.ElideRight
-                    }
-                    LabelText {
-                        visible: !modelData.available
-                        text: qsTr("Unavailable")
-                        color: T.dim
-                        font.pixelSize: T.small
-                    }
-                }
+            model: albumRail
+            whole: true
+            delegate: AlbumCard {
+                required property var modelData
+                colors: page.colors
+                width: albums.side
+                height: albums.side + albums.caption
+                lines: 1
+                entry: modelData
+                note: modelData.year ? String(modelData.year) : ""
+                onClicked: n.open(entry)
+                onPlay: n.play(entry)
             }
         }
     }

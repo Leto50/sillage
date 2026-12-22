@@ -52,9 +52,9 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
-| `ui/TrackDetail.qml` | Song page: header, credits, artists and albums, then tempo, key and Camelot tiles, the waveform, seekable while the track plays, and the editions the source can play. Opened from **Go to song** in the media menu or with Ctrl+I for the current track. |
+| `ui/TrackDetail.qml`, `ui/SongSpecs.qml` and `ui/SongWave.qml` | Song page: the header with each value under its name, then the waveform, seekable while the song plays, with tempo, key and Camelot code. Opened from **Go to song** in the media menu or with Ctrl+I for the current song. See [song page](#song-page). |
 | `src/credits.*` and `src/creditsengine.*` | MusicBrainz documents and matching rules, and the engine that asks for the credits of the song on the page. They depend on no provider. |
-| `ui/SongCredits.qml`, `ui/PersonRow.qml` and `ui/SectionCard.qml` | Credits by group, a person with their roles, and the card around each section of the page. |
+| `ui/SongCredits.qml` and `ui/SongEditions.qml` | Credits, one row for each role with everyone who had it, and the editions that the source can play. |
 | `ui/ImmersivePlayer.qml`, `ui/ImmersiveArtwork.qml`, `ui/ImmersiveCard.qml` and `ui/ImmersiveQueue.qml` | Fullscreen player: layout, artwork scene, playback card, and the whole queue around the current track. `QueueHead`, `QueueFold`, `ClearQueue`, `TimeLeft`, `GlassButton` and `WheelScroll` are its parts. See [fullscreen player](#fullscreen-player). |
 | `ui/QueueMover.qml` and `ui/QueueSlide.qml` | Queue reordering for both queue views: the drag, its gap, edge scrolling and cancellation, and the offset of each row. See [queue reordering](#queue-reordering). |
 | `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
@@ -67,6 +67,12 @@ A source with `Feature::QueueReordering` marks the entries that can change place
 `Playback` shows a move at once over the last reported entries and sends one request at a time. Further steps of the same entry join into one request while the first one waits. A refusal restores the reported order and discards the waiting moves, as does a lost connection or another output. While the source still has unlisted upcoming entries, nothing goes behind the last listed one, because the entry that follows is unknown.
 
 The list model does not change during a drag. `QueueSlide` offsets the rows to open a gap, and a copy of the row follows the pointer, so a cancelled drag leaves nothing to undo and nothing is sent before the drop. The drag area lies behind the rows, whose clicks and links keep working. Fingers on a touch screen still scroll the list.
+
+### Song page
+
+The page has no frames. The header is the one of an album, with the artists, the album, the year and the length under their names. The day of the release is in the tooltip of the year. `SongWave` keeps the place of the waveform with a flat line while the answer is on its way, and takes no room when the source has none. The credits stand beside the editions, or above them when the page is narrower than 760 px. The albums of the song take as many rows as they need.
+
+A source that knows less gets a shorter page: no waveform, facts, editions or albums, and no empty section in their place.
 
 ### Song credits
 

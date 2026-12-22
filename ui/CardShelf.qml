@@ -1,6 +1,6 @@
 import QtQuick
 
-// One row of cards under a name. What does not fit is one click away.
+// One row of cards under a name. What does not fit is one click away, unless the shelf has every row.
 Item {
     id: shelf
     property QtObject colors: T
@@ -15,6 +15,8 @@ Item {
     readonly property int count: model?.count ?? 0
     // There is a page with everything.
     property bool expandable: false
+    property bool whole: false
+    readonly property int rows: whole ? Math.max(1, Math.ceil(count / columns)) : 1
     signal opened
     visible: count > 0
     implicitHeight: head.height + cards.height
@@ -31,9 +33,9 @@ Item {
         y: head.height
         // One gap more than the row, so that the last card has room for its own.
         width: shelf.width + T.cardSpacing + 1
-        height: Math.ceil(shelf.side) + shelf.caption
+        height: shelf.rows * cellHeight - (shelf.rows > 1 ? T.wallSpacing : 0)
         cellWidth: shelf.side + T.cardSpacing
-        cellHeight: height
+        cellHeight: Math.ceil(shelf.side) + shelf.caption + (shelf.rows > 1 ? T.wallSpacing : 0)
         interactive: false
         cacheBuffer: 0
     }

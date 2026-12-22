@@ -8,6 +8,9 @@ Flow {
     property var links: []
     property var notes: []
     property int fontSize: T.tight ? 13 : T.body
+    // How the names read. Plain facts are quieter, unless they are names too.
+    property int weight: Font.Medium
+    property color ink: colors.dim
     readonly property var items: links.map((link, index) => ({link, text: link.title, last: index === links.length - 1}))
         .concat(notes.filter(Boolean).map(text => ({text, link: null, last: true})))
     visible: items.length > 0
@@ -20,15 +23,22 @@ Flow {
             required property int index
             readonly property bool linked: !!modelData.link && !!modelData.link.key && n.canBrowse
             LabelText {
-                visible: fact.index > 0
-                text: fact.modelData.link ? ",  " : "·"
-                leftPadding: fact.modelData.link ? 0 : 8
-                rightPadding: leftPadding
+                visible: fact.index > 0 && !fact.modelData.link
+                text: "·"
+                leftPadding: 8
+                rightPadding: 8
                 color: facts.colors.dim
                 font.pixelSize: facts.fontSize
             }
             Loader {
                 sourceComponent: fact.linked ? link : plain
+            }
+            LabelText {
+                visible: !fact.modelData.last
+                text: ","
+                rightPadding: 6
+                color: facts.colors.dim
+                font.pixelSize: facts.fontSize
             }
             Component {
                 id: link
@@ -40,7 +50,7 @@ Flow {
                         text: fact.modelData.text
                         width: Math.min(implicitWidth, facts.width - T.pad)
                         font.pixelSize: facts.fontSize
-                        font.weight: Font.Medium
+                        font.weight: facts.weight
                         onClicked: n.open(fact.modelData.link)
                     }
                     // The icon has room on its right that the next separator does not need.
@@ -65,8 +75,9 @@ Flow {
                     text: fact.modelData.text
                     textFormat: Text.PlainText
                     width: Math.min(implicitWidth, facts.width - T.pad)
-                    color: facts.colors.dim
+                    color: facts.ink
                     font.pixelSize: facts.fontSize
+                    font.weight: fact.modelData.link ? facts.weight : Font.Normal
                 }
             }
         }

@@ -11,6 +11,7 @@ RowLayout {
     property bool showAlbum: false
     property int lines: 1
     property int fontSize: T.small
+    property int weight: Font.Normal
     property color tint: colors.dim
     // Plain text after the credits, such as a year.
     property string note: ""
@@ -24,6 +25,7 @@ RowLayout {
         wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
         maximumLineCount: credits.lines
         font.pixelSize: credits.fontSize
+        font.weight: credits.weight
         color: credits.tint
         HoverHandler { id: plainHover }
         ToolTip.visible: plainText.truncated && plainHover.hovered
@@ -48,6 +50,7 @@ RowLayout {
                 label: reference.title
                 lines: credits.lines
                 font.pixelSize: credits.fontSize
+                font.weight: credits.weight
                 onClicked: n.openLink(reference, credits.entry)
             }
         }

@@ -10,6 +10,9 @@ Slider {
     // standard bar.
     property var envelope: []
     readonly property bool waveform: envelope.length > 0
+    // The waveform of a page has larger bars, in the colours of the page.
+    property QtObject colors: T
+    property bool large: false
     // How many bars fit the current width.
     readonly property int envelopeSlots: wave.slots
     // Show the handle without waiting for the pointer.
@@ -40,13 +43,17 @@ Slider {
             id: wave
             anchors.fill: parent
             visible: s.waveform
+            step: s.large ? 5 : 3
+            gap: s.large ? 2 : 1
+            rounded: s.large
             values: s.envelope
             progress: s.visualPosition
-            fill: s.hovered || s.pressed ? T.accent : T.text
+            base: s.large ? Qt.alpha(s.colors.text, 0.36) : T.groove
+            fill: s.hovered || s.pressed ? s.large ? s.colors.mark : T.accent : s.colors.text
         }
     }
     handle: Rectangle {
-        color: T.text
+        color: s.colors.text
         width: s.waveform ? T.sliderWidth : T.small
         height: s.waveform ? s.height : width
         radius: width

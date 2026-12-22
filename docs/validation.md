@@ -591,16 +591,16 @@ The demo was also captured offscreen at scale factor 2 with the fixed player and
 
 ![Song page with credits, artists and albums in demo mode](screenshots/track.png)
 
-**Go to song** in the media menu of any track, or Ctrl+I for the current track, opens a page with the cover, artists, album, release date, playback, public link and lyrics actions, then credits with roles, artists, albums, the audio analysis with its waveform, and the editions the source can play. While the track plays, its waveform seeks like the progress bar.
+**Go to song** in the media menu of any track, or Ctrl+I for the current track, opens a page with the cover, the artists, album, year and length under their names, and buttons for playback, lyrics and the public link. Then come the waveform with tempo, key and Camelot code, the credits, the editions the source can play, and the albums. While the track plays, its waveform seeks like the progress bar.
 
 - `tests/credits.cpp` checks roles, matching rules, request order and spacing, retries, the cache, late identifiers and the preference against a local HTTP server.
-- `tests/analysis_ui.cpp` checks the page sections, that each song waits for its own identifiers, and that analysis requests are shared with the dock. `tests/analysis.cpp` checks the Music Assistant fields and the albums command against a scripted server.
+- `tests/analysis_ui.cpp` checks the page sections, one row for each role, a song that the source knows nothing about, that each song waits for its own identifiers, and that analysis requests are shared with the dock. `tests/analysis.cpp` checks the Music Assistant fields and the albums command against a scripted server.
 - `SILLAGE_TEST_MUSICBRAINZ=1 ./build/credits_test liveMusicBrainz` asks the public service. On 2026-12-18 it returned a vocalist, an arranger, composer and lyricist, and a producer and mixing engineer for `ルル` by Ado, by ISRC and by search. Coverage varies by song: other recordings had writers only, or nothing.
-- The layout was checked in demo mode at 1400 and 900 pixels wide. The page was not yet checked against a live Music Assistant server.
+- The layout was checked in demo mode at 1440 × 900 and 900 × 580 in both themes, and at 1892 × 1004 and 939 × 1004 at the compact density, with long names and many credits. The page was not yet checked against a live Music Assistant server.
 
 ### Requests and resource impact
 
-With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. The song page reads its track once, its artists once and the albums once, and asks analysis and envelope for it once, shared with the dock when it shows the current track. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
+With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. The song page reads its track once and the albums once, and asks analysis and envelope for it once, shared with the dock when it shows the current track. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
 
 In single 10-second samples with `tests/measure.py` during the live playback above, on the home page under Xvfb, Sillage used 3.1 % of one core and 298.8 MiB RSS with the waveform, and 3.2 % and 296.4 MiB with the standard bar. An earlier waveform sample before visiting Settings used 2.8 % and 281.1 MiB. The difference is within the noise of these short software-rendered runs. An envelope takes about 7 KiB, and at most 12 are cached.
 
@@ -609,7 +609,7 @@ In single 10-second samples with `tests/measure.py` during the live playback abo
 - Only tracks that the server has analyzed show data. Streaming items depend on the server's own analysis, which only scans local files in the background.
 - A track repeated by itself keeps the first answer until another track plays.
 - The song page was only checked in demo mode and offscreen tests, not against a live Music Assistant server.
-- MusicBrainz has no portraits. People whom the source does not list as artists of the song show a monogram.
+- MusicBrainz has no page of the source for the people it names. Only those whom the source lists as artists of the song are links.
 - Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
 - The immersive view reuses the same progress bar and `analysis.peaks()`. The envelope is not suitable for beat-synchronized effects.
 
@@ -636,28 +636,22 @@ The new strings are English. French translations for #7:
 | Go to song | Voir le morceau |
 | Go to album | Voir l’album |
 | Go to %1 | Voir %1 |
-| Credits / Artists / Albums | Crédits / Artistes / Albums |
-| Performing artists | Interprètes |
-| Composition & lyrics | Composition et paroles |
-| Production & engineering | Production et ingénierie |
+| Artist / Artists / Album / Albums | Artiste / Artistes / Album / Albums |
+| Year / Length | Année / Durée |
+| Credits / Invented demo credits | Crédits / Crédits de démonstration inventés |
 | Looking for credits on MusicBrainz… | Recherche des crédits sur MusicBrainz… |
 | MusicBrainz has no credits for this song yet. | MusicBrainz n’a pas encore de crédits pour ce morceau. |
 | Add credits on MusicBrainz | Ajouter des crédits sur MusicBrainz |
 | MusicBrainz did not recognize this song. | MusicBrainz n’a pas reconnu ce morceau. |
 | Add an ISRC or a MusicBrainz ID to its tags, for example with MusicBrainz Picard. | Ajoutez un ISRC ou un identifiant MusicBrainz à ses tags, par exemple avec MusicBrainz Picard. |
 | MusicBrainz could not be reached. / Try again | Impossible de joindre MusicBrainz. / Réessayer |
-| Credits from MusicBrainz | Crédits fournis par MusicBrainz |
 | Copy link / Link copied | Copier le lien / Lien copié |
 | Song credits | Crédits des morceaux |
-| Audio analysis | Analyse audio |
 | Tempo / Key / Camelot | Tempo / Tonalité / Camelot |
 | Lyrics / Pause | Paroles / Pause |
-| Click the waveform to seek | Cliquez sur la forme d’onde pour vous déplacer |
 | Play the track to seek in its waveform | Lancez le morceau pour vous déplacer dans sa forme d’onde |
 | Loading the waveform… | Chargement de la forme d’onde… |
-| No waveform from the source for this track. | La source ne fournit pas de forme d’onde pour ce morceau. |
-| The waveform could not be loaded. | Impossible de charger la forme d’onde. |
-| Sources / Unavailable / unknown | Sources / Indisponible / inconnu |
+| Available on / Unavailable | Disponible sur / Indisponible |
 | %1 bit / %1 kHz / %1 kbps | %1 bits / %1 kHz / %1 kb/s |
 | Local files / Network share | Fichiers locaux / Partage réseau |
 

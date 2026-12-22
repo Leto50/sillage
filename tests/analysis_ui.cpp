@@ -186,8 +186,8 @@ class AnalysisUiTest : public QObject {
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window && QTest::qWaitForWindowExposed(window));
         ui.session.restore();
-        ui.credits.start(
-            QUrl("http://127.0.0.1:" + QString::number(server.serverPort()) + "/ws/2"), 1);
+        ui.credits.start(QUrl("http://127.0.0.1:" + QString::number(server.serverPort()) + "/ws/2"),
+                         1);
         auto nav = window->findChild<QObject *>("navigation");
         const auto open = [&](const QString &key, const QString &isrc) {
             const QVariantMap row{
@@ -217,6 +217,60 @@ class AnalysisUiTest : public QObject {
         QTest::qWait(60);
         QVERIFY(asked.isEmpty());
         QCOMPARE(ui.credits.status(), CreditsEngine::Status::Idle);
+    }
+    // A credit starts with the role and names everyone who had it.
+    void creditRoles() {
+        isolateSettings();
+        FakeProvider source;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, true);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1440, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto nav = window->findChild<QObject *>("navigation");
+        QVERIFY(nav);
+        const QVariantMap song{
+            {"key", "track1"},
+            {"title", "Song"},
+            {"kind", "track"},
+            {"artist", "Ada"},
+            {"artists",
+             QVariantList{QVariantMap{{"key", "artist1"}, {"title", "Ada"}, {"kind", "artist"}}}}};
+        QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, song)));
+        const auto person = [](const char *name, const char *group, const QStringList &roles) {
+            return QVariantMap{{"name", name}, {"group", group}, {"roles", roles}};
+        };
+        ui.credits.preview({person("Ada", "performing", {"Lead vocals", "Guitar"}),
+                            person("Bea", "performing", {"Guitar"}),
+                            person("Ada", "writing", {"Lyricist"}),
+                            person("Cleo", "production", {"Producer"})});
+        const auto named = [window](const QString &name) {
+            QList<QQuickItem *> found, pending{window->contentItem()};
+            while (!pending.isEmpty()) {
+                auto item = pending.takeFirst();
+                if (item->objectName() == name && item->isVisible())
+                    found << item;
+                pending << item->childItems();
+            }
+            return found;
+        };
+        const auto texts = [&](const QString &name) {
+            QStringList all;
+            for (auto *item : named(name))
+                all << item->property("text").toString();
+            all.sort();
+            return all;
+        };
+        QTRY_COMPARE(texts("creditRole"),
+                     (QStringList{"Guitar", "Lead vocals", "Lyricist", "Producer"}));
+        QCOMPARE(texts("personName"), (QStringList{"Bea", "Cleo"}));
+        // Only the artists of the song have a page, whatever they did.
+        QCOMPARE(texts("personLink"), (QStringList{"Ada", "Ada", "Ada,"}));
+        QMetaObject::invokeMethod(named("personLink").first(), "clicked");
+        QTRY_COMPARE(nav->property("detail").toMap()["key"].toString(), "artist1");
     }
     void trackPage() {
         isolateSettings();
@@ -258,10 +312,14 @@ class AnalysisUiTest : public QObject {
         full.artists = {{"artist-key", "Artiste", "artist"}};
         full.releaseDate = "2024-07-05";
         full.publicLink = "https://open.spotify.com/track/two";
+        full.album = {"record", "Album", "album"};
         emit source.mediaResolved(full);
-        // The portrait comes from the artist's own description, asked once.
-        QTRY_COMPARE(source.resolved, (QStringList{"two", "artist-key"}));
-        emit source.mediaResolved({"artist-key", "Artiste", "", "", "artist"});
+        // Every value of the song has its name.
+        auto year = window->findChild<QQuickItem *>("songYear");
+        auto length = window->findChild<QQuickItem *>("songLength");
+        QVERIFY(year && length);
+        QTRY_COMPARE(year->property("text").toString(), "2024");
+        QCOMPARE(length->property("text").toString(), "3:00");
         // Albums of the song fill their own rail.
         const int albumsTicket = source.tickets[Section::Detail];
         emit source.results(albumsTicket,
@@ -283,11 +341,24 @@ class AnalysisUiTest : public QObject {
             }
             return static_cast<QQuickItem *>(nullptr);
         };
-        auto artist = visibleNamed(window->findChild<QQuickItem *>("songArtists"), "personLink");
-        QVERIFY(artist);
+        auto artists = window->findChild<QQuickItem *>("songArtists");
+        auto album = window->findChild<QQuickItem *>("songAlbum");
+        QVERIFY(artists && album);
+        QCOMPARE(artists->property("label").toString(), "Artist");
+        QCOMPARE(album->property("label").toString(), "Album");
+        auto artist = visibleNamed(artists, "mediaCredit");
+        auto record = visibleNamed(album, "mediaCredit");
+        QVERIFY(artist && record);
         QCOMPARE(artist->property("text").toString(), "Artiste");
+        QCOMPARE(record->property("text").toString(), "Album");
         QTRY_VERIFY(artist->width() > 10);
+        // The page asks for nothing that it does not show.
+        QCOMPARE(source.resolved, QStringList{"two"});
         QVERIFY2(!credits->isVisible(), "Nothing is asked before the engine starts");
+        // The answers are still on their way. The place of the waveform waits for them.
+        auto wave = window->findChild<QQuickItem *>("songWave");
+        QVERIFY(wave);
+        QTRY_VERIFY(wave->height() > 0);
         // A library change does not search the services for albums again.
         emit source.libraryChanged();
         QTest::qWait(50);
@@ -329,7 +400,7 @@ class AnalysisUiTest : public QObject {
         QTRY_COMPARE(rows().size(), 2);
         auto quality = rows().first()->childItems().value(1);
         QVERIFY(quality);
-        QCOMPARE(quality->property("text").toString(), "FLAC · 24 bit · 96 kHz");
+        QCOMPARE(quality->property("text").toString(), "FLAC, 24 bit, 96 kHz");
 
         // Playing it makes the waveform seekable on the page.
         source.actions.clear();
@@ -339,13 +410,26 @@ class AnalysisUiTest : public QObject {
         // Both views share answers: no new request for the current track.
         QCOMPARE(source.analysisTickets.size(), 1);
         QCOMPARE(source.waveformTickets.size(), 2);
-        // The analysis comes after the people and albums.
-        auto page = window->findChild<QQuickItem *>("trackDetail");
-        page->setProperty("contentY", page->property("contentHeight").toReal() - page->height());
         const QPoint middle = seek->mapToScene({seek->width() / 2, seek->height() / 2}).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, middle);
         QCOMPARE(source.actions, QList<Action>{Action::Seek});
         QVERIFY(qAbs(source.values.last() - 90) <= 2);
+
+        // A song that the source knows nothing about has no waveform, no facts and no sources.
+        const QVariantMap bare{{"key", "three"}, {"title", "Trois"}, {"kind", "track"}};
+        QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, bare)));
+        QTRY_COMPARE(source.waveformTickets.size(), 3);
+        emit source.analysisFound(source.analysisTickets.last(), {});
+        emit source.waveformFound(source.waveformTickets.last(), {});
+        const auto shown = [window](const char *name) {
+            auto item = window->findChild<QQuickItem *>(name);
+            return item && item->isVisible();
+        };
+        QTRY_VERIFY(!shown("songWave"));
+        QVERIFY(!shown("songEditions") && !shown("songAlbums") && !shown("songAlbum"));
+        QVERIFY(!shown("songYear") && !shown("songLength") && !shown("trackShare"));
+        QCOMPARE(rows().size(), 0);
+        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
 
         // Leaving the page releases its subject.
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));

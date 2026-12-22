@@ -9,6 +9,8 @@ Item {
     readonly property bool round: entry.kind === "artist"
     property Component facts
     property Component actions
+    // Between what is known and the buttons.
+    property int lift: T.tight ? 11 : 17
     readonly property int gap: T.tight ? 18 : 30
     readonly property int cover: Math.round(Math.max(T.tight ? 98 : 165, Math.min(T.tight ? 135 : 252, width * 0.207)))
     readonly property real nameSize: T.tight ? 29 : Math.max(34, Math.min(53, cover * 0.224))
@@ -90,7 +92,7 @@ Item {
         }
         Item {
             width: 1
-            height: T.tight ? 11 : 17
+            height: header.lift
         }
         Loader {
             width: parent.width
