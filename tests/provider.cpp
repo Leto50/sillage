@@ -862,7 +862,10 @@ class ProviderTest : public QObject {
         QVERIFY(first != picked && picked >= 0 && picked < 120000);
         QVERIFY(click("columnStyle-solid"));
         QCOMPARE(ui.system.appearance()["columnStyle"].toString(), "solid");
-        QCOMPARE(side->property("tones"), panel->property("tones"));
+        // Qt 6.8 finds the script values that hold these colours different even when they match.
+        const auto tones = side->property("tones").toMap();
+        QVERIFY(!tones.isEmpty());
+        QCOMPARE(panel->property("tones").toMap(), tones);
         QVERIFY(!side->property("gradient").value<QJSValue>().isObject());
         QVERIFY(!panel->property("gradient").value<QJSValue>().isObject());
         QVERIFY(click("columnStyle-duo"));
