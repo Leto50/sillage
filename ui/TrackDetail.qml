@@ -134,10 +134,13 @@ Flickable {
     }
 
     contentWidth: width
-    contentHeight: column.implicitHeight + T.pageBottom
+    contentHeight: column.y + column.implicitHeight + T.pageBottom
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ThemeScrollBar { colors: page.colors }
+    ScrollBar.vertical: ThemeScrollBar {
+        colors: page.colors
+        topPadding: T.pageTop
+    }
 
     component Fact: Rectangle {
         id: fact
@@ -175,6 +178,7 @@ Flickable {
 
     ColumnLayout {
         id: column
+        y: T.pageTop
         x: T.margin
         width: page.inner
         spacing: T.pad

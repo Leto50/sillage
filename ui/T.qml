@@ -6,8 +6,16 @@ QtObject {
     // The fullscreen scene takes its colours from the artwork and is dark whatever the theme, so
     // shared controls and menus use white ink there instead of the theme's own colours.
     property bool immersive: false
+    // Too low for full-size titles and cards. Main.qml sets it.
+    property bool shortWindow: false
     readonly property color bg: theme.background
-    readonly property color rail: theme.sidebar
+    readonly property color glassAccent: theme.glassAccent
+    // The ink on a surface filled with that accent.
+    readonly property color glassInk: theme.glassInk
+    readonly property color reflection: theme.reflection
+    readonly property real tintStrength: theme.tintStrength / 100
+    readonly property real reflectionStrength: theme.reflectionStrength / 100
+    readonly property bool solidColumns: theme.columnStyle === "solid"
     readonly property color surface: immersive ? "#1d1e22" : theme.surface
     readonly property color hover: immersive ? Qt.rgba(1, 1, 1, 0.1) : theme.hover
     readonly property color line: immersive ? Qt.rgba(1, 1, 1, 0.1) : theme.border
@@ -30,6 +38,7 @@ QtObject {
         readonly property color accent: text
         readonly property color mark: roles.mark
         readonly property color selection: Qt.alpha(mark, 0.14)
+        readonly property color raised: Qt.tint(bg, Qt.alpha(text, 0.08))
         readonly property real pageLuminance: roles.pageLuminance
     }
     readonly property ArtworkInk onDark: ArtworkInk { roles: T.theme.darkGlass }
@@ -46,6 +55,7 @@ QtObject {
     readonly property color topShade: bg
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0
     readonly property bool compact: theme.density === "compact"
+    readonly property bool tight: compact || shortWindow
     readonly property bool fixed: theme.playerStyle === "fixed"
     readonly property bool fullMotion: theme.motion === "full"
     readonly property real pressScale: fullMotion ? 0.94 : 1
@@ -58,6 +68,8 @@ QtObject {
     readonly property string family: theme.font
     readonly property int body: 14
     readonly property int small: body - 2
+    // A family without this weight gives its bold one. For 600 it would give the medium one.
+    readonly property int semibold: 620
     readonly property int heading: body + 8
     readonly property int title: body + 24
     readonly property int gap: compact ? 6 : 9
@@ -71,11 +83,27 @@ QtObject {
     readonly property int mediaTitle: body + 4
     readonly property color selection: Qt.alpha(mark, 0.14)
     readonly property color overlay: Qt.alpha(surface, 0.9)
+    // A solid control in front of the page, when nothing can blur what lies behind it.
+    readonly property color raised: surface
     readonly property int pill: 100
     readonly property int row: compact ? 33 : 39
     readonly property int track: row + 22
+    // Page titles, the rows of the home page and the cards of every page.
+    readonly property int pageTitle: tight ? 28 : 36
+    readonly property int shelfTitle: tight ? 18 : 21
+    readonly property int shelfSpacing: tight ? 16 : 26
+    readonly property int cardSpacing: tight ? 12 : 16
+    readonly property int cardTitle: tight ? 14 : 15
+    readonly property int cardCredit: tight ? 12 : 13
+    readonly property int cardRadius: tight ? 11 : 15
+    // Between a cover and its title.
+    readonly property int cardMargin: tight ? 6 : 10
     readonly property int cardMinWidth: compact ? 164 : 192
-    readonly property int cardCaptionHeight: 2 * (Math.ceil(body * 1.25) + Math.ceil(small * 1.25)) + gap + pad
+    readonly property int cardTitleHeight: Math.ceil(cardTitle * 1.37)
+    readonly property int cardCreditHeight: Math.ceil(cardCredit * 1.37)
+    // Under a cover of a grid, where each text may take two lines. An artist has only a name.
+    readonly property int cardNameHeight: cardMargin + 2 * cardTitleHeight + gap
+    readonly property int cardCaptionHeight: cardNameHeight + 2 * cardCreditHeight
     readonly property int railWidth: compact ? 196 : 214
     readonly property bool sidebarRight: theme.sidebarPosition === "right"
     property bool showSidebar: true
@@ -84,6 +112,8 @@ QtObject {
     readonly property int playerSpace: fixed ? 0 : dock
     readonly property int header: track + pad
     readonly property int pageTop: header + (playerTop && !fixed ? dock + gap : 0)
+    // A title may start closer to the toolbar than a row of controls, but not to the player.
+    readonly property int titleTop: pageTop - (playerTop && !fixed ? 0 : pad) + (tight ? 0 : 6)
     readonly property int pageBottom: margin + (playerTop ? 0 : playerSpace)
     readonly property int icon: compact ? 16 : 18
     readonly property int border: 1

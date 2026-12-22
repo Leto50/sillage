@@ -19,6 +19,12 @@ Rectangle {
         host: dock.parent
         radius: dock.radius
     }
+    // The page behind must not react through the empty parts of the player. Scrolling may.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+    }
     readonly property int button: Math.min(T.row, Math.max(T.heading + 4, Math.floor(width / 20)))
     readonly property string trackKey: n.now.key || ""
     onTrackKeyChanged: if (visible && T.fast) titleFade.restart()

@@ -1,4 +1,5 @@
 #include "theme.h"
+#include "covertones.h"
 #include <QColor>
 #include <QCoreApplication>
 #include <QFile>
@@ -20,20 +21,24 @@ QString tr(const char *message) {
 }
 
 const QMap<QString, QStringList> choices{
-    {"playerStyle", {"floating", "fixed"}}, {"playerPosition", {"bottom", "top"}},
-    {"sidebarPosition", {"left", "right"}}, {"density", {"standard", "compact"}},
-    {"motion", {"full", "reduced", "off"}}, {"speed", {"normal", "fast", "slow"}},
-    {"progressStyle", {"bar", "waveform"}},
+    {"playerStyle", {"floating", "fixed"}},         {"playerPosition", {"bottom", "top"}},
+    {"sidebarPosition", {"left", "right"}},         {"density", {"standard", "compact"}},
+    {"motion", {"full", "reduced", "off"}},         {"speed", {"normal", "fast", "slow"}},
+    {"progressStyle", {"bar", "waveform"}},         {"columnStyle", {"satin", "solid", "duo"}},
+    {"glassMode", {"fixed", "random", "animated"}}, {"columnTint", {"playback", "theme"}},
 };
+// The seed is a position in the two-minute fullscreen cycle, in milliseconds.
+const QMap<QString, int> limits{
+    {"glassSeed", 119999}, {"tintStrength", 100}, {"reflectionStrength", 100}};
 using Palette = QMap<QString, QColor>;
-const Palette dark{{"background", "#000000"}, {"sidebar", "#030303"}, {"surface", "#161b22"},
-                   {"hover", "#20252e"},      {"border", "#575b60"},  {"text", "#f9f8f6"},
-                   {"secondary", "#bcbfc3"},  {"accent", "#fea82f"},  {"onAccent", "#000000"},
-                   {"focus", "#63a6ff"}};
-const Palette light{{"background", "#faf4e8"}, {"sidebar", "#e9dec9"}, {"surface", "#fffaf0"},
-                    {"hover", "#ebddc2"},      {"border", "#95866d"},  {"text", "#282217"},
-                    {"secondary", "#564f3c"},  {"accent", "#823b26"},  {"onAccent", "#fffaf0"},
-                    {"focus", "#394e8d"}};
+const Palette dark{{"background", "#000000"}, {"sidebar", "#030303"},   {"surface", "#161b22"},
+                   {"hover", "#20252e"},      {"border", "#575b60"},    {"text", "#f9f8f6"},
+                   {"secondary", "#bcbfc3"},  {"accent", "#fea82f"},    {"onAccent", "#000000"},
+                   {"focus", "#63a6ff"},      {"reflection", "#2f85fe"}};
+const Palette light{{"background", "#fefdfb"}, {"sidebar", "#fcfaf8"},   {"surface", "#fefdfb"},
+                    {"hover", "#dde2e9"},      {"border", "#958b7e"},    {"text", "#080602"},
+                    {"secondary", "#3d3f43"},  {"accent", "#823b26"},    {"onAccent", "#fefdfb"},
+                    {"focus", "#394e8d"},      {"reflection", "#2f85fe"}};
 
 double luminance(QColor c) {
     const auto linear = [](double v) {
@@ -45,6 +50,37 @@ double luminance(QColor c) {
 double contrast(QColor a, QColor b) {
     const double x = luminance(a) + 0.05, y = luminance(b) + 0.05;
     return std::max(x, y) / std::min(x, y);
+}
+
+QColor mix(QColor a, QColor b, float weight) {
+    return QColor::fromRgbF(std::lerp(a.redF(), b.redF(), weight),
+                            std::lerp(a.greenF(), b.greenF(), weight),
+                            std::lerp(a.blueF(), b.blueF(), weight));
+}
+
+// Yellow turns olive once it is dimmed. Bring it to amber, and leave orange and green alone.
+float dimmable(float hue) {
+    constexpr float Orange = 36 / 360.f, Yellow = 60 / 360.f, Lime = 90 / 360.f, Amber = 40 / 360.f;
+    if (hue <= Orange || hue >= Lime)
+        return hue;
+    return hue < Yellow ? std::lerp(Orange, Amber, (hue - Orange) / (Yellow - Orange))
+                        : std::lerp(Amber, Lime, (hue - Yellow) / (Lime - Yellow));
+}
+
+// A colour of the cover as light behind the glass, at full strength. A grey cover stays grey and
+// never clouds a dark column.
+QColor glow(const QColor &tone, const CoverTones &cover, bool pale) {
+    const auto light = [](const QColor &color, float hue, float saturation, float value) {
+        return QColor::fromHsvF(std::max(hue, 0.0f), std::max(color.hsvSaturationF(), saturation),
+                                value);
+    };
+    const float hue = std::max(tone.hsvHueF(), 0.0f);
+    const auto &grey = cover.average;
+    const auto lit = mix(light(grey, grey.hsvHueF(), 0, pale ? 1 : grey.valueF()),
+                         light(tone, pale ? hue : dimmable(hue), 0.62f, 1), cover.presence);
+    // At the same strength, cyan or white would show more than violet.
+    const double excess = luminance(lit) / 0.5;
+    return pale || excess <= 1 ? lit : mix(Qt::black, lit, float(std::pow(excess, -1 / 2.2)));
 }
 
 // Include the brightest or darkest possible artwork behind page text.
@@ -167,6 +203,60 @@ bool Theme::prefersLightText(const QImage &sample) {
     return votes > 0;
 }
 
+// Three stops for each column, from top to bottom, and the window around the page, into which they
+// fade. Light falls from above. The two columns take the same two hues in opposite order.
+QVariantMap Theme::columnColors(const QVariantMap &theme, const QImage &sample) {
+    const auto column = [](const QColor &top, const QColor &middle, const QColor &bottom,
+                           double waist) {
+        return QVariantMap{{"top", top}, {"middle", middle}, {"bottom", bottom}, {"waist", waist}};
+    };
+    const QColor rail = theme["sidebar"].value<QColor>();
+    if (theme["columnStyle"] == "solid") {
+        const auto flat = column(rail, rail, rail, 0.5);
+        return {{"window", rail}, {"navigation", flat}, {"panel", flat}};
+    }
+
+    const bool duo = theme["columnStyle"] == "duo";
+    const auto cover = theme["showBackdrop"].toBool() && theme["columnTint"] == "playback"
+                           ? coverTones(sample)
+                           : std::nullopt;
+    const float strength = theme["tintStrength"].toInt() / 100.f;
+    const double bound = theme["pageLuminance"].toDouble();
+    const bool pale = bound > 0;
+    const QColor neutral = theme[pale ? "hover" : "surface"].value<QColor>();
+    // The two colours of the cover take the place of the two colours of the theme, at the same
+    // strength.
+    const auto hue = [&](const char *key, QColor CoverTones::*tone) {
+        const auto chosen = theme[key].value<QColor>();
+        if (!cover)
+            return chosen;
+        const auto light = glow(*cover.*tone, *cover, pale);
+        return duo ? mix(chosen, light, 0.32f) : light;
+    };
+    const QColor primary = hue("glassAccent", &CoverTones::primary);
+    const QColor secondary = hue("reflection", &CoverTones::secondary);
+    // Tint a base that takes a share of the neutral surface.
+    const auto lit = [&](float share, const QColor &tint, float amount) {
+        const auto base = mix(rail, neutral, share);
+        float weight = amount * strength;
+        auto stop = mix(base, tint, weight);
+        // Respect the same text and focus limits as the central pane, even
+        // with a white cover or a custom reflection at full strength.
+        while (weight > 0 && (pale ? luminance(stop) < bound : luminance(stop) > -bound)) {
+            weight = std::max(0.f, weight - 0.01f);
+            stop = mix(base, tint, weight);
+        }
+        return stop;
+    };
+    return {{"window", mix(rail, neutral, 0.58f)},
+            {"navigation", column(lit(pale ? 0.3f : 1, primary, duo ? 0.5f : 0.11f),
+                                  mix(rail, neutral, pale ? 0.05f : 0.21f),
+                                  lit(pale ? 0.55f : 0, secondary, duo ? 0.3f : 0.05f), 0.61)},
+            {"panel", column(lit(pale ? 0.35f : 1, secondary, duo ? 0.42f : 0.09f),
+                             mix(rail, neutral, pale ? 0.25f : 0.7f),
+                             lit(pale ? 0 : 0.25f, primary, duo ? 0.4f : 0.07f), 0.5)}};
+}
+
 Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     Result result;
     auto &values = result.values;
@@ -186,6 +276,9 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
         values[it.key()] = it->first();
     values["showBackdrop"] = true;
     values["blur"] = true;
+    values["glassSeed"] = 0;
+    values["tintStrength"] = 65;
+    values["reflectionStrength"] = 8;
     values["font"] = usableFont("Noto Sans")
                          ? "Noto Sans"
                          : QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
@@ -214,6 +307,9 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
                     continue;
                 }
                 colors[key] = color;
+            } else if (limits.contains(key) && value.toInt(-1) >= 0 &&
+                       value.toInt() <= limits[key]) {
+                values[key] = value.toInt();
             } else if (choices.value(key).contains(name) ||
                        ((key == "blur" || key == "showBackdrop") && value.isBool()) ||
                        (key == "font" && usableFont(name))) {
@@ -249,6 +345,11 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     }
     for (auto it = colors.cbegin(); it != colors.cend(); ++it)
         values[it.key()] = it.value();
+    // Both palettes use amber for light on glass. The light theme needs a
+    // deeper ink for accent text. A chosen accent also colours the glass.
+    const auto glassAccent = colors["accent"] == base["accent"] ? dark["accent"] : colors["accent"];
+    values["glassAccent"] = glassAccent;
+    values["glassInk"] = QColor(luminance(glassAccent) > 0.179 ? Qt::black : Qt::white);
     // A positive bound is the minimum luminance behind dark ink. A negative
     // bound is the negated maximum behind light ink.
     const double bg = luminance(colors["background"]);
@@ -257,8 +358,8 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     for (const auto key : {"text", "secondary", "accent", "focus"}) {
         const double ink = luminance(colors[key]) + 0.05;
         const double ratio = key == QStringLiteral("focus") ? 3.0 : 4.5;
-        bound = lightPage ? std::max(bound, ink * ratio - 0.05)
-                          : std::min(bound, ink / ratio - 0.05);
+        bound =
+            lightPage ? std::max(bound, ink * ratio - 0.05) : std::min(bound, ink / ratio - 0.05);
     }
     values["pageLuminance"] = lightPage ? bound : -bound;
     values["litAccent"] = litAccent(colors["accent"]);

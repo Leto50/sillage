@@ -7,11 +7,14 @@ Flow {
     required property string key
     required property var options
     required property var value
+    readonly property bool stacked: width < 550
+    readonly property int inset: width < 660 ? T.gap : T.pad
     signal picked(var value)
     spacing: T.gap
     LabelText {
-        width: Math.min(choice.width, Math.max(168, implicitWidth))
-        height: Math.max(T.row, implicitHeight)
+        width: choice.stacked ? choice.width : Math.min(choice.width, Math.max(168, implicitWidth))
+        height: choice.stacked ? implicitHeight : Math.max(T.row, implicitHeight)
+        font.weight: choice.stacked ? Font.DemiBold : Font.Normal
         wrapMode: Text.Wrap
         text: choice.label
     }
@@ -25,7 +28,8 @@ Flow {
             text: modelData[1]
             active: choice.value === modelData[0]
             glyph: active ? "check" : ""
-            implicitWidth: Math.max(implicitContentWidth + T.pad * 2, labelSize.advanceWidth + T.icon + T.gap + T.pad * 2)
+            implicitWidth: Math.max(implicitContentWidth, labelSize.advanceWidth + T.icon + T.gap)
+                + choice.inset * 2
             TextMetrics { id: labelSize; font: option.font; text: option.text }
             Accessible.name: choice.label + " " + text
             onClicked: choice.picked(modelData[0])

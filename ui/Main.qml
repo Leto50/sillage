@@ -14,6 +14,7 @@ ApplicationWindow {
     property Item priorFocus
     property bool showWords: true
     readonly property bool immersiveQueue: (immersiveLoader.item as ImmersivePlayer)?.queue ?? false
+    readonly property SearchBox search: sideContent.search
 
     function enterImmersive() {
         if (immersive || sourcePrompt.blocking)
@@ -51,6 +52,11 @@ ApplicationWindow {
         property: "immersive"
         value: win.immersive
     }
+    Binding {
+        target: T
+        property: "shortWindow"
+        value: win.height < 700
+    }
     // Lyrics load and follow playback only while a view shows them.
     Binding {
         target: lyrics
@@ -85,7 +91,8 @@ ApplicationWindow {
     height: 820
     minimumWidth: 900
     minimumHeight: 580
-    color: T.rail
+    // The columns fade into this colour around the page.
+    color: columnArt.tones.window
     font.family: T.family
     font.pixelSize: T.body
     palette.toolTipBase: T.surface
@@ -164,6 +171,38 @@ ApplicationWindow {
             stage.forceActiveFocus();
         }
     }
+    // Both columns use a single tiny sample of the playing cover. A late
+    // result must never tint a different track or the idle window.
+    Image {
+        id: columnArt
+        objectName: "columnArtwork"
+        visible: false
+        width: 32
+        height: width
+        sourceSize: Qt.size(width, height)
+        asynchronous: true
+        source: !T.solidColumns && T.theme.columnTint === "playback"
+            && T.theme.showBackdrop && n.playing && n.now.art
+            ? player.artwork(n.now.art, width) : ""
+        property var sample: null
+        readonly property var tones: T.theme && systemApp.columnColors(sample)
+        readonly property bool canSample: win.shown && !win.immersive && status === Image.Ready
+            && (side.width > 0 || panel.visible) && !sample
+        onSourceChanged: {
+            sample = null;
+            Qt.callLater(sampleCover);
+        }
+        onCanSampleChanged: if (canSample) Qt.callLater(sampleCover)
+        function sampleCover() {
+            if (!canSample)
+                return;
+            const url = source.toString();
+            grabToImage(result => {
+                if (canSample && source.toString() === url)
+                    sample = result.image;
+            }, sourceSize);
+        }
+    }
     Item {
         id: side
         objectName: "sidebar"
@@ -187,6 +226,11 @@ ApplicationWindow {
                 duration: T.slow
                 easing.type: T.curve
             }
+        }
+        ColumnSurface {
+            objectName: "navigationSurface"
+            anchors.fill: parent
+            tones: columnArt.tones.navigation
         }
         MouseArea {
             id: sideResizer
@@ -236,164 +280,38 @@ ApplicationWindow {
                 }
             }
         }
-        ColumnLayout {
-            width: side.railWidth - 2 * T.gap
-            x: T.gap
-            y: T.pad
-            height: parent.height - 2 * y
-            spacing: T.gap
-            SearchBox {
-                id: search
-                objectName: "searchField"
-                visible: n.canSearch
-                enabled: n.canSearch && T.showSidebar
-                Layout.fillWidth: true
-                // Stop above the player when it sits at the bottom.
-                selectorHeight: win.shellHeight - T.pad - height - 2 * T.gap
-                    - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
-                onResultsRequested: content.item?.focusSearchResults?.()
-                onEntityOpened: stage.forceActiveFocus()
-            }
-            Repeater {
-                model: [["home", "house"], ["albums", "disc-3"], ["artists", "users-round"], ["tracks", "music-2"], ["playlists", "list-music"]]
-                ColumnLayout {
-                    required property var modelData
-                    visible: modelData[0] === "home" ? n.canHome : n.canBrowse
-                    Layout.fillWidth: true
-                    spacing: T.gap
-                    LabelText {
-                        visible: modelData[0] === "albums"
-                        text: "Bibliothèque"
-                        font.pixelSize: T.body
-                        font.weight: Font.DemiBold
-                        color: T.dim
-                        Layout.leftMargin: T.gap
-                        Layout.topMargin: T.gap
-                    }
-                    ActionButton {
-                        alignLeft: true
-                        navigation: true
-                        Layout.fillWidth: true
-                        text: n.labels[modelData[0]]
-                        glyph: modelData[1]
-                        active: n.page === modelData[0]
-                        onClicked: n.visit(modelData[0])
-                    }
-                }
-            }
-            RowLayout {
-                visible: sidebarPlaylists.count > 0 || newPlaylist.visible
-                Layout.leftMargin: T.gap
-                Layout.topMargin: newPlaylist.visible ? 0 : T.gap
-                LabelText {
-                    Layout.fillWidth: true
-                    text: "Mes playlists"
-                    font.pixelSize: T.body
-                    font.weight: Font.DemiBold
-                    color: T.dim
-                }
-                ActionButton {
-                    id: newPlaylist
-                    objectName: "newPlaylist"
-                    visible: n.canBrowse && n.playlists.canCreate
-                    glyph: "plus"
-                    size: T.icon - 2
-                    tint: T.dim
-                    hint: qsTr("New playlist")
-                    onClicked: playlistDialogs.create()
-                }
-            }
-            ListView {
-                id: playlistList
-                objectName: "sidebarPlaylistList"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: sidebarPlaylists
-                ThemeScrollAnchor {
-                    view: playlistList
-                    cellHeight: T.row
-                }
-                delegate: ItemDelegate {
-                    id: playlist
-                    required property var modelData
-                    readonly property int coverSize: T.row - T.gap
-                    readonly property bool mediaTarget: true
-                    readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
-                    Accessible.name: modelData.title
-                    ToolTip.visible: hovered && playlistTitle.truncated
-                    ToolTip.text: modelData.title
-                    ToolTip.delay: T.tooltipDelay
-                    Keys.forwardTo: [playlistContext]
-                    MediaContext {
-                        id: playlistContext
-                        entry: playlist.modelData
-                    }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    width: ListView.view.width
-                    height: T.row
-                    verticalPadding: (height - coverSize) / 2
-                    background: Rectangle {
-                        color: playlist.selected ? T.selection : playlist.hovered ? T.hover : "transparent"
-                        radius: T.radius
-                        border.width: playlist.visualFocus ? T.focusWidth : 0
-                        border.color: T.focusRing
-                    }
-                    contentItem: RowLayout {
-                        spacing: T.gap
-                        Cover {
-                            objectName: "sidebarPlaylistCover"
-                            Layout.preferredWidth: playlist.coverSize
-                            Layout.preferredHeight: playlist.coverSize
-                            art: modelData.art
-                        }
-                        LabelText {
-                            id: playlistTitle
-                            objectName: "sidebarPlaylistTitle"
-                            Layout.fillWidth: true
-                            text: modelData.title
-                            color: playlist.selected ? T.mark : T.text
-                            textFormat: Text.PlainText
-                            font.pixelSize: T.body
-                        }
-                    }
-                    onClicked: n.open(modelData)
-                }
-            }
-            ActionButton {
-                Layout.fillWidth: true
-                alignLeft: true
-                navigation: true
-                glyph: "settings-2"
-                text: "Réglages"
-                active: n.page === "settings"
-                onClicked: n.visit("settings")
-            }
-            RowLayout {
-                visible: side.height >= 540
-                Layout.leftMargin: T.gap
-                spacing: T.gap
-                Image {
-                    source: "../assets/icon.svg"
-                    sourceSize.width: T.row - T.gap
-                    sourceSize.height: T.row - T.gap
-                }
-                ColumnLayout {
-                    spacing: 0
-                    LabelText {
-                        text: "Sillage"
-                        font.pixelSize: T.mediaTitle
-                        font.weight: Font.DemiBold
-                    }
-                    LabelText {
-                        Layout.maximumWidth: Math.max(0, side.railWidth - T.row - T.margin)
-                        text: n.demo ? "Démonstration" : sourceSession.status
-                        color: T.dim
-                        font.pixelSize: T.small
-                    }
-                }
-            }
+        SidebarContent {
+            id: sideContent
+            objectName: "sidebarContent"
+            x: T.tight ? 11 : 12
+            y: T.tight ? 10 : 17
+            width: side.railWidth - 2 * x
+            height: parent.height - y - (T.tight ? 12 : 16)
         }
+    }
+    ColumnEdge {
+        id: sideEdge
+        objectName: "navigationEdge"
+        tones: columnArt.tones.navigation
+        presence: side.reveal
+        outside: win.color
+        corner: stage.radius
+        onRight: T.sidebarRight
+        x: onRight ? side.x + overlap - width : side.width - overlap
+        y: side.y
+        height: side.height
+    }
+    ColumnEdge {
+        id: panelEdge
+        objectName: "panelEdge"
+        tones: columnArt.tones.panel
+        presence: panel.reveal * panel.docked
+        outside: win.color
+        corner: stage.radius
+        onRight: true
+        x: panel.x + overlap - width
+        y: panel.y
+        height: panel.height
     }
     Rectangle {
         id: stage
@@ -406,131 +324,78 @@ ApplicationWindow {
         radius: T.radius * 1.6
         color: T.bg
         clip: true
-        PageGlass {
-            id: pane
+        // Pages fill the stage. They leave room for the toolbar and the player inside their
+        // scrolling content, so that covers pass behind the glass instead of stopping at a line.
+        Item {
+            id: sheet
             anchors.fill: parent
-            radius: stage.radius
-            // Only the subject of a detail page owns artwork. Lists have no cover.
-            art: n.page === "detail" ? n.detailHeader().art || ""
-                : n.page === "track" ? (content.item as TrackDetail)?.entry.art || "" : ""
-        }
-        Loader {
-            id: content
-            objectName: "pageContent"
-            anchors.fill: parent
-            anchors.topMargin: n.page === "settings" ? 0 : T.pageTop
-            // A narrow panel overlaps the stage. Keep detail actions beside it.
-            anchors.rightMargin: n.page === "detail" ? panel.width - panel.reservedWidth : 0
-            sourceComponent: n.page === "settings" ? preferences
-                : n.page === "home" ? homePage
-                : n.page === "track" ? trackDetail
-                : n.page === "search" && n.category === "all" ? overview
-                : ["albums", "artists", "playlists"].includes(n.page)
-                    || n.page === "search" && n.category !== "track" ? grid : tracks
-            onLoaded: animateEntry()
-            function animateEntry() {
-                if (T.slow > 0)
-                    enter.restart();
+            PageGlass {
+                id: pane
+                anchors.fill: parent
+                radius: stage.radius
+                // Only the subject of a detail page owns artwork. Lists have no cover.
+                art: n.page === "detail" ? n.detailHeader().art || ""
+                    : n.page === "track" ? (content.item as TrackDetail)?.entry.art || "" : ""
             }
-            Connections {
-                target: n
-                function onPageChanged() {
-                    content.animateEntry();
+            Loader {
+                id: content
+                objectName: "pageContent"
+                anchors.fill: parent
+                anchors.bottomMargin: n.page === "settings" && !T.playerTop && !T.fixed ? T.dock + T.pad : 0
+                // Keep shelf arrows and page actions accessible beside an overlay.
+                anchors.rightMargin: n.page === "detail" || n.page === "settings" || n.page === "home"
+                    ? panel.width - panel.reservedWidth : 0
+                sourceComponent: n.page === "settings" ? preferences
+                    : n.page === "home" ? homePage
+                    : n.page === "track" ? trackDetail
+                    : n.page === "search" && n.category === "all" ? overview
+                    : ["albums", "artists", "playlists"].includes(n.page)
+                        || n.page === "search" && n.category !== "track" ? grid : tracks
+                onLoaded: animateEntry()
+                function animateEntry() {
+                    if (T.slow > 0)
+                        enter.restart();
                 }
-            }
-            Connections {
-                target: T
-                function onSlowChanged() {
-                    if (T.slow === 0 && enter.running)
-                        enter.complete();
+                Connections {
+                    target: n
+                    function onPageChanged() {
+                        content.animateEntry();
+                    }
                 }
-            }
-            transform: Translate { id: pageOffset }
-            ParallelAnimation {
-                id: enter
-                NumberAnimation {
-                    target: content
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: T.slow
-                    easing.type: T.curve
+                Connections {
+                    target: T
+                    function onSlowChanged() {
+                        if (T.slow === 0 && enter.running)
+                            enter.complete();
+                    }
                 }
-                NumberAnimation {
-                    target: pageOffset
-                    property: "y"
-                    from: T.fullMotion ? T.pad : 0
-                    to: 0
-                    duration: T.slow
-                    easing.type: T.curve
+                transform: Translate { id: pageOffset }
+                ParallelAnimation {
+                    id: enter
+                    NumberAnimation {
+                        target: content
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: T.slow
+                        easing.type: T.curve
+                    }
+                    NumberAnimation {
+                        target: pageOffset
+                        property: "y"
+                        from: T.fullMotion ? T.pad : 0
+                        to: 0
+                        duration: T.slow
+                        easing.type: T.curve
+                    }
                 }
-            }
-        }
-        Row {
-            x: T.pad
-            y: T.gap
-            spacing: T.gap
-            PanelButton {
-                colors: pane.colors
-                objectName: "toggleSidebar"
-                glyph: "panel-left"
-                hint: "Barre latérale"
-                onClicked: T.showSidebar = !T.showSidebar
-            }
-            PanelButton {
-                colors: pane.colors
-                glyph: "chevron-left"
-                enabled: n.history.length > 0
-                hint: "Précédent"
-                onClicked: n.back(false)
-            }
-            PanelButton {
-                colors: pane.colors
-                glyph: "chevron-right"
-                enabled: n.future.length > 0
-                hint: "Suivant"
-                onClicked: n.back(true)
             }
         }
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: T.pad + panel.width - panel.reservedWidth
-            y: T.gap
-            spacing: T.gap
-            PanelButton {
-                colors: pane.colors
-                glyph: "refresh-cw"
-                hint: "Actualiser"
-                visible: n.page !== "settings"
-                onClicked: n.refresh()
-            }
-            PanelButton {
-                colors: pane.colors
-                objectName: "toggleOutputs"
-                visible: n.canOutput
-                glyph: "monitor"
-                hint: "Lecteurs"
-                active: n.panel && n.outputs && !n.lyricsPanel
-                onClicked: n.showPanel(true)
-            }
-            PanelButton {
-                colors: pane.colors
-                objectName: "toggleQueue"
-                visible: n.canQueue
-                glyph: "audio-lines"
-                hint: "File d’attente"
-                active: n.panel && !n.outputs && !n.lyricsPanel
-                onClicked: n.showPanel(false)
-            }
-            PanelButton {
-                colors: pane.colors
-                objectName: "toggleLyrics"
-                visible: n.canLyrics
-                glyph: "mic-vocal"
-                hint: qsTr("Lyrics")
-                active: n.panel && n.lyricsPanel
-                onClicked: n.showLyrics()
-            }
+        PageToolbar {
+            width: parent.width
+            page: sheet
+            colors: pane.colors
+            covered: panel.width - panel.reservedWidth
         }
         // Qt Quick clips children to a rectangle. Cover only the four corners
         // so scrolling doesn't require a texture the size of the whole page.
@@ -538,12 +403,20 @@ ApplicationWindow {
             model: stage.radius > 0 ? 4 : 0
             delegate: Canvas {
                 required property int index
-                readonly property color outside: win.color
                 readonly property real curve: stage.radius
+                readonly property bool atRight: index === 1 || index === 2
+                readonly property bool atBottom: index >= 2
+                // The visible part of a corner lies near its tip.
+                readonly property real level: atBottom ? win.shellHeight - T.gap - curve * 0.2
+                                                       : T.gap + curve * 0.2
+                readonly property color outside: {
+                    const behind = atRight === T.sidebarRight ? sideEdge.over(win.color, level) : win.color;
+                    return atRight ? panelEdge.over(behind, level) : behind;
+                }
                 width: Math.ceil(curve)
                 height: width
-                x: index === 1 || index === 2 ? stage.width - width : 0
-                y: index >= 2 ? stage.height - height : 0
+                x: atRight ? stage.width - width : 0
+                y: atBottom ? stage.height - height : 0
                 rotation: index * 90
                 antialiasing: true
                 onOutsideChanged: requestPaint()
@@ -609,11 +482,11 @@ ApplicationWindow {
                 easing.type: T.curve
             }
         }
-        Rectangle {
+        ColumnSurface {
             width: Math.round(panel.fullWidth)
             height: parent.height
             objectName: "panelSurface"
-            color: win.color
+            tones: columnArt.tones.panel
             MouseArea {
                 // Consume input over the overlay's empty areas, too.
                 anchors.fill: parent
@@ -668,7 +541,7 @@ ApplicationWindow {
     }
     Component {
         id: preferences
-        Preferences {}
+        Preferences { glass: pane }
     }
     Component {
         id: grid

@@ -126,3 +126,7 @@ void System::resetAppearance(bool useFile) {
 bool System::prefersLightText(const QImage &sample) const {
     return Theme::prefersLightText(sample);
 }
+
+QVariantMap System::columnColors(const QVariant &sample) const {
+    return Theme::columnColors(theme, sample.value<QImage>());
+}

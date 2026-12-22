@@ -9,7 +9,6 @@ Button {
     property bool primary: false
     property bool pill: false
     property bool overArt: false
-    property bool navigation: false
     property bool alignLeft: false
     property string hint: ""
     property int size: T.icon
@@ -24,11 +23,11 @@ Button {
     icon.source: glyph ? "../assets/icons/" + glyph + ".svg" : ""
     icon.width: size
     icon.height: size
-    icon.color: navigation ? (active ? b.colors.mark : hovered ? b.colors.text : b.colors.dim) : tint
+    icon.color: tint
     font.family: T.family
     font.pixelSize: T.body
-    font.weight: primary || navigation && active ? Font.Bold : Font.Medium
-    palette.buttonText: navigation ? b.colors.text : tint
+    font.weight: primary ? Font.Bold : Font.Medium
+    palette.buttonText: tint
     Component.onCompleted: if (alignLeft)
         contentItem.alignment = Qt.AlignLeft | Qt.AlignVCenter
     background: Rectangle {

@@ -18,6 +18,13 @@ ListView {
     readonly property bool mediaTarget: searchReady
     Keys.forwardTo: searchReady && currentItem && Window.window?.activeFocusItem === view
         ? [currentItem] : []
+    // Keep the keyboard cursor between the toolbar and the player. The first row also brings back
+    // the filters above it.
+    highlightRangeMode: searchReady && activeFocus ? ListView.ApplyRange : ListView.NoHighlightRange
+    preferredHighlightBegin: T.pageTop
+    preferredHighlightEnd: height - T.pageBottom
+    onCurrentIndexChanged: if (currentIndex === 0 && highlightRangeMode === ListView.ApplyRange)
+        positionViewAtBeginning()
     readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
     readonly property bool readOnly: {
         const rights = playlistPage ? n.playlists.rights(n.detail.key) : n.playlists.none;
@@ -50,18 +57,17 @@ ListView {
     model: catalog
     clip: true
     reuseItems: true
-    ScrollBar.vertical: ThemeScrollBar { colors: view.colors }
+    ScrollBar.vertical: ThemeScrollBar {
+        colors: view.colors
+        topPadding: T.pageTop
+    }
     ThemeScrollAnchor {
         view: view
         cellHeight: T.track
+        inset: T.pageTop
     }
     // A linked credit or a wrapped title can change the height of the list header.
-    property real previousOrigin: 0
-    onOriginYChanged: {
-        if (headerItem && !moving && contentY === previousOrigin)
-            contentY = originY;
-        previousOrigin = originY;
-    }
+    HeaderAnchor { target: view }
     onModelChanged: Qt.callLater(positionViewAtBeginning)
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
@@ -75,6 +81,7 @@ ListView {
     header: Column {
         property alias albumList: rail
         width: view.inner
+        topPadding: T.pageTop
         spacing: T.pad
         Loader {
             width: parent.width
@@ -89,8 +96,8 @@ ListView {
             Item {
                 objectName: "featuredCover"
                 Layout.preferredWidth: view.playlistPage
-                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, (view.height + T.pageTop) * 0.37)
-                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, (view.height + T.pageTop) * 0.33)
+                    ? Math.min(T.compact ? 274 : 328, view.inner * 0.32, view.height * 0.37)
+                    : Math.min(T.compact ? 220 : 265, view.inner * 0.29, view.height * 0.33)
                 Layout.preferredHeight: Layout.preferredWidth
                 clip: true
                 MediaContext { entry: view.featured }

@@ -10,5 +10,6 @@ struct Result {
 };
 
 bool prefersLightText(const QImage &sample);
+QVariantMap columnColors(const QVariantMap &theme, const QImage &sample);
 Result read(const QString &path, const QVariantMap &preferences = {});
 } // namespace Theme

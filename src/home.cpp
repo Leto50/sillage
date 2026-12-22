@@ -67,6 +67,21 @@ QVariantList usable(const QVariantList &rows) {
     }
     return items;
 }
+
+// The kind that all items of a shelf share, for shelves with a form of their own. Radios count as
+// stations.
+QString sharedKind(const QVariantList &items) {
+    QString shared;
+    for (const auto &item : items) {
+        auto kind = item.toMap().value("kind").toString();
+        if (kind == "radio")
+            kind = "station";
+        if (!shared.isEmpty() && kind != shared)
+            return {};
+        shared = kind;
+    }
+    return shared;
+}
 } // namespace
 
 Home::Home(Playback &playback, ProviderSession &session, QList<ShelfProducer *> producers,
@@ -98,7 +113,7 @@ Home::~Home() {
 QHash<int, QByteArray> Home::roleNames() const {
     return {{IdRole, "shelfId"},    {TitleRole, "title"},   {SubtitleRole, "subtitle"},
             {OriginRole, "origin"}, {LayoutRole, "layout"}, {MoreRole, "more"},
-            {StatusRole, "status"}, {ItemsRole, "items"}};
+            {StatusRole, "status"}, {ItemsRole, "items"},   {KindRole, "kind"}};
 }
 
 QVariant Home::data(const QModelIndex &index, int role) const {
@@ -134,6 +149,8 @@ QVariant Home::data(const QModelIndex &index, int role) const {
         return {};
     case ItemsRole:
         return QVariant::fromValue<QObject *>(entry.items.data());
+    case KindRole:
+        return entry.kind;
     default:
         return {};
     }
@@ -303,8 +320,16 @@ void Home::loaded(int ticket, const QVariantList &rows) {
     const int row = find(key);
     if (row < 0)
         return;
-    const auto items = usable(rows);
+    updateItems(row, usable(rows));
+}
+
+void Home::updateItems(int row, const QVariantList &items) {
     entries[row].items->replace(items);
+    const auto kind = sharedKind(items);
+    if (kind != entries[row].kind) {
+        entries[row].kind = kind;
+        emit dataChanged(index(row), index(row), {KindRole});
+    }
     setStatus(row, items.isEmpty() ? Status::Empty : Status::Ready);
 }
 
@@ -376,11 +401,19 @@ void Home::clear() {
 }
 
 void Home::preview(const QVariantList &shelves) {
-    clear();
-    previewing = true;
-    if (shelves.isEmpty())
-        return;
-    beginResetModel();
+    // A demo playlist edit can immediately navigate away. Keep the existing
+    // shelf models alive while Qt finishes creating their offscreen delegates.
+    bool reuse = previewing && shelves.size() == count();
+    for (int i = 0; reuse && i < count(); ++i)
+        reuse = entries[i].shelf.id == shelves[i].toMap().value("id").toString();
+    if (!reuse) {
+        clear();
+        previewing = true;
+        if (shelves.isEmpty())
+            return;
+        beginResetModel();
+    }
+    int row = 0;
     for (const auto &value : shelves) {
         const auto map = value.toMap();
         Shelf shelf{map.value("id").toString(),
@@ -389,11 +422,24 @@ void Home::preview(const QVariantList &shelves) {
                     map.value("origin").toString(),
                     layoutFrom(map.value("layout").toString()),
                     sectionFrom(map.value("more").toString())};
-        auto *items = newCatalog();
-        items->replace(usable(map.value("items").toList()));
-        entries.append({"preview/" + shelf.id, -1, shelf,
-                        items->count() ? Status::Ready : Status::Empty, items});
+        const auto rows = usable(map.value("items").toList());
+        if (reuse) {
+            if (entries[row].shelf != shelf) {
+                entries[row].shelf = shelf;
+                emit dataChanged(index(row), index(row));
+            }
+            updateItems(row, rows);
+        } else {
+            auto *items = newCatalog();
+            items->replace(rows);
+            entries.append({"preview/" + shelf.id, -1, shelf,
+                            items->count() ? Status::Ready : Status::Empty, items,
+                            sharedKind(rows)});
+        }
+        ++row;
     }
-    endResetModel();
-    emit countChanged();
+    if (!reuse) {
+        endResetModel();
+        emit countChanged();
+    }
 }

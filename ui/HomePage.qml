@@ -7,6 +7,16 @@ ListView {
     id: view
     objectName: "homePage"
     property var rails: ({})
+    // Room for the toolbar, and for the player when it floats at the top.
+    readonly property int inset: T.titleTop
+    property int placed: 0
+    // The header grows upwards. Follow it, so that the shelves keep their place below the player.
+    onInsetChanged: {
+        if (placed && contentY !== originY)
+            contentY -= inset - placed;
+        placed = inset;
+    }
+    HeaderAnchor { target: view }
     function shelves() {
         return Array.from(contentItem.children).filter(item => item.objectName === "homeShelf");
     }
@@ -29,12 +39,13 @@ ListView {
     leftMargin: T.margin
     rightMargin: T.margin
     bottomMargin: T.pageBottom
-    spacing: T.pad * 1.6
+    // Keep shelf origins on whole pixels when a placeholder changes height.
+    spacing: T.shelfSpacing
     // Shelves load their items when their delegate exists: what is visible, plus one screen.
     cacheBuffer: Math.max(0, height)
     model: home
     clip: true
-    ScrollBar.vertical: ThemeScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar { topPadding: view.inset }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
         target: n
@@ -42,12 +53,11 @@ ListView {
             Qt.callLater(view.positionViewAtBeginning);
         }
     }
-    header: LabelText {
+    header: PageTitle {
         width: view.width - 2 * T.margin
-        height: T.dock
+        height: implicitHeight + (T.tight ? 8 : 21)
+        topPadding: view.inset
         text: n.labels.home
-        font.pixelSize: T.title
-        font.bold: true
     }
     delegate: HomeShelf {
         width: view.width - 2 * T.margin

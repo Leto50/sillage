@@ -5,9 +5,11 @@ Rectangle {
     id: c
     property string art: ""
     property bool round: false
+    property int corner: T.radius
+    property color outline: T.line
     property int pixels: width > 200 ? 512 : width > 80 ? 320 : 100
     height: width
-    radius: round ? width / 2 : Math.min(T.radius, width / 6)
+    radius: round ? width / 2 : Math.min(corner, width / 6)
     color: T.hover
     ActionButton {
         anchors.centerIn: parent
@@ -35,14 +37,15 @@ Rectangle {
         layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: ShaderEffect {
             fragmentShader: "qrc:/shaders/round.frag.qsb"
-            property real radius: c.radius / c.width
+            property real radius: c.radius
+            property vector2d extent: Qt.vector2d(c.width, c.height)
         }
     }
     Rectangle {
         anchors.fill: parent
         radius: parent.radius
         color: "transparent"
-        border.color: T.line
+        border.color: c.outline
         border.width: T.border
     }
 }

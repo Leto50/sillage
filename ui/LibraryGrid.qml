@@ -12,6 +12,7 @@ GridView {
             return;
         currentIndex = Math.max(0, currentIndex);
         positionViewAtIndex(currentIndex, GridView.Contain);
+        contentY = Math.min(contentY, (currentItem?.y ?? 0) - T.pageTop);
         currentItem?.card.forceActiveFocus(Qt.TabFocusReason);
     }
     function restorePosition(position) {
@@ -25,16 +26,19 @@ GridView {
     rightMargin: T.margin
     bottomMargin: T.pageBottom
     cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
-    cellHeight: cellWidth - T.pad + T.cardCaptionHeight
+    readonly property bool people: n.page === "artists" || n.page === "search" && n.category === "artist"
+    cellHeight: cellWidth - T.pad + (people ? T.cardNameHeight : T.cardCaptionHeight)
     model: catalog
     clip: true
     reuseItems: true
-    ScrollBar.vertical: ThemeScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar { topPadding: T.pageTop }
     ThemeScrollAnchor {
         view: grid
         grid: true
         cellHeight: grid.cellHeight
+        inset: T.pageTop
     }
+    HeaderAnchor { target: grid }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
@@ -44,9 +48,13 @@ GridView {
             Qt.callLater(grid.positionViewAtBeginning);
         }
     }
-    header: Loader {
+    header: Column {
         width: grid.width - 2 * T.margin
-        sourceComponent: n.page === "search" ? searchHeading : heading
+        topPadding: n.page === "search" ? T.pageTop : T.titleTop
+        Loader {
+            width: parent.width
+            sourceComponent: n.page === "search" ? searchHeading : heading
+        }
     }
     Component {
         id: searchHeading
@@ -57,18 +65,16 @@ GridView {
     Component {
         id: heading
         Item {
-            height: T.dock
-            LabelText {
+            height: title.height + T.pad
+            PageTitle {
+                id: title
                 text: n.labels[n.page] || ""
-                font.pixelSize: T.title
-                font.bold: true
-                height: parent.height
             }
             ActionButton {
                 objectName: "createPlaylist"
                 anchors.right: parent.right
                 anchors.rightMargin: T.pad
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: title.verticalCenter
                 visible: n.page === "playlists" && n.playlists.canCreate
                 pill: true
                 glyph: "plus"

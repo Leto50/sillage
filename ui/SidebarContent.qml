@@ -1,0 +1,246 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// Search, destinations, playlists, settings and the source. The rows touch one another, so that a
+// low window keeps room for the playlists.
+ColumnLayout {
+    id: column
+    property alias search: search
+    readonly property bool light: T.bg.hslLightness > 0.5
+    readonly property int rowHeight: T.tight ? 31 : 37
+    readonly property int playlistHeight: T.tight ? 32 : 39
+    readonly property int textSize: T.tight ? T.body - 1 : T.body
+    // From the edge of a row to its icon, and from the icon to its label.
+    readonly property int inset: 11
+    readonly property int iconSpacing: T.tight ? 10 : 13
+    spacing: 0
+
+    // The surface of a row. The current page is lit like the glass.
+    component Plate: Rectangle {
+        id: plate
+        required property bool lit
+        required property bool hovered
+        required property bool focused
+        radius: T.radius
+        color: Qt.alpha(T.text, hovered && !lit ? 0.05 : 0)
+        Behavior on color {
+            enabled: T.fast > 0
+            ColorAnimation { duration: T.fast; easing.type: T.curve }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: plate.radius
+            opacity: plate.lit ? 1 : 0
+            visible: opacity > 0
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.alpha(T.glassAccent, column.light ? 1 : 0.21) }
+                GradientStop { position: 1; color: Qt.alpha(T.glassAccent, column.light ? 1 : 0.1) }
+            }
+            Behavior on opacity {
+                enabled: T.fast > 0
+                NumberAnimation { duration: T.fast; easing.type: T.curve }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: plate.lit || plate.focused
+            radius: plate.radius
+            color: "transparent"
+            border.width: plate.focused ? T.focusWidth : T.border
+            border.color: plate.focused ? T.focusRing : Qt.alpha(T.glassAccent, 0.08)
+        }
+    }
+    component Destination: ActionButton {
+        id: destination
+        required property string target
+        objectName: "navigate-" + target
+        Layout.fillWidth: true
+        implicitHeight: column.rowHeight
+        alignLeft: true
+        leftPadding: column.inset
+        spacing: column.iconSpacing
+        text: n.labels[target]
+        font.pixelSize: column.textSize
+        font.weight: active ? Font.Bold : Font.Medium
+        active: n.page === target
+        tint: active && column.light ? T.glassInk : T.text
+        icon.color: active && !column.light ? T.mark : tint
+        background: Plate {
+            lit: destination.active
+            hovered: destination.hovered
+            focused: destination.visualFocus
+        }
+        onClicked: n.visit(target)
+    }
+    component Heading: LabelText {
+        Layout.fillWidth: true
+        Layout.preferredHeight: T.tight ? 34 : 46
+        leftPadding: column.inset
+        bottomPadding: T.tight ? 5 : 7
+        verticalAlignment: Text.AlignBottom
+        font.pixelSize: T.small
+        font.weight: T.semibold
+        color: T.dim
+    }
+
+    SearchBox {
+        id: search
+        objectName: "searchField"
+        visible: n.canSearch
+        enabled: n.canSearch && T.showSidebar
+        Layout.fillWidth: true
+        // Stop above the player when it sits at the bottom.
+        selectorHeight: win.shellHeight - column.y - height - 2 * T.gap
+            - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
+        onResultsRequested: content.item?.focusSearchResults?.()
+        onEntityOpened: stage.forceActiveFocus()
+    }
+    Destination {
+        target: "home"
+        glyph: "house"
+        visible: n.canHome
+        Layout.topMargin: T.tight ? 11 : 20
+    }
+    Heading {
+        text: "Bibliothèque"
+        visible: n.canBrowse
+    }
+    Repeater {
+        model: [["albums", "disc-3"], ["artists", "users-round"], ["tracks", "music-2"], ["playlists", "list-music"]]
+        Destination {
+            required property var modelData
+            target: modelData[0]
+            glyph: modelData[1]
+            visible: n.canBrowse
+        }
+    }
+    RowLayout {
+        visible: sidebarPlaylists.count > 0 || newPlaylist.visible
+        spacing: 0
+        Heading { text: "Mes playlists" }
+        ActionButton {
+            id: newPlaylist
+            objectName: "newPlaylist"
+            visible: n.canBrowse && n.playlists.canCreate
+            Layout.alignment: Qt.AlignBottom
+            Layout.rightMargin: 3
+            implicitWidth: 31
+            implicitHeight: 31
+            glyph: "plus"
+            size: 17
+            tint: T.dim
+            hint: qsTr("New playlist")
+            background: Plate {
+                lit: false
+                hovered: newPlaylist.hovered
+                focused: newPlaylist.visualFocus
+            }
+            onClicked: playlistDialogs.create()
+        }
+    }
+    ListView {
+        id: playlistList
+        objectName: "sidebarPlaylistList"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        model: sidebarPlaylists
+        ThemeScrollAnchor {
+            view: playlistList
+            cellHeight: column.playlistHeight
+        }
+        delegate: ItemDelegate {
+            id: playlist
+            required property var modelData
+            readonly property int coverSize: T.tight ? 23 : 26
+            readonly property bool mediaTarget: true
+            readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
+            Accessible.name: modelData.title
+            ToolTip.visible: hovered && playlistTitle.truncated
+            ToolTip.text: modelData.title
+            ToolTip.delay: T.tooltipDelay
+            Keys.forwardTo: [playlistContext]
+            MediaContext {
+                id: playlistContext
+                entry: playlist.modelData
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            width: ListView.view.width
+            height: column.playlistHeight
+            // Fade a row that the edge of the list would cut.
+            opacity: {
+                const top = y - playlistList.contentY;
+                const hidden = Math.max(0, -top, top + height - playlistList.height) / height;
+                return Math.pow(1 - Math.min(1, hidden), 2);
+            }
+            verticalPadding: (height - coverSize) / 2
+            // The cover stands under the icons above, and the name under their labels.
+            leftPadding: column.inset - Math.round((coverSize - T.icon) / 2)
+            rightPadding: T.gap
+            background: Plate {
+                lit: playlist.selected
+                hovered: playlist.hovered
+                focused: playlist.visualFocus
+            }
+            contentItem: RowLayout {
+                spacing: column.inset + T.icon + column.iconSpacing - playlist.leftPadding - playlist.coverSize
+                Cover {
+                    objectName: "sidebarPlaylistCover"
+                    Layout.preferredWidth: playlist.coverSize
+                    Layout.preferredHeight: playlist.coverSize
+                    radius: 6
+                    outline: Qt.alpha(T.text, 0.1)
+                    art: modelData.art
+                }
+                LabelText {
+                    id: playlistTitle
+                    objectName: "sidebarPlaylistTitle"
+                    Layout.fillWidth: true
+                    text: modelData.title
+                    color: playlist.selected && column.light ? T.glassInk : T.text
+                    textFormat: Text.PlainText
+                    font.pixelSize: column.textSize
+                    font.weight: playlist.selected ? Font.Bold : Font.Medium
+                }
+            }
+            onClicked: n.open(modelData)
+        }
+    }
+    Destination {
+        target: "settings"
+        glyph: "settings-2"
+    }
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.topMargin: T.tight ? 6 : 11
+        implicitHeight: T.border
+        color: Qt.alpha(T.text, 0.12)
+    }
+    RowLayout {
+        Layout.topMargin: T.tight ? 8 : 13
+        Layout.leftMargin: column.inset
+        spacing: 10
+        Image {
+            readonly property int side: T.tight ? 27 : 32
+            source: "../assets/icon.svg"
+            sourceSize: Qt.size(side, side)
+        }
+        ColumnLayout {
+            spacing: 0
+            LabelText {
+                text: "Sillage"
+                font.pixelSize: T.tight ? T.body : T.body + 1
+                font.weight: T.semibold
+                font.letterSpacing: -0.3
+            }
+            LabelText {
+                Layout.fillWidth: true
+                text: n.demo ? "Démonstration" : sourceSession.status
+                color: T.dim
+                font.pixelSize: T.small
+            }
+        }
+    }
+}

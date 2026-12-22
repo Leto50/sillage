@@ -100,8 +100,6 @@ void main() {
     float pixel = max(fwidth(edge), 0.0001);
     float rim = clamp(0.5 + (1.0 - edge) / pixel, 0.0, 1.0);
     ink = mix(ink, vec3(1.0 - light), rim * (0.16 + 0.32 * max(0.0, facing)));
-    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    ink += (noise - 0.5) / 255.0;
     // The corner masks in Main clip the glass and the scrolling content together.
     // Applying coverage here too would square it along the outer curve.
     color = vec4(ink, 1.0) * qt_Opacity;

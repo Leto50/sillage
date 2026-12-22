@@ -7,7 +7,9 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
+#include <cmath>
 
 namespace {
 Shelf shelf(const QString &id, const QString &title, Shelf::Layout layout = {},
@@ -65,6 +67,20 @@ struct Rig {
 const QStringList library{"library/albums", "library/artists", "library/playlists",
                           "library/tracks"};
 
+// Applies appearance settings, and puts the previous ones back at the end of a test.
+class Appearance {
+    QSettings prefs;
+    const QString key = "appearance/preferences";
+    const QVariant old = prefs.value(key);
+
+  public:
+    explicit Appearance(const QVariantMap &values) {
+        prefs.setValue(key, QJsonDocument::fromVariant(values).toJson());
+    }
+    ~Appearance() { old.isValid() ? prefs.setValue(key, old) : prefs.remove(key); }
+    Q_DISABLE_COPY_MOVE(Appearance)
+};
+
 QList<QQuickItem *> findItems(QQuickItem *root, const std::function<bool(QQuickItem *)> &match) {
     QList<QQuickItem *> found;
     const auto walk = [&](auto &&self, QQuickItem *item) -> void {
@@ -79,7 +95,8 @@ QList<QQuickItem *> findItems(QQuickItem *root, const std::function<bool(QQuickI
 }
 QQuickItem *card(QQuickItem *root, const QString &key) {
     const auto cards = findItems(root, [&](QQuickItem *item) {
-        return QString(item->metaObject()->className()).startsWith("AlbumCard") &&
+        return (QString(item->metaObject()->className()).startsWith("AlbumCard") ||
+                item->objectName() == "stationCard") &&
                item->property("entry").toMap().value("key").toString() == key;
     });
     return cards.value(0);
@@ -89,6 +106,18 @@ QQuickItem *shelfItem(QQuickItem *root, const QString &id) {
         return item->objectName() == "homeShelf" && item->property("shelfId").toString() == id;
     });
     return shelves.value(0);
+}
+// A card of the shelf at this position of the page. The list also keeps cards for later reuse.
+QQuickItem *cardAt(QQuickWindow *window, int shelf, int index) {
+    const auto at = [](QObject *list, int position) {
+        QQuickItem *item = nullptr;
+        if (list)
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, item),
+                                      Q_ARG(int, position));
+        return item;
+    };
+    auto *row = at(window->findChild<QQuickItem *>("homePage"), shelf);
+    return at(row ? row->property("rail").value<QObject *>() : nullptr, index);
 }
 void click(QQuickWindow *window, QQuickItem *item) {
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
@@ -140,6 +169,28 @@ class HomeTest : public QObject {
         // The source and the library may use the same shelf ID without colliding.
         rig.list({shelf("albums", "Source albums")});
         QCOMPARE(rig.keys(), QStringList{"source/albums"} + library);
+    }
+
+    void stationRowRefresh() {
+        Rig rig(true);
+        auto station = item("one", "station").view();
+        auto stream = item("two", "radio").view();
+        const auto publish = [&](const QVariantMap &second) {
+            rig.home->preview({QVariantMap{{"id", "misc"},
+                                           {"title", "From a source"},
+                                           {"items", QVariantList{station, second}}}});
+        };
+        publish(stream);
+        QCOMPARE(rig.role(0, Home::KindRole).toString(), "station");
+        auto *items = rig.items(0);
+        QSignalSpy reset(rig.home.get(), &Home::modelReset);
+        publish(item("two", "album").view());
+        QCOMPARE(rig.role(0, Home::KindRole).toString(), "");
+        QCOMPARE(rig.items(0), items);
+        QCOMPARE(items->at(1)["kind"].toString(), "album");
+        publish(stream);
+        QCOMPARE(rig.role(0, Home::KindRole).toString(), "station");
+        QCOMPARE(reset.size(), 0);
     }
 
     void boundedLoading() {
@@ -327,16 +378,8 @@ class HomeTest : public QObject {
         QFETCH(QString, style);
         QFETCH(QString, density);
         QFETCH(QSize, size);
-        QSettings prefs;
-        const auto old = prefs.value("appearance/preferences");
-        const auto restore = qScopeGuard([&] {
-            if (old.isValid())
-                prefs.setValue("appearance/preferences", old);
-            else
-                prefs.remove("appearance/preferences");
-        });
-        QVariantMap appearance{{"playerStyle", style}, {"density", density}, {"motion", "off"}};
-        prefs.setValue("appearance/preferences", QJsonDocument::fromVariant(appearance).toJson());
+        const Appearance appearance(
+            {{"playerStyle", style}, {"density", density}, {"motion", "off"}});
         FakeProvider source;
         source.defer = true;
         source.hasDiscovery = true;
@@ -409,6 +452,10 @@ class HomeTest : public QObject {
         QVERIFY(QMetaObject::invokeMethod(page, "positionViewAtBeginning"));
         QQuickItem *stationCard = nullptr;
         QTRY_VERIFY((stationCard = card(page, "station-1")));
+        QCOMPARE(stationCard->objectName(), "stationCard");
+        QCOMPARE(stationCard->property("compact").toBool(), density == "compact");
+        QTRY_VERIFY(card(page, "radio-1"));
+        QCOMPARE(stationCard->width() > card(page, "radio-1")->width(), density != "compact");
         click(window, stationCard);
         QCOMPARE(source.played, "station-1");
         QCOMPARE(nav->property("page").toString(), "home");
@@ -425,10 +472,16 @@ class HomeTest : public QObject {
         // An album opens its details, and going back restores the scroll position.
         QVERIFY(
             QMetaObject::invokeMethod(page, "positionViewAtIndex", Q_ARG(int, 1), Q_ARG(int, 0)));
-        const qreal position = page->property("contentY").toReal();
-        QVERIFY(position > page->property("originY").toReal());
+        // A loaded station row can have a different height from its placeholder.
+        // ListView compensates by moving its origin. Measure the visible offset.
+        const auto offset = [&] {
+            return page->property("contentY").toReal() - page->property("originY").toReal();
+        };
+        const qreal position = offset();
+        QVERIFY(position > 0);
         QQuickItem *albumCard = nullptr;
         QTRY_VERIFY((albumCard = card(page, "album-1")));
+        const auto albumY = albumCard->mapToScene({}).y();
         click(window, albumCard);
         QCOMPARE(nav->property("page").toString(), "detail");
         QCOMPARE(nav->property("detail").toMap()["key"].toString(), "album-1");
@@ -436,35 +489,237 @@ class HomeTest : public QObject {
         QTRY_VERIFY((page = window->findChild<QQuickItem *>("homePage")));
         // Shelves stay in the composer between visits, so the position returns before the
         // new listing arrives.
-        QTRY_COMPARE(page->property("contentY").toReal(), position);
+        QTRY_COMPARE(offset(), position);
         QCOMPARE(source.shelfListings.size(), 2);
         QVERIFY(card(page, "album-1"));
+        QTRY_COMPARE(card(page, "album-1")->mapToScene({}).y(), albumY);
         QCOMPARE(source.played, "station-1");
 
-        // Library shelves link to their full listing.
-        QQuickItem *albums = nullptr;
+        // Library shelves link to their full listing, unless they already show everything.
         QVERIFY(
             QMetaObject::invokeMethod(page, "positionViewAtIndex", Q_ARG(int, 4), Q_ARG(int, 0)));
+        QQuickItem *albums = nullptr, *artists = nullptr;
         QTRY_VERIFY((albums = shelfItem(page, "library/albums")));
-        auto more =
-            findItems(albums, [](QQuickItem *item) { return item->objectName() == "shelfMore"; });
-        QCOMPARE(more.size(), 1);
-        click(window, more.first());
+        QTRY_VERIFY((artists = shelfItem(page, "library/artists")));
+        QList<Media> many;
+        for (int i = 0; i < 12; ++i)
+            many.append(item("own-" + QString::number(i), "album"));
+        QTRY_VERIFY(source.history.contains(Section::Albums));
+        source.answer(Section::Albums, many);
+        QTRY_VERIFY(source.history.contains(Section::Artists));
+        source.answer(Section::Artists, {item("own-artist", "artist")});
+        const auto more = [](QQuickItem *shelf) {
+            return findItems(shelf,
+                             [](QQuickItem *item) { return item->objectName() == "shelfMore"; });
+        };
+        QTRY_VERIFY(card(page, "own-0") && card(page, "own-artist"));
+        QCOMPARE(more(artists).size(), 0);
+        QCOMPARE(more(albums).size(), 1);
+        // Bring the title of the shelf out from under the toolbar.
+        page->setProperty("contentY", page->property("contentY").toReal() - 120);
+        QCoreApplication::processEvents();
+        click(window, more(albums).first());
         QCOMPARE(nav->property("page").toString(), "albums");
+    }
+
+    // The first station of a row is wide, and all of them become strips when space is short.
+    void stationSizes() {
+        const Appearance appearance({{"motion", "off"}});
+        FakeProvider source;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, true);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        // Rows create their cards in the background. Let them finish before anything changes.
+        const auto settle = [] { QTest::qWait(150); };
+        settle();
+        window->resize(1440, 900);
+        QTRY_COMPARE(window->width(), 1440);
+        const auto publish = [&](int stations) {
+            settle();
+            QVariantList first, second;
+            for (int i = 0; i < stations; ++i)
+                first.append(item("s" + QString::number(i), "station",
+                                  i ? "Station" : "A long name that needs several lines to fit")
+                                 .view());
+            for (int i = 0; i < 12; ++i)
+                second.append(item("a" + QString::number(i), "artist").view());
+            ui.home.preview({QVariantMap{{"id", "s"}, {"title", "Stations"}, {"items", first}},
+                             QVariantMap{{"id", "a"}, {"title", "Artists"}, {"items", second}}});
+        };
+        auto *page = window->findChild<QQuickItem *>("homePage");
+        QVERIFY(page);
+        const auto right = [&](int shelf, int index) {
+            auto *card = cardAt(window, shelf, index);
+            return card ? card->mapRectToItem(page, card->boundingRect()).right() : 0;
+        };
+        const auto fills = [&](int shelf, int index) {
+            return std::abs(right(shelf, index) - page->width() +
+                            page->property("rightMargin").toReal()) < 1;
+        };
+
+        // Three stations and six covers share the width.
+        publish(5);
+        QTRY_VERIFY(fills(0, 2));
+        QTRY_VERIFY(fills(1, 5));
+        auto *lead = cardAt(window, 0, 0);
+        QVERIFY(std::abs(lead->width() / cardAt(window, 0, 1)->width() - 2.14) < 0.01);
+        QCOMPARE(lead->height(), 246);
+        // The long name stays in its column and is not cut.
+        const auto names =
+            findItems(lead, [](QQuickItem *item) { return item->objectName() == "stationName"; });
+        QCOMPARE(names.size(), 1);
+        QVERIFY(!names.first()->property("truncated").toBool());
+        QVERIFY(names.first()->property("lineCount").toInt() > 1);
+        QVERIFY(names.first()->mapRectToItem(lead, names.first()->boundingRect()).right() <
+                lead->width() / 2);
+        // Two stations fill the width as well.
+        publish(2);
+        QTRY_VERIFY(fills(0, 1));
+
+        settle();
+        window->resize(900, 580);
+        QTRY_VERIFY(fills(1, 3));
+        QTRY_VERIFY(cardAt(window, 0, 0)->property("compact").toBool());
+        QCOMPARE(cardAt(window, 0, 0)->width(), cardAt(window, 0, 1)->width());
+        QCOMPARE(cardAt(window, 0, 0)->height(), 55);
+        // Beside a wide column and an open panel, a station takes the whole row to show its name.
+        settle();
+        auto *nav = window->findChild<QObject *>("navigation");
+        QVERIFY(nav);
+        const auto width = cardAt(window, 0, 0)->width();
+        ui.system.setSidebarWidth(280);
+        nav->setProperty("panel", true);
+        QTRY_VERIFY(fills(0, 0));
+        nav->setProperty("panel", false);
+        ui.system.setSidebarWidth(0);
+        QTRY_COMPARE(cardAt(window, 0, 0)->width(), width);
+        settle();
+        // The header changes height with the window. The page still starts with its title.
+        window->resize(1440, 900);
+        QTRY_VERIFY(fills(1, 5));
+        QTRY_COMPARE(page->property("contentY"), page->property("originY"));
+        settle();
+    }
+
+    // White text stays readable on any artwork, in both themes and in every form of the card.
+    void stationContrast() {
+        if (qgetenv("QT_QUICK_BACKEND") == "software")
+            QSKIP("Station cards require a shader backend. Run this slot under Xvfb with OpenGL.");
+        QTemporaryDir folder;
+        QVERIFY(folder.isValid());
+        QStringList covers;
+        const auto save = [&](const QString &id, const std::function<QColor(int, int)> &colour) {
+            QImage image(256, 256, QImage::Format_ARGB32);
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    image.setPixelColor(x, y, colour(x, y));
+            const auto path = folder.filePath(id + ".png");
+            QVERIFY(image.save(path));
+            covers << QUrl::fromLocalFile(path).toString();
+        };
+        save("white", [](int, int) { return QColor(Qt::white); });
+        save("yellow", [](int, int) { return QColor(Qt::yellow); });
+        save("checks",
+             [](int x, int y) { return QColor((x / 12 + y / 12) % 2 ? Qt::white : Qt::black); });
+        save("clear", [](int, int) { return QColor(Qt::transparent); });
+        covers << "qrc:/assets/art/2.jpg" << "qrc:/assets/art/8.jpg";
+
+        const Appearance appearance({{"motion", "off"}});
+        FakeProvider source;
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, true);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        QTest::qWait(300);
+        // The lowest contrast of a text with what lies behind it, measured without the text.
+        const auto channel = [](double value) {
+            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        const auto luminance = [&](double r, double g, double b) {
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        };
+        const auto lowest = [&](const QImage &image, const QRectF &area, double opacity) {
+            double worst = 21;
+            const qreal scale = image.devicePixelRatio();
+            for (int y = qFloor(area.top() * scale); y < area.bottom() * scale; ++y)
+                for (int x = qFloor(area.left() * scale); x < area.right() * scale; ++x) {
+                    const auto c = image.pixelColor(x, y);
+                    const auto ink = [&](double value) { return value + (1 - value) * opacity; };
+                    const double behind = luminance(c.redF(), c.greenF(), c.blueF());
+                    worst = std::min(
+                        worst, (luminance(ink(c.redF()), ink(c.greenF()), ink(c.blueF())) + 0.05) /
+                                   (behind + 0.05));
+                }
+            return worst;
+        };
+        const auto texts = [](QQuickItem *root, const char *id) {
+            return findItems(root, [&](QQuickItem *item) { return item->objectName() == id; });
+        };
+        int measured = 0;
+        for (const auto size : {QSize(1440, 900), QSize(900, 580)}) {
+            window->resize(size);
+            QTRY_COMPARE(window->size(), size);
+            for (const auto mode : {"dark", "light"}) {
+                ui.system.setPreference("mode", mode);
+                for (const auto &cover : std::as_const(covers)) {
+                    QVariantList rows;
+                    for (int i = 0; i < 3; ++i) {
+                        auto station = item(cover + QString::number(i), "station", "Night station");
+                        station.art = cover;
+                        rows.append(station.view());
+                    }
+                    ui.home.preview(
+                        {QVariantMap{{"id", "s"}, {"title", "Stations"}, {"items", rows}}});
+                    // The effect appears once the artwork is loaded.
+                    QHash<QQuickItem *, qreal> inks;
+                    for (int i = 0; i < 3; ++i) {
+                        const auto key = cover + QString::number(i);
+                        QTRY_VERIFY(cardAt(window, 0, i) &&
+                                    cardAt(window, 0, i)->property("entry").toMap()["key"] == key);
+                        auto *station = cardAt(window, 0, i);
+                        QTRY_COMPARE(texts(station, "stationSurface").size(), 1);
+                        for (auto *text :
+                             texts(station, "stationKind") + texts(station, "stationName")) {
+                            inks.insert(text, text->opacity());
+                            text->setOpacity(0);
+                        }
+                    }
+                    QTest::qWait(60);
+                    QCOMPARE(inks.size(), 6);
+                    const auto image = window->grabWindow();
+                    for (auto it = inks.cbegin(); it != inks.cend(); ++it) {
+                        auto *text = it.key();
+                        const bool title = text->objectName() == "stationName";
+                        const qreal ink =
+                            it.value() * text->property("color").value<QColor>().alphaF();
+                        const QRectF box(0, 0, text->property("contentWidth").toReal(),
+                                         text->property("contentHeight").toReal());
+                        const double contrast = lowest(image, text->mapRectToScene(box), ink);
+                        const bool large =
+                            title && text->property("font").value<QFont>().pixelSize() >= 19;
+                        QVERIFY2(contrast >= (large ? 3.0 : 4.5),
+                                 qPrintable(QString("%1 %2 %3: %4:1 behind %5")
+                                                .arg(cover.section('/', -1), mode)
+                                                .arg(size.width())
+                                                .arg(contrast, 0, 'f', 2)
+                                                .arg(text->objectName())));
+                        ++measured;
+                        text->setOpacity(it.value());
+                    }
+                }
+            }
+        }
+        QCOMPARE(measured, 2 * 2 * 6 * 6);
     }
 
     // Library changes refresh the page in place without moving the reader.
     void backgroundRefresh() {
-        QSettings prefs;
-        const auto old = prefs.value("appearance/preferences");
-        const auto restore = qScopeGuard([&] {
-            if (old.isValid())
-                prefs.setValue("appearance/preferences", old);
-            else
-                prefs.remove("appearance/preferences");
-        });
-        prefs.setValue("appearance/preferences",
-                       QJsonDocument::fromVariant(QVariantMap{{"motion", "off"}}).toJson());
+        const Appearance appearance({{"motion", "off"}});
         FakeProvider source;
         source.defer = true;
         source.hasDiscovery = true;

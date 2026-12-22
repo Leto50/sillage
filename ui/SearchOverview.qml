@@ -27,7 +27,7 @@ Flickable {
             target = sections.itemAt(index).firstCard;
         target?.forceActiveFocus(Qt.TabFocusReason);
     }
-    // Keep the keyboard focus visible above the player.
+    // Keep the keyboard focus visible between the toolbar and the player.
     function reveal(item) {
         let parent = item;
         while (parent && parent !== body)
@@ -36,10 +36,11 @@ Flickable {
             return;
         const top = item.mapToItem(contentItem, 0, 0).y;
         const bottom = top + item.height + T.pageBottom;
-        if (top < contentY)
-            contentY = top - T.pad;
+        const highest = top - T.pageTop - T.pad;
+        if (top < contentY + T.pageTop)
+            contentY = highest;
         else if (bottom > contentY + height)
-            contentY = Math.min(top - T.pad, bottom - height);
+            contentY = Math.min(highest, bottom - height);
         returnToBounds();
     }
     // A new search reuses this view: start at the top. Back restores its position afterwards.
@@ -61,9 +62,9 @@ Flickable {
     }
 
     contentWidth: width
-    contentHeight: body.height + T.pageBottom
+    contentHeight: body.y + body.height + T.pageBottom
     clip: true
-    ScrollBar.vertical: ThemeScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar { topPadding: T.pageTop }
 
     component SectionTitle: RowLayout {
         id: title
@@ -91,6 +92,7 @@ Flickable {
     Column {
         id: body
         x: T.margin
+        y: T.pageTop
         width: view.width - 2 * T.margin
         spacing: T.pad
         SearchHeader {
@@ -162,7 +164,8 @@ Flickable {
                         delegate: AlbumCard {
                             required property var modelData
                             width: (body.width - (view.columns - 1) * T.pad) / view.columns
-                            height: width + T.cardCaptionHeight
+                            height: width + (section.modelData === "artist" ? T.cardNameHeight
+                                                                            : T.cardCaptionHeight)
                             entry: modelData
                             onClicked: n.open(entry)
                             onPlay: n.play(entry, false, false)

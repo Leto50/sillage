@@ -3,20 +3,20 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 Flickable {
+    id: preferences
     objectName: "preferencesPage"
+    required property PageGlass glass
     clip: true
-    contentHeight: form.height + T.pageBottom + T.margin + form.y
-    ScrollBar.vertical: ThemeScrollBar {}
+    contentHeight: form.y + form.height + T.margin
+    ScrollBar.vertical: ThemeScrollBar { topPadding: T.pageTop }
     ColumnLayout {
         id: form
         x: T.margin
-        y: T.pageTop
+        y: T.titleTop
         width: Math.min(parent.width - x * 2, 720)
         spacing: T.pad
-        LabelText {
+        PageTitle {
             text: sourceSession.connected || n.demo ? qsTr("Settings") : qsTr("Welcome to Sillage")
-            font.pixelSize: T.title
-            font.bold: true
             Layout.fillWidth: true
         }
         LabelText {
@@ -91,6 +91,94 @@ Flickable {
             key: "mode"
             options: [["dark", qsTr("Dark")], ["light", qsTr("Light")], ["custom", qsTr("Custom")]]
         }
+        Choice {
+            label: qsTr("Column style")
+            key: "columnStyle"
+            options: [["satin", qsTr("Satin glass")], ["solid", qsTr("Solid columns")],
+                      ["duo", qsTr("Amber and blue")]]
+        }
+        Choice {
+            label: qsTr("Glass pattern")
+            key: "glassMode"
+            options: [["fixed", qsTr("Fixed")], ["random", qsTr("Random")],
+                      ["animated", qsTr("Animated")]]
+        }
+        component Adjustment: RowLayout {
+            id: control
+            required property string label
+            required property string key
+            readonly property bool position: key === "glassSeed"
+            Layout.fillWidth: true
+            spacing: T.gap
+            LabelText {
+                text: control.label
+                Layout.preferredWidth: 168
+                Layout.fillWidth: true
+                Layout.maximumWidth: 168
+                wrapMode: Text.Wrap
+            }
+            Scrub {
+                id: slider
+                objectName: "slider-" + control.key
+                Accessible.name: control.label
+                Layout.fillWidth: true
+                Layout.preferredHeight: T.row
+                anchored: true
+                to: control.position ? preferences.glass.cycle - 1 : 100
+                stepSize: control.position ? 100 : 1
+                value: T.theme[control.key]
+                onCommit: number => systemApp.setPreference(control.key, Math.min(to, number))
+            }
+            // Preview the folds while dragging. Only commit the final position.
+            Binding {
+                target: preferences.glass
+                property: "previewSeed"
+                when: control.position && control.visible && slider.pressed
+                value: Math.round(slider.value)
+            }
+            LabelText {
+                Layout.preferredWidth: 56
+                horizontalAlignment: Text.AlignRight
+                text: control.position ? T.clock(slider.value / 1000)
+                    : qsTr("%1%").arg(Math.round(slider.value))
+            }
+        }
+        Adjustment {
+            visible: T.theme.glassMode === "fixed"
+            label: qsTr("Pattern position")
+            key: "glassSeed"
+        }
+        Flow {
+            Layout.fillWidth: true
+            visible: T.theme.glassMode !== "fixed"
+            spacing: T.gap
+            ActionButton {
+                objectName: "shuffleGlass"
+                glyph: "shuffle"
+                text: qsTr("New pattern")
+                visible: T.theme.glassMode === "random"
+                onClicked: preferences.glass.shuffle()
+            }
+            ActionButton {
+                objectName: "keepGlass"
+                glyph: "check"
+                text: qsTr("Keep this pattern")
+                onClicked: preferences.glass.keep()
+            }
+        }
+        LabelText {
+            Layout.fillWidth: true
+            font.pixelSize: T.small
+            color: T.dim
+            wrapMode: Text.Wrap
+            visible: text.length > 0
+            text: !preferences.glass.accelerated ? qsTr("This renderer uses a static gradient.")
+                : T.theme.glassMode === "random" ? qsTr("A new pattern is chosen when Sillage opens. It stays still while you browse.")
+                : T.theme.glassMode === "animated" && !T.fullMotion
+                    ? qsTr("The pattern stays still until animations are set to Full.") : ""
+        }
+        Adjustment { label: qsTr("Reflection strength"); key: "reflectionStrength" }
+        Adjustment { label: qsTr("Overall tint"); key: "tintStrength" }
         Flow {
             Layout.fillWidth: true
             spacing: T.gap
@@ -149,9 +237,17 @@ Flickable {
         }
         Input { label: qsTr("Font family"); key: "font" }
         Input { label: qsTr("Background"); key: "background" }
+        Input { label: qsTr("Column base"); key: "sidebar" }
         Input { label: qsTr("Player surface"); key: "surface" }
         Input { label: qsTr("Text color"); key: "text" }
         Input { label: qsTr("Accent color"); key: "accent" }
+        Input { label: qsTr("Reflection color"); key: "reflection" }
+        Choice {
+            visible: !T.solidColumns && T.theme.showBackdrop
+            label: qsTr("Column colors")
+            key: "columnTint"
+            options: [["playback", qsTr("Follow playback")], ["theme", qsTr("Use theme")]]
+        }
         Choice {
             label: qsTr("Artwork backdrop")
             key: "showBackdrop"

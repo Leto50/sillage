@@ -482,6 +482,50 @@ class SearchTest : public QObject {
         QTRY_VERIFY(chips.first()->hasActiveFocus());
     }
 
+    // Pages scroll behind the toolbar and the player, but the keyboard cursor stops short of them.
+    void keyboardRowsStayInView() {
+        App app;
+        QVERIFY(app.start());
+        app.focusSearch();
+        app.type("jazz");
+        app.key(Qt::Key_Return);
+        app.reply(manyTracks(40));
+        QVERIFY(QMetaObject::invokeMethod(app.nav, "showCategory", Q_ARG(QVariant, "track")));
+        QTRY_COMPARE(app.view()->property("count").toInt(), 40);
+        QCoreApplication::processEvents();
+        QVERIFY(QMetaObject::invokeMethod(app.view(), "focusSearchResults"));
+        QTRY_VERIFY(app.view()->hasActiveFocus());
+        app.view()->setProperty("highlightMoveDuration", 1);
+        const auto bounds = [](QQuickItem *item) {
+            return item->mapRectToScene(item->boundingRect());
+        };
+        auto *toolbar = app.window->findChild<QQuickItem *>("pageToolbar");
+        auto *dock = app.window->findChild<QQuickItem *>("playerDock");
+        QVERIFY(toolbar && dock);
+        // How far the current row reaches past the toolbar or the player.
+        const auto hidden = [&] {
+            const auto row = bounds(app.view()->property("currentItem").value<QQuickItem *>());
+            return std::max(
+                {0.0, bounds(toolbar).bottom() - row.top(), row.bottom() - bounds(dock).top()});
+        };
+        const auto index = [&] { return app.view()->property("currentIndex").toInt(); };
+        const auto walk = [&](int key, int steps) {
+            const int start = index();
+            for (int i = 0; i < steps; ++i)
+                app.key(key);
+            return index() - start;
+        };
+        QCOMPARE(walk(Qt::Key_Down, 16), 16);
+        QTRY_COMPARE(hidden(), 0);
+        QCOMPARE(walk(Qt::Key_Up, 12), -12);
+        QTRY_COMPARE(hidden(), 0);
+        // The first row brings the filters back above it.
+        QCOMPARE(walk(Qt::Key_Up, 4), -4);
+        QTRY_COMPARE(hidden(), 0);
+        QTRY_COMPARE(app.view()->property("contentY").toReal(),
+                     app.view()->property("originY").toReal());
+    }
+
     void newSearchStartsAtTheTop() {
         App app;
         QVERIFY(app.start());

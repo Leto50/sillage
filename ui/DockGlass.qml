@@ -9,6 +9,14 @@ ShaderEffect {
     required property real radius
     anchors.fill: parent
     fragmentShader: "qrc:/shaders/immersive.frag.qsb"
+    // That shader paints its whole rectangle, so trim it to let the page show around the corners.
+    layer.enabled: visible
+    layer.smooth: true
+    layer.effect: ShaderEffect {
+        fragmentShader: "qrc:/shaders/trim.frag.qsb"
+        property real radius: glass.radius
+        property size extent: Qt.size(glass.width, glass.height)
+    }
 
     property real phase: 0
     property real blur: 1
@@ -63,7 +71,9 @@ ShaderEffect {
             smooth: true
             opacity: T.artOpacity
         }
-        layer.enabled: glass.visible
+        // Always on: the shader above loses a texture that is dropped while the player is hidden.
+        // A hidden player reads nothing, so nothing is drawn.
+        layer.enabled: true
         layer.textureSize: Qt.size(width, height)
         layer.smooth: true
     }
