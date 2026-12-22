@@ -1,20 +1,25 @@
 import QtQuick
 
-// The surface of a station card. The artwork darkens, or dissolves into a tint of its own colours,
-// wherever text lies on it. White text stays readable on every artwork and in every theme.
+// The surface of a station card or of a playlist. The artwork darkens, or dissolves into a tint of
+// its own colours, wherever text lies on it. White text stays readable on every artwork and in every theme.
 Item {
     id: surface
-    enum Form { Tile, Wide, Strip }
+    enum Form { Tile, Wide, Strip, Band }
     required property string art
     required property int form
     property real radius: 0
     property bool lit: false
-    // The small text on a tile. The larger name follows it.
+    // Stands for missing artwork.
+    property string glyph: "audio-lines"
+    // The small text on a tile, which the larger name follows, or all the text on a band. What lies
+    // behind it never gets too light.
     property rect label
     readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software
         && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
         && effect.status !== ShaderEffect.Error && averages.status !== ShaderEffect.Error
     readonly property bool ready: picture.status === Image.Ready
+    // The artwork stands on the right, and the text on the left.
+    readonly property bool aside: form === StationArt.Wide || form === StationArt.Band
     // A strip clears towards its end. On a light page it stays dark for its white text.
     readonly property color far: T.bg.hslLightness > 0.5 ? T.onLight.text : Qt.rgba(1, 1, 1, 0.03)
 
@@ -37,9 +42,9 @@ Item {
             visible: !surface.ready
             enabled: false
             x: surface.form === StationArt.Strip ? (surface.height - width) / 2
-                : (surface.form === StationArt.Wide ? surface.width * 0.69 : surface.width / 2) - width / 2
+                : (surface.aside ? surface.width * 0.69 : surface.width / 2) - width / 2
             y: (surface.height - height) / (surface.form === StationArt.Tile ? 3 : 2)
-            glyph: "audio-lines"
+            glyph: surface.glyph
             size: Math.round(Math.min(surface.height / 3, T.margin * 2))
             tint: T.onDark.text
         }
@@ -48,8 +53,8 @@ Item {
         id: picture
         // The effect draws the artwork. Without shaders it lies beside or under a plain gradient.
         visible: !surface.accelerated
-        x: surface.form === StationArt.Wide ? surface.width - width : 0
-        width: surface.form === StationArt.Wide ? surface.width * 0.62
+        x: surface.aside ? surface.width - width : 0
+        width: surface.aside ? surface.width * 0.62
             : surface.form === StationArt.Strip ? surface.height : surface.width
         height: surface.height
         source: surface.art
@@ -65,14 +70,14 @@ Item {
         anchors.fill: picture
         visible: !surface.accelerated && surface.ready && surface.form !== StationArt.Strip
         gradient: Gradient {
-            orientation: surface.form === StationArt.Wide ? Gradient.Horizontal : Gradient.Vertical
+            orientation: surface.aside ? Gradient.Horizontal : Gradient.Vertical
             GradientStop {
-                position: surface.form === StationArt.Wide ? 0 : 0.3
-                color: surface.form === StationArt.Wide ? T.onDark.raised : "transparent"
+                position: surface.aside ? 0 : 0.3
+                color: surface.aside ? T.onDark.raised : "transparent"
             }
             GradientStop {
-                position: surface.form === StationArt.Wide ? 0.6 : surface.label.y / Math.max(1, surface.height)
-                color: surface.form === StationArt.Wide ? "transparent" : Qt.alpha(T.onDark.bg, 0.72)
+                position: surface.aside ? 0.6 : surface.label.y / Math.max(1, surface.height)
+                color: surface.aside ? "transparent" : Qt.alpha(T.onDark.bg, 0.72)
             }
         }
     }

@@ -1,3 +1,4 @@
+#include "contrast.h"
 #include "fake_provider.h"
 #include <QQmlIncubationController>
 #include <QQuickItem>
@@ -5,6 +6,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QTemporaryDir>
 #include <QTest>
 #include <functional>
 #include <memory>
@@ -62,6 +64,17 @@ class PagesTest : public QObject {
     void back() {
         settle();
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+    }
+    // A button without text, by its icon.
+    QQuickItem *button(const QString &glyph, QQuickItem *from) {
+        for (auto *child : from->childItems()) {
+            if (child->isVisible() && child->property("glyph").toString() == glyph &&
+                child->property("hint").isValid())
+                return child;
+            if (auto *found = button(glyph, child))
+                return found;
+        }
+        return nullptr;
     }
     void click(QQuickItem *target) {
         QVERIFY(target);
@@ -123,6 +136,198 @@ class PagesTest : public QObject {
         source.reset();
         window = nullptr;
         QSettings().clear();
+    }
+
+    // The rows of a library page start and end at its margins, in every window and density.
+    void libraryWalls() {
+        open();
+        source->sizes = {{Section::Albums, 240}};
+        QList<Media> albums, artists, playlists;
+        for (int i = 0; i < 60; ++i) {
+            const auto id = QString::number(i);
+            albums << release(id, "album", 1960 + i);
+            artists << artist(id);
+            playlists << Media{"playlist-" + id, "Playlist " + id, "", "", "playlist"};
+        }
+        const auto edge = [](QQuickItem *wall, const char *name) {
+            return wall->property("colors").value<QObject *>()->property(name).toReal();
+        };
+        // The cells of the first row.
+        const auto row = [](QQuickItem *wall) {
+            QList<QQuickItem *> cells;
+            for (int i = 0; i < 60; ++i) {
+                QQuickItem *cell = nullptr;
+                QMetaObject::invokeMethod(wall, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, cell),
+                                          Q_ARG(int, i));
+                if (!cell || (!cells.isEmpty() && cell->y() != cells.first()->y()))
+                    break;
+                cells << cell;
+            }
+            return cells;
+        };
+        struct Wall {
+            QString page;
+            Section section;
+            QList<Media> rows;
+            QString tally;
+            // In a full window, a half window and the smallest one.
+            QList<int> columns;
+        };
+        const QList<Wall> walls{
+            {"albums", Section::Albums, albums, "240 albums", {6, 3, 4}},
+            {"artists", Section::Artists, artists, "60 artists", {6, 3, 4}},
+            {"playlists", Section::Playlists, playlists, "60 playlists", {4, 2, 2}}};
+        const QList<QSize> sizes{{1892, 1004}, {939, 1004}, {900, 580}};
+        ui->system.setSidebarWidth(227);
+        for (const auto density : {"comfortable", "compact"}) {
+            ui->system.setPreference("density", density);
+            for (const auto &wall : walls) {
+                visit(wall.page);
+                source->answer(wall.section, wall.rows);
+                QTRY_COMPARE(page()->objectName(), QString("libraryGrid"));
+                auto *view = page();
+                QTRY_COMPARE(view->property("held").toInt(), 60);
+                for (int i = 0; i < sizes.size(); ++i) {
+                    window->resize(sizes.at(i));
+                    QTRY_COMPARE(window->size(), sizes.at(i));
+                    QTRY_COMPARE(row(view).size(), wall.columns.at(i));
+                    // How far the first cell and the cover of the last one are from the margins.
+                    const auto gaps = [&] {
+                        const auto cells = row(view);
+                        const qreal margin = edge(view, "margin");
+                        const auto left = cells.first()->mapToItem(view, {0, 0}).x();
+                        const auto right = cells.last()->mapToItem(view, {0, 0}).x() +
+                                           cells.last()->width() - edge(view, "cardSpacing");
+                        return std::pair(left - margin, view->width() - margin - right);
+                    };
+                    QTRY_VERIFY(qAbs(gaps().first) < 0.6 && qAbs(gaps().second) < 0.6);
+                }
+                QVERIFY(std::ranges::any_of(shown({}, view), [&](QQuickItem *label) {
+                    return label->property("text").toString() == wall.tally;
+                }));
+                settle();
+            }
+        }
+    }
+
+    // The light of a cover follows it, and goes out when the view keeps the cell for another cover.
+    void coverLights() {
+        open();
+        visit("albums");
+        QList<Media> albums;
+        for (int i = 0; i < 90; ++i)
+            albums << release(QString::number(i), "album", 2000);
+        source->answer(Section::Albums, albums);
+        QTRY_COMPARE(page()->objectName(), QString("libraryGrid"));
+        auto *view = page();
+        QTRY_VERIFY(shown("coverLight", view).size() >= 10);
+        // The view always keeps its current cell, wherever it is.
+        view->setProperty("currentIndex", -1);
+        const qreal cell = view->property("cellHeight").toReal();
+        for (const qreal place : {2600., 900., 3400., 0.}) {
+            view->setProperty("contentY", view->property("originY").toReal() + place);
+            settle();
+            const qreal top = view->property("contentY").toReal();
+            const auto lights = shown("coverLight", view);
+            QVERIFY(lights.size() >= 10);
+            for (auto *light : lights) {
+                QVERIFY(light->y() > top - 2 * cell - 320);
+                QVERIFY(light->y() < top + view->height() + 2 * cell + 320);
+            }
+        }
+        // Initials give no light.
+        settle();
+        visit("artists");
+        source->answer(Section::Artists, {artist("one")});
+        QTRY_COMPARE(page()->property("held").toInt(), 1);
+        QTRY_COMPARE(shown("coverLight", page()).size(), 0);
+    }
+
+    void playlistBands() {
+        open();
+        source->selectable = true;
+        emit source->outputs({{"speaker", "Speaker", 50, true}});
+        emit source->session.outputRequested("speaker");
+        visit("playlists");
+        source->answer(Section::Playlists,
+                       {{"mine", "Mine", "Someone", "qrc:/assets/art/2.jpg", "playlist"},
+                        {"plain", "Plain", "", "", "playlist"}});
+        QTRY_COMPARE(shown("playlistCard").size(), 2);
+        auto *mine = shown("playlistCard").at(0), *plain = shown("playlistCard").at(1);
+        QCOMPARE(item("playlistName", mine)->property("text").toString(), "Mine");
+        QCOMPARE(item("playlistOwner", mine)->property("text").toString(), "Someone");
+        QCOMPARE(item("playlistOwner", plain)->property("text").toString(), "Playlist");
+        // The buttons appear for the pointer and for the keyboard.
+        QVERIFY(!button("play", mine));
+        QTest::mouseMove(window, mine->mapToScene({40, 20}).toPoint());
+        QTRY_VERIFY(button("play", mine));
+        click(button("play", mine));
+        QCOMPARE(source->played, QString("mine"));
+        QCOMPARE(nav->property("page").toString(), "playlists");
+        plain->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(button("play", plain) && item("mediaOverflow", plain));
+        click(item("mediaOverflow", plain));
+        auto *menu = window->findChild<QObject *>("mediaMenu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        plain->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(nav->property("page").toString(), "detail");
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "plain");
+    }
+
+    // The name and the owner of a playlist stay readable on any artwork.
+    void bandContrast() {
+        if (qgetenv("QT_QUICK_BACKEND") == "software")
+            QSKIP("The tint requires a shader backend. Run this slot under Xvfb with OpenGL.");
+        QTemporaryDir folder;
+        const auto covers = contrast::difficultCovers(folder.path());
+        QCOMPARE(covers.size(), 6);
+        open();
+        QList<Media> rows;
+        for (const auto &cover : covers)
+            rows.append({cover, "A long name on two lines", "Someone with a long name too", cover,
+                         "playlist"});
+        visit("playlists");
+        source->answer(Section::Playlists, rows);
+        int measured = 0;
+        for (const auto &size : {QSize(1892, 1004), QSize(1440, 900), QSize(900, 580)}) {
+            window->resize(size);
+            QTRY_COMPARE(window->size(), size);
+            for (const auto mode : {"dark", "light"}) {
+                ui->system.setPreference("mode", mode);
+                QTRY_COMPARE(shown("stationSurface").size(), 6);
+                QHash<QQuickItem *, qreal> inks;
+                for (auto *text : shown("playlistName") + shown("playlistOwner")) {
+                    inks.insert(text, text->opacity());
+                    text->setOpacity(0);
+                }
+                QCOMPARE(inks.size(), 12);
+                QTest::qWait(80);
+                const auto image = window->grabWindow();
+                for (auto it = inks.cbegin(); it != inks.cend(); ++it) {
+                    const QRectF box(0, 0, it.key()->property("contentWidth").toReal(),
+                                     it.key()->property("contentHeight").toReal());
+                    const auto area = it.key()->mapRectToScene(box);
+                    it.key()->setOpacity(it.value());
+                    // Behind the player, a band shows through the glass.
+                    if (area.bottom() > size.height() - 130)
+                        continue;
+                    const double found = contrast::lowest(image, area, it.value());
+                    const bool large = it.key()->objectName() == "playlistName" &&
+                                       it.key()->property("font").value<QFont>().pixelSize() >= 19;
+                    QVERIFY2(found >= (large ? 3.0 : 4.5),
+                             qPrintable(QString("%1 %2 at %3: %4:1")
+                                            .arg(it.key()->objectName(), mode)
+                                            .arg(size.width())
+                                            .arg(found, 0, 'f', 2)));
+                    ++measured;
+                }
+            }
+        }
+        QVERIFY(measured >= 2 * (12 + 12 + 8));
     }
 
     void artistReleases() {

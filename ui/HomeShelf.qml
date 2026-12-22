@@ -237,6 +237,8 @@ Column {
         GridView {
             objectName: "shelfGrid"
             interactive: false
+            // Room for the space that ends the last cell, and a pixel for rounding.
+            rightMargin: -T.cardSpacing - 1
             cellWidth: (width + T.cardSpacing) / shelf.columns
             cellHeight: shelf.cardHeight + T.cardSpacing
             // Two rows at most. "See all" opens the rest when the source has a listing.

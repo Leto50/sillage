@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
+// A page of albums, artists or playlists. The covers light the page around them.
 GridView {
     id: grid
     objectName: "libraryGrid"
@@ -24,13 +25,20 @@ GridView {
         returnToBounds();
     }
     leftMargin: T.margin
-    rightMargin: T.margin
+    // Each cell ends with the space before the next one. The last one needs room for it too, and a
+    // pixel for rounding, or the view shows one column less.
+    rightMargin: T.margin - T.cardSpacing - 1
     bottomMargin: T.pageBottom
-    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
-    readonly property bool people: n.page === "artists" || n.page === "search" && n.category === "artist"
+    readonly property string kind: n.page === "search" ? n.category
+        : n.page === "artists" ? "artist" : n.page === "playlists" ? "playlist" : "album"
     // All albums or all shorter releases of one artist.
     readonly property bool releases: n.part === "albums" || n.part === "singles"
-    cellHeight: cellWidth - T.pad + (people ? T.cardNameHeight : T.cardCaptionHeight)
+    readonly property real inner: width - 2 * T.margin
+    cellWidth: (inner + T.cardSpacing) / (kind === "playlist" ? T.bands(inner) : T.wall(inner))
+    readonly property real side: cellWidth - T.cardSpacing
+    cellHeight: kind === "playlist" ? T.bandHeight + T.cardSpacing
+        : side + T.wallSpacing + (kind === "artist" ? (T.tight ? 28 : 35)
+                                                    : T.cardMargin + T.cardTitleHeight + T.cardCreditHeight)
     model: n.part === "albums" ? albumRail : n.part === "singles" ? singleRail : catalog
     // The count of the view follows its layout, which the header and the footer take part in.
     readonly property int held: model.count
@@ -57,7 +65,7 @@ GridView {
         }
     }
     header: Column {
-        width: grid.width - 2 * T.margin
+        width: grid.inner
         topPadding: n.page === "search" ? T.pageTop : T.titleTop
         Loader {
             width: parent.width
@@ -76,7 +84,9 @@ GridView {
             colors: grid.colors
             text: n.part === "singles" ? qsTr("Singles and EPs") : n.labels[n.part || n.page] || ""
             tally: grid.releases ? [n.detail.title, n.part === "albums" ? T.albums(grid.held) : T.releases(grid.held)]
-                                   .filter(Boolean).join("  ·  ") : ""
+                                   .filter(Boolean).join("  ·  ")
+                : grid.kind === "artist" ? T.artists(n.total)
+                : grid.kind === "playlist" ? T.playlists(n.total) : T.albums(n.total)
             ActionButton {
                 objectName: "createPlaylist"
                 visible: n.page === "playlists" && n.playlists.canCreate
@@ -87,20 +97,97 @@ GridView {
             }
         }
     }
-    delegate: Item {
+    // The light of a cover would fall on its neighbours if it lay in its own cell.
+    Item {
+        id: lights
+        parent: grid.contentItem
+        z: -1
+    }
+    component Cell: Item {
+        id: cell
         required property var modelData
-        readonly property alias card: media
+        property Item card
+        property Cover cover
+        property bool pooled: false
         width: grid.cellWidth
         height: grid.cellHeight
-        AlbumCard {
-            id: media
-            colors: grid.colors
-            note: grid.releases ? modelData.year ? String(modelData.year) : T.release(modelData.albumType) : ""
-            width: parent.width - T.pad
-            height: parent.height
-            entry: modelData
-            onClicked: n.open(entry)
-            onPlay: n.play(entry)
+        GridView.onPooled: pooled = true
+        GridView.onReused: pooled = false
+        Halo {
+            objectName: "coverLight"
+            readonly property bool pale: T.pageLuminance > 0
+            parent: lights
+            visible: !!cell.cover && !cell.pooled
+            cover: cell.cover
+            x: cell.x - width * 0.0614
+            y: cell.y
+            width: grid.side * 1.14
+            height: width
+            radius: width * (grid.kind === "artist" ? 0.5 : 0.26)
+            vivid: pale ? 1.3 : 1.35
+            light: pale ? 1 : 0.8
+            opacity: pale ? cell.card?.pointed ? 0.42 : 0.3 : cell.card?.pointed ? 0.57 : 0.46
+            Behavior on opacity {
+                enabled: T.slow > 0
+                NumberAnimation {
+                    duration: T.slow
+                    easing.type: T.curve
+                }
+            }
+        }
+    }
+    delegate: kind === "artist" ? artist : kind === "playlist" ? playlist : album
+    Component {
+        id: album
+        Cell {
+            id: slot
+            card: record
+            cover: record.cover
+            AlbumCard {
+                id: record
+                colors: grid.colors
+                shelved: true
+                lines: 1
+                note: grid.releases ? slot.modelData.year ? String(slot.modelData.year)
+                                                          : T.release(slot.modelData.albumType) : ""
+                width: grid.side
+                height: parent.height - T.wallSpacing
+                entry: slot.modelData
+                onClicked: n.open(entry)
+                onPlay: n.play(entry)
+            }
+        }
+    }
+    Component {
+        id: artist
+        Cell {
+            id: slot
+            card: person
+            cover: person.cover
+            ArtistCard {
+                id: person
+                colors: grid.colors
+                shelved: true
+                width: grid.side
+                entry: slot.modelData
+                onClicked: n.open(entry)
+                onPlay: n.play(entry)
+            }
+        }
+    }
+    Component {
+        id: playlist
+        Cell {
+            id: slot
+            card: band
+            PlaylistCard {
+                id: band
+                colors: grid.colors
+                width: grid.side
+                entry: slot.modelData
+                onClicked: n.open(entry)
+                onPlay: n.play(entry)
+            }
         }
     }
     footer: LabelText {

@@ -121,6 +121,9 @@ QtObject {
     // Between a cover and its title.
     readonly property int cardMargin: tight ? 6 : 10
     readonly property int cardMinWidth: compact ? 164 : 192
+    // Between two rows of a library page, and the height of a playlist there.
+    readonly property int wallSpacing: compact ? 22 : 28
+    readonly property int bandHeight: tight ? 108 : 156
     readonly property int cardTitleHeight: Math.ceil(cardTitle * 1.37)
     readonly property int cardCreditHeight: Math.ceil(cardCredit * 1.37)
     // Under a cover of a grid, where each text may take two lines. An artist has only a name.
@@ -167,12 +170,25 @@ QtObject {
     function albums(count) {
         return count > 1 ? qsTr("%1 albums").arg(count) : count === 1 ? qsTr("1 album") : "";
     }
+    function artists(count) {
+        return count > 1 ? qsTr("%1 artists").arg(count) : count === 1 ? qsTr("1 artist") : "";
+    }
+    function playlists(count) {
+        return count > 1 ? qsTr("%1 playlists").arg(count) : count === 1 ? qsTr("1 playlist") : "";
+    }
     function releases(count) {
         return count > 1 ? qsTr("%1 releases").arg(count) : count === 1 ? qsTr("1 release") : "";
     }
     // How many cards share one row of this width.
     function cards(width) {
         return Math.max(tight ? 2 : 3, Math.round((width + cardSpacing) / (cardSpacing + (tight ? 147 : 208))));
+    }
+    // The same for the larger covers of a library page, and for its playlists.
+    function wall(width) {
+        return Math.max(3, Math.round((width + cardSpacing) / (tight ? 162 : 256)));
+    }
+    function bands(width) {
+        return Math.max(1, Math.round((width + cardSpacing) / 380));
     }
     function kind(k) {
         return ({

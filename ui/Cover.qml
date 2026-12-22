@@ -9,6 +9,9 @@ Rectangle {
     property color outline: T.line
     // The picture grows inside its outline.
     property real zoom: 1
+    // A halo around the cover reads the picture at a much smaller size.
+    property bool radiant: false
+    readonly property alias picture: im
     property int pixels: width > 200 ? 512 : width > 80 ? 320 : 100
     height: width
     radius: round ? width / 2 : Math.min(corner, width / 6)
@@ -37,6 +40,8 @@ Rectangle {
             }
         }
         layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.smooth: true
+        layer.mipmap: c.radiant
         layer.effect: ShaderEffect {
             fragmentShader: "qrc:/shaders/round.frag.qsb"
             property real radius: c.radius

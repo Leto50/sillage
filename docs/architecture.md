@@ -40,12 +40,13 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/SidebarContent.qml` | Search, destinations, playlists, settings and connection status, inside the resizable navigation column. |
 | `ui/ColumnSurface.qml` and `ui/ColumnEdge.qml` | Background of the navigation and the open panel, and its continuation around the page. |
 | `ui/HomePage.qml` and `ui/HomeShelf.qml` | Home page and shelf renderer: row, grid and list layouts, per-shelf loading and failure, **See all**, and restoration of the page and rail positions. |
-| `ui/StationCard.qml` and `ui/StationArt.qml` | A station on the home page, as a wide card, a tile or a low strip, and its artwork, drawn by `station.frag`. |
+| `ui/StationCard.qml` and `ui/StationArt.qml` | A station on the home page, as a wide card, a tile or a low strip, and its artwork, drawn by `station.frag`. The same artwork makes the band of a playlist. |
 | `ui/PageTitle.qml` and `ui/HeaderAnchor.qml` | The title of the home, library and settings pages, and the rule that keeps a page at its beginning when its header changes height. |
 | `ui/SongRow.qml`, `ui/SongColumns.qml` and `ui/SongNames.qml` | A song on one line, the place of each of its columns, and their names above the list. See [lists of songs](#lists-of-songs). |
 | `ui/EntityHeader.qml`, `ui/EntityActions.qml`, `ui/FactLine.qml` and `ui/Portrait.qml` | The top of an album, an artist, a playlist or a song: picture, name, facts that may lead to another page, and buttons. An artist without a picture shows initials. |
 | `ui/PageHead.qml` | The title of a library page, with the size of the library and the actions of the page. |
 | `ui/MediaCard.qml`, `ui/CardCover.qml`, `ui/AlbumCard.qml` and `ui/ArtistCard.qml` | What every card shares: the click, the keyboard and the menu. Then a cover with its play button, and the cards made of them. |
+| `ui/LibraryGrid.qml`, `ui/PlaylistCard.qml` and `ui/Halo.qml` | The pages of albums, artists and playlists, a playlist as a wide band, and the light or the shadow of a cover. See [library pages](#library-pages). |
 | `ui/CardShelf.qml` and `ui/ShelfHead.qml` | One row of cards that fills the width of a page, and the title of a section with **See all**. |
 | `ui/ArtistPage.qml`, `ui/Artist.js`, `ui/ArtistPhoto.qml`, `ui/ArtistBanner.qml`, `ui/LatestRelease.qml` and `ui/Story.qml` | Page of an artist: order of the releases, wide photo, name on the photo, latest release and biography. See [artist page](#artist-page). |
 | `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
@@ -193,6 +194,14 @@ Library lists and grids reuse delegates and request async artwork decoding at th
 
 The [theme guide](themes.md) defines the version 2 contract, precedence, live reload, and the extension boundary for trusted components.
 
+### Library pages
+
+Albums, artists and playlists share one `GridView`, and so do the parts of an artist. `T.wall` and `T.bands` choose how many cards fit in a row, and the cards share the whole width. The density changes the gaps, not the covers.
+
+Each cover lights the page around it. `Halo` draws that light from the layer that already rounds the cover, whose small mipmaps are the blurred picture, so it needs no blur pass. The lights lie in one item behind all the cells, or they would cover the neighbours. A cell kept for reuse hides its light. Initials and a missing picture have none, and neither does the software renderer. The same item, with a plain colour, is the shadow under the picture at the top of an album, an artist, a playlist or a song.
+
+A playlist is a band in the tint of its cover, which stands on the right. `station.frag` keeps the part of the artwork behind the text dark enough for a contrast of 4.5:1 with any picture.
+
 ### Lists of songs
 
 One `SongColumns` object measures the list and gives the place of every column to the rows and to the names above them. The library form has a cover, title, artist, album, favorite, time and menu. The album form has a number, title and artist. The brief form puts the album or the artist under the title, for the few songs of an artist or a search. Under 760 px, the library form drops the album, and the album form moves the artist under the title. Every second row carries a light band. Brief rows have none.
@@ -225,7 +234,7 @@ The adapter requests library pages of 60 items, uses album, artist, and playlist
 
 #### Complete artists and albums
 
-In Music Assistant 2.11, `music/artists/artist_albums` and `artist_tracks` list only what the library holds when they get a library artist. The page of an artist therefore also asks each music service that has the artist, four at most, and merges the answers. An item of the library stays itself, with its favorite, and takes from the service what it lacks. Songs are the same when they share an address or an ISRC. Releases are the same when they share an address, or a title that no version, year or type contradicts. Of two editions at a service, the one with explicit words stays. The order of the songs is the one of `music/artists/top_tracks`, followed by the other songs of the library. A service limits its answers: Apple Music gives its 100 latest releases and ten songs.
+In Music Assistant 2.11, `music/artists/artist_albums` and `artist_tracks` list only what the library holds when they get a library artist. The page of an artist therefore also asks each music service that has the artist, four at most, and merges the answers. An item of the library stays itself, with its favorite, and takes from the service what it lacks. Songs are the same when they share an address or an ISRC. Releases are the same when they share an address, or a title that no version, year or type contradicts. Of two editions at a service, the one with explicit words stays. The order of the songs is the one of `music/artists/top_tracks`, followed by the other songs of the library. The server limits what it reads from a service: 100 releases and the first ten top songs at Apple Music, which has more.
 
 An album of the library keeps the order of the service and its own favorites. Some library items know their album or their artist only by a name, because the service left out the identifier. The server then has no picture, no year and only the songs of the library. `standsForName` recognizes these names, and `albumPlace` finds the album in the web addresses of its songs. The page then shows the whole album. Play, queue and playlist actions use the service's album too, starting from the same song. In lists, such an album borrows the picture of its first song.
 

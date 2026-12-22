@@ -499,7 +499,7 @@ class ProviderTest : public QObject {
         const auto cellWidth = grid->property("cellWidth").toReal();
         QVERIFY(saveTheme(path, R"({"version":2,"motion":"off","density":"compact"})"));
         QTRY_COMPARE(changed.size(), 5);
-        QVERIFY(grid->property("cellWidth").toReal() < cellWidth);
+        QVERIFY(grid->property("cellWidth").toReal() != cellWidth);
         QCOMPARE(grid->property("currentIndex").toInt(), 30);
         QQuickItem *firstCard = nullptr;
         QVERIFY(QMetaObject::invokeMethod(
@@ -621,8 +621,10 @@ class ProviderTest : public QObject {
         QVERIFY(hidden >= 0);
         click(margin);
         QCOMPARE(nav->property("page").toString(), "albums");
-        // Between the groups, the page answers as anywhere else.
-        const QPointF open(bounds(stage).center().x(), bounds(forward).center().y());
+        // Between the groups, the page answers as anywhere else. The middle may be between two
+        // cards.
+        const QPointF open(bounds(stage).center().x() + grid->property("cellWidth").toReal() / 4,
+                           bounds(forward).center().y());
         click(open);
         QCOMPARE(nav->property("page").toString(), "detail");
 

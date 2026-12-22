@@ -6,13 +6,16 @@ Item {
     id: face
     required property MediaCard card
     property bool round: false
+    property bool radiant: false
     readonly property alias radius: cover.radius
+    readonly property alias cover: cover
     height: width
     Cover {
         id: cover
         width: parent.width
         art: face.card.entry.art || ""
         round: face.round
+        radiant: face.radiant
         corner: T.cardRadius
         scale: face.card.pointed ? T.coverScale : 1
         Behavior on scale {

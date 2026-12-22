@@ -1,3 +1,4 @@
+#include "contrast.h"
 #include "fake_provider.h"
 #include <QAbstractItemModelTester>
 #include <QJsonDocument>
@@ -416,7 +417,10 @@ class HomeTest : public QObject {
         auto stream = item("radio-1", "radio", "Live stream");
         stream.browsable = false;
         answer("stations", {station, stream});
-        answer("picks", {item("album-1", "album", "Album"), item("artist-1", "artist", "Artist")});
+        QList<Media> picks{item("album-1", "album", "Album"), item("artist-1", "artist", "Artist")};
+        for (int i = 2; i < 12; ++i)
+            picks << item("album-" + QString::number(i), "album");
+        answer("picks", picks);
         QTRY_VERIFY(std::ranges::any_of(
             source.shelfRequests, [](const auto &request) { return request.second == "broken"; }));
         for (const auto &[ticket, shelf] : std::as_const(source.shelfRequests))
@@ -444,9 +448,14 @@ class HomeTest : public QObject {
         click(window, retry.first());
         QTRY_COMPARE(source.shelfRequests.size(), requests + 1);
         QCOMPARE(source.shelfRequests.last().second, "broken");
-        QVERIFY(findItems(page, [](QQuickItem *item) {
-                    return item->objectName() == "shelfGrid";
-                }).size() == 1);
+        const auto grids =
+            findItems(page, [](QQuickItem *item) { return item->objectName() == "shelfGrid"; });
+        QCOMPARE(grids.size(), 1);
+        // The grid has the columns of the other shelves.
+        const int columns = shelfItem(page, "source/picks")->property("columns").toInt();
+        QCOMPARE(qFloor((grids.first()->width() - grids.first()->property("rightMargin").toReal()) /
+                        grids.first()->property("cellWidth").toReal()),
+                 columns);
 
         // A station plays. It has no details page and cannot be queued.
         QVERIFY(QMetaObject::invokeMethod(page, "positionViewAtBeginning"));
@@ -609,24 +618,8 @@ class HomeTest : public QObject {
         if (qgetenv("QT_QUICK_BACKEND") == "software")
             QSKIP("Station cards require a shader backend. Run this slot under Xvfb with OpenGL.");
         QTemporaryDir folder;
-        QVERIFY(folder.isValid());
-        QStringList covers;
-        const auto save = [&](const QString &id, const std::function<QColor(int, int)> &colour) {
-            QImage image(256, 256, QImage::Format_ARGB32);
-            for (int y = 0; y < image.height(); ++y)
-                for (int x = 0; x < image.width(); ++x)
-                    image.setPixelColor(x, y, colour(x, y));
-            const auto path = folder.filePath(id + ".png");
-            QVERIFY(image.save(path));
-            covers << QUrl::fromLocalFile(path).toString();
-        };
-        save("white", [](int, int) { return QColor(Qt::white); });
-        save("yellow", [](int, int) { return QColor(Qt::yellow); });
-        save("checks",
-             [](int x, int y) { return QColor((x / 12 + y / 12) % 2 ? Qt::white : Qt::black); });
-        save("clear", [](int, int) { return QColor(Qt::transparent); });
-        covers << "qrc:/assets/art/2.jpg" << "qrc:/assets/art/8.jpg";
-
+        const auto covers = contrast::difficultCovers(folder.path());
+        QCOMPARE(covers.size(), 6);
         const Appearance appearance({{"motion", "off"}});
         FakeProvider source;
         Interface ui(source);
@@ -636,27 +629,6 @@ class HomeTest : public QObject {
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window && QTest::qWaitForWindowExposed(window));
         QTest::qWait(300);
-        // The lowest contrast of a text with what lies behind it, measured without the text.
-        const auto channel = [](double value) {
-            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-        };
-        const auto luminance = [&](double r, double g, double b) {
-            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-        };
-        const auto lowest = [&](const QImage &image, const QRectF &area, double opacity) {
-            double worst = 21;
-            const qreal scale = image.devicePixelRatio();
-            for (int y = qFloor(area.top() * scale); y < area.bottom() * scale; ++y)
-                for (int x = qFloor(area.left() * scale); x < area.right() * scale; ++x) {
-                    const auto c = image.pixelColor(x, y);
-                    const auto ink = [&](double value) { return value + (1 - value) * opacity; };
-                    const double behind = luminance(c.redF(), c.greenF(), c.blueF());
-                    worst = std::min(
-                        worst, (luminance(ink(c.redF()), ink(c.greenF()), ink(c.blueF())) + 0.05) /
-                                   (behind + 0.05));
-                }
-            return worst;
-        };
         const auto texts = [](QQuickItem *root, const char *id) {
             return findItems(root, [&](QQuickItem *item) { return item->objectName() == id; });
         };
@@ -666,7 +638,7 @@ class HomeTest : public QObject {
             QTRY_COMPARE(window->size(), size);
             for (const auto mode : {"dark", "light"}) {
                 ui.system.setPreference("mode", mode);
-                for (const auto &cover : std::as_const(covers)) {
+                for (const auto &cover : covers) {
                     QVariantList rows;
                     for (int i = 0; i < 3; ++i) {
                         auto station = item(cover + QString::number(i), "station", "Night station");
@@ -699,14 +671,15 @@ class HomeTest : public QObject {
                             it.value() * text->property("color").value<QColor>().alphaF();
                         const QRectF box(0, 0, text->property("contentWidth").toReal(),
                                          text->property("contentHeight").toReal());
-                        const double contrast = lowest(image, text->mapRectToScene(box), ink);
+                        const double found =
+                            contrast::lowest(image, text->mapRectToScene(box), ink);
                         const bool large =
                             title && text->property("font").value<QFont>().pixelSize() >= 19;
-                        QVERIFY2(contrast >= (large ? 3.0 : 4.5),
+                        QVERIFY2(found >= (large ? 3.0 : 4.5),
                                  qPrintable(QString("%1 %2 %3: %4:1 behind %5")
                                                 .arg(cover.section('/', -1), mode)
                                                 .arg(size.width())
-                                                .arg(contrast, 0, 'f', 2)
+                                                .arg(found, 0, 'f', 2)
                                                 .arg(text->objectName())));
                         ++measured;
                         text->setOpacity(it.value());

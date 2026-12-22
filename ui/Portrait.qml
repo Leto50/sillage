@@ -9,6 +9,9 @@ Item {
     property bool round: false
     property int corner: T.cardRadius
     property real zoom: 1
+    property bool radiant: false
+    // There is none behind initials.
+    readonly property Cover cover: picture.item
     readonly property string initials: name.trim().split(/\s+/).slice(0, 2)
         .map(word => Array.from(word)[0] || "").join("").toUpperCase()
 
@@ -37,6 +40,7 @@ Item {
         }
     }
     Loader {
+        id: picture
         anchors.fill: parent
         active: !portrait.round || !!portrait.art
         sourceComponent: Cover {
@@ -45,6 +49,7 @@ Item {
             round: portrait.round
             corner: portrait.corner
             zoom: portrait.zoom
+            radiant: portrait.radiant
             outline: Qt.alpha(T.pageLuminance > 0 ? "#000000" : "#ffffff", T.pageLuminance > 0 ? 0.11 : 0.17)
         }
     }

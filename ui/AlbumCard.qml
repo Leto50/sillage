@@ -8,17 +8,23 @@ MediaCard {
     property int lines: 2
     // Instead of the credits, where every card has the same ones.
     property string note: ""
+    // On a library page, the year ends the line of the credits, and the light of the cover lies
+    // behind both.
+    property bool shelved: false
+    readonly property alias cover: face.cover
+    readonly property color soft: shelved && pointed ? colors.text : colors.dim
     readonly property bool person: entry.kind === "artist"
     CardCover {
-        id: cover
+        id: face
         width: parent.width
         card: card
         round: card.person
+        radiant: card.shelved
     }
     LabelText {
         id: title
         color: card.colors.text
-        anchors.top: cover.bottom
+        anchors.top: face.bottom
         anchors.topMargin: T.cardMargin
         width: parent.width
         text: card.entry.title
@@ -37,19 +43,29 @@ MediaCard {
     MediaCredits {
         visible: !card.person && !card.note
         colors: card.colors
+        tint: card.soft
         anchors.top: title.bottom
-        width: parent.width
+        width: parent.width - (year.visible ? year.width + 8 : 0)
         entry: card.entry
         lines: card.lines
         fontSize: T.cardCredit
         fallback: T.kind(card.entry.kind)
     }
     LabelText {
+        id: year
+        visible: card.shelved && !card.note && !!text
+        anchors.top: title.bottom
+        anchors.right: parent.right
+        text: card.entry.year ? String(card.entry.year) : ""
+        color: card.soft
+        font.pixelSize: T.cardCredit
+    }
+    LabelText {
         visible: !!card.note
         anchors.top: title.bottom
         width: parent.width
         text: card.note
-        color: card.colors.dim
+        color: card.soft
         font.pixelSize: T.cardCredit
     }
 }

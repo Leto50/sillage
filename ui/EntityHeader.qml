@@ -29,8 +29,20 @@ Item {
         width: header.cover
         height: width
         MediaContext { entry: header.entry }
+        Halo {
+            y: 8
+            width: parent.width
+            height: parent.height
+            cover: portrait.cover
+            blur: 12
+            radius: header.round ? width / 2 : T.cardRadius
+            shade: "#000000"
+            opacity: 0.2
+        }
         Portrait {
+            id: portrait
             anchors.fill: parent
+            radiant: true
             colors: header.colors
             name: header.entry.title || ""
             art: header.entry.art || ""
