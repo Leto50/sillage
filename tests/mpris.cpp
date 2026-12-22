@@ -369,9 +369,9 @@ class MprisTest : public QObject {
         QCOMPARE(get(player, "PlaybackStatus").toString(), "Playing");
         recorder.changes.clear();
         f.source.session.drop();
-        QTRY_VERIFY(!recorder.changes.isEmpty());
+        // A change sent for the track can still arrive first.
+        QTRY_COMPARE(recorder.merged().value("PlaybackStatus").toString(), "Stopped");
         auto offline = recorder.merged();
-        QCOMPARE(offline.value("PlaybackStatus").toString(), "Stopped");
         QCOMPARE(offline.value("CanPlay").toBool(), false);
         QCOMPARE(qdbus_cast<QVariantMap>(offline.value("Metadata")).size(), 1);
         QVERIFY(f.source.commands.isEmpty());
