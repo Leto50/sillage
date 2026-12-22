@@ -90,6 +90,7 @@ class Playback : public QObject {
     Q_INVOKABLE void browse(int ticket, Provider::Section category, QString query, QString parent,
                             int offset);
     Q_INVOKABLE void count(int ticket, Provider::Section section);
+    Q_INVOKABLE void similar(int ticket, QString key);
     // Every browse request takes its ticket here, so requests from QML and C++ never collide.
     Q_INVOKABLE int ticket() { return ++serial; }
     Timeline time;
@@ -100,6 +101,7 @@ class Playback : public QObject {
     void browseFailed(int ticket);
     void results(int ticket, QVariantList rows, bool more);
     void counted(int ticket, int total);
+    void similarFound(int ticket, QVariantList artists);
     void libraryChanged();
     void mediaActionsChanged();
     void mediaDetailsChanged();

@@ -33,8 +33,7 @@ Column {
     readonly property int stationHeight: strip ? (T.tight ? 55 : 80)
         : Math.max(175, Math.min((Window.window?.height ?? 0) < 1000 ? 246 : 285,
                                  Math.round((width - 2 * T.cardSpacing) / 3.84)))
-    readonly property int columns: Math.max(T.tight ? 2 : 3,
-        Math.round((width + T.cardSpacing) / (T.tight ? 159 : 184)))
+    readonly property int columns: T.cards(width)
     readonly property real side: (width - (columns - 1) * T.cardSpacing) / columns
     readonly property int cardHeight: stations ? stationHeight
         : Math.ceil(side) + T.cardMargin + T.cardTitleHeight + (kind === "artist" ? 0 : T.cardCreditHeight)

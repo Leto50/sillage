@@ -67,7 +67,7 @@ Rectangle {
                             enabled: !!n.now.key && (n.canPlay || n.canBrowse && !!dock.details.album?.key)
                             cursorShape: Qt.PointingHandCursor
                             onClicked: n.canBrowse && dock.details.album?.key
-                                       ? n.open(dock.details.album) : n.cmd(Source.Toggle)
+                                       ? n.openLink(dock.details.album, dock.details) : n.cmd(Source.Toggle)
                         }
                     }
                     ColumnLayout {

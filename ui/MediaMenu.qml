@@ -184,7 +184,7 @@ Menu {
         visible: n.canBrowse && !!menu.details.album?.key
         height: visible ? implicitHeight : 0
         enabled: visible
-        onTriggered: n.open(menu.details.album)
+        onTriggered: n.openLink(menu.details.album, menu.details)
     }
     Instantiator {
         model: n.canBrowse ? (menu.details.artists || []).filter(artist => artist.key) : []

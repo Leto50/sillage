@@ -51,6 +51,15 @@ struct Media {
     // For a row of a playlist: the playlist that lists it and the source's own identity of this
     // occurrence, which tells repeated tracks apart.
     QString playlist, entry;
+    // For an album: "album", "single", "ep", "live" or another word of the source.
+    QString albumType;
+    // For a song of an artist: it is among the most played ones, which the source lists first.
+    bool popular = false;
+    // For an artist: a wide picture that can fill the top of a page, a text about them, their
+    // genres, and the year in which a group was formed or a person was born.
+    QString wideArt, biography;
+    QStringList genres;
+    int formed = 0, born = 0;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
         QVariantList credits, editions;
@@ -73,6 +82,13 @@ struct Media {
                 {"isrcs", isrcs},
                 {"playlist", playlist},
                 {"entry", entry},
+                {"albumType", albumType},
+                {"popular", popular},
+                {"wideArt", wideArt},
+                {"biography", biography},
+                {"genres", genres},
+                {"formed", formed},
+                {"born", born},
                 {"link", publicLink},
                 {"album", album.view()},
                 {"favorite", favorite ? QVariant(*favorite) : QVariant()},
@@ -258,6 +274,9 @@ class Provider : public QObject {
     virtual SearchScope searchScope() const { return {{"track", "artist", "album", "playlist"}}; }
     virtual void browse(int ticket, Section category, QString query, QString parent,
                         int offset) = 0;
+    // Artists close to this one, closest first. Answer with similarFound(ticket, ...), or not at
+    // all when the source knows none.
+    virtual void requestSimilar(int /*ticket*/, QString /*key*/) {}
     // How many items a library section holds in all. Answer with counted(ticket, ...), or not at
     // all when the source cannot tell.
     virtual void requestCount(int /*ticket*/, Section) {}
@@ -323,8 +342,11 @@ class Provider : public QObject {
 
   signals:
     void browseFailed(int ticket);
+    // For Section::Detail, `more` means that these are the rows known so far. The same ticket then
+    // brings the whole list, once a slower service answered.
     void results(int ticket, QList<Media> rows, bool more);
     void counted(int ticket, int total);
+    void similarFound(int ticket, QList<Media> artists);
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
     void elapsed(double seconds);

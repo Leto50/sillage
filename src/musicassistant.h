@@ -1,4 +1,5 @@
 #pragma once
+#include "malisting.h"
 #include "maplaylists.h"
 #include "masession.h"
 #include "provider.h"
@@ -29,6 +30,7 @@ class MusicAssistant final : public Provider {
     MaPlaylists playlists{session};
     void browse(int, Section, QString, QString, int) override;
     void requestCount(int ticket, Section section) override;
+    void requestSimilar(int ticket, QString key) override;
     void select(QString) override;
     void play(QString, QString, bool) override;
     void enqueue(QString, bool) override;
@@ -63,9 +65,7 @@ class MusicAssistant final : public Provider {
     void renamePlaylist(int ticket, QString key, QString name) override {
         playlists.rename(ticket, key, name);
     }
-    void addToPlaylist(int ticket, QString key, QStringList media) override {
-        playlists.add(ticket, key, media);
-    }
+    void addToPlaylist(int ticket, QString key, QStringList media) override;
     void removeFromPlaylist(int ticket, PlaylistOccurrence occurrence) override {
         playlists.remove(ticket, occurrence);
     }
@@ -74,6 +74,8 @@ class MusicAssistant final : public Provider {
     std::optional<Media> shelfMedia(const QJsonObject &item) const;
 
   private:
+    QString imageAddress(const QJsonValue &image) const;
+    Media profile(const QJsonObject &item) const;
     QString player, queue;
     bool libraryWrite = false, queueControl = false, preferencePending = false;
     struct Resolution {
@@ -180,7 +182,47 @@ class MusicAssistant final : public Provider {
     void reportUnlisted();
     int revision = 0, deviceRevision = 0, routeRevision = 0;
     QTimer refresh, library, queueRefresh;
+    // The rows of an answer, with what joins them to the rows of another one.
+    QList<Listed> listed(const QJsonArray &items) const;
+    static QStringList serviceCopies(const QJsonValue &item);
+    // An artist page: its key, where the artist is, and the same artist at the services.
+    struct ArtistRead {
+        QString key, address, name;
+        QStringList services;
+        // The service was searched by name, so it may be about somebody else.
+        bool guessed = false;
+    };
+    struct ArtistLists {
+        QJsonArray ranking, songs, albums, releases;
+        int failures = 0;
+    };
     void browseArtist(int ticket, const QString &key);
+    void describeArtist(int ticket, const QString &key, const QString &address);
+    void listArtist(int ticket, const ArtistRead &artist);
+    QList<Media> artistRows(const ArtistRead &artist, const ArtistLists &lists) const;
+    // Answers with an address at a music service, or with nothing.
+    void findArtist(const QString &name, std::function<void(QString)> done);
+    struct AlbumRead {
+        QString key;
+        QJsonObject record;
+        QJsonArray songs;
+        bool answered = false;
+    };
+    void readAlbum(const QString &key, std::shared_ptr<AlbumRead> album,
+                   std::function<void()> described, std::function<void()> done);
+    void browseAlbum(int ticket, const QString &key);
+    // Where to play an album that the library holds only by name, and where each song of its page
+    // is there. The key is empty for every other album.
+    struct WholeAlbum {
+        QString key;
+        QHash<QString, QString> places;
+    };
+    QHash<QString, WholeAlbum> wholeAlbums;
+    // The library may also hold an album without a picture. Its songs have one.
+    QHash<QString, QString> songCovers;
+    void coverAlbums(const QList<Media> &rows, std::function<void(QList<Media>)> done);
+    void findWhole(const QString &key, std::function<void(WholeAlbum)> done);
+    int choices = 0;
     void devices();
     void sync();
     void handle(QString name, QString id, QJsonValue data);

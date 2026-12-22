@@ -1147,7 +1147,16 @@ class Tests : public QObject {
                         {"name", "Artist"},
                         {"media_type", "artist"},
                         {"duration", 0},
-                        {"image", QJsonObject{{"proxy_id", "artist-art"}}}};
+                        {"image", QJsonObject{{"proxy_id", "artist-art"}}},
+                        {"metadata",
+                         QJsonDocument::fromJson(
+                             R"({"description":"A duo.<br/><br/>From <b>Nantes</b> &amp; Lyon.",
+                                 "genres":["synthpop","Ambient"],"artist_entity_type":"group",
+                                 "life_span":{"begin":"2016-03"},"images":[
+                                 {"type":"thumb","proxy_id":"square"},
+                                 {"type":"landscape","proxy_id":"titled"},
+                                 {"type":"fanart","proxy_id":"stage"}]})")
+                             .object()}};
                 } else if (cmd == "music/artists/artist_tracks") {
                     response["result"] = calls[cmd]["item_id"] == "21"
                                              ? QJsonArray{QJsonObject{{"name", "Library track"}}}
@@ -1155,8 +1164,18 @@ class Tests : public QObject {
                 } else if (cmd == "music/artists/top_tracks") {
                     response["result"] = QJsonArray{QJsonObject{{"name", "Provider track"}}};
                 } else if (cmd == "music/artists/artist_albums") {
-                    response["result"] =
-                        QJsonArray{QJsonObject{{"name", "Artist album"}, {"media_type", "album"}}};
+                    response["result"] = QJsonArray{QJsonObject{
+                        {"name", "Artist album"}, {"media_type", "album"}, {"album_type", "ep"}}};
+                } else if (cmd == "music/artists/similar_artists" &&
+                           calls[cmd]["item_id"] == "mapped") {
+                    response["result"] = QJsonArray{
+                        QJsonObject{{"uri", "remote://artist/near"},
+                                    {"name", "Near"},
+                                    {"media_type", "artist"},
+                                    {"metadata", QJsonObject{{"description", "A long text"}}}}};
+                } else if (cmd == "music/artists/similar_artists") {
+                    response["error_code"] = 1;
+                    response["details"] = "Invalid command";
                 } else if (cmd == "music/artists/library_items") {
                     response["error_code"] = 1;
                     response["details"] = "Access denied";
@@ -1210,9 +1229,36 @@ class Tests : public QObject {
         QCOMPARE(calls["music/artists/artist_tracks"]["provider_instance_id_or_domain"].toString(),
                  "library");
         QCOMPARE(calls["music/artists/artist_albums"]["item_id"].toString(), "21");
-        QVERIFY(!calls.contains("music/artists/top_tracks"));
-        QCOMPARE(rows.last()[1].toList().size(), 2);
+        QCOMPARE(calls["music/artists/top_tracks"]["item_id"].toString(), "21");
+        // The ranked song, the one of the library, then the album.
+        const auto listing = rows.last()[1].toList();
+        QCOMPARE(listing.size(), 3);
+        QCOMPARE(listing[0].toMap()["popular"].toBool(), true);
+        QCOMPARE(listing[1].toMap()["title"].toString(), "Library track");
+        QCOMPARE(listing[1].toMap()["popular"].toBool(), false);
         QVERIFY(p.resolvedMedia(artist)["art"].toString().contains("artist-art"));
+        QCOMPARE(rows.last()[1].toList().last().toMap()["albumType"].toString(), "ep");
+        const auto described = p.resolvedMedia(artist);
+        // The plain wide picture comes before the one that may carry a name.
+        QVERIFY(described["wideArt"].toString().contains("stage"));
+        QCOMPARE(described["biography"].toString(), "A duo.\n\nFrom Nantes & Lyon.");
+        QCOMPARE(described["genres"].toStringList(), QStringList({"Ambient", "synthpop"}));
+        QCOMPARE(described["formed"].toInt(), 2016);
+        QCOMPARE(described["born"].toInt(), 0);
+        // Neighbours come without the texts that only their own page shows. An older server refuses
+        // the command, which is no error for the user.
+        QSignalSpy neighbours(&p, &Playback::similarFound);
+        p.similar(21, "remote://artist/unknown");
+        p.similar(22, artist);
+        QTRY_COMPARE(neighbours.size(), 1);
+        QCOMPARE(neighbours.first()[0].toInt(), 22);
+        const auto near = neighbours.first()[1].toList().value(0).toMap();
+        QCOMPARE(near["key"].toString(), "remote://artist/near");
+        QVERIFY(near["biography"].toString().isEmpty());
+        QCOMPARE(
+            calls["music/artists/similar_artists"]["provider_instance_id_or_domain"].toString(),
+            "remote");
+        QVERIFY(refusals.isEmpty());
 
         p.browse(17, Section::Detail, "", "remote://artist/catalog-only", 0);
         QTRY_COMPARE(rows.size(), 5);

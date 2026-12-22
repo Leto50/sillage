@@ -334,7 +334,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 radius: stage.radius
                 // Only the subject of a detail page owns artwork. Lists have no cover.
-                art: n.page === "detail" ? n.detailHeader().art || ""
+                art: n.page === "detail" ? (content.item as ArtistPage)?.backdrop ?? n.backdrop
                     : n.page === "track" ? (content.item as TrackDetail)?.entry.art || "" : ""
             }
             Loader {
@@ -345,15 +345,18 @@ ApplicationWindow {
                 // Keep shelf arrows and page actions accessible beside an overlay.
                 anchors.rightMargin: n.page === "detail" || n.page === "settings" || n.page === "home"
                     ? panel.width - panel.reservedWidth : 0
-                sourceComponent: n.page === "settings" ? preferences
-                    : n.page === "home" ? homePage
-                    : n.page === "track" ? trackDetail
-                    : n.page === "search" && n.category === "all" ? overview
-                    : ["albums", "artists", "playlists"].includes(n.page)
-                        || n.page === "search" && n.category !== "track" ? grid : tracks
+                sourceComponent: ({
+                        settings: preferences,
+                        home: homePage,
+                        track: trackDetail,
+                        artist: artistPage,
+                        overview,
+                        grid
+                    })[n.view] || tracks
                 onLoaded: animateEntry()
                 function animateEntry() {
-                    if (T.slow > 0)
+                    // The page of an artist brings in its photo and its texts by itself.
+                    if (T.slow > 0 && n.viewOfPage() !== "artist")
                         enter.restart();
                 }
                 Connections {
@@ -545,7 +548,7 @@ ApplicationWindow {
     }
     Component {
         id: grid
-        LibraryGrid {}
+        LibraryGrid { colors: pane.colors }
     }
     Component {
         id: overview
@@ -558,6 +561,10 @@ ApplicationWindow {
     Component {
         id: tracks
         TrackPage { colors: pane.colors }
+    }
+    Component {
+        id: artistPage
+        ArtistPage { colors: pane.colors }
     }
     Component {
         id: trackDetail

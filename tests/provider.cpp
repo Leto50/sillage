@@ -1280,6 +1280,10 @@ class ProviderTest : public QObject {
             return items;
         };
         const auto firstRow = [&]() -> QQuickItem * {
+            // Coming back from another page builds a new list.
+            view = content->property("item").value<QQuickItem *>();
+            if (!view)
+                return nullptr;
             // ListView keeps recycled delegates culled but "visible", with no index.
             for (auto *item : findVisible(view, "mediaRow"))
                 if (item->property("index").toInt() >= 0)

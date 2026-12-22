@@ -73,8 +73,9 @@ QtObject {
     readonly property color scrim: Qt.rgba(0, 0, 0, 0.5)
     readonly property color topShade: bg
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0
+    // The density sets the space between items. Only a low window makes the items smaller.
     readonly property bool compact: theme.density === "compact"
-    readonly property bool tight: compact || shortWindow
+    readonly property bool tight: shortWindow
     readonly property bool fixed: theme.playerStyle === "fixed"
     readonly property bool fullMotion: theme.motion === "full"
     readonly property real pressScale: fullMotion ? 0.94 : 1
@@ -108,12 +109,12 @@ QtObject {
     readonly property int row: compact ? 33 : 39
     readonly property int track: row + 22
     // A song on one line, in the lists that name their columns.
-    readonly property int song: tight ? 48 : 56
+    readonly property int song: tight ? 48 : compact ? 52 : 56
     // Page titles, the rows of the home page and the cards of every page.
     readonly property int pageTitle: tight ? 28 : 36
     readonly property int shelfTitle: tight ? 18 : 21
-    readonly property int shelfSpacing: tight ? 16 : 26
-    readonly property int cardSpacing: tight ? 12 : 16
+    readonly property int shelfSpacing: tight ? 16 : compact ? 20 : 26
+    readonly property int cardSpacing: tight || compact ? 12 : 16
     readonly property int cardTitle: tight ? 14 : 15
     readonly property int cardCredit: tight ? 12 : 13
     readonly property int cardRadius: tight ? 11 : 15
@@ -134,7 +135,7 @@ QtObject {
     readonly property int header: track + pad
     readonly property int pageTop: header + (playerTop && !fixed ? dock + gap : 0)
     // A title may start closer to the toolbar than a row of controls, but not to the player.
-    readonly property int titleTop: pageTop - (playerTop && !fixed ? 0 : pad) + (tight ? 0 : 6)
+    readonly property int titleTop: pageTop - (playerTop && !fixed ? 0 : pad) + (tight || compact ? 0 : 6)
     // The picture at the top of an album, a playlist or a song starts closer in a low window.
     readonly property int headTop: pageTop - (tight ? 12 : 0)
     readonly property int pageBottom: margin + (playerTop ? 0 : playerSpace)
@@ -163,6 +164,16 @@ QtObject {
     function tracks(count) {
         return count > 1 ? qsTr("%1 tracks").arg(count) : count === 1 ? qsTr("1 track") : "";
     }
+    function albums(count) {
+        return count > 1 ? qsTr("%1 albums").arg(count) : count === 1 ? qsTr("1 album") : "";
+    }
+    function releases(count) {
+        return count > 1 ? qsTr("%1 releases").arg(count) : count === 1 ? qsTr("1 release") : "";
+    }
+    // How many cards share one row of this width.
+    function cards(width) {
+        return Math.max(tight ? 2 : 3, Math.round((width + cardSpacing) / (cardSpacing + (tight ? 147 : 208))));
+    }
     function kind(k) {
         return ({
                 album: "Album",
@@ -172,5 +183,15 @@ QtObject {
                 station: qsTr("Station"),
                 track: "Morceau"
             })[k] || "";
+    }
+    // An album by the word of its source: a single, a live recording…
+    function release(type) {
+        return ({
+                single: qsTr("Single"),
+                ep: qsTr("EP"),
+                live: qsTr("Live album"),
+                compilation: qsTr("Compilation"),
+                soundtrack: qsTr("Soundtrack")
+            })[type] || kind("album");
     }
 }

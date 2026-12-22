@@ -42,12 +42,20 @@ Playback::Playback(Provider &source)
             {ErrorKind::LocalAudio, "Ce PC reste introuvable. Vérifiez les réglages audio."});
     });
     connect(&source, &Provider::browseFailed, this, &Playback::browseFailed);
-    connect(&source, &Provider::results, this, [this](int ticket, QList<Media> items, bool more) {
+    const auto views = [](const QList<Media> &items) {
         QVariantList rows;
         for (const auto &item : items)
             rows << item.view();
-        emit results(ticket, rows, more);
-    });
+        return rows;
+    };
+    connect(&source, &Provider::results, this,
+            [this, views](int ticket, QList<Media> items, bool more) {
+                emit results(ticket, views(items), more);
+            });
+    connect(&source, &Provider::similarFound, this,
+            [this, views](int ticket, QList<Media> artists) {
+                emit similarFound(ticket, views(artists));
+            });
     connect(&source, &Provider::counted, this, &Playback::counted);
     connect(&source, &Provider::libraryChanged, this, &Playback::libraryChanged);
     connect(&source, &Provider::mediaActionsChanged, this, &Playback::updateMediaActions);
@@ -360,6 +368,10 @@ void Playback::browse(int ticket, Section category, QString query, QString paren
 void Playback::count(int ticket, Section section) {
     if (supports(Feature::Catalog))
         source.requestCount(ticket, section);
+}
+void Playback::similar(int ticket, QString key) {
+    if (supports(Feature::Catalog))
+        source.requestSimilar(ticket, key);
 }
 bool Playback::canEnqueue() const {
     return supports(Feature::Queue) && canPlay() && source.canEnqueue();

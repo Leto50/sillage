@@ -3,6 +3,7 @@ import QtQuick
 // The name of a library page, with what it holds and what can be created there on the right.
 Item {
     id: head
+    property QtObject colors: T
     property alias text: title.text
     property string tally: ""
     default property alias actions: side.data
@@ -10,6 +11,7 @@ Item {
 
     PageTitle {
         id: title
+        colors: head.colors
         width: Math.min(implicitWidth, head.width - (side.width ? side.width + T.pad : 0))
         height: implicitHeight + (T.tight ? 9 : 18)
     }
@@ -23,7 +25,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: !!head.tally
             text: head.tally
-            color: T.dim
+            color: head.colors.dim
             font.pixelSize: T.cardCredit
         }
     }

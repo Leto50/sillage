@@ -33,6 +33,8 @@ class Interface {
         context->setContextProperty("home", &home);
         context->setContextProperty("sidebarPlaylists", &playlists);
         context->setContextProperty("albumRail", &rail);
+        context->setContextProperty("singleRail", &singles);
+        context->setContextProperty("peerRail", &peers);
         context->setContextProperty("player", &playback);
         context->setContextProperty("lyrics", &lyrics);
         context->setContextProperty("analysis", &analysis);
@@ -53,7 +55,8 @@ class Interface {
     System system;
     DiscordPresence discord;
     PlaylistEditor editor;
-    Catalog catalog, playlists, rail;
+    // An artist page also shows albums, shorter releases and similar artists.
+    Catalog catalog, playlists, rail, singles, peers;
     ProviderSession &session;
     // Source shelves come first. The library shelves keep the page usable without them.
     SourceShelves sourceShelves;

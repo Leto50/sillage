@@ -7,6 +7,8 @@ Rectangle {
     property bool round: false
     property int corner: T.radius
     property color outline: T.line
+    // The picture grows inside its outline.
+    property real zoom: 1
     property int pixels: width > 200 ? 512 : width > 80 ? 320 : 100
     height: width
     radius: round ? width / 2 : Math.min(corner, width / 6)
@@ -38,6 +40,7 @@ Rectangle {
         layer.effect: ShaderEffect {
             fragmentShader: "qrc:/shaders/round.frag.qsb"
             property real radius: c.radius
+            property real zoom: c.zoom
             property vector2d extent: Qt.vector2d(c.width, c.height)
         }
     }

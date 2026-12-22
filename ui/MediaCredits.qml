@@ -48,7 +48,7 @@ RowLayout {
                 label: reference.title
                 lines: credits.lines
                 font.pixelSize: credits.fontSize
-                onClicked: n.open(reference)
+                onClicked: n.openLink(reference, credits.entry)
             }
         }
         Component {

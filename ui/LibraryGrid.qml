@@ -4,6 +4,7 @@ import QtQuick.Controls
 GridView {
     id: grid
     objectName: "libraryGrid"
+    property QtObject colors: T
     function capturePosition() {
         return {offset: contentY - originY, index: currentIndex, count: count};
     }
@@ -27,11 +28,18 @@ GridView {
     bottomMargin: T.pageBottom
     cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
     readonly property bool people: n.page === "artists" || n.page === "search" && n.category === "artist"
+    // All albums or all shorter releases of one artist.
+    readonly property bool releases: n.part === "albums" || n.part === "singles"
     cellHeight: cellWidth - T.pad + (people ? T.cardNameHeight : T.cardCaptionHeight)
-    model: catalog
+    model: n.part === "albums" ? albumRail : n.part === "singles" ? singleRail : catalog
+    // The count of the view follows its layout, which the header and the footer take part in.
+    readonly property int held: model.count
     clip: true
     reuseItems: true
-    ScrollBar.vertical: ThemeScrollBar { topPadding: T.pageTop }
+    ScrollBar.vertical: ThemeScrollBar {
+        colors: grid.colors
+        topPadding: T.pageTop
+    }
     ThemeScrollAnchor {
         view: grid
         grid: true
@@ -64,17 +72,13 @@ GridView {
     }
     Component {
         id: heading
-        Item {
-            height: title.height + T.pad
-            PageTitle {
-                id: title
-                text: n.labels[n.page] || ""
-            }
+        PageHead {
+            colors: grid.colors
+            text: n.part === "singles" ? qsTr("Singles and EPs") : n.labels[n.part || n.page] || ""
+            tally: grid.releases ? [n.detail.title, n.part === "albums" ? T.albums(grid.held) : T.releases(grid.held)]
+                                   .filter(Boolean).join("  ·  ") : ""
             ActionButton {
                 objectName: "createPlaylist"
-                anchors.right: parent.right
-                anchors.rightMargin: T.pad
-                anchors.verticalCenter: title.verticalCenter
                 visible: n.page === "playlists" && n.playlists.canCreate
                 pill: true
                 glyph: "plus"
@@ -90,6 +94,8 @@ GridView {
         height: grid.cellHeight
         AlbumCard {
             id: media
+            colors: grid.colors
+            note: grid.releases ? modelData.year ? String(modelData.year) : T.release(modelData.albumType) : ""
             width: parent.width - T.pad
             height: parent.height
             entry: modelData
@@ -98,7 +104,7 @@ GridView {
         }
     }
     footer: LabelText {
-        text: n.page === "search" ? "" : n.loading ? "Chargement…" : grid.count ? "" : "Aucun élément"
-        color: T.dim
+        text: n.page === "search" ? "" : n.loading ? "Chargement…" : grid.held ? "" : "Aucun élément"
+        color: grid.colors.dim
     }
 }

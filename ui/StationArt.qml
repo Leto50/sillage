@@ -54,8 +54,9 @@ Item {
         height: surface.height
         source: surface.art
         asynchronous: true
-        // A strip shows it at 80 px at most.
-        readonly property int pixels: surface.form === StationArt.Strip ? 160 : 512
+        // A strip shows it at 80 px at most. The size differs from the one of a cover, because Qt
+        // shares equal pictures and would drop the mipmaps.
+        readonly property int pixels: surface.form === StationArt.Strip ? 160 : 520
         sourceSize: Qt.size(pixels, pixels)
         fillMode: Image.PreserveAspectCrop
         mipmap: true

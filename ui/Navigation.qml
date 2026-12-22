@@ -1,5 +1,6 @@
 import Sillage 1.0
 import QtQuick
+import "Artist.js" as Artist
 import "Demo.js" as Demo
 import "Search.js" as Search
 
@@ -28,6 +29,10 @@ QtObject {
         tracks: Source.Tracks, playlists: Source.Playlists, search: Source.Search, detail: Source.Detail})
 
     property string page: canHome ? "home" : "settings"
+    // The view that shows the page. It changes once per navigation, after everything it reads.
+    property string view: viewOfPage()
+    // All tracks, albums or singles of an artist, on a page of their own.
+    readonly property string part: page === "detail" && detail.part || ""
     property var history: []
     property var future: []
     // The committed search. The text being typed stays in the search field.
@@ -64,6 +69,10 @@ QtObject {
     property string albumsKey: ""
     // Apart from `loading`: the page is usable before its albums arrive.
     property int albumsTicket: -1
+    // The newest release of the open artist, and the request for the artists close to them.
+    property var release: ({})
+    property string peersKey: ""
+    property int peersTicket: -1
     property int generation: 0
     property int playlistsTicket: -1
     property bool dirty: false
@@ -142,7 +151,7 @@ QtObject {
         navigate({page: p, detail: Object.assign({}, item), query: q});
     }
     function navigate(s) {
-        if (s.page === page && s.detail.key === detail.key && s.query === query
+        if (s.page === page && s.detail.key === detail.key && (s.detail.part || "") === part && s.query === query
                 && (page !== "search" || (s.category || "all") === category)) {
             stayed();
             return;
@@ -198,21 +207,35 @@ QtObject {
     function load(s) {
         searches.cancelDraft();
         ++generation;
+        resumeView = s.position || null;
+        // An artist and the pages of all their tracks or albums share the same lists.
+        if (page === "detail" && s.page === "detail" && detail.kind === "artist" && s.detail.key === detail.key) {
+            detail = s.detail;
+            view = viewOfPage();
+            navigated();
+            if (!loading)
+                restorePosition();
+            return;
+        }
         searchFailed = false;
         more = false;
-        resumeView = s.position || null;
         catalog.clear();
         albumRail.clear();
+        singleRail.clear();
+        peerRail.clear();
+        release = {};
+        peersKey = "";
+        peersTicket = -1;
         albumsKey = "";
         albumsTicket = -1;
         counted = 0;
         countTicket = -1;
         detail = s.detail;
         query = s.query;
-        // Set before the page so that entering search builds only the requested view.
         if (s.page === "search")
             category = s.category || "all";
         page = s.page;
+        view = viewOfPage();
         if (page === "search") {
             ticket = -1;
             pendingRows = [];
@@ -233,6 +256,13 @@ QtObject {
         focusedCategory = "";
         if (!loading)
             restorePosition();
+    }
+    function viewOfPage() {
+        if (page === "detail")
+            return part === "albums" || part === "singles" ? "grid" : detail.kind === "artist" && !part ? "artist" : "tracks";
+        if (page === "search")
+            return category === "all" ? "overview" : category === "track" ? "tracks" : "grid";
+        return ["albums", "artists", "playlists"].includes(page) ? "grid" : page;
     }
     function restorePosition() {
         // Home keeps its shelves between visits. On a first visit, it waits for their listing.
@@ -282,8 +312,11 @@ QtObject {
             return;
         if (demo) {
             sidebarPlaylists.replace(playlists.demoPlaylists);
-            if (page === "detail")
+            if (page === "detail") {
                 publish(detail.kind === "playlist" ? playlists.tracks(detail) : Demo.detail(detail));
+                if (detail.kind === "artist")
+                    peerRail.replace(Demo.similar(detail));
+            }
             else if (paginated)
                 catalog.replace(page === "playlists" ? playlists.demoPlaylists : Demo.list(page));
             else if (page === "home")
@@ -303,6 +336,11 @@ QtObject {
         if (page === "playlists")
             playlistsTicket = -1;
         requestPage(0);
+        if (page === "detail" && detail.kind === "artist" && peersKey !== detail.key) {
+            peersKey = detail.key;
+            peersTicket = player.ticket();
+            player.similar(peersTicket, detail.key);
+        }
         if (paginated) {
             countTicket = player.ticket();
             player.count(countTicket, sections[page]);
@@ -331,8 +369,11 @@ QtObject {
             return;
         }
         if (page === "detail" && detail.kind === "artist") {
-            catalog.replace(items.filter(item => item.kind === "track"));
-            albumRail.replace(items.filter(item => item.kind === "album"));
+            const found = Artist.arrange(items);
+            release = found.latest;
+            catalog.replace(found.tracks);
+            albumRail.replace(found.albums);
+            singleRail.replace(found.singles);
             return;
         }
         catalog.replace(items);
@@ -369,15 +410,29 @@ QtObject {
             load({page: "playlists", detail: {}, query: ""});
         }
     }
+    // What is known about the open album, artist or playlist. A link starts with little more than a
+    // name, and the source completes it.
     function detailHeader() {
-        if (!["artist", "playlist"].includes(detail.kind) || !detail.key || demo)
+        const fields = ({artist: ["wideArt", "biography", "genres", "formed", "born"], playlist: [],
+            album: ["artist", "artists", "year", "releaseDate", "albumType"]})[detail.kind];
+        if (!fields || !detail.key)
             return detail;
         player.detailsRevision;
-        const profile = player.resolvedMedia(detail.key);
-        return Object.assign({}, detail, {
-            title: profile.title || detail.title,
-            art: profile.art || detail.art
-        });
+        const profile = demo ? Demo.profile(detail) : player.resolvedMedia(detail.key);
+        const header = Object.assign({}, detail);
+        for (const field of ["title", "art"].concat(fields)) {
+            const known = profile[field];
+            if (known?.length ?? known)
+                header[field] = known;
+        }
+        return header;
+    }
+    // The picture that colours the page of an album, an artist or a playlist.
+    readonly property string backdrop: {
+        if (page !== "detail")
+            return "";
+        const header = detailHeader();
+        return header.wideArt || header.art || release.art || "";
     }
     function withMediaDetails(item) {
         if (item.kind !== "track" || !item.key)
@@ -536,6 +591,10 @@ QtObject {
     function canOpen(item) {
         return !!item.key && (browsable(item) || (canPlay && item.playable !== false));
     }
+    // The album of a song has the picture of the song until the source sends its own.
+    function openLink(link, song) {
+        open(link.kind === "album" && song?.art ? Object.assign({}, link, {art: song.art}) : link);
+    }
     function open(item) {
         if (!item.key)
             return;
@@ -632,6 +691,11 @@ QtObject {
             } else if (id === n.albumsTicket) {
                 n.albumsTicket = -1;
                 n.publish(data);
+            } else if (id === n.ticket && n.page === "detail") {
+                n.publish(data);
+                // A slower service completes the page later, under the same ticket.
+                if (!canContinue)
+                    n.finish();
             } else if (id === n.ticket) {
                 if (n.appending) {
                     catalog.append(data);
@@ -650,6 +714,10 @@ QtObject {
                 n.more = n.paginated && canContinue && data.length > 0;
                 n.finish();
             }
+        }
+        function onSimilarFound(id, artists) {
+            if (id === n.peersTicket)
+                peerRail.replace(artists.filter(artist => artist.key !== n.detail.key));
         }
         function onCounted(id, total) {
             if (id === n.countTicket)

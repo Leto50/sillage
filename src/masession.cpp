@@ -38,11 +38,11 @@ MaSession::MaSession() {
         }
     });
     connect(&transport, &Session::commandRejected, this, [this](QString command, QString message) {
-        // Search, lyrics and waveforms report failures through their own tickets, and a library
-        // shows no total when its server does not tell it.
+        // Search, lyrics and waveforms report failures through their own tickets. A library shows
+        // no total and an artist no neighbours when the server does not tell them.
         if (command == "music/search" || command == "metadata/get_track_lyrics" ||
             command == "music/tracks/track_albums" || command == "audio_analysis/wave_form" ||
-            command.endsWith("/count"))
+            command == "music/artists/similar_artists" || command.endsWith("/count"))
             return;
         emit failure(
             {command.startsWith("music/") ? ErrorKind::Catalog : ErrorKind::Playback, message});

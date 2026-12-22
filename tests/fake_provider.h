@@ -95,6 +95,13 @@ class FakeProvider : public Provider {
         if (sizes.contains(section))
             emit counted(ticket, sizes.value(section));
     }
+    // Artists whose neighbours were asked for. Tests answer with similarFound().
+    QStringList similarTo;
+    int similarTicket = 0;
+    void requestSimilar(int ticket, QString key) override {
+        similarTicket = ticket;
+        similarTo << key;
+    }
     void play(QString key, QString, bool) override {
         played = key;
         Timeline t;
@@ -169,9 +176,9 @@ class FakeProvider : public Provider {
         note(ticket, {"remove", row.playlist, row.entry, row.key});
     }
     void deletePlaylist(int ticket, QString key) override { note(ticket, {"delete", key}); }
-    // Answers every request of this section that is still waiting.
-    void answer(Section section, const QList<Media> &rows) {
-        for (int ticket : history.take(section))
-            emit results(ticket, rows, false);
+    // Answers every request of this section that is still waiting. More may follow a part.
+    void answer(Section section, const QList<Media> &rows, bool part = false) {
+        for (int ticket : part ? history.value(section) : history.take(section))
+            emit results(ticket, rows, part);
     }
 };

@@ -8,14 +8,19 @@ Row {
     // There is something to play.
     property bool ready: true
     property bool canShuffle: n.canShuffle
+    // The buttons lie on a wide photo. They are larger there, and made of clear glass.
+    property bool onPhoto: false
     default property alias more: extras.data
-    readonly property int side: T.tight ? 33 : 39
+    readonly property int side: onPhoto ? (T.tight ? 35 : 44) : T.tight ? 33 : 39
+    readonly property int inset: onPhoto ? (T.tight ? 15 : 21) : T.tight ? 13 : T.pad
+    readonly property int fontSize: T.body + (onPhoto ? (T.tight ? 0 : 1) : T.tight ? -1 : 0)
     spacing: T.tight ? 7 : 10
     signal play(bool shuffle)
 
     ActionButton {
         objectName: "playEntity"
         colors: actions.colors
+        width: implicitContentWidth + 2 * actions.inset
         height: actions.side
         primary: true
         pill: true
@@ -23,34 +28,37 @@ Row {
         enabled: actions.ready
         glyph: "play"
         text: "Lecture"
+        font.pixelSize: actions.fontSize
         onClicked: actions.play(false)
     }
-    ActionButton {
+    PaneButton {
         objectName: "shuffleEntity"
         readonly property bool roomy: actions.width >= 320
         colors: actions.colors
-        width: roomy ? implicitWidth : height
+        clear: actions.onPhoto
+        width: roomy ? implicitContentWidth + 2 * actions.inset : height
         height: actions.side
-        pill: true
         visible: actions.canShuffle
         enabled: actions.ready
         glyph: "shuffle"
         text: roomy ? "Aléatoire" : ""
         hint: roomy ? "" : qsTr("Shuffle")
+        font.pixelSize: actions.fontSize
         onClicked: actions.play(true)
     }
     Row {
         id: extras
         spacing: actions.spacing
     }
-    GlassButton {
+    PaneButton {
         id: menu
         objectName: "mediaOverflow"
         property bool mediaTarget: true
         colors: actions.colors
+        clear: actions.onPhoto
+        bare: true
         width: height
         height: actions.side
-        fill: "transparent"
         visible: mediaMenu.available(actions.entry)
         focusPolicy: Qt.TabFocus
         glyph: "ellipsis"

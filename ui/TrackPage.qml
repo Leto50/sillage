@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 ListView {
     id: view
@@ -32,12 +31,10 @@ ListView {
         const rights = playlistPage ? n.playlists.rights(n.detail.key) : n.playlists.none;
         return rights.known && !rights.tracks;
     }
-    readonly property bool artistPage: n.page === "detail" && n.detail.kind === "artist"
-    property var featured: n.detailHeader()
+    // The page of an album or of a playlist starts with its cover. All songs of an artist do not.
+    readonly property var featured: n.part ? ({}) : n.detailHeader()
     function capturePosition() {
-        const rail = headerItem?.albumList;
-        return {offset: contentY - originY, header: headerItem?.height || 0, index: currentIndex, count: count,
-                railOffset: rail ? rail.contentX - rail.originX : 0};
+        return {offset: contentY - originY, header: headerItem?.height || 0, index: currentIndex, count: count};
     }
     function restorePosition(position) {
         headerItem?.forceLayout();
@@ -48,12 +45,6 @@ ListView {
         const rows = position.offset - position.header;
         contentY = originY + (rows > 0 ? (headerItem?.height || 0) + rows : position.offset);
         returnToBounds();
-        const rail = headerItem?.albumList;
-        if (artistPage && rail) {
-            rail.forceLayout();
-            rail.contentX = rail.originX + position.railOffset;
-            rail.returnToBounds();
-        }
     }
     leftMargin: T.margin
     rightMargin: T.margin
@@ -84,15 +75,14 @@ ListView {
     onAtYEndChanged: if (atYEnd && n.more && !n.loading)
         n.fetch()
     readonly property bool album: n.page === "detail" && n.detail.kind === "album"
-    readonly property bool listed: filled && !artistPage && !album
+    readonly property bool listed: filled && !album
     readonly property SongColumns places: SongColumns {
         width: view.inner
-        form: view.album || view.artistPage ? SongColumns.Album : SongColumns.Library
-        numbered: view.album || view.artistPage || view.playlistPage
+        form: view.album ? SongColumns.Album : SongColumns.Library
+        numbered: view.album || view.playlistPage
         hearts: n.hasFavorites
     }
     header: Column {
-        property alias albumList: rail
         width: view.inner
         topPadding: view.featured.title ? T.headTop : view.searching ? T.pageTop : T.titleTop
         Loader {
@@ -108,8 +98,9 @@ ListView {
             active: !view.searching && !view.featured.title
             visible: active
             sourceComponent: PageHead {
-                text: n.labels[n.page] || ""
-                tally: T.tracks(n.total)
+                colors: view.colors
+                text: n.part ? qsTr("Tracks") : n.labels[n.page] || ""
+                tally: n.part ? [n.detail.title, T.tracks(catalog.count)].filter(Boolean).join("  ·  ") : T.tracks(n.total)
             }
         }
         Loader {
@@ -131,7 +122,6 @@ ListView {
                 actions: EntityActions {
                     colors: view.colors
                     entry: view.featured
-                    ready: !view.artistPage || view.filled
                     onPlay: shuffle => n.play(view.featured, shuffle)
                 }
             }
@@ -141,66 +131,15 @@ ListView {
             width: 1
             height: T.tight ? 18 : 30
         }
-        RowLayout {
-            visible: rail.visible
-            width: parent.width
-            LabelText {
-                color: view.colors.text
-                text: qsTr("Albums")
-                font.pixelSize: T.shelfTitle
-                font.bold: true
-                Layout.fillWidth: true
-            }
-            PanelButton {
-                colors: view.colors
-                glyph: "chevron-left"
-                enabled: !rail.atXBeginning
-                onClicked: rail.advance(-1)
-            }
-            PanelButton {
-                colors: view.colors
-                glyph: "chevron-right"
-                enabled: !rail.atXEnd
-                onClicked: rail.advance(1)
-            }
-        }
-        ListView {
-            id: rail
-            function advance(direction) {
-                if (T.fullMotion)
-                    flick(-direction * 1600, 0);
-                else
-                    contentX = Math.max(originX, Math.min(originX + contentWidth - width,
-                                        contentX + direction * (side + spacing)));
-            }
-            visible: view.artistPage && count > 0
-            width: parent.width
-            orientation: ListView.Horizontal
-            clip: true
-            spacing: T.pad
-            property int columns: Math.max(2, Math.floor((width + spacing) / T.cardMinWidth))
-            property real side: (width - (columns - 1) * spacing) / columns
-            height: side + T.cardCaptionHeight
-            model: albumRail
-            delegate: AlbumCard {
-                required property var modelData
-                colors: view.colors
-                width: rail.side
-                height: rail.height
-                entry: modelData
-                onClicked: n.open(entry)
-                onPlay: n.play(entry)
-            }
-        }
         LabelText {
-            visible: (view.album || view.artistPage) && view.filled
+            visible: view.album && view.filled
             height: implicitHeight + (T.tight ? 11 : 12)
             verticalAlignment: Text.AlignTop
             font.pixelSize: T.shelfTitle
             font.bold: true
             font.letterSpacing: -0.65
             color: view.colors.text
-            text: "Titres"
+            text: qsTr("Tracks")
         }
         SongNames {
             width: parent.width

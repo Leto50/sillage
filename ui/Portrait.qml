@@ -8,6 +8,7 @@ Item {
     property string name: ""
     property bool round: false
     property int corner: T.cardRadius
+    property real zoom: 1
     readonly property string initials: name.trim().split(/\s+/).slice(0, 2)
         .map(word => Array.from(word)[0] || "").join("").toUpperCase()
 
@@ -43,6 +44,7 @@ Item {
             art: portrait.art
             round: portrait.round
             corner: portrait.corner
+            zoom: portrait.zoom
             outline: Qt.alpha(T.pageLuminance > 0 ? "#000000" : "#ffffff", T.pageLuminance > 0 ? 0.11 : 0.17)
         }
     }

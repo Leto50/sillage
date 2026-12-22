@@ -560,10 +560,10 @@ class HomeTest : public QObject {
                             page->property("rightMargin").toReal()) < 1;
         };
 
-        // Three stations and six covers share the width.
+        // Three stations and five covers share the width.
         publish(5);
         QTRY_VERIFY(fills(0, 2));
-        QTRY_VERIFY(fills(1, 5));
+        QTRY_VERIFY(fills(1, 4));
         auto *lead = cardAt(window, 0, 0);
         QVERIFY(std::abs(lead->width() / cardAt(window, 0, 1)->width() - 2.14) < 0.01);
         QCOMPARE(lead->height(), 246);
@@ -599,7 +599,7 @@ class HomeTest : public QObject {
         settle();
         // The header changes height with the window. The page still starts with its title.
         window->resize(1440, 900);
-        QTRY_VERIFY(fills(1, 5));
+        QTRY_VERIFY(fills(1, 4));
         QTRY_COMPARE(page->property("contentY"), page->property("originY"));
         settle();
     }

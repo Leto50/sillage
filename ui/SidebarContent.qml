@@ -8,8 +8,8 @@ ColumnLayout {
     id: column
     property alias search: search
     readonly property bool light: T.bg.hslLightness > 0.5
-    readonly property int rowHeight: T.tight ? 31 : 37
-    readonly property int playlistHeight: T.tight ? 32 : 39
+    readonly property int rowHeight: T.tight ? 31 : T.compact ? 34 : 37
+    readonly property int playlistHeight: T.tight ? 32 : T.compact ? 36 : 39
     readonly property int textSize: T.tight ? T.body - 1 : T.body
     // From the edge of a row to its icon, and from the icon to its label.
     readonly property int inset: 11
@@ -76,7 +76,7 @@ ColumnLayout {
     }
     component Heading: LabelText {
         Layout.fillWidth: true
-        Layout.preferredHeight: T.tight ? 34 : 46
+        Layout.preferredHeight: T.tight ? 34 : T.compact ? 40 : 46
         leftPadding: column.inset
         bottomPadding: T.tight ? 5 : 7
         verticalAlignment: Text.AlignBottom
@@ -101,7 +101,7 @@ ColumnLayout {
         target: "home"
         glyph: "house"
         visible: n.canHome
-        Layout.topMargin: T.tight ? 11 : 20
+        Layout.topMargin: T.tight ? 11 : T.compact ? 15 : 20
     }
     Heading {
         text: "Bibliothèque"
