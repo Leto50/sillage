@@ -930,6 +930,7 @@ class ProviderTest : public QObject {
             return button && button->isVisible() && QMetaObject::invokeMethod(button, "clicked");
         };
         const auto seed = [pane] { return pane->property("seed").toInt(); };
+        QVERIFY(click("settings-look"));
         QCOMPARE(seed(), 0);
         QVERIFY(click("glassMode-random"));
         const int first = seed();
@@ -959,7 +960,7 @@ class ProviderTest : public QObject {
         slider->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(ui.system.appearance()["reflectionStrength"].toInt(), 9);
-        QVERIFY(click("columnTint-theme"));
+        QVERIFY(click("toggle-columnTint"));
         System restored(source);
         QCOMPARE(restored.appearance()["columnTint"].toString(), "theme");
         QCOMPARE(restored.appearance()["glassSeed"].toInt(), picked);
@@ -1139,27 +1140,47 @@ class ProviderTest : public QObject {
             auto *button = item(name);
             return button && QMetaObject::invokeMethod(button, "clicked");
         };
-        QTRY_VERIFY(item("discordStatus"));
-        QVERIFY(item("discordStatus")->property("text").toString().contains("Disabled"));
-        QVERIFY(click("enabled-true"));
+        // Popups are above the page, and their choices are not on it.
+        const auto pick = [&](const char *name) {
+            auto *list = window->findChild<QObject *>("discordWordings");
+            auto *choice = list ? list->findChild<QQuickItem *>(name) : nullptr;
+            return click("discordWording") && choice &&
+                   QMetaObject::invokeMethod(choice, "triggered") &&
+                   QMetaObject::invokeMethod(list, "close");
+        };
+        QVERIFY(click("settings-services"));
+        QTRY_VERIFY(item("discord-enabled"));
+        QVERIFY(!item("discord-enabled")->property("on").toBool());
+        // Nothing to choose while nothing is shared.
+        QVERIFY(!item("discord-album")->isVisible());
+        QVERIFY(click("discord-enabled"));
         QVERIFY(ui.discord.settings()["enabled"].toBool());
-        QVERIFY(item("enabled-true")->property("active").toBool());
-        QVERIFY(click("album-false"));
+        QVERIFY(item("discord-enabled")->property("on").toBool());
+        QVERIFY(item("discord-album")->isVisible());
+        QVERIFY(click("discord-album"));
         QVERIFY(!ui.discord.settings()["album"].toBool());
-        QVERIFY(click("discord-preset-1"));
+        QVERIFY(click("discord-artwork-icon") && click("discord-paused-show"));
+        QCOMPARE(ui.discord.settings()["artwork"].toString(), "icon");
+        QCOMPARE(ui.discord.settings()["paused"].toString(), "show");
+        QVERIFY(pick("discord-preset-1"));
         QCOMPARE(ui.discord.settings()["details"].toString(), "{artist} - {title}");
+        // The two lines only show for words of one's own. They start with the wording in use.
         auto *input = item("discord-input-details");
-        QVERIFY(input);
+        QVERIFY(input && !input->isVisible());
+        QVERIFY(pick("discord-preset--1"));
+        QVERIFY(input->isVisible());
         QCOMPARE(input->property("text").toString(), "{artist} - {title}");
         input->setProperty("text", "{nothing}");
         QVERIFY(click("discord-apply-details"));
         QCOMPARE(ui.discord.settings()["details"].toString(), "{artist} - {title}");
+        QCOMPARE(input->property("text").toString(), "{nothing}");
         input->setProperty("text", "Now: {title}");
         QVERIFY(click("discord-apply-details"));
         QCOMPARE(item("discordPreviewDetails")->property("text").toString(), "Now: Song title");
         QVERIFY(click("discordReset"));
         QCOMPARE(input->property("text").toString(), "{title}");
-        QVERIFY(item("album-true")->property("active").toBool());
+        QVERIFY(!input->isVisible());
+        QVERIFY(item("discord-album")->property("active").toBool());
         QVERIFY(ui.discord.settings()["enabled"].toBool());
     }
     void mediaNavigation_data() {

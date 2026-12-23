@@ -24,6 +24,7 @@ System::System(Provider &source)
     sourceName = info.name;
     settingsPage = info.settings;
     promptPage = info.prompt;
+    loginPage = info.login;
     reloadTimer.setSingleShot(true);
     reloadTimer.setInterval(120);
     const auto scheduleReload = [this] { reloadTimer.start(); };
@@ -103,6 +104,7 @@ void System::setPreference(const QString &key, const QVariant &value) {
     for (const auto legacy :
          {"animations", "compact", "showSidebar", "showPlayer", "showVolume", "accent"})
         settings.remove(legacy);
+    emit overridesChanged();
     reload();
 }
 

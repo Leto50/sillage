@@ -178,12 +178,15 @@ struct ProviderError {
 class ProviderSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool connected READ connected NOTIFY changed)
+    // Whether the source knows where to connect. Until then, the window shows its login form.
+    Q_PROPERTY(bool configured READ configured NOTIFY changed)
     Q_PROPERTY(QString status MEMBER status NOTIFY changed)
     Q_PROPERTY(bool local READ local NOTIFY changed)
   public:
     Connection connection = Connection::Offline;
     QString status = "Hors ligne";
     bool connected() const { return connection == Connection::Ready; }
+    virtual bool configured() const { return true; }
     virtual void restore() = 0;
     virtual bool local() const { return false; }
     virtual void useLocal() {}
@@ -265,7 +268,8 @@ class Provider : public QObject {
     };
     struct Identity {
         QString id, name;
-        QUrl settings, prompt;
+        // Interface files of the source: its settings, its questions and its first login.
+        QUrl settings, prompt, login = {};
     };
     virtual Identity identity() const = 0;
     virtual QSet<Feature> capabilities() const = 0;

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
-// One line of a menu: an icon and its words, then a short note or a check mark on the right.
+// One line of a menu: its words after an icon, if any, then a short note or a check mark on the right.
 MenuItem {
     id: choice
     property string glyph: ""
@@ -40,8 +40,8 @@ MenuItem {
             color: choice.danger ? T.danger : choice.on ? T.mark : T.dim
         }
         LabelText {
-            anchors.left: face.right
-            anchors.leftMargin: 12
+            anchors.left: choice.glyph ? face.right : parent.left
+            anchors.leftMargin: choice.glyph ? 12 : choice.inset
             anchors.right: aside.left
             anchors.rightMargin: aside.width > 0 ? 12 : 0
             anchors.verticalCenter: parent.verticalCenter

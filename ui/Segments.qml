@@ -10,11 +10,15 @@ Item {
     property string current: ""
     // Starts the object name of every choice.
     property string prefix: "segment-"
+    // What the choices are about, when no title says it to assistive tools.
+    property string label: ""
+    // For an option among others on a line.
+    property bool low: T.tight
     readonly property bool pale: T.pageLuminance > 0
     // The keyboard made the choice, so it may want to stay there.
     signal chosen(string value, bool byKey)
     implicitWidth: row.width + 6
-    implicitHeight: T.tight ? 36 : 40
+    implicitHeight: low ? 36 : 40
 
     function focusOn(value) {
         for (let index = 0; index < buttons.count; ++index) {
@@ -47,7 +51,7 @@ Item {
                 required property var modelData
                 objectName: segments.prefix + modelData.value
                 colors: segments.colors
-                width: Math.ceil(implicitContentWidth) + 2 * (T.tight ? 13 : 17)
+                width: Math.ceil(implicitContentWidth) + 2 * (segments.low ? 13 : 17)
                 height: segments.height - 6
                 text: modelData.text
                 active: segments.current === modelData.value
@@ -56,6 +60,7 @@ Item {
                 font.weight: active ? T.semibold : Font.Medium
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.RadioButton
+                Accessible.name: segments.label ? segments.label + ", " + text : text
                 Accessible.checkable: true
                 Accessible.checked: active
                 Keys.onReturnPressed: clicked()

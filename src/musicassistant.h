@@ -11,7 +11,7 @@ class MusicAssistant final : public Provider {
     MusicAssistant();
     Identity identity() const override {
         return {"music-assistant", "Music Assistant", QUrl("qrc:/ui/MusicAssistantSettings.qml"),
-                QUrl("qrc:/ui/CertificatePrompt.qml")};
+                QUrl("qrc:/ui/CertificatePrompt.qml"), QUrl("qrc:/ui/MusicAssistantLogin.qml")};
     }
     QSet<Feature> capabilities() const override {
         return {Feature::Catalog,        Feature::Searchable,    Feature::Playback,

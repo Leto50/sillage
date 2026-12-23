@@ -45,9 +45,9 @@ The Linux workflow also builds and stages an install on Debian 13 x86-64. See th
 ## Connect Music Assistant
 
 1. In Music Assistant, open **Settings → Profile** and create a long-lived token using the [Music Assistant API guide](https://www.music-assistant.io/api/). The account needs access to the library, player, and queue.
-2. Enter a base URL such as `https://music.example.org` or `http://192.168.1.20:8095` and paste the token. Sillage appends the WebSocket path. With HTTP, the token travels in clear text. Use HTTP only on a trusted network.
-3. Click **Se connecter**. Saving the token requires `secret-tool` and an unlocked Secret Service keyring. If saving fails, the session still works and you must enter the token again next time. **Oublier** requests removal of the current server's token from the keyring. Revoke the token in Music Assistant to invalidate it.
-4. Use the screen icon at the top right or speaker icon on the playback bar to select an output. By default, Sillage starts Sendspin and selects **Ce PC**. Selecting a different player stops the local output and saves the explicit choice. If that output is unavailable, choose another.
+2. On its first launch, Sillage asks for the server. Enter a base URL such as `https://music.example.org` or `http://192.168.1.20:8095` and paste the token. Sillage appends the WebSocket path. With HTTP, the token travels in clear text. Use HTTP only on a trusted network.
+3. Click **Connect**. Saving the token requires `secret-tool` and an unlocked Secret Service keyring. If saving fails, the session still works and you must enter the token again next time. **Forget this server**, in **Réglages → Source**, requests removal of its token from the keyring. Revoke the token in Music Assistant to invalidate it.
+4. Use the screen icon at the top right or speaker icon on the playback bar to select an output. By default, Sillage starts Sendspin and selects **This computer**. Selecting a different player stops the local output and saves the explicit choice. If that output is unavailable, choose another.
 
 Validation used [Music Assistant Server 2.10.16](https://github.com/music-assistant/server/tree/2.10.16) with API schema 65. The client checks the server's advertised compatibility range at connection time. Other server versions still need testing.
 
@@ -55,15 +55,15 @@ Validation used [Music Assistant Server 2.10.16](https://github.com/music-assist
 
 When Sillage encounters an untrusted HTTPS certificate, it pauses the connection before sending the token and shows the address, issuer, expiration date, and SHA-256 fingerprint. Verify the fingerprint through an independent channel. Choose **Refuser** if you cannot verify it.
 
-**Pour cette session** trusts the certificate until the process exits. **Faire confiance et mémoriser** saves its fingerprint for the host and port. Renewing or replacing an untrusted certificate prompts for confirmation again. **Retirer la confiance et déconnecter** removes saved trust. Expired certificates and hostname mismatches remain blocked.
+**Pour cette session** trusts the certificate until the process exits. **Toujours faire confiance** saves its fingerprint for the host and port. Renewing or replacing an untrusted certificate prompts for confirmation again. **Stop trusting it and disconnect**, in **Réglages → Source**, removes saved trust. Expired certificates and hostname mismatches remain blocked.
 
 ### Play on this PC
 
 Sillage starts and stops its bundled Sendspin player with the local output. Keep any standalone Sendspin service off so TCP port 8928 is available. Sillage prefers native PipeWire to avoid [startup crackling](docs/validation.md#startup-audio-integrity). Explicit `PULSE_SINK` or `PULSE_SERVER` settings select PulseAudio.
 
-Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open **Lecteurs** and select **Écouter sur ce PC**. To correct the address, stop Sendspin in **Réglages → Sortie audio**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and restart it. The latest track requested during startup plays once the output is identified. Press Pause to cancel. If local audio fails, correct the endpoint or audio setup and select **Écouter sur ce PC** to retry, or choose another output in **Lecteurs**. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
+Enable the Sendspin provider on your server. The local player starts on connection. To switch back from a remote player, open the list of outputs and select **This computer**. To correct the address, turn **Listen on this computer** off in **Réglages → Source**, enter the audio endpoint such as `ws://192.168.1.20:8927/sendspin`, and turn it on again. The latest track requested during startup plays once the output is identified. Press Pause to cancel. If local audio fails, correct the endpoint or audio setup and select **This computer** to retry, or choose another output. The audio endpoint is separate from the control API. An HTTPS proxy may leave the audio port inaccessible.
 
-On first connection, start pairing in the **Sillage** player settings in Music Assistant. Enter the code shown in Sillage under **Réglages → Sortie audio**. Automatic selection requires a paired, ungrouped player with a single output protocol. If the request expires after 35 seconds, play the track again. The C++ client has a new identity. Existing Python data is left untouched.
+On first connection, start pairing in the **Sillage** player settings in Music Assistant. Enter the code shown in Sillage under **Réglages → Source**. Automatic selection requires a paired, ungrouped player with a single output protocol. If the request expires after 35 seconds, play the track again. The C++ client has a new identity. Existing Python data is left untouched.
 
 Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or enter a secure endpoint such as `wss://music.example.org:8443/audio/sendspin`. WSS requires Qt's TLS backend and checks the system CA store independently of the control API. See [proxy setup, private CAs and certificate pinning](docs/validation.md#secure-sendspin-audio). The default output uses software volume. On Music Assistant 2.10.16, pausing Ce PC stops playback. Press Play to resume.
 
@@ -81,7 +81,7 @@ Sendspin uses Noise pairing on both transports. Use `ws://` on a trusted LAN or 
 - Drag an upcoming row of the queue to move it, in the side panel or in fullscreen. A handle takes the place of its number under the pointer. Hold the row near the top or bottom of the list to scroll. Press **Esc** or drop it beside the list to cancel. From the keyboard, **Alt+Up** and **Alt+Down** move the focused row, and its menu offers **Move up** and **Move down**. [What the source allows](docs/validation.md#queue-reordering-issue-36).
 - Use the remove button on an upcoming queue row or choose **Remove from queue** in its menu. An entry already committed to playback, such as a buffered next track, cannot be removed. Music Assistant 2.10.16 has no reversible dislike command. [Provider validation](docs/validation.md#media-actions-on-music-assistant)
 - Open Settings with **Ctrl+,** to choose a floating or fixed player, positions, density, colors, font, backdrop, blur and motion. **Restore defaults** returns to the built-in dark layout.
-- Copy an example and select **Custom** to try it. Sillage reloads the theme when the file changes. **Reload theme** and **Ctrl+Shift+R** also reload it. See the [theme guide](docs/themes.md).
+- Copy an example and select **Custom** to try it. Sillage reloads the theme when the file changes. **Reload the theme file** and **Ctrl+Shift+R** also reload it. See the [theme guide](docs/themes.md).
 
 ```sh
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage"
@@ -118,12 +118,12 @@ Play/pause follows the player button. When the output cannot pause, such as Ce P
 
 ### Discord Rich Presence
 
-Sillage can show the current track in your Discord profile as **Listening to Sillage**. It is off by default. Turn it on in **Settings → Integrations → Discord**. It talks to the Discord desktop app on the same computer and needs no API key, token or extra account. Your Discord settings decide who sees your activity.
+Sillage can show the current track in your Discord profile as **Listening to Sillage**. It is off by default. Turn it on in **Réglages → Services → Discord**. It talks to the Discord desktop app on the same computer and needs no API key, token or extra account. Your Discord settings decide who sees your activity.
 
 - Choose which of the title, artist, album, artwork and playback time are shared. The two text lines accept the `{title}`, `{artist}` and `{album}` placeholders. A hidden field is also removed from the lines.
-- A paused track is hidden by default. **Show as paused** keeps it without a timer.
+- A paused track is hidden by default. **Show**, under **While paused**, keeps it without a timer.
 - A cover is sent only when its original comes from a known public image host, such as the Cover Art Archive, TheAudioDB or a streaming catalog. Covers stored on your server are never sent: Sillage does not upload them, so its icon is shown instead.
-- **Public track link** adds a button to the track on a public streaming catalog. Discord usually shows buttons to other people only.
+- **Public link** adds a button to the track on a public streaming catalog. Discord usually shows buttons to other people only.
 - Native, Flatpak and Snap socket locations of Discord and Vesktop are searched. Sillage itself is not sandboxed and needs no extra permission.
 
 Builds use the public application ID of the Sillage project. To test another Discord application, set `SILLAGE_DISCORD_APPLICATION_ID` at run time or as a CMake cache variable. Its name appears in the profile, and the icon fallback needs an art asset with the key `sillage`. [Validation and limits](docs/validation.md#discord-rich-presence-issue-38)

@@ -1352,6 +1352,61 @@ exec /bin/sleep 20
         ma.session.close();
     }
 #ifdef Q_OS_LINUX
+    // What the interface tells of a connection. No keyring is involved.
+    void connectionStates() {
+        QTemporaryDir empty;
+        const auto path = qgetenv("PATH");
+        const auto restore = qScopeGuard([&] {
+            qputenv("PATH", path);
+            QSettings().remove("server");
+        });
+        qputenv("PATH", QFile::encodeName(empty.path()));
+        QSettings().remove("server");
+        QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        connect(&server, &QWebSocketServer::newConnection, this, [&] {
+            auto ws = server.nextPendingConnection();
+            ws->setParent(&server);
+            ws->sendTextMessage(R"({"schema_version":65})");
+            connect(ws, &QWebSocket::textMessageReceived, ws, [ws](QString message) {
+                const auto m = QJsonDocument::fromJson(message.toUtf8()).object();
+                QJsonObject response{{"message_id", m["message_id"]}};
+                if (m["args"].toObject()["token"] == "good")
+                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "user"}}}};
+                else
+                    response["error_code"] = 20;
+                ws->sendTextMessage(QJsonDocument(response).toJson());
+            });
+        });
+        MaSession session;
+        QSignalSpy failures(&session, &ProviderSession::failure);
+        QVERIFY(!session.configured() && !session.stuck());
+        const auto address = QString("http://127.0.0.1:%1").arg(server.serverPort());
+        for (const QString wrong : {"", "music.example", "ftp://music.example",
+                                    "http://me@music.example", "http://music.example?token=1"})
+            QVERIFY(!session.login(wrong, "good", true));
+        QVERIFY(!session.login(address, " ", true));
+        QCOMPARE(failures.size(), 6);
+        QVERIFY(!session.configured());
+
+        QVERIFY(session.login(address, "wrong", true));
+        QVERIFY(session.configured() && !session.stuck());
+        QCOMPARE(session.address(), address);
+        // Another token is needed, and the reason stays on screen.
+        QTRY_VERIFY(session.stuck());
+        QVERIFY(session.status.contains("jeton"));
+        QVERIFY(session.login(address, "good", true));
+        QVERIFY(!session.stuck());
+        QTRY_VERIFY(session.connected());
+        // A lost server is asked again, so there is nothing to change.
+        server.close();
+        for (auto *ws : server.findChildren<QWebSocket *>())
+            ws->abort();
+        QTRY_VERIFY(!session.connected());
+        QTRY_COMPARE(session.connection, Connection::Failed);
+        QVERIFY(session.configured() && !session.stuck());
+        session.transport.close();
+    }
     void localAudioRouting() {
         QTemporaryDir bin;
         QVERIFY(bin.isValid());

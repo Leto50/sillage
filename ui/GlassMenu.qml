@@ -12,6 +12,9 @@ Menu {
     // Keep Qt's modal input layer transparent.
     Overlay.modal: Item {}
     background: PopupGlass {}
+    onAboutToShow: win.openMenu = menu
+    onClosed: if (win.openMenu === menu)
+        win.openMenu = null
     // Whether the keyboard opened the menu. The current choice then shows from the start.
     property bool keyed: false
     function openedBy(source) {

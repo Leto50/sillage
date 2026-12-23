@@ -84,10 +84,11 @@ ApplicationWindow {
         id: outputsMenu
         windowContent: win.contentItem
     }
-    readonly property bool menuOpen: mediaMenu.visible || outputsMenu.visible
+    // The menu that is open, whichever page it belongs to. Each menu tells it.
+    property GlassMenu openMenu: null
+    readonly property bool menuOpen: !!openMenu
     function closeMenus() {
-        mediaMenu.close();
-        outputsMenu.close();
+        openMenu?.close();
     }
     PlaylistDialogs {
         id: playlistDialogs
@@ -122,6 +123,9 @@ ApplicationWindow {
             notice.text = msg;
             hide.restart();
         }
+    }
+    SettingsState {
+        id: setup
     }
     Shortcut {
         sequence: "Ctrl+K"
@@ -350,12 +354,11 @@ ApplicationWindow {
                 id: content
                 objectName: "pageContent"
                 anchors.fill: parent
-                anchors.bottomMargin: n.page === "settings" && !T.playerTop && !T.fixed ? T.dock + T.pad : 0
                 // Keep shelf arrows and page actions accessible beside an overlay.
                 anchors.rightMargin: n.page === "detail" || n.page === "settings" || n.page === "home"
                     ? panel.width - panel.reservedWidth : 0
                 sourceComponent: ({
-                        settings: preferences,
+                        settings: setup.welcome ? welcome : preferences,
                         home: homePage,
                         track: trackDetail,
                         artist: artistPage,
@@ -456,7 +459,8 @@ ApplicationWindow {
     }
     Loader {
         objectName: "playerDock"
-        visible: !win.immersive
+        // Nothing can play before there is a source. A fixed player keeps its place in the window.
+        visible: !win.immersive && (!setup.welcome || T.fixed)
         x: T.fixed ? 0 : stage.x + T.margin
         y: T.fixed ? (T.playerTop ? 0 : win.height - height)
                    : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
@@ -537,6 +541,10 @@ ApplicationWindow {
     Component {
         id: preferences
         Preferences { glass: pane }
+    }
+    Component {
+        id: welcome
+        WelcomePage {}
     }
     Component {
         id: grid

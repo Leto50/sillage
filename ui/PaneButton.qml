@@ -17,7 +17,7 @@ ActionButton {
         gradient: button.clear ? glass : null
         border.width: button.visualFocus ? T.focusWidth : button.bare && !button.clear ? 0 : T.border
         border.color: button.visualFocus ? button.colors.focusRing
-            : button.clear && !pale ? Qt.alpha(light, 0.17) : button.colors.line
+            : button.clear && !pale ? Qt.alpha(light, 0.17) : button.colors.hair
         Gradient {
             id: glass
             GradientStop { position: 0; color: Qt.alpha(pane.light, (pane.pale ? 0.85 : 0.18) + pane.more) }

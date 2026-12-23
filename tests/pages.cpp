@@ -78,6 +78,11 @@ class PagesTest : public QObject {
     }
     void click(QQuickItem *target) {
         QVERIFY(target);
+        // A button that just appeared gets its place with the next frame.
+        for (QPointF before(-1, -1); before != target->mapToScene({});) {
+            before = target->mapToScene({});
+            QTest::qWait(20);
+        }
         QTest::mouseClick(
             window, Qt::LeftButton, Qt::NoModifier,
             target->mapToScene({target->width() / 2, target->height() / 2}).toPoint());

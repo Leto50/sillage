@@ -260,6 +260,8 @@ class MenusTest final : public QObject {
         app.click(app.item("outputSettings"));
         QTRY_VERIFY(app.closed());
         QCOMPARE(app.nav->property("page").toString(), "settings");
+        // They are among those of the source.
+        QTRY_VERIFY(app.item("activeOutput"));
     }
     void playingAsksForAnOutput() {
         App app;

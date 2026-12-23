@@ -8,7 +8,7 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 
 Run `ctest --test-dir build --output-on-failure` after building.
 
-- **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing, reconnection and the states of a connection that is refused, accepted and lost. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, the place of the closest result and of the songs beside it, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout. Its `glassContrast` case measures both text colours of each theme on the glass of the selector, over a window in one colour, for six colours. With the software renderer it measures the plain pane instead.
 - **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` case is opt-in and skips by default.
@@ -19,6 +19,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, rows that the account turned on or off, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
+- **settings_ui** drives the settings with the keyboard and the pointer, and a scripted session in place of a server. It covers the four tabs and their history, the drawn choices, the switches, the values that replace those of the theme, a value that cannot be used, the first launch with a refused address and a refused token, a lost connection, the form that comes back when the server refuses the token, local listening and the pairing code. Its `readable` case checks that no text is cut and nothing leaves the page in three windows and both densities.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
 ## Linux build and install matrix (issue #12)
@@ -123,15 +124,15 @@ archive.
 
 4. Request a track while the local output is unpaired. Cancel it with Pause,
    request a different track and complete pairing before the 35-second
-   timeout. Verify that only the second request plays on **Ce PC** and that
+   timeout. Verify that only the second request plays on **This computer** and that
    the monitor capture contains its signal. Identify the Sendspin process as
    a child of the installed Sillage instance and check its executable via
    `/proc/PID/exe`. Quit and verify that the recorded child PID exits.
 5. Repeat with a trusted WSS audio endpoint as described below. Use the same
    test identity and check for audible PCM again. Try the endpoint with a
    mismatched certificate name, check for the TLS error and exit of the audio
-   child, then correct the address and retry from **Réglages → Sortie audio**.
-   Choose the remote output in **Lecteurs**, relaunch with the same test
+   child, then correct the address and retry from **Réglages → Source**.
+   Choose the remote output in the list of outputs, relaunch with the same test
    configuration, and verify that playback routes to that output.
 
 ### Recorded clean-install results
@@ -227,7 +228,7 @@ Pulse peaks reached 14,691 versus 12,014 native, without full-scale clipping. Sm
 
 ### Secure Sendspin audio
 
-Enter the full audio URL under **Réglages → Sortie audio**, for example `wss://music.example.org:8443/audio/sendspin`. Stop the local player before editing, then restart it. Configure that exact path on the reverse proxy to forward HTTP/1.1 WebSocket upgrades to the provider (typically `ws://127.0.0.1:8927/sendspin` on the proxy host). Preserve the Upgrade and Connection headers. Use a protected upstream network. TLS ends at the proxy. Use a DNS name on the certificate for SNI. Port 443 and path `/` apply when omitted. Redirects, credentials in the URL, query parameters, fragments and proxy login pages are unsupported. The LAN default is still explicit WS on port 8927, independent of the control URL.
+Enter the full audio URL under **Réglages → Source**, for example `wss://music.example.org:8443/audio/sendspin`. Stop the local player before editing, then restart it. Configure that exact path on the reverse proxy to forward HTTP/1.1 WebSocket upgrades to the provider (typically `ws://127.0.0.1:8927/sendspin` on the proxy host). Preserve the Upgrade and Connection headers. Use a protected upstream network. TLS ends at the proxy. Use a DNS name on the certificate for SNI. Port 443 and path `/` apply when omitted. Redirects, credentials in the URL, query parameters, fragments and proxy login pages are unsupported. The LAN default is still explicit WS on port 8927, independent of the control URL.
 
 The [host SDK disables TLS](https://github.com/Sendspin/sendspin-cpp/blob/v0.10.0/cmake/host.cmake), including on [the upstream revision checked](https://github.com/Sendspin/sendspin-cpp/blob/aaf82f90133f5b03efd4342299c740e92f0f0652/cmake/host.cmake). For WSS only, Sillage opens a loopback listener on an ephemeral port with a random route passed in the CLI's private temporary configuration. Qt Network verifies the remote peer before sending the upgrade with the configured host, port and path. Only an HTTP 101 upgrade reaches the CLI, which checks the handshake and handles frames, Noise, pairing and retries. The remote connection never retries over plaintext. This does not change the CLI's own inbound listener on 8928. Restrict inbound access to that port when deploying an outbound-only player.
 

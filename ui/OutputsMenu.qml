@@ -97,6 +97,6 @@ GlassMenu {
         objectName: "outputSettings"
         glyph: "settings-2"
         text: "Réglages audio"
-        onTriggered: n.visit("settings")
+        onTriggered: setup.show("source")
     }
 }

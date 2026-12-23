@@ -19,6 +19,8 @@ class Session : public QObject {
     void request(QString command, QJsonObject args = {}, Callback done = {},
                  std::function<void()> failed = {}, bool patient = false);
     bool online = false;
+    // Connected, or still trying to. It gives up when the token or the certificate is refused.
+    bool persists() const { return enabled; }
     QString role, user;
     QSet<QString> playerFilter;
     // Recommendation rows that the listener turned on or off in the official client.

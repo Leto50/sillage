@@ -776,7 +776,8 @@ QtObject {
     property Connections appearance: Connections {
         target: systemApp
         function onThemeDiagnosticsChanged() {
-            if (systemApp.themeDiagnostics.length && n.page !== "settings")
+            // The tab that explains the problem does not need to be named.
+            if (systemApp.themeDiagnostics.length && (n.page !== "settings" || setup.tab !== "look"))
                 n.alert(qsTr("Vérifiez le thème dans Réglages → Apparence."));
         }
     }

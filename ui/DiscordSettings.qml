@@ -1,13 +1,13 @@
 import QtQuick
-import QtQuick.Layouts
+import QtQuick.Controls
 
-ColumnLayout {
+// Sharing with Discord: whether it is on, what it says, and how that will look.
+Column {
     id: page
-    spacing: T.pad
     readonly property var values: discord.settings
-    readonly property var shown: discord.preview
+    readonly property bool sharing: values.enabled
     readonly property var statusTexts: ({
-            disabled: qsTr("Disabled. Nothing is sent to Discord."),
+            disabled: qsTr("Nothing is sent to Discord."),
             inactive: qsTr("Inactive in demo mode."),
             unconfigured: qsTr("This build has no Discord application ID."),
             unavailable: qsTr("Discord is not reachable. Sillage keeps trying."),
@@ -15,28 +15,40 @@ ColumnLayout {
             connected: qsTr("Connected to Discord."),
             error: qsTr("Discord refused the request.")
         })
-    readonly property var presets: [
-        [qsTr("Title, then artist"), "{title}", "{artist}"],
-        [qsTr("Artist and title, then album"), "{artist} - {title}", "{album}"],
-        [qsTr("Title, then artist and album"), "{title}", "{artist} · {album}"]
+    readonly property var wordings: [
+        {text: qsTr("Title, then artist"), details: "{title}", state: "{artist}"},
+        {text: qsTr("Artist and title, then album"), details: "{artist} - {title}", state: "{album}"},
+        {text: qsTr("Title, then artist and album"), details: "{title}", state: "{artist} · {album}"}
     ]
+    readonly property int wording: wordings.findIndex(preset =>
+        preset.details === values.details && preset.state === values.state)
+    // The user writes the two lines. Any text that is not one of the wordings shows them, too.
+    property bool writing: false
+    readonly property bool free: writing || wording < 0
 
-    component Choice: SettingChoice {
-        Layout.fillWidth: true
-        value: page.values[key]
-        onPicked: next => discord.set(key, next)
+    function say(index) {
+        writing = index < 0;
+        if (writing)
+            return;
+        discord.set("details", wordings[index].details);
+        discord.set("state", wordings[index].state);
     }
-    component Toggle: Choice {
-        options: [[true, qsTr("On")], [false, qsTr("Off")]]
+
+    component Pick: SettingLine {
+        id: pick
+        required property string key
+        property alias choices: segments.choices
+        Segments {
+            id: segments
+            prefix: "discord-" + pick.key + "-"
+            label: pick.text
+            low: true
+            current: page.values[pick.key]
+            onChosen: value => discord.set(pick.key, value)
+        }
     }
-    component Note: LabelText {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-    }
-    component Template: Flow {
-        id: template
-        required property string label
+    component Line: SettingLine {
+        id: line
         required property string key
         property bool refused: false
         readonly property string saved: page.values[key]
@@ -48,156 +60,190 @@ ColumnLayout {
         onSavedChanged: restore()
         Connections {
             target: discord
-            function onSettingsChanged() { template.restore(); }
+            function onSettingsChanged() {
+                line.restore();
+            }
         }
-        Layout.fillWidth: true
-        spacing: T.gap
-        LabelText {
-            text: template.label
-            width: Math.min(template.width, 168)
-            height: Math.max(T.row, implicitHeight)
-            wrapMode: Text.Wrap
-        }
+        note: refused ? qsTr("Only {title}, {artist} and {album} can be replaced.") : ""
         Field {
             id: entry
-            objectName: "discord-input-" + template.key
-            width: Math.min(template.width, 260)
-            text: template.saved
+            objectName: "discord-input-" + line.key
+            width: Math.min(258, line.width * 0.55)
+            height: 36
+            rightPadding: apply.visible ? apply.width + 4 : 11
+            leftPadding: 11
+            font.pixelSize: 13
+            text: line.saved
             maximumLength: 128
-            Accessible.name: template.label
-            onTextEdited: template.refused = false
+            Accessible.name: line.text
+            onTextEdited: line.refused = false
             onAccepted: apply.clicked()
-        }
-        ActionButton {
-            id: apply
-            objectName: "discord-apply-" + template.key
-            text: qsTr("Apply")
-            onClicked: template.refused = !discord.set(template.key, entry.text)
-        }
-        LabelText {
-            visible: template.refused
-            width: template.width
-            wrapMode: Text.Wrap
-            color: T.accent
-            text: qsTr("Use only the {title}, {artist} and {album} placeholders.")
+            ActionButton {
+                id: apply
+                objectName: "discord-apply-" + line.key
+                anchors.right: parent.right
+                anchors.rightMargin: 3
+                anchors.verticalCenter: parent.verticalCenter
+                visible: entry.text !== line.saved
+                implicitWidth: 30
+                implicitHeight: 30
+                glyph: "check"
+                size: 15
+                tint: T.mark
+                hint: qsTr("Apply")
+                onClicked: line.refused = !discord.set(line.key, entry.text)
+            }
         }
     }
 
-    LabelText {
-        text: "Discord"
-        font.bold: true
-    }
-    Note {
-        color: T.dim
-        text: qsTr("Rich Presence shares what you listen to with the Discord app on this computer. Your Discord settings decide who can see it.")
-    }
-    Toggle {
-        label: qsTr("Rich Presence")
-        key: "enabled"
-    }
-    Note {
-        objectName: "discordStatus"
-        text: page.statusTexts[discord.status] + (discord.status === "error" && discord.diagnostic ? "\n" + discord.diagnostic : "")
-    }
-    Toggle { label: qsTr("Track title"); key: "title" }
-    Toggle { label: qsTr("Artist"); key: "artist" }
-    Toggle { label: qsTr("Album"); key: "album" }
-    Toggle { label: qsTr("Playback time"); key: "progress" }
-    Choice {
-        label: qsTr("Artwork")
-        key: "artwork"
-        options: [["track", qsTr("Track cover")], ["icon", qsTr("Sillage icon")], ["none", qsTr("None")]]
-    }
-    Choice {
-        label: qsTr("While paused")
-        key: "paused"
-        options: [["hide", qsTr("Hide")], ["show", qsTr("Show as paused")]]
-    }
-    Toggle { label: qsTr("Public track link"); key: "link" }
-    Flow {
-        Layout.fillWidth: true
-        spacing: T.gap
-        LabelText {
-            text: qsTr("Text presets")
-            width: Math.min(parent.width, 168)
-            height: Math.max(T.row, implicitHeight)
-            wrapMode: Text.Wrap
+    SettingLine {
+        text: qsTr("Share what plays")
+        note: page.statusTexts[discord.status]
+            + (discord.status === "error" && discord.diagnostic ? "\n" + discord.diagnostic : "")
+        Toggle {
+            objectName: "discord-enabled"
+            label: qsTr("Share what plays")
+            on: page.sharing
+            onClicked: discord.set("enabled", !on)
         }
+    }
+    Flow {
+        visible: page.sharing
+        width: Math.min(parent.width, 620)
+        topPadding: 12
+        bottomPadding: 18
+        spacing: 8
         Repeater {
-            model: page.presets
+            model: [["title", qsTr("Title")], ["artist", qsTr("Artist")], ["album", qsTr("Album")],
+                    ["progress", qsTr("Playing time")], ["link", qsTr("Public link")]]
             ActionButton {
+                id: chip
                 required property var modelData
+                readonly property string key: modelData[0]
+                objectName: "discord-" + key
+                active: page.values[key]
+                implicitHeight: 33
+                implicitWidth: Math.ceil(implicitContentWidth) + 28
+                spacing: 7
+                glyph: active ? "check" : ""
+                size: 15
+                text: modelData[1]
+                tint: active || hovered ? T.text : T.dim
+                icon.color: T.mark
+                focusPolicy: Qt.StrongFocus
+                Accessible.role: Accessible.CheckBox
+                Accessible.checkable: true
+                Accessible.checked: active
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                onClicked: discord.set(key, !active)
+                background: Rectangle {
+                    radius: height / 2
+                    color: chip.active ? T.lit : "transparent"
+                    border.width: chip.visualFocus ? T.focusWidth : T.border
+                    border.color: chip.visualFocus ? T.focusRing : T.hair
+                }
+            }
+        }
+    }
+    Pick {
+        visible: page.sharing
+        key: "artwork"
+        text: qsTr("Picture")
+        note: page.values.artwork === "track"
+            ? qsTr("A cover without a public address is replaced by the Sillage icon.") : ""
+        choices: [{value: "track", text: qsTr("Cover")}, {value: "icon", text: qsTr("Icon")}, {value: "none", text: qsTr("None")}]
+    }
+    Pick {
+        visible: page.sharing
+        key: "paused"
+        text: qsTr("While paused")
+        choices: [{value: "hide", text: qsTr("Hide")}, {value: "show", text: qsTr("Show")}]
+    }
+    SettingLine {
+        visible: page.sharing
+        text: qsTr("Text")
+        PaneButton {
+            id: words
+            objectName: "discordWording"
+            implicitHeight: 39
+            implicitWidth: Math.ceil(implicitContentWidth) + leftPadding + rightPadding
+            leftPadding: T.pad
+            rightPadding: 14
+            text: page.free ? qsTr("Your own words") : page.wordings[page.wording].text
+            onClicked: wordingsMenu.openUnder(words)
+            Accessible.name: qsTr("Text") + ", " + text
+            contentItem: Row {
+                spacing: 7
+                LabelText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: words.text
+                    font.weight: Font.Medium
+                }
+                Glyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: "chevron-down"
+                    size: 15
+                }
+            }
+        }
+        GlassMenu {
+            id: wordingsMenu
+            objectName: "discordWordings"
+            windowContent: win.contentItem
+            width: 258
+            function openUnder(source) {
+                const place = source.mapToItem(windowContent, Qt.rect(0, 0, source.width, source.height));
+                const tall = fullHeight();
+                x = place.right - width;
+                y = place.bottom + T.gap + tall > windowContent.height - margins ? place.top - T.gap - tall : place.bottom + T.gap;
+                openedBy(source);
+                open();
+            }
+            component Wording: MenuChoice {
                 required property int index
                 objectName: "discord-preset-" + index
-                text: modelData[0]
-                active: page.values.details === modelData[1] && page.values.state === modelData[2]
-                glyph: active ? "check" : ""
-                onClicked: {
-                    discord.set("details", modelData[1]);
-                    discord.set("state", modelData[2]);
-                }
+                on: index < 0 ? page.free : !page.free && page.wording === index
+                onTriggered: page.say(index)
             }
+            Wording { index: 0; text: page.wordings[0].text }
+            Wording { index: 1; text: page.wordings[1].text }
+            Wording { index: 2; text: page.wordings[2].text }
+            Wording { index: -1; text: qsTr("Your own words") }
         }
     }
-    Template { label: qsTr("First line"); key: "details" }
-    Template { label: qsTr("Second line"); key: "state" }
-
-    Rectangle {
-        objectName: "discordPreview"
-        Layout.fillWidth: true
-        implicitHeight: preview.implicitHeight + T.pad * 2
-        color: T.shade
-        radius: T.radius
-        border.color: T.line
-        border.width: T.border
-        RowLayout {
-            id: preview
-            x: T.pad
-            y: T.pad
-            width: parent.width - T.pad * 2
-            spacing: T.pad
-            Image {
-                visible: !page.shown.hidden && page.shown.image !== "none"
-                Layout.preferredWidth: T.dock
-                Layout.preferredHeight: T.dock
-                Layout.alignment: Qt.AlignTop
-                sourceSize: Qt.size(T.dock, T.dock)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                source: page.shown.image === "track" && page.shown.art ? page.shown.art : "../assets/icon.svg"
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: T.gap / 2
-                Note {
-                    color: T.dim
-                    text: page.shown.sample ? qsTr("Preview with sample data") : qsTr("Preview")
-                }
-                Note {
-                    objectName: "discordPreviewHidden"
-                    visible: page.shown.hidden
-                    text: qsTr("Nothing is shown while paused.")
-                }
-                Note {
-                    visible: !page.shown.hidden
-                    text: qsTr("Listening to Sillage")
-                    font.bold: true
-                }
-                Note { objectName: "discordPreviewDetails"; visible: text !== ""; text: page.shown.details }
-                Note { objectName: "discordPreviewState"; visible: text !== ""; text: page.shown.state }
-                Note { visible: text !== ""; text: page.shown.album; color: T.dim }
-                Note { visible: page.shown.progress; text: qsTr("With playback time"); color: T.dim }
-                Note { visible: page.shown.button; text: qsTr("Button: Open track"); color: T.dim }
-            }
-        }
+    Line {
+        visible: page.sharing && page.free
+        key: "details"
+        text: qsTr("First line")
     }
-    Note {
-        color: T.dim
-        text: qsTr("Discord draws the final activity. The track cover and link are sent only when a public address is known, otherwise the Sillage icon is used.")
+    Line {
+        visible: page.sharing && page.free
+        key: "state"
+        text: qsTr("Second line")
     }
-    ActionButton {
+    Item {
+        visible: page.sharing
+        width: 1
+        height: 14
+    }
+    DiscordPreview {
+        visible: page.sharing
+        width: Math.min(parent.width, 400)
+    }
+    Item {
+        visible: page.sharing
+        width: 1
+        height: 20
+    }
+    TextAction {
         objectName: "discordReset"
-        text: qsTr("Reset presence options")
-        onClicked: discord.reset()
+        visible: page.sharing
+        glyph: "refresh-cw"
+        text: qsTr("Reset the Discord options")
+        onClicked: {
+            page.writing = false;
+            discord.reset();
+        }
     }
 }

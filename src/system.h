@@ -10,11 +10,14 @@ class System : public QObject {
     Q_PROPERTY(QString themePath READ appearancePath CONSTANT)
     Q_PROPERTY(
         QStringList themeDiagnostics READ appearanceDiagnostics NOTIFY themeDiagnosticsChanged)
+    // What the user chose here, whatever the theme file says.
+    Q_PROPERTY(QStringList overrides READ overriddenKeys NOTIFY overridesChanged)
     Q_PROPERTY(bool updatingTheme READ isUpdatingTheme NOTIFY updatingThemeChanged)
     Q_PROPERTY(QString sourceName MEMBER sourceName CONSTANT)
     Q_PROPERTY(QString sourceId MEMBER sourceId CONSTANT)
     Q_PROPERTY(QUrl settingsPage MEMBER settingsPage CONSTANT)
     Q_PROPERTY(QUrl promptPage MEMBER promptPage CONSTANT)
+    Q_PROPERTY(QUrl loginPage MEMBER loginPage CONSTANT)
     // Requested navigation width in pixels. 0 keeps the default; QML clamps it to the layout.
     Q_PROPERTY(
         int sidebarWidth READ navigationWidth WRITE setSidebarWidth NOTIFY sidebarWidthChanged)
@@ -23,6 +26,7 @@ class System : public QObject {
     QVariantMap appearance() const { return theme; }
     QString appearancePath() const { return themePath; }
     QStringList appearanceDiagnostics() const { return themeDiagnostics; }
+    QStringList overriddenKeys() const { return preferences.keys(); }
     bool isUpdatingTheme() const { return updatingTheme; }
     int navigationWidth() const { return sidebarWidth; }
     void setSidebarWidth(int width);
@@ -34,6 +38,7 @@ class System : public QObject {
   signals:
     void themeChanged();
     void themeDiagnosticsChanged();
+    void overridesChanged();
     void updatingThemeChanged();
     void sidebarWidthChanged();
 
@@ -49,5 +54,5 @@ class System : public QObject {
     bool updatingTheme = false;
     int sidebarWidth = 0;
     QString sourceName, sourceId;
-    QUrl settingsPage, promptPage;
+    QUrl settingsPage, promptPage, loginPage;
 };

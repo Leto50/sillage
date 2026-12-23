@@ -4,7 +4,7 @@
 
 ## V1 implementation
 
-Music Assistant is the only production adapter in V1. The application starts on the settings page when the source is offline. Appearance preferences and demo mode work without a server.
+Music Assistant is the only production adapter in V1. Without a saved server, the application starts on a welcome page that shows the login form of the source. With one, it starts on the settings until the server answers. Appearance preferences and demo mode work without a server.
 
 Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle provider communication and desktop media controls. QML consumes QObject and QAbstractListModel directly. The window uses Qt platform plugins, which allows the same application to run under Hyprland on Wayland or through XCB under XWayland.
 
@@ -41,6 +41,10 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
 | `ui/GlassDialog.qml` | A question in the middle of the window, on glass, with its buttons. The playlist dialogs and the certificate prompt are made of it. |
 | `ui/Segments.qml` and `ui/KeyCap.qml` | A choice between a few values side by side, and the drawing of a key. |
+| `ui/Preferences.qml`, `ui/SettingsState.qml` and `ui/*Settings.qml` | The settings in four tabs, the tab that shows, and the content of each. See [settings and first launch](#settings-and-first-launch). |
+| `ui/SettingsTab.qml`, `ui/SettingRow.qml` and `ui/SettingLine.qml` | A tab, one subject with its name on the left, and one option on a line. `Toggle`, `Segments`, `TextAction` and `PictureChoices` are the controls that go there. |
+| `ui/PictureChoices.qml` and `ui/WindowSketch.qml` | Choices shown by a small drawing of the window, in the colours of the theme. |
+| `ui/WelcomePage.qml` | The window of a first launch, around the login form of the source. |
 | `ui/SidebarContent.qml` | Search, destinations, playlists, settings and connection status, inside the resizable navigation column. |
 | `ui/ColumnSurface.qml` and `ui/ColumnEdge.qml` | Background of the navigation and the open panel, and its continuation around the page. |
 | `ui/HomePage.qml` and `ui/HomeShelf.qml` | Home page and shelf renderer: row, grid and list layouts, per-shelf loading and failure, **See all**, and restoration of the page and rail positions. |
@@ -188,7 +192,7 @@ A page tinted by a cover stays dark in a dark window and light in a light one, w
 
 Home, search, settings, collections and missing covers use the theme background, accent and reflection. Turning off artwork clears the source. Software rendering uses a static theme gradient.
 
-Pages fill the stage and scroll behind the toolbar and the floating player. Each page keeps the room for them inside its own content, `T.pageTop` above and `T.pageBottom` below. The large page titles start a little higher, at `T.titleTop`, and so do not move from one page to the next. Only the settings stop above a player at the bottom. Keyboard focus, restored positions and `ThemeScrollAnchor` take these two strips into account.
+Pages fill the stage and scroll behind the toolbar and the floating player. Each page keeps the room for them inside its own content, `T.pageTop` above and `T.pageBottom` below. The large page titles start a little higher, at `T.titleTop`, and so do not move from one page to the next. Keyboard focus, restored positions and `ThemeScrollAnchor` take these two strips into account.
 
 `PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the theme: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
 
@@ -232,11 +236,21 @@ The first answer to describe the artist decides between the photo and the round 
 
 ### Menus and dialogs
 
-The window owns one menu for media and one for outputs, both made of `GlassMenu`. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
+The window owns one menu for media and one for outputs, both made of `GlassMenu`. A page may add its own. The menu that is open tells the window, whose shortcuts then wait. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
 
 `OutputsMenu` opens beside the button that asks for it, on the side of the window with enough room, and scrolls when the outputs need more. It lists this computer when the source can play there, then the outputs of the source. Playing without an output opens it beside the button of the player in use. It follows `Playback::devices`, so outputs come and go while it is open.
 
 A dialog closes with Escape or a click outside. Only the certificate prompt needs an answer, and Escape refuses.
+
+### Settings and first launch
+
+The settings have four tabs: the look, the layout, the source and the services. `SettingsState` keeps the tab for the whole window, so any page can open one, and a history entry remembers its own. A tab is created when it opens. The first one is the look. When the connection is lost, the window goes to the tab of the source.
+
+Choices that change the window are drawn. `WindowSketch` paints the window from what a choice changes, with the accent and the reflection of the theme, and the covers of the demo. A player has a shape and a place, which one choice sets together.
+
+`System::overrides` names the values that the user replaced in the interface. A field of **Font and colors** shows the value in use, and offers to go back to the theme only when it is replaced. A value that cannot be used is kept, reported below the fields and ignored.
+
+The source brings the rows of its own tab with `Identity::settings`. With `Identity::login`, it also brings the form of its first connection. The welcome page shows that form when `ProviderSession::configured()` is false, which means that the source does not know where to connect. It stays until the first connection succeeds, so a refused token does not take the form away. Nothing can play before that, so a floating player is not shown.
 
 ### Fullscreen player
 
@@ -290,7 +304,7 @@ Playlist rights combine the account's scopes, `is_editable`, `is_dynamic`, the o
 
 The executable selects one source at startup in `defaultSource()`. Its stable ID and display name identify the integration. A media key identifies an item within that source. An output ID selects a playback destination. Switching destinations leaves the source and its catalog intact.
 
-1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`.
+1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`. If it needs an address or an account, override `configured()` and give a `login` page, which the first launch shows alone.
 2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, removal of one entry or of all upcoming ones, reordering, seeking, volume, shuffle, repeat and lyrics are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
 3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. For `Section::Detail`, `more` announces a second answer to the same ticket with the whole list. For an artist, the rows are songs and albums, with `Media::albumType` and a date where the source knows them. Supply stable related-entity keys when available. `Media::art` is sized for lists. Override `artwork(art, edge)` if the source can serve the same picture for a larger display, and return other addresses unchanged. Emit `queued()` after `timeline()` with the entries around the current one. `Playback` compares their index with `Timeline::index` to tell earlier, current and upcoming entries apart. It advances through known entries at once, and waits for the next list when another queue replaces them. A source may list only upcoming entries. Report those that the list leaves out with `unlisted()`. `Timeline::origin` names the playlist or album that the current entry was played from, if the source knows it. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. The position may carry a fraction. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
 4. With `Feature::Lyrics`, implement `requestLyrics(ticket, key)` and answer with `lyricsFound(ticket, lyrics)`, using empty lyrics when the track has none, or `lyricsFailed(ticket)` when the request fails. Build the value with `LyricsFormat`, set its source name and never invent word timings. Emit `lyricsChanged(key)` when the source learns new lyrics for a track.

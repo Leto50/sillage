@@ -2,19 +2,19 @@
 
 [Français](themes.fr.md)
 
-Open Settings with **Ctrl+,**. Changes apply immediately. Layout places the player above or below the library, either floating inside the page or fixed across the full window. Navigation can sit on either side. Standard and Compact adapt the grids and controls together. Drag the inner edge of navigation to widen it, up to the width of the right panel. Sillage remembers the width, and a double-click on the edge or **Restore defaults** returns to the default. The sidebar button collapses navigation for this session. **Ctrl+K** reopens it for search when supported.
+Open Settings with **Ctrl+,**. Changes apply immediately. The **Layout** tab places the player above or below the library, either floating inside the page or fixed across the full window. Navigation can sit on either side. Compact tightens the space between items and keeps their size. Drag the inner edge of navigation to widen it, up to the width of the right panel. Sillage remembers the width, and a double-click on the edge or **Restore defaults** returns to the default. The sidebar button collapses navigation for this session. **Ctrl+K** reopens it for search when supported.
 
-Appearance offers Dark, Light and Custom. Choose an accent or enter an opaque color such as `#72e0ce` in a color field. Enter the installed font family name, then press Enter or Apply. An empty field and Use theme clear that override. Reduced keeps short fades and skips sliding, scaling and animated panel movement. Off skips transitions. Speed affects enabled transitions. Artwork and blur have separate switches. Blur applies to the artwork inside Sillage. It needs Qt Quick Effects and an accelerated renderer. Otherwise artwork is displayed without the effect.
+The **Appearance** tab offers Dark, Light and Custom. Choose an accent, or unfold **Font and colors** to replace the font or a single color. Type an installed font family or an opaque color such as `#72e0ce`, then press Enter or the check mark. The arrow in a replaced field goes back to the value of the theme. Reduced keeps short fades and skips sliding, scaling and animated panel movement. Off skips transitions. Speed affects enabled transitions. Artwork and blur have separate switches. Blur applies to the artwork inside Sillage. It needs Qt Quick Effects and an accelerated renderer. Otherwise artwork is displayed without the effect.
 
 ### Columns and central glass
 
-**Column style** applies to navigation and the open side panel. **Satin glass** adds a subtle gradient to each column, which fades out around the page. **Solid columns** uses **Column base** alone. **Amber and blue** makes the two colours more prominent. The built-in glass uses amber `#fea82f` and blue `#2f85fe`. Change **Accent color** and **Reflection color** to give the glass your own palette. **Overall tint** controls both the columns and the page. **Reflection strength** controls the second colour on the page.
+**Columns** applies to navigation and the open side panel. **Satin glass** adds a subtle gradient to each column, which fades out around the page. **Solid** uses the **Columns** color of **Font and colors** alone. **Amber and blue** makes the two colours more prominent. The built-in glass uses amber `#fea82f` and blue `#2f85fe`. Change **Accent** and **Reflection** under **Font and colors** to give the glass your own palette. **Tint** controls both the columns and the page. **Reflection**, among the options of the glass, controls the second colour on the page.
 
-With artwork enabled, **Follow playback** tints the gradients with the two colours that lead the playing track's cover. They take the place of the accent and the reflection colour. Pausing playback or losing the cover restores the theme colours. Select **Use theme** under **Column colors** to keep those colours during playback. A detail page can still use its own artwork.
+With **Page background from the cover** on, **Columns in the colors of what plays** tints the gradients with the two colours that lead the playing track's cover. They take the place of the accent and the reflection colour. Pausing playback or losing the cover restores the theme colours. Turn it off to keep those colours during playback. A detail page can still use its own artwork.
 
-**Glass pattern** controls the folds in the central pane independently of the columns.
+**Pattern** controls the folds in the central pane independently of the columns.
 
-- **Fixed** remembers a position in the two-minute cycle. Drag **Pattern position** to preview a different point.
+- **Fixed** remembers a position in the two-minute cycle. Drag **Position** to preview a different point.
 - **Random** picks a still pattern when the window opens. It stays in place across pages and tracks. **New pattern** draws another.
 - **Animated** moves through the cycle with Full motion and graphics acceleration. Reduced and Off freeze it. Software rendering uses a static gradient.
 
@@ -24,8 +24,8 @@ In Random or Animated, **Keep this pattern** saves the current position and sele
 
 Copy [Lagune](../themes/lagune.json) or [Papier](../themes/papier.json) to `${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage/theme.json`. Until you explicitly select a mode, Sillage uses Custom when this file exists and Dark otherwise. Custom starts from the built-in base, then applies the file. Dark and Light ignore the file. Saved individual preferences take precedence in all modes, subject to validation.
 
-- **Reload theme** or **Ctrl+Shift+R** rereads the file. Creation, replacement, edits and deletion trigger automatic reload.
-- **Use file defaults** removes local overrides and selects Custom.
+- **Reload the theme file** or **Ctrl+Shift+R** rereads the file. Creation, replacement, edits and deletion trigger automatic reload.
+- **Use the file values** removes local overrides and selects Custom.
 - **Restore defaults** selects Dark, restores the floating bottom player and left navigation, and clears local appearance overrides. It leaves the file, account and playback alone.
 
 ## Version 2 schema
