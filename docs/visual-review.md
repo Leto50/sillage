@@ -2,6 +2,8 @@
 
 The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards), [the columns](#9-columns-and-navigation) and [the other screens](#10-the-other-screens) for the implemented result.
 
+The captures and the recording of this page show the former app icon. The record in [assets/icon.svg](../assets/icon.svg) replaced it afterwards.
+
 ## 1. Inventory
 
 Each row names the visible elements first and the QML files that own them second. File names omit the `.qml` extension. Shared components are listed once and can occur on several screens.
