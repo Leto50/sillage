@@ -1,5 +1,6 @@
 #include "contrast.h"
 #include "fake_provider.h"
+#include "settled.h"
 #include <QAbstractItemModelTester>
 #include <QJsonDocument>
 #include <QQuickItem>
@@ -121,8 +122,7 @@ QQuickItem *cardAt(QQuickWindow *window, int shelf, int index) {
     return at(row ? row->property("rail").value<QObject *>() : nullptr, index);
 }
 void click(QQuickWindow *window, QQuickItem *item) {
-    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                      item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, settled(item).center().toPoint());
 }
 } // namespace
 
@@ -455,6 +455,13 @@ class HomeTest : public QObject {
         auto retry =
             findItems(broken, [](QQuickItem *item) { return item->objectName() == "shelfRetry"; });
         QCOMPARE(retry.size(), 1);
+        // The four library rows may be loading, and no more than four rows load at the same time.
+        // Answer one of them, so that the new attempt does not wait for its turn.
+        QList<Media> many;
+        for (int i = 0; i < 12; ++i)
+            many.append(item("own-" + QString::number(i), "album"));
+        QTRY_VERIFY(source.history.contains(Section::Albums));
+        source.answer(Section::Albums, many);
         const auto requests = source.shelfRequests.size();
         click(window, retry.first());
         QTRY_COMPARE(source.shelfRequests.size(), requests + 1);
@@ -521,11 +528,6 @@ class HomeTest : public QObject {
         QQuickItem *albums = nullptr, *artists = nullptr;
         QTRY_VERIFY((albums = shelfItem(page, "library/albums")));
         QTRY_VERIFY((artists = shelfItem(page, "library/artists")));
-        QList<Media> many;
-        for (int i = 0; i < 12; ++i)
-            many.append(item("own-" + QString::number(i), "album"));
-        QTRY_VERIFY(source.history.contains(Section::Albums));
-        source.answer(Section::Albums, many);
         QTRY_VERIFY(source.history.contains(Section::Artists));
         source.answer(Section::Artists, {item("own-artist", "artist")});
         const auto more = [](QQuickItem *shelf) {
@@ -537,7 +539,6 @@ class HomeTest : public QObject {
         QCOMPARE(more(albums).size(), 1);
         // Bring the title of the shelf out from under the toolbar.
         page->setProperty("contentY", page->property("contentY").toReal() - 120);
-        QCoreApplication::processEvents();
         click(window, more(albums).first());
         QCOMPARE(nav->property("page").toString(), "albums");
     }

@@ -835,7 +835,7 @@ class ProviderTest : public QObject {
             system.setPreference("sidebarPosition", right ? "right" : "left");
             system.setPreference("density", compact ? "compact" : "standard");
             for (auto size : {QSize(900, 580), QSize(1121, 720), QSize(1320, 820)}) {
-                window->resize(size);
+                QVERIFY(resized(window, size));
                 for (int state = 0; state < 3; ++state) {
                     nav->setProperty("lyricsPanel", state == 2);
                     nav->setProperty("panel", state != 0);
@@ -2083,7 +2083,7 @@ class ProviderTest : public QObject {
         ui.load(engine, false);
         QVERIFY(!engine.rootObjects().isEmpty());
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        QVERIFY(window && focused(window));
         ui.session.restore();
         emit source.outputs({{"speaker", "Speaker", 50, true}});
         emit source.session.outputRequested("speaker");
@@ -2128,7 +2128,7 @@ class ProviderTest : public QObject {
         QVERIFY(queue && list);
         // The offscreen display is small. Leave room for every part of a short queue.
         window->showNormal();
-        window->resize(1280, 800);
+        QVERIFY(resized(window, {1280, 800}));
         QTRY_VERIFY(!scene->property("stacked").toBool() && list->height() > 500);
         // The scene opens on what plays. What played before is a scroll or a click away.
         QTRY_COMPARE(list->property("count").toInt(), 3);
@@ -2434,7 +2434,7 @@ class ProviderTest : public QObject {
         ui.load(engine, false);
         QVERIFY(!engine.rootObjects().isEmpty());
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        QVERIFY(window && focused(window));
         ui.session.restore();
         Output speaker{"speaker", "Speaker", 50, true, false};
         emit source.outputs({speaker});

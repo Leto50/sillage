@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include "settled.h"
 #include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
@@ -34,7 +35,7 @@ class QueueUiTests : public QObject {
             if (engine.rootObjects().isEmpty())
                 return false;
             window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-            if (!window || !QTest::qWaitForWindowExposed(window))
+            if (!window || !focused(window))
                 return false;
             window->resize(size);
             if (!demo) {
@@ -51,7 +52,8 @@ class QueueUiTests : public QObject {
                 if (!QTest::qWaitFor([&] { return child("immersiveQueueButton"); }))
                     return false;
                 window->showNormal();
-                window->resize(size);
+                if (!resized(window, size))
+                    return false;
                 QMetaObject::invokeMethod(child("immersiveQueueButton"), "clicked");
                 if (!QTest::qWaitFor([&] { return child("immersiveQueueList"); }))
                     return false;
