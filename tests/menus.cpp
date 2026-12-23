@@ -84,6 +84,7 @@ struct App {
     QQuickItem *item(const QString &name) { return shown(name).value(0); }
     // The outputs that the list offers, from top to bottom.
     QStringList offered() {
+        drawn(window);
         QMap<qreal, QString> rows;
         for (const auto &name : {"localOutput", "output", "noOutput"})
             for (auto *row : shown(name))

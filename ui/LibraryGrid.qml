@@ -43,7 +43,8 @@ GridView {
     // The count of the view follows its layout, which the header and the footer take part in.
     readonly property int held: model.count
     clip: true
-    reuseItems: true
+    // The light of a cell lies outside it, so the cell has to know when it is out of use.
+    reuseItems: systemApp.gridPools
     ScrollBar.vertical: ThemeScrollBar {
         colors: grid.colors
         topPadding: T.pageTop
@@ -118,7 +119,8 @@ GridView {
             objectName: "coverLight"
             readonly property bool pale: T.pageLuminance > 0
             parent: lights
-            visible: !!cell.cover && !cell.pooled
+            // A cell that the view gives up loses its parent at once, and is deleted later.
+            visible: !!cell.cover && !!cell.parent && !cell.pooled
             cover: cell.cover
             x: cell.x - width * 0.0614
             y: cell.y

@@ -218,7 +218,7 @@ The [theme guide](themes.md) defines the version 2 contract, precedence, live re
 
 Albums, artists and playlists share one `GridView`, and so do the parts of an artist. `T.wall` and `T.bands` choose how many cards fit in a row, and the cards share the whole width. The density changes the gaps, not the covers.
 
-Each cover lights the page around it. `Halo` draws that light from the layer that already rounds the cover, whose small mipmaps are the blurred picture, so it needs no blur pass. The lights lie in one item behind all the cells, or they would cover the neighbours. A cell kept for reuse hides its light. Initials and a missing picture have none, and neither does the software renderer. The same item, with a plain colour, is the shadow under the picture at the top of an album, an artist, a playlist or a song.
+Each cover lights the page around it. `Halo` draws that light from the layer that already rounds the cover, whose small mipmaps are the blurred picture, so it needs no blur pass. The lights lie in one item behind all the cells, or they would cover the neighbours. A cell kept for reuse hides its light. Before Qt 6.9, a grid does not tell its cells that it keeps them, so `systemApp.gridPools` turns their reuse off. Those versions only reuse the cells of removed rows anyway. Initials and a missing picture have none, and neither does the software renderer. The same item, with a plain colour, is the shadow under the picture at the top of an album, an artist, a playlist or a song.
 
 A playlist is a band in the tint of its cover, which stands on the right. `station.frag` keeps the part of the artwork behind the text dark enough for a contrast of 4.5:1 with any picture.
 

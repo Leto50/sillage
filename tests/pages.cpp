@@ -213,8 +213,16 @@ class PagesTest : public QObject {
     }
 
     // The light of a cover follows it, and goes out when the view keeps the cell for another cover.
+    void coverLights_data() {
+        QTest::addColumn<bool>("reuse");
+        QTest::newRow("cells set aside") << true;
+        QTest::newRow("cells deleted") << false;
+    }
     void coverLights() {
+        QFETCH(bool, reuse);
         open();
+        if (reuse && !ui->system.gridPools())
+            QSKIP("This version of Qt does not tell the cells of a grid that they are set aside.");
         visit("albums");
         QList<Media> albums;
         for (int i = 0; i < 90; ++i)
@@ -222,20 +230,33 @@ class PagesTest : public QObject {
         source->answer(Section::Albums, albums);
         QTRY_COMPARE(page()->objectName(), QString("libraryGrid"));
         auto *view = page();
+        view->setProperty("reuseItems", reuse);
         QTRY_VERIFY(shown("coverLight", view).size() >= 10);
-        // The view always keeps its current cell, wherever it is.
-        view->setProperty("currentIndex", -1);
-        const qreal cell = view->property("cellHeight").toReal();
+        // Qt keeps more or fewer cells aside from one version to another. The page needs one light
+        // behind each cover that it shows, and few others.
+        const auto spots = [view](const QList<QQuickItem *> &items) {
+            QStringList found;
+            for (auto *item : items) {
+                const auto area = item->mapRectToItem(view, item->boundingRect());
+                if (area.top() > -view->height() / 2 && area.top() < view->height())
+                    found
+                        << QString("%1 %2").arg(qRound(area.center().x())).arg(qRound(area.top()));
+            }
+            found.sort();
+            return found;
+        };
         for (const qreal place : {2600., 900., 3400., 0.}) {
             view->setProperty("contentY", view->property("originY").toReal() + place);
-            settle();
-            const qreal top = view->property("contentY").toReal();
+            settled(view);
+            QList<QQuickItem *> covers;
+            for (auto *cell : view->property("contentItem").value<QQuickItem *>()->childItems())
+                if (auto *cover = cell->property("cover").value<QQuickItem *>();
+                    cover && !cell->property("pooled").toBool())
+                    covers << cover;
             const auto lights = shown("coverLight", view);
-            QVERIFY(lights.size() >= 10);
-            for (auto *light : lights) {
-                QVERIFY(light->y() > top - 2 * cell - 320);
-                QVERIFY(light->y() < top + view->height() + 2 * cell + 320);
-            }
+            QVERIFY(spots(covers).size() >= 15);
+            QCOMPARE(spots(lights), spots(covers));
+            QVERIFY(lights.size() < 60);
         }
         // Initials give no light.
         settle();

@@ -2,7 +2,9 @@
 #include "provider.h"
 #include <QFileSystemWatcher>
 #include <QImage>
+#include <QLibraryInfo>
 #include <QTimer>
+#include <QVersionNumber>
 
 class System : public QObject {
     Q_OBJECT
@@ -18,6 +20,8 @@ class System : public QObject {
     Q_PROPERTY(QUrl settingsPage MEMBER settingsPage CONSTANT)
     Q_PROPERTY(QUrl promptPage MEMBER promptPage CONSTANT)
     Q_PROPERTY(QUrl loginPage MEMBER loginPage CONSTANT)
+    // Whether a grid tells a cell that it sets it aside for later. Before Qt 6.9, it does not.
+    Q_PROPERTY(bool gridPools READ gridPools CONSTANT)
     // Requested navigation width in pixels. 0 keeps the default; QML clamps it to the layout.
     Q_PROPERTY(
         int sidebarWidth READ navigationWidth WRITE setSidebarWidth NOTIFY sidebarWidthChanged)
@@ -28,6 +32,7 @@ class System : public QObject {
     QStringList appearanceDiagnostics() const { return themeDiagnostics; }
     QStringList overriddenKeys() const { return preferences.keys(); }
     bool isUpdatingTheme() const { return updatingTheme; }
+    bool gridPools() const { return QLibraryInfo::version() >= QVersionNumber(6, 9); }
     int navigationWidth() const { return sidebarWidth; }
     void setSidebarWidth(int width);
     Q_INVOKABLE QVariantMap columnColors(const QVariant &sample) const;
