@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include "settled.h"
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -60,7 +61,8 @@ struct App {
         if (!window)
             return false;
         window->resize(size);
-        if (!QTest::qWaitForWindowExposed(window))
+        // A key sent before the compositor activates the window reaches nothing.
+        if (!QTest::qWaitForWindowActive(window))
             return false;
         if (!demo)
             source.place.restore();
@@ -101,7 +103,7 @@ struct App {
     }
     void point(QQuickItem *item) {
         QVERIFY(item);
-        QTest::mouseMove(window, area(item).center().toPoint());
+        QTest::mouseMove(window, settled(item).center().toPoint());
     }
     void click(QQuickItem *item, Qt::MouseButton button = Qt::LeftButton) {
         point(item);

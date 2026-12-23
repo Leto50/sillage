@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include "settled.h"
 #include "theme.h"
 #include <QDateTime>
 #include <QDir>
@@ -1653,7 +1654,7 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(content->mapToItem(stage, QPointF()).y(), content->y());
         const auto click = [window](QQuickItem *item) {
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+                              settled(item).center().toPoint());
         };
         const auto stageRight = [stage] { return stage->x() + stage->width(); };
         const auto coverFits = [cover, details] {
@@ -1665,6 +1666,8 @@ class ProviderTest : public QObject {
         window->resize(1121, 720);
         QTRY_COMPARE(stageRight(), 1121 - gap);
         QTRY_VERIFY(coverFits());
+        // A page that opens returns to its top once more.
+        settled(cover);
         const qreal closedCoverWidth = cover->width();
         view->setProperty("currentIndex", 24);
         view->setProperty("contentY", 1200);
@@ -2623,13 +2626,8 @@ class ProviderTest : public QObject {
             return item->mapRectToScene(item->boundingRect());
         };
         const auto click = [&](QQuickItem *item) {
-            // What just appeared takes its place with the next frames.
-            for (QRectF before; before != bounds(item);) {
-                before = bounds(item);
-                QTest::qWait(20);
-            }
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              bounds(item).center().toPoint());
+                              settled(item).center().toPoint());
         };
         Timeline paused;
         paused.state = Transport::Paused;

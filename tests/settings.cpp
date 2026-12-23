@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include "settled.h"
 #include <QQmlIncubationController>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -131,11 +132,7 @@ struct App {
         auto *target = item(name);
         if (!target)
             return false;
-        // A page that just changed still has to place its rows.
-        for (QRectF before; before != area(target);) {
-            before = area(target);
-            QTest::qWait(20);
-        }
+        settled(target);
         if (auto *view = item("preferencesPage"); view && view->isAncestorOf(target)) {
             const auto place = view->mapRectFromScene(area(target));
             if (place.top() < 90 || place.bottom() > view->height() - 130)

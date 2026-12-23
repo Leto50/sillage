@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include "settled.h"
 #include <QFont>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -72,13 +73,9 @@ struct App {
         auto *target = item(name);
         if (!target)
             return false;
-        // The panel places its parts with the next frames.
-        for (QRectF before; before != area(target);) {
-            before = area(target);
-            QTest::qWait(20);
-        }
-        QTest::mouseMove(window, area(target).center().toPoint());
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, area(target).center().toPoint());
+        const auto spot = settled(target).center().toPoint();
+        QTest::mouseMove(window, spot);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, spot);
         return true;
     }
     void play(const QString &title, Transport state = Transport::Paused) {
