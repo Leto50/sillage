@@ -8,7 +8,8 @@ function make(kind,i){
  const title=({album:albums,artist:artists,track:songs,playlist:playlists})[kind][n]
  return {title,kind,key:kind+i,artist:kind==="artist"?"":kind==="playlist"?"Sillage":artists[n],
     artists:kind==="artist"||kind==="playlist"?[]:[{title:artists[n],key:"artist"+n,kind:"artist"}],
-    album:kind==="track"?make("album",n):null,art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5}
+    album:kind==="track"?make("album",n):null,art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5,
+    version:kind==="track"&&n===9?"Live":""}
 }
 function list(k){
  const kind=k.slice(0,-1)
@@ -46,6 +47,7 @@ function discography(artist){
  const own={artist:artist.title,artists:[{title:artist.title,key:artist.key,kind:"artist"}]}
  const release=(shift,copy,rest)=>Object.assign(make("album",(start+shift)%12+12*copy),own,rest)
  const long=[0,3,7,2,6,9].map((shift,i)=>release(shift,0,{albumType:"album",year:2025-2*i}))
+ Object.assign(long[3],{title:long[4].title,art:long[4].art,version:"Deluxe Edition"})
  const brief=[8,4,1,10,5,11,2,9,3].map((shift,i)=>release(shift,1,{title:songs[(start+shift+5)%12],
   albumType:i%4?"single":"ep",year:2026-Math.floor((i+1)/2)}))
  brief[0].releaseDate="2026-11-12"

@@ -14,7 +14,7 @@ Control {
     padding: 0
     focusPolicy: n.canBrowse || context.enabled ? Qt.TabFocus : Qt.NoFocus
     Accessible.role: Accessible.Link
-    Accessible.name: entry.title || ""
+    Accessible.name: T.named(entry)
     Accessible.description: T.kind(entry.kind)
     Accessible.onPressAction: card.clicked()
     Keys.onReturnPressed: card.clicked()

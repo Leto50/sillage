@@ -46,7 +46,7 @@ Control {
         }
     }
     Accessible.role: isTrack ? Accessible.Button : Accessible.Link
-    Accessible.name: entry.title || ""
+    Accessible.name: T.named(entry)
     Accessible.onPressAction: if (actionable) row.clicked()
     Keys.onReturnPressed: if (actionable) row.clicked()
     Keys.onEnterPressed: if (actionable) row.clicked()
@@ -136,19 +136,18 @@ Control {
         x: row.columns.titleX
         width: row.columns.titleWidth
         anchors.verticalCenter: parent.verticalCenter
-        LabelText {
-            id: title
+        TitleText {
             objectName: "trackTitle"
-            width: Math.min(implicitWidth, parent.width)
+            width: Math.min(natural, parent.width)
+            entry: row.entry
             text: row.entry.title || qsTr("Untitled")
-            textFormat: Text.PlainText
             color: !row.current ? row.colors.text
                 : row.revealed && !row.columns.brief ? Qt.tint(row.colors.text, Qt.alpha(row.colors.mark, 0.45))
                 : row.colors.mark
-            font.weight: T.semibold
+            quiet: row.quiet
             HoverHandler { id: titleHover }
-            ToolTip.visible: truncated && (titleHover.hovered || row.activeFocus)
-            ToolTip.text: text
+            ToolTip.visible: (titleHover.hovered || row.activeFocus) && cut()
+            ToolTip.text: T.named(row.entry)
             ToolTip.delay: T.tooltipDelay
         }
         Loader {

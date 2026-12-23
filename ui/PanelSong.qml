@@ -29,7 +29,7 @@ Control {
             n.cmd(Source.Toggle);
     }
     Accessible.role: Accessible.Button
-    Accessible.name: qsTr("Toggle playback for %1").arg(n.now.title || "")
+    Accessible.name: qsTr("Toggle playback for %1").arg(T.named(n.now))
     Accessible.onPressAction: toggle()
     Keys.onReturnPressed: toggle()
     Keys.onEnterPressed: toggle()
@@ -81,19 +81,16 @@ Control {
         anchors.right: overflow.visible ? overflow.left : parent.right
         // Two lines stand beside the middle of the cover.
         topPadding: 1
-        LabelText {
-            id: title
+        TitleText {
             objectName: "panelTitle"
             width: parent.width
             height: 22
-            text: n.now.title || ""
-            textFormat: Text.PlainText
+            entry: n.now
             font.pixelSize: 15
-            font.weight: T.semibold
             font.letterSpacing: -0.2
             HoverHandler { id: overTitle }
-            ToolTip.visible: truncated && overTitle.hovered
-            ToolTip.text: text
+            ToolTip.visible: overTitle.hovered && cut()
+            ToolTip.text: T.named(n.now)
             ToolTip.delay: T.tooltipDelay
         }
         MediaCredits {

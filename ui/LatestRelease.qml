@@ -39,8 +39,10 @@ MediaCard {
             font.letterSpacing: -0.3
         }
         LabelText {
+            objectName: "latestReleaseKind"
             width: parent.width
-            text: T.release(release.entry.albumType)
+            text: [T.release(release.entry.albumType), T.version(release.entry)].filter(Boolean).join("  ·  ")
+            textFormat: Text.PlainText
             color: release.colors.dim
             font.pixelSize: T.cardCredit
         }

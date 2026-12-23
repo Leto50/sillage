@@ -83,11 +83,9 @@ GlassMenu {
             anchors.right: parent.right
             anchors.rightMargin: 11
             anchors.verticalCenter: face.verticalCenter
-            LabelText {
+            TitleText {
                 width: parent.width
-                text: menu.item.title || ""
-                textFormat: Text.PlainText
-                font.weight: T.semibold
+                entry: menu.item
             }
             LabelText {
                 width: parent.width

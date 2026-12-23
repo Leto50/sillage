@@ -14,6 +14,7 @@ MediaCard {
     readonly property alias cover: face.cover
     readonly property color soft: shelved && pointed ? colors.text : colors.dim
     readonly property bool person: entry.kind === "artist"
+    readonly property string version: T.version(entry)
     CardCover {
         id: face
         width: parent.width
@@ -50,6 +51,7 @@ MediaCard {
         lines: card.lines
         fontSize: T.cardCredit
         fallback: T.kind(card.entry.kind)
+        version: card.version
     }
     LabelText {
         id: year
@@ -61,11 +63,17 @@ MediaCard {
         font.pixelSize: T.cardCredit
     }
     LabelText {
+        objectName: "cardNote"
         visible: !!card.note
         anchors.top: title.bottom
         width: parent.width
-        text: card.note
+        text: [card.note, card.version].filter(Boolean).join("  ·  ")
+        textFormat: Text.PlainText
         color: card.soft
         font.pixelSize: T.cardCredit
+        ToolTip.visible: truncated && noteHover.hovered
+        ToolTip.text: text
+        ToolTip.delay: T.tooltipDelay
+        HoverHandler { id: noteHover }
     }
 }

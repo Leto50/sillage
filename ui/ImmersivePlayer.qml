@@ -125,8 +125,9 @@ Item {
             maximumLineCount: 3
         }
         LabelText {
+            objectName: "immersiveCredit"
             width: parent.width
-            text: n.now.artist || ""
+            text: [n.now.artist, T.version(n.now)].filter(Boolean).join("  ·  ")
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignHCenter
             color: "white"

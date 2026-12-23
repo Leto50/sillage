@@ -425,7 +425,7 @@ QtObject {
     // name, and the source completes it.
     function detailHeader() {
         const fields = ({artist: ["wideArt", "biography", "genres", "formed", "born"], playlist: [],
-            album: ["artist", "artists", "year", "releaseDate", "albumType"]})[detail.kind];
+            album: ["artist", "artists", "year", "releaseDate", "albumType", "version"]})[detail.kind];
         if (!fields || !detail.key)
             return detail;
         player.detailsRevision;

@@ -68,8 +68,9 @@ Item {
             font.letterSpacing: T.tight ? 1.24 : 1.55
         }
         Item {
+            readonly property real nameEnd: (T.tight ? 5 : 10) + name.lineCount * name.lineHeight
             width: parent.width
-            height: (T.tight ? 5 : 10) + name.lineCount * name.lineHeight + (T.tight ? 7 : 16)
+            height: nameEnd + (T.tight ? 7 : 16) + (version.text ? version.height + 2 : 0)
             LabelText {
                 id: name
                 // A fixed line height leaves the text where the taller natural line puts it.
@@ -86,6 +87,20 @@ Item {
                 font.letterSpacing: header.titleSize * -0.043
                 lineHeightMode: Text.FixedHeight
                 lineHeight: Math.round(header.titleSize * 1.1)
+            }
+            LabelText {
+                id: version
+                objectName: "featuredVersion"
+                visible: !!text
+                y: parent.nameEnd + (T.tight ? 2 : 6)
+                width: parent.width
+                text: T.version(header.entry)
+                textFormat: Text.PlainText
+                color: header.colors.text
+                opacity: 0.78
+                font.pixelSize: Math.round(header.nameSize * 0.44)
+                font.weight: Font.Medium
+                font.letterSpacing: -0.3
             }
         }
         Loader {

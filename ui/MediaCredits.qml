@@ -18,6 +18,9 @@ RowLayout {
     property color tint: colors.dim
     // Plain text after the credits, such as a year.
     property string note: ""
+    // Instead of the album, the version of the entry, such as "Live". It is left out where it could
+    // not be read.
+    property string version: ""
     property var artistCredits: entry.artists || []
     readonly property var artists: !showArtists ? [] : artistCredits.length ? artistCredits
         : [{title: entry.artist || fallback}].filter(artist => artist.title)
@@ -92,10 +95,10 @@ RowLayout {
         onItemAdded: ++credits.created
     }
     Credit {
-        objectName: "albumCredit"
-        active: credits.showAlbum && !!reference.title
-        visible: active
-        reference: credits.album
+        objectName: credits.showAlbum ? "albumCredit" : "versionCredit"
+        active: !!reference.title
+        visible: active && (credits.showAlbum || credits.room - before >= Math.min(natural, 48))
+        reference: credits.showAlbum ? credits.album : ({title: credits.version})
         prefix: credits.artists.length ? "  ·  " : ""
         previous: credits.nameAt(credits.artists.length - 1)
     }

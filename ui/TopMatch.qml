@@ -19,7 +19,7 @@ Control {
     padding: 0
     focusPolicy: Qt.TabFocus
     Accessible.role: entry.kind === "track" ? Accessible.Button : Accessible.Link
-    Accessible.name: entry.title || ""
+    Accessible.name: T.named(entry)
     Accessible.description: T.kind(entry.kind)
     Accessible.onPressAction: card.clicked()
     Keys.onReturnPressed: card.clicked()
@@ -112,6 +112,7 @@ Control {
             width: parent.width
             colors: card.colors
             entry: card.entry
+            version: T.version(card.entry)
             fontSize: T.body
         }
         Item {

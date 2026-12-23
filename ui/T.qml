@@ -205,6 +205,17 @@ QtObject {
                 track: "Morceau"
             })[k] || "";
     }
+    // What tells two releases or two recordings of one name apart, such as "Live". Some sources
+    // repeat the kind of a release there.
+    function version(entry) {
+        const text = entry.version || "";
+        return entry.kind === "album" ? text.replace(/[\s\-–]*\b(?:single|ep)$/i, "") : text;
+    }
+    // A title and its version as one text.
+    function named(entry) {
+        const words = version(entry);
+        return (entry.title || "") + (words ? " (" + words + ")" : "");
+    }
     // An album by the word of its source: a single, a live recording…
     function release(type) {
         return ({

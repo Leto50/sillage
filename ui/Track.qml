@@ -61,7 +61,7 @@ Control {
         }
     }
     Accessible.role: isTrack ? Accessible.Button : Accessible.Link
-    Accessible.name: entry.title || ""
+    Accessible.name: T.named(entry)
     Accessible.description: movable ? qsTr("Alt+Up and Alt+Down move this track in the queue") : ""
     Accessible.onPressAction: if (actionable) r.clicked()
     Keys.onReturnPressed: if (actionable) r.clicked()
@@ -188,15 +188,15 @@ Control {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: T.gap / 2
-                LabelText {
-                    id: trackTitle
+                TitleText {
                     objectName: "trackTitle"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    Layout.maximumWidth: natural
+                    entry: r.entry
                     text: r.entry.title || qsTr("Untitled")
-                    textFormat: Text.PlainText
                     color: r.current && !r.immersive ? r.colors.mark : r.colors.text
+                    quiet: r.colors.dim
                     font.weight: Font.DemiBold
                     font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : T.body
                     // The text has its final size at once and only looks like it grows.
@@ -205,8 +205,8 @@ Control {
                     wrapMode: r.wide ? Text.Wrap : Text.NoWrap
                     maximumLineCount: r.wide ? 2 : 1
                     HoverHandler { id: titleHover }
-                    ToolTip.visible: truncated && (titleHover.hovered || r.activeFocus)
-                    ToolTip.text: text
+                    ToolTip.visible: (titleHover.hovered || r.activeFocus) && cut()
+                    ToolTip.text: T.named(r.entry)
                     ToolTip.delay: T.tooltipDelay
                 }
                 LabelText {

@@ -123,7 +123,7 @@ Item {
             return !wanted || title.toLowerCase().includes(wanted);
         }
         title: qsTr("Add to playlist")
-        lead: items.length === 1 ? [items[0].title, items[0].artist].filter(Boolean).join("  ·  ") : ""
+        lead: items.length === 1 ? [T.named(items[0]), items[0].artist].filter(Boolean).join("  ·  ") : ""
         breadth: 440
         // The rows reach a little into the margin, so that their pictures line up with the title.
         readonly property int bleed: 11
@@ -252,7 +252,7 @@ Item {
         readonly property string entered: name.text.trim()
         readonly property bool valid: !!entered && entered !== target?.title
         title: target ? qsTr("Rename playlist") : qsTr("New playlist")
-        lead: !target && items.length === 1 ? qsTr("With “%1”").arg(items[0].title) : ""
+        lead: !target && items.length === 1 ? qsTr("With “%1”").arg(T.named(items[0])) : ""
         breadth: 400
         onOpened: {
             name.forceActiveFocus(Qt.TabFocusReason);

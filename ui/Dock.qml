@@ -1,5 +1,6 @@
 import Sillage 1.0
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
@@ -92,12 +93,20 @@ Rectangle {
                             Component {
                                 id: dockTitle
                                 MediaLink {
+                                    id: toggle
                                     text: titleLoader.title
+                                    label: T.named(n.now)
                                     Accessible.role: Accessible.Button
-                                    Accessible.name: qsTr("Toggle playback for %1").arg(text)
-                                    tint: T.text
+                                    Accessible.name: qsTr("Toggle playback for %1").arg(label)
                                     font.pixelSize: T.mediaTitle
                                     font.weight: Font.DemiBold
+                                    contentItem: TitleText {
+                                        entry: n.now
+                                        text: toggle.text
+                                        font: toggle.font
+                                        color: toggle.hovered || toggle.activeFocus ? T.accent : T.text
+                                    }
+                                    ToolTip.visible: hovered && contentItem.cut()
                                     onClicked: n.cmd(Source.Toggle)
                                 }
                             }

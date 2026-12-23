@@ -75,7 +75,7 @@ Popup {
                     padding: 0
                     focusPolicy: Qt.NoFocus
                     highlighted: popup.highlighted === index
-                    Accessible.name: [modelData.title, [kind, modelData.artist,
+                    Accessible.name: [T.named(modelData), [kind, modelData.artist,
                         modelData.kind === "album" ? modelData.year : ""].filter(Boolean).join(" · ")].join(", ")
                     onClicked: popup.chosen(modelData)
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -102,12 +102,11 @@ Popup {
                             anchors.right: kindLabel.left
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
-                            LabelText {
+                            TitleText {
                                 objectName: "suggestionTitle"
                                 width: parent.width
-                                text: row.modelData.title
-                                textFormat: Text.PlainText
-                                font.weight: T.semibold
+                                entry: row.modelData
+                                quiet: row.quiet
                             }
                             LabelText {
                                 width: parent.width

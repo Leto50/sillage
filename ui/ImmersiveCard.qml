@@ -46,10 +46,11 @@ Rectangle {
                 to: 1
                 duration: T.slow || T.fast
             }
-            LabelText {
+            TitleText {
+                objectName: "immersiveTitle"
                 Layout.fillWidth: true
+                entry: n.now
                 text: n.now.title || qsTr("Nothing playing")
-                textFormat: Text.PlainText
                 font.pixelSize: T.body + 4
                 font.weight: Font.DemiBold
             }
