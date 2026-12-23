@@ -348,6 +348,7 @@ ApplicationWindow {
                 // Only the subject of a detail page owns artwork. Lists have no cover.
                 art: n.page === "detail" ? (content.item as ArtistPage)?.backdrop ?? n.backdrop
                     : n.page === "track" ? (content.item as TrackDetail)?.entry.art || "" : ""
+                awaiting: n.page === "detail" || n.page === "track"
             }
             Loader {
                 id: content

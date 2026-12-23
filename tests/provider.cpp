@@ -861,13 +861,13 @@ class ProviderTest : public QObject {
             }
         }
         auto pane = window->findChild<QQuickItem *>("pageGlass");
-        auto artwork = window->findChild<QQuickItem *>("backdrop");
+        const auto artwork = [pane] { return pane->findChild<QQuickItem *>("backdrop"); };
         auto panelSurface = panel->findChild<QQuickItem *>("panelSurface");
-        QVERIFY(artwork && pane && panelSurface);
+        QVERIFY(pane && artwork() && panelSurface);
         const auto columns = system.columnColors({});
         QCOMPARE(window->color(), columns["window"].value<QColor>());
         QCOMPARE(panelSurface->property("tones").toMap(), columns["panel"].toMap());
-        QVERIFY(artwork->property("source").toUrl().isEmpty());
+        QVERIFY(artwork()->property("source").toUrl().isEmpty());
         const auto accent = system.appearance()["accent"].value<QColor>();
         QCOMPARE(pane->property("primary").value<QColor>(), accent);
         const QVariantMap album{{"key", "cover"},
@@ -877,14 +877,15 @@ class ProviderTest : public QObject {
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
                                           Q_ARG(QVariant, album), Q_ARG(QVariant, "")));
         QTRY_VERIFY(pane->property("hasPalette").toBool());
-        QCOMPARE(artwork->property("source").toUrl(), QUrl("qrc:/assets/art/0.jpg"));
-        QVERIFY(!artwork->isVisible());
-        QCOMPARE(artwork->property("mipmap"), QVariant(false));
+        QCOMPARE(artwork()->property("source").toUrl(), QUrl("qrc:/assets/art/0.jpg"));
+        QVERIFY(!artwork()->isVisible());
+        QCOMPARE(artwork()->property("mipmap"), QVariant(false));
         system.setPreference("blur", false);
         QVERIFY(pane->property("hasPalette").toBool());
         QVERIFY(system.appearance()["showBackdrop"].toBool());
         system.setPreference("showBackdrop", false);
-        QVERIFY(artwork->property("source").toUrl().isEmpty());
+        QTRY_VERIFY(!pane->property("hasPalette").toBool());
+        QVERIFY(artwork()->property("source").toUrl().isEmpty());
         QCOMPARE(pane->property("primary").value<QColor>(), accent);
         System restored(source);
         QCOMPARE(restored.appearance(), system.appearance());
@@ -1065,9 +1066,8 @@ class ProviderTest : public QObject {
         const auto shades = [&](const QString &art) {
             QList<QColor> result;
             if (!open(art) || !QTest::qWaitFor([&] {
-                    return pane->property("hasPalette").toBool() &&
-                           pane->findChild<QQuickItem *>("backdrop")->property("source").toUrl() ==
-                               QUrl(art);
+                    const auto front = pane->property("front").value<QQuickItem *>();
+                    return front->property("art").toString() == art && front->opacity() == 1;
                 }))
                 return result;
             const auto grab = pane->grabToImage(QSize(64, 40));
@@ -1120,7 +1120,7 @@ class ProviderTest : public QObject {
                         QCOMPARE(frame.pixelColor(column, row).alpha(), 255);
 
         ui.system.setPreference("showBackdrop", false);
-        QVERIFY(!pane->property("hasPalette").toBool());
+        QTRY_VERIFY(!pane->property("hasPalette").toBool());
         QCOMPARE(colors(), theme);
     }
     void discordSettings() {

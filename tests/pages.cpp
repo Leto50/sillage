@@ -418,6 +418,49 @@ class PagesTest : public QObject {
         QVERIFY(!page()->property("wide").toBool());
     }
 
+    // The colours of a page stay until those of the next one are there.
+    void pageColours() {
+        open();
+        auto *pane = window->findChild<QQuickItem *>("pageGlass");
+        auto *patience = window->findChild<QObject *>("coverPatience");
+        QVERIFY(pane && patience);
+        const auto show = [&](const QString &art) {
+            visit("detail",
+                  {{"key", "at " + art}, {"kind", "album"}, {"title", "Album"}, {"art", art}});
+        };
+        const auto front = [pane] { return pane->property("front").value<QQuickItem *>(); };
+        const auto coloured = [pane] { return pane->property("hasPalette").toBool(); };
+        const auto shown = [&] {
+            return front()->opacity() == 1 ? front()->property("art").toString() : QString();
+        };
+        const QString sunset = "qrc:/assets/art/0.jpg", daylight = "qrc:/assets/art/2.jpg";
+        patience->setProperty("interval", 60000);
+        show(sunset);
+        QTRY_COMPARE(shown(), sunset);
+        QVERIFY(coloured());
+        QSignalSpy lost(pane, SIGNAL(hasPaletteChanged()));
+        show(daylight);
+        QTRY_COMPARE(shown(), daylight);
+        // This page does not know its cover yet.
+        show({});
+        QTRY_COMPARE(front()->property("art").toString(), QString());
+        QVERIFY(coloured());
+        show(sunset);
+        QTRY_COMPARE(shown(), sunset);
+        QVERIFY(lost.isEmpty());
+        // Without one in the end, it takes the colours of the theme.
+        patience->setProperty("interval", 1);
+        show({});
+        QTRY_VERIFY(!coloured());
+
+        // A list has no cover to wait for.
+        patience->setProperty("interval", 60000);
+        show(sunset);
+        QTRY_COMPARE(shown(), sunset);
+        visit("albums");
+        QTRY_VERIFY(!coloured());
+    }
+
     // The most played songs give their name to the section, and a slow service completes the page.
     void topTracks() {
         open();
