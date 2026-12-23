@@ -441,6 +441,17 @@ class HomeTest : public QObject {
         QVERIFY(broken);
         QVERIFY(
             QMetaObject::invokeMethod(page, "positionViewAtIndex", Q_ARG(int, 2), Q_ARG(int, 0)));
+        // A shelf ends with its own space, so that an empty one leaves no gap between the others.
+        const auto rowAt = [&](int row) {
+            QQuickItem *item = nullptr;
+            QMetaObject::invokeMethod(page, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, item),
+                                      Q_ARG(int, row));
+            return item;
+        };
+        QTRY_VERIFY(rowAt(3) && rowAt(4));
+        QCOMPARE(rowAt(3)->height(), 0);
+        QTRY_COMPARE(rowAt(4)->y(), broken->y() + broken->height());
+        QVERIFY(broken->property("bottomPadding").toReal() >= 16);
         auto retry =
             findItems(broken, [](QQuickItem *item) { return item->objectName() == "shelfRetry"; });
         QCOMPARE(retry.size(), 1);

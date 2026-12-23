@@ -794,6 +794,9 @@ class Tests : public QObject {
         QTRY_COMPARE(playback.upcomingTime(), 638 * 60);
         QVERIFY(playback.upcomingPartial());
         QCOMPARE(playback.time.current.duration, 60);
+        // A playlist lists the current track by its address at the music service.
+        QCOMPARE(playback.time.current.key, "library://track/0");
+        QCOMPARE(playback.state()["aliases"].toStringList(), QStringList{"disk://track/0"});
         QCOMPARE(reads, (QList<std::pair<int, int>>{{101, 500}, {601, 39}}));
         // It stays known when the playback advances.
         reads.clear();

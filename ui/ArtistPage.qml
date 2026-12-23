@@ -203,7 +203,7 @@ Flickable {
                         columns: places
                         entry: modelData
                         width: places.width
-                        current: !!entry.key && entry.key === n.now.key
+                        current: n.playsNow(entry.key)
                         onClicked: n.open(entry)
                     }
                 }

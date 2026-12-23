@@ -61,9 +61,9 @@ Control {
             anchors.fill: parent
             visible: n.canPlay && (song.revealed || activeFocus)
             focusPolicy: Qt.TabFocus
-            glyph: n.playing ? "pause" : "play"
+            glyph: n.toggleGlyph
             size: 17
-            hint: n.playing ? qsTr("Pause") : qsTr("Play track")
+            hint: !n.playing ? qsTr("Play track") : n.canPause ? qsTr("Pause") : qsTr("Stop playback")
             tint: "white"
             background: Rectangle {
                 radius: cover.radius

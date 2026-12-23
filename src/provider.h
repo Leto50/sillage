@@ -48,6 +48,8 @@ struct Media {
     // Open identifiers of the recording: MusicBrainz ID and ISRCs.
     QString recordingId;
     QStringList isrcs;
+    // For the current item: its other keys at the source, where a list may use one of them.
+    QStringList aliases;
     // For a row of a playlist: the playlist that lists it and the source's own identity of this
     // occurrence, which tells repeated tracks apart.
     QString playlist, entry;

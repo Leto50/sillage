@@ -27,7 +27,7 @@ Flickable {
         }
         return merged;
     }
-    readonly property bool current: !!entry.key && entry.key === n.now.key
+    readonly property bool current: n.playsNow(entry.key)
     readonly property real inner: width - 2 * T.margin
     readonly property bool slim: inner < 760
     readonly property bool shown: visible && Window.visibility !== Window.Minimized

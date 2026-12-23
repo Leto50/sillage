@@ -11,6 +11,8 @@ Flow {
     // How the names read. Plain facts are quieter, unless they are names too.
     property int weight: Font.Medium
     property color ink: colors.dim
+    // What follows a name at the end of a line: the icon of a link, or a comma.
+    readonly property int tail: 12
     readonly property var items: links.map((link, index) => ({link, text: link.title, last: index === links.length - 1}))
         .concat(notes.filter(Boolean).map(text => ({text, link: null, last: true})))
     visible: items.length > 0
@@ -48,7 +50,7 @@ Flow {
                         colors: facts.colors
                         tint: facts.colors.text
                         text: fact.modelData.text
-                        width: Math.min(implicitWidth, facts.width - T.pad)
+                        width: Math.min(implicitWidth, facts.width - facts.tail)
                         font.pixelSize: facts.fontSize
                         font.weight: facts.weight
                         onClicked: n.open(fact.modelData.link)
@@ -74,7 +76,7 @@ Flow {
                 LabelText {
                     text: fact.modelData.text
                     textFormat: Text.PlainText
-                    width: Math.min(implicitWidth, facts.width - T.pad)
+                    width: Math.min(implicitWidth, facts.width - (fact.modelData.last ? 0 : facts.tail))
                     color: facts.ink
                     font.pixelSize: facts.fontSize
                     font.weight: fact.modelData.link ? facts.weight : Font.Normal

@@ -438,6 +438,95 @@ class PagesTest : public QObject {
         QCOMPARE(ui->rail.count(), 4);
     }
 
+    // A list may name the playing song by another key than the queue does.
+    void playingRow() {
+        open();
+        visit("tracks");
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        source->answer(Section::Tracks, songs(3));
+        QTRY_COMPARE(shown("mediaRow", page()).size(), 3);
+        const auto marked = [&] {
+            QStringList keys;
+            for (auto *row : shown("mediaRow", page()))
+                if (row->property("current").toBool())
+                    keys << row->property("entry").toMap()["key"].toString();
+            return keys;
+        };
+        Timeline now;
+        now.state = Transport::Playing;
+        now.current = {"song-2", "Song 2", "Artist", "", "track", 60};
+        emit source->timeline(now);
+        QTRY_COMPARE(marked(), QStringList{"song-2"});
+        now.current = {"library-1", "Song 1", "Artist", "", "track", 60};
+        emit source->timeline(now);
+        QTRY_COMPARE(marked(), QStringList());
+        now.current.aliases = {"copy-1", "song-1"};
+        emit source->timeline(now);
+        QTRY_COMPARE(marked(), QStringList{"song-1"});
+    }
+
+    // Some outputs can only stop. The page of the playing song says so, like the player.
+    void outputWithoutPause() {
+        open();
+        source->selectable = true;
+        const auto song = songs(1).first();
+        QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, song.view())));
+        QTRY_VERIFY(item("playEntity"));
+        QCOMPARE(item("playEntity")->property("glyph").toString(), "play");
+        emit source->outputs({{"speaker", "Speaker", 50, true}});
+        emit source->session.outputRequested("speaker");
+        Timeline now;
+        now.state = Transport::Playing;
+        now.current = song;
+        emit source->timeline(now);
+        QTRY_COMPARE(item("playEntity")->property("glyph").toString(), "pause");
+        QCOMPARE(item("playEntity")->property("text").toString(), "Pause");
+        emit source->outputs({{"speaker", "Speaker", 50, false}});
+        QTRY_COMPARE(item("playEntity")->property("glyph").toString(), "stop");
+        QCOMPARE(item("playEntity")->property("text").toString(), "Stop");
+        QVERIFY(button("stop", item("playerDock")));
+        QVERIFY(!button("pause", item("playerDock")));
+    }
+
+    // Artists stay whole in their order. The one where the room ends is cut, the next ones are out.
+    void artistsWithoutRoom() {
+        open();
+        auto song = songs(1).first();
+        song.artists = {{"one", "Maison Nord", "artist"},
+                        {"two", "Pacific Club", "artist"},
+                        {"three", "Harbour Lights", "artist"}};
+        visit("tracks");
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        source->answer(Section::Tracks, {song});
+        QTRY_COMPARE(shown("mediaCredit", page()).size(), 3);
+        const auto cut = [](QQuickItem *link) {
+            return link->property("contentItem")
+                .value<QQuickItem *>()
+                ->property("truncated")
+                .toBool();
+        };
+        int full = 0, shortened = 0;
+        for (int width = 600; width <= 1700; width += 50) {
+            window->resize(width, 700);
+            settled(item("mediaRow", page()));
+            const auto links = shown("mediaCredit", page());
+            QCOMPARE(links.size(), 3);
+            const auto *line = links.first()->parentItem()->parentItem();
+            const auto place = QByteArray::number(width);
+            QVERIFY2(links.first()->width() > 0, place);
+            for (int at = 0; at < 3; ++at) {
+                const auto *slot = links[at]->parentItem();
+                // The layout works in whole pixels.
+                QVERIFY2(slot->x() + slot->width() <= line->width() + 1, place);
+                QCOMPARE(links[at]->isEnabled(), slot->width() > 0);
+                if (at > 0 && slot->width() > 0)
+                    QVERIFY2(!cut(links[at - 1]), place);
+            }
+            ++(cut(links.last()) || links.last()->width() <= 0 ? shortened : full);
+        }
+        QVERIFY(full > 0 && shortened > 0);
+    }
+
     // A link knows little about its album. The page starts with the picture of the song that led to
     // it, and the source completes the rest.
     void albumFromALink() {

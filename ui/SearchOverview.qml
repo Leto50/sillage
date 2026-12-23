@@ -148,7 +148,7 @@ Flickable {
                             banded: index % 2 === 0
                             entry: modelData
                             width: list.width
-                            current: !!entry.key && entry.key === n.now.key
+                            current: n.playsNow(entry.key)
                             onClicked: n.play(entry, false, false)
                         }
                     }

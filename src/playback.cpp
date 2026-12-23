@@ -197,6 +197,7 @@ qint64 Playback::elapsedMs() const {
 }
 QVariantMap Playback::state() const {
     return {{"current", time.current.view()},
+            {"aliases", time.current.aliases},
             {"origin", time.origin.view()},
             {"originPlace", time.originPlace},
             {"originSize", time.originSize},

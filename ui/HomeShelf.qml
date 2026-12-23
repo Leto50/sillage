@@ -55,6 +55,8 @@ Column {
     }
 
     visible: !hidden
+    // The space below belongs to the shelf, so that an empty one leaves no gap.
+    bottomPadding: T.shelfSpacing
     height: hidden ? 0 : implicitHeight
     spacing: T.tight ? 8 : 12
     // A shelf is idle only when it is new. Requesting it while Qt still initializes `status` would
@@ -272,7 +274,7 @@ Column {
                 width: ListView.view.width
                 entry: modelData
                 alternate: index % 2 === 0
-                current: !!entry.key && entry.key === n.now.key
+                current: n.playsNow(entry.key)
                 onClicked: n.open(entry)
             }
         }

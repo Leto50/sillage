@@ -30,8 +30,8 @@ Row {
         pill: true
         visible: n.canPlay
         enabled: actions.ready
-        glyph: actions.playing ? "pause" : "play"
-        text: actions.playing ? qsTr("Pause") : "Lecture"
+        glyph: actions.playing ? n.toggleGlyph : "play"
+        text: !actions.playing ? "Lecture" : n.canPause ? qsTr("Pause") : qsTr("Stop")
         font.pixelSize: actions.fontSize
         onClicked: actions.play(false)
     }

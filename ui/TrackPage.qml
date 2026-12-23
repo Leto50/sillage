@@ -160,7 +160,7 @@ ListView {
         width: view.inner
         number: index + 1
         banded: index % 2 === 0
-        current: entry.key === n.now.key && !!entry.key
+        current: n.playsNow(entry.key)
         onClicked: n.open(entry)
         Rectangle {
             anchors.fill: parent

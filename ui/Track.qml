@@ -134,8 +134,8 @@ Control {
                 size: T.icon
                 visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
                 focusPolicy: Qt.TabFocus
-                glyph: r.immersive && r.current && n.playing ? "pause" : "play"
-                hint: glyph === "pause" ? qsTr("Pause") : qsTr("Play track")
+                glyph: r.immersive && r.current ? n.toggleGlyph : "play"
+                hint: glyph === "play" ? qsTr("Play track") : n.canPause ? qsTr("Pause") : qsTr("Stop playback")
                 tint: "white"
                 background: Rectangle {
                     radius: Math.min(T.radius, width / 6)

@@ -51,7 +51,7 @@ RowLayout {
         Layout.maximumWidth: natural
         Layout.minimumWidth: Math.min(natural, 90)
         // The separators and the icon of the last name take a little more than the plain text.
-        readonly property int natural: Math.ceil(names.advanceWidth) + 3 * specs.artists.length + 10
+        readonly property int natural: Math.ceil(names.advanceWidth) + 3 * specs.artists.length + 12
         TextMetrics {
             id: names
             text: specs.artists.length ? specs.artists.map(artist => artist.title).join(", ") : specs.entry.artist || ""

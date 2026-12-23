@@ -356,6 +356,9 @@ class AnalysisUiTest : public QObject {
         QCOMPARE(artist->property("text").toString(), "Artiste");
         QCOMPARE(record->property("text").toString(), "Album");
         QTRY_VERIFY(artist->width() > 10);
+        // A single name has all the room that it needs.
+        auto name = artist->property("contentItem").value<QQuickItem *>();
+        QVERIFY(name && !name->property("truncated").toBool());
         // The page asks for nothing that it does not show.
         QCOMPARE(source.resolved, QStringList{"two"});
         QVERIFY2(!credits->isVisible(), "Nothing is asked before the engine starts");
@@ -434,6 +437,19 @@ class AnalysisUiTest : public QObject {
         QVERIFY(!shown("songYear") && !shown("songLength") && !shown("trackShare"));
         QCOMPARE(rows().size(), 0);
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+
+        // The queue may know the song of the page by another key.
+        const auto current = [window] {
+            auto page = window->findChild<QQuickItem *>("trackDetail");
+            return page && page->property("current").toBool();
+        };
+        QTRY_VERIFY(current());
+        auto elsewhere = playing("library-two", 180, 10);
+        emit source.timeline(elsewhere);
+        QTRY_VERIFY(!current());
+        elsewhere.current.aliases = {"two"};
+        emit source.timeline(elsewhere);
+        QTRY_VERIFY(current());
 
         // Leaving the page releases its subject.
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));

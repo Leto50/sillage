@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+// The artists of an entry and its album, on one line. Names stay whole in their order. When the room
+// ends, the name there is cut and the next ones are left out.
 RowLayout {
     id: credits
     property QtObject colors: T
@@ -9,6 +11,7 @@ RowLayout {
     property string fallback: ""
     property bool showArtists: true
     property bool showAlbum: false
+    // Two lines suit a single name.
     property int lines: 1
     property int fontSize: T.small
     property int weight: Font.Normal
@@ -16,9 +19,18 @@ RowLayout {
     // Plain text after the credits, such as a year.
     property string note: ""
     property var artistCredits: entry.artists || []
-    readonly property var artists: showArtists ? artistCredits : []
+    readonly property var artists: !showArtists ? [] : artistCredits.length ? artistCredits
+        : [{title: entry.artist || fallback}].filter(artist => artist.title)
     readonly property var album: entry.album || ({})
+    readonly property real room: width - (extra.visible ? extra.implicitWidth : 0)
+    // A list can create the names of its rows in any order.
+    property int created: 0
+    function nameAt(index) {
+        return created > 0 ? names.itemAt(index) : null;
+    }
     spacing: 0
+    // Whatever the names need now, the line can get shorter.
+    Layout.minimumWidth: 0
     component PlainCredit: LabelText {
         id: plainText
         textFormat: Text.PlainText
@@ -36,9 +48,15 @@ RowLayout {
         required property var reference
         property string prefix: ""
         property string suffix: ""
+        property Item previous: null
+        readonly property int natural: Math.ceil(implicitWidth)
+        readonly property int before: previous ? previous.before + previous.natural : 0
+        // A name without room takes no focus.
+        enabled: width > 0
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        Layout.maximumWidth: Math.ceil(implicitWidth)
+        Layout.minimumWidth: Math.max(0, Math.min(natural, credits.room - before))
+        Layout.preferredWidth: natural
+        Layout.maximumWidth: natural
         sourceComponent: n.canBrowse && reference.key ? linked : plain
         Component {
             id: linked
@@ -62,27 +80,27 @@ RowLayout {
         }
     }
     Repeater {
+        id: names
         model: credits.artists
         delegate: Credit {
             required property var modelData
             required property int index
             reference: modelData
             suffix: index + 1 < credits.artists.length ? ", " : ""
+            previous: credits.nameAt(index - 1)
         }
-    }
-    PlainCredit {
-        visible: credits.showArtists && !credits.artists.length && !!text
-        Layout.fillWidth: true
-        Layout.maximumWidth: Math.ceil(implicitWidth)
-        text: credits.entry.artist || credits.fallback
+        onItemAdded: ++credits.created
     }
     Credit {
         objectName: "albumCredit"
-        visible: credits.showAlbum && !!reference.title
+        active: credits.showAlbum && !!reference.title
+        visible: active
         reference: credits.album
-        prefix: credits.showArtists && (credits.artists.length || credits.entry.artist || credits.fallback) ? "  ·  " : ""
+        prefix: credits.artists.length ? "  ·  " : ""
+        previous: credits.nameAt(credits.artists.length - 1)
     }
     PlainCredit {
+        id: extra
         visible: !!credits.note
         text: "  ·  " + credits.note
     }

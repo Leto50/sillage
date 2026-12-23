@@ -38,9 +38,8 @@ ListView {
     }
     leftMargin: T.margin
     rightMargin: T.margin
-    bottomMargin: T.pageBottom
-    // Keep shelf origins on whole pixels when a placeholder changes height.
-    spacing: T.shelfSpacing
+    // The last shelf has its own space below it.
+    bottomMargin: T.pageBottom + T.pad - T.shelfSpacing
     // Shelves load their items when their delegate exists: what is visible, plus one screen.
     cacheBuffer: Math.max(0, height)
     model: home
@@ -67,6 +66,7 @@ ListView {
         width: view.width - 2 * T.margin
         spacing: T.gap
         Item {
+            visible: !home.count
             Layout.preferredHeight: T.pad
         }
         LabelText {

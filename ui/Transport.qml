@@ -33,11 +33,10 @@ RowLayout {
     }
     Step {
         enabled: n.canPlay
-        readonly property bool canPause: n.demo || player.state.canPause
-        glyph: player.state.pending ? "pause" : !n.playing ? "play" : canPause ? "pause" : "stop"
+        glyph: player.state.pending ? "pause" : n.toggleGlyph
         size: transport.roomy ? T.title : Math.min(T.title, implicitWidth)
         hint: player.state.pending ? qsTr("Cancel pending playback")
-            : !n.playing ? qsTr("Play") : canPause ? qsTr("Pause") : qsTr("Stop playback")
+            : !n.playing ? qsTr("Play") : n.canPause ? qsTr("Pause") : qsTr("Stop playback")
         onClicked: n.cmd(Source.Toggle)
     }
     Step {

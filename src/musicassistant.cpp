@@ -545,7 +545,10 @@ void MusicAssistant::sync() {
                     elapsed += delta * q["playback_speed"].toDouble(1);
             }
             auto repeat = q["repeat_mode"].toString();
-            const auto current = media(q["current_item"].toObject());
+            auto current = media(q["current_item"].toObject());
+            current.aliases = addresses(q["current_item"]["media_item"]);
+            current.aliases.removeIf(
+                [&](const QString &key) { return key.isEmpty() || key == current.key; });
             if (currentLookup != current.key) {
                 currentLookup = current.key;
                 if (!current.key.isEmpty() && current.kind == "track") {

@@ -98,6 +98,14 @@ QtObject {
     property int volume: 65
     property var now: demo ? sample : player.state.current
     property bool playing: demo ? !paused : player.state.playing
+    // Some outputs can only stop.
+    readonly property bool canPause: demo || player.state.canPause
+    readonly property string toggleGlyph: !playing ? "play" : canPause ? "pause" : "stop"
+    // A list may know the playing song by another key than the queue does.
+    readonly property var aliases: demo ? [] : player.state.aliases
+    function playsNow(key) {
+        return !!key && (key === now.key || aliases.includes(key));
+    }
     property var demoQueue: Demo.list("tracks").slice(1).map((item, index) =>
         Object.assign(item, {id: "demo-entry-" + index, removable: true, movable: true}))
     property var demoFavorites: ({track2: true, track6: true})
