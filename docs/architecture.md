@@ -51,6 +51,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/StationCard.qml` and `ui/StationArt.qml` | A station on the home page, as a wide card, a tile or a low strip, and its artwork, drawn by `station.frag`. The same artwork makes the band of a playlist. |
 | `ui/PageTitle.qml` and `ui/HeaderAnchor.qml` | The title of the home, library and settings pages, and the rule that keeps a page at its beginning when its header changes height. |
 | `ui/SongRow.qml`, `ui/SongColumns.qml` and `ui/SongNames.qml` | A song on one line, the place of each of its columns, and their names above the list. See [lists of songs](#lists-of-songs). |
+| `ui/TitleText.qml` | A title and its version, such as "Live", on one line. See [versions of a title](#versions-of-a-title). |
 | `ui/EntityHeader.qml`, `ui/EntityActions.qml`, `ui/FactLine.qml` and `ui/Portrait.qml` | The top of an album, an artist, a playlist or a song: picture, name, facts that may lead to another page, and buttons. An artist without a picture shows initials. |
 | `ui/PageHead.qml` | The title of a library page, with the size of the library and the actions of the page. |
 | `ui/MediaCard.qml`, `ui/CardCover.qml`, `ui/AlbumCard.qml` and `ui/ArtistCard.qml` | What every card shares: the click, the keyboard and the menu. Then a cover with its play button, and the cards made of them. |
@@ -231,6 +232,18 @@ One `SongColumns` object measures the list and gives the place of every column t
 A source may know one song under several keys. `Media::aliases` carries the other keys of the current song, and `Navigation.playsNow` compares a row with all of them. Every view asks it which song plays.
 
 `Provider::requestCount` asks how many items a library section holds, and the source answers with `counted(ticket, total)` if it can. A library page asks for it with its first rows and never waits for it. Without an answer, the page shows its total once the whole section is loaded.
+
+### Versions of a title
+
+A source may give apart from a title what tells two recordings or two releases of one name apart, such as "Live" or "Deluxe Edition". `Media::version` carries it, and the interface writes it in a quieter ink:
+
+- `TitleText` puts it after the title in lists, both queues, the players, suggestions and menus. The title comes first. Its version takes the room that is left, and shows only if it can be read there.
+- Under a cover, it follows the year or the artists.
+- The page of an album or a song gives it a line of its own below the name.
+
+Tooltips and accessible names have both in full. `T.version` prepares the text: some sources write there that an album is a single or an EP, and these words are left out. Nothing is read from the title itself, so a source that writes "Live" in the title shows it as a part of the title.
+
+`TitleText` places the version from widths only. While a text looks for its width, Qt changes `truncated` without a signal, and a binding that reads it at that moment keeps the wrong value.
 
 ### Artist page
 

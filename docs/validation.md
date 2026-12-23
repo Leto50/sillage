@@ -20,6 +20,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
 - **panels_ui** opens the queue and the lyrics with a scripted source. It covers what the panel says when it has nothing to list, the song at its top, the output that stops after the current song, the timing controls and the keyboard cursor. Its `wraps` case sings more than 50 lines in Latin and Japanese script in three windows and checks that no word changes rows and no line moves. Its `following` case checks that the sung line stays in the middle, that nothing visible is cut, and that a pointed list is readable.
+- **versions_ui** follows the version of a title, such as "Live", through lists, covers, both queues, the players, suggestions, the closest result, menus, and the pages of an artist, an album and a song. It checks that the title keeps its place, that a version is cut first and left out where it cannot be read, that a column that narrows and widens gives it back, and that the tooltip and the accessible name are complete.
 - **settings_ui** drives the settings with the keyboard and the pointer, and a scripted session in place of a server. It covers the four tabs and their history, the drawn choices, the switches, the values that replace those of the theme, a value that cannot be used, the first launch with a refused address and a refused token, a lost connection, the form that comes back when the server refuses the token, local listening and the pairing code. Its `readable` case checks that no text is cut and nothing leaves the page in three windows and both densities.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
@@ -758,7 +759,7 @@ On 2026-12-23 the application ran under Xvfb with Mesa against a disposable 2.11
 
 Beside an open panel, the pages also passed under it in small windows. They now stay beside it at 939 × 1004, 1100 × 760 and 900 × 580.
 
-The same day, each of the 133 interface cases ran alone on an NVIDIA GeForce RTX 4060 Laptop GPU with driver 620.85.02, in a headless gamescope 3.17.3, as a Wayland client with OpenGL ES 3.2 and as an XWayland client with OpenGL 4.6. Of these 266 runs, 265 passed. In the other one the window never appeared, after an error of the compositor, and the same case then passed 30 times out of 30. The cases are those of the suites named `*_ui`. The software renderer skips the ones that read a shader.
+The same day, each of the 140 interface cases ran alone on an NVIDIA GeForce RTX 4060 Laptop GPU with driver 620.85.02, in a headless gamescope 3.17.3, as a Wayland client with OpenGL ES 3.2 and as an XWayland client with OpenGL 4.6. Of these 280 runs, 279 passed. In the other one the window never appeared, after an error of the compositor, and the same case then passed 30 times out of 30. The cases are those of the suites named `*_ui`. The software renderer skips the ones that read a shader.
 
 One of them, on Wayland:
 
@@ -771,7 +772,7 @@ For XWayland, the inner command starts with `env -u WAYLAND_DISPLAY QT_QPA_PLATF
 
 The disposable server had no music service. The owner of a server with Apple Music opened artist pages on their own library on 22 and 23 December 2026. They found compilations among the albums, which have had their own row since.
 
-Not checked: services other than Apple Music, these screens in a Hyprland session, an Xorg session, other GPUs, a physical HiDPI screen, and a screen reader.
+Not checked: services other than Apple Music, the versions of titles with a live server, these screens in a Hyprland session, an Xorg session, other GPUs, a physical HiDPI screen, and a screen reader.
 
 ### Cost of the new screens
 
@@ -785,6 +786,8 @@ Measured at 1892 × 1004 on the same GPU with OpenGL ES 3.2, full motion, a scri
 | Scrolling the queue panel | 60 | 20.5–20.6 % | 284 MiB |
 
 The former panels took 7.2 to 7.4 % with the lyrics and 20.8 to 22.1 % while scrolling. An album page with the animated glass takes 9.6 to 10.6 % of one core, against 9.7 to 9.9 % before its colours could fade.
+
+Scrolling 4,000 songs at 1,440 pixels per second stays at 60 frames per second. When half of the songs have a version, it takes 22.6 % of one core on average, against 21.3 % when Sillage did not show versions. Without any version, the difference is within the spread of the runs.
 
 ### Interface strings
 

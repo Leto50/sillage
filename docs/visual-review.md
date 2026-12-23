@@ -324,6 +324,8 @@ These controls moved or went:
 - The song page names its artists with links instead of portraits. The full release date is in the tooltip of the year.
 - The playlist chooser no longer names the owner of a playlist. Suggestions no longer show the year of an album.
 
+One addition goes beyond the mockup and the issue. Music Assistant gives the version of a title apart, and Sillage did not show it, so a live recording looked like the studio one. The version now follows the title in a quieter ink, as « Récif » does in [Songs](screenshots/visual/wide/final/tracks.webp). The maintainer chose this look between two on 23 December 2026. See [versions of a title](architecture.md#versions-of-a-title).
+
 Differences from the mockup that stay, besides those of sections 8 and 9:
 
 - The pictures of the demo artists are drawings. The mockup used photographs, which only a live source supplies.
@@ -332,10 +334,11 @@ Differences from the mockup that stay, besides those of sections 8 and 9:
 
 ### Verification
 
-- Built with `cmake --build build` and ran the 24 CTest suites with Qt 6.12.1. All passed. New suites cover the pages, the panels, the menus, the settings and the listings of Music Assistant. The [validation guide](validation.md#automated-checks) describes them.
-- Ran the 133 cases of the interface suites one by one on the RTX 4060 Laptop GPU, on native Wayland with OpenGL ES 3.2 and on XWayland with OpenGL 4.6, in a headless compositor. [Results and command](validation.md#checks).
+- Built with `cmake --build build` and ran the 25 CTest suites with Qt 6.12.1. All passed. New suites cover the pages, the panels, the menus, the settings, the versions of a title and the listings of Music Assistant. The [validation guide](validation.md#automated-checks) describes them.
+- Ran the 140 cases of the interface suites one by one on the RTX 4060 Laptop GPU, on native Wayland with OpenGL ES 3.2 and on XWayland with OpenGL 4.6, in a headless compositor. [Results and command](validation.md#checks).
 - Viewed the screens against a disposable Music Assistant 2.11.0 server, in the window sizes and with the settings of a real desktop, then in the light theme. The [five defects](validation.md#checks) that the demo had hidden are fixed.
 - Compared each screen with the mockup side by side at 1440 × 900.
+- Compared 64 captures of the demo, in both sizes, with those of the interface before it showed versions. With a still glass and no animation, nothing else differs beyond the noise between two runs.
 - Followed the recording frame by frame. A page used to pass through the bare theme for two frames between two covers. `pageColours` checks that it no longer does.
 - `bandContrast`, `glassContrast` and `dialogContrast` read the pixels behind the text of playlists, suggestions and dialogs, over difficult pictures and plain sheets of six colours in both themes. Each text reaches at least 4.5:1, and the large names of playlists 3:1.
 - The new background of the pages costs nothing measurable, and neither do the panels. [Figures](validation.md#cost-of-the-new-screens).
