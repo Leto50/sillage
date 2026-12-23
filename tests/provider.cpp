@@ -2477,9 +2477,9 @@ class ProviderTest : public QObject {
         // The queue is measured while its time is displayed: the rest of this track and the others.
         QVERIFY(source.measuring);
         const auto ends = [&](int seconds) {
-            // The test may cross a minute.
+            // The test may cross a minute, or a second where the language displays them.
             QStringList times;
-            for (int late : {-6, 0, 6})
+            for (int late = -6; late <= 6; ++late)
                 times << "→ " + QLocale().toString(
                                     QDateTime::currentDateTime().addSecs(seconds + late).time(),
                                     QLocale::ShortFormat);
