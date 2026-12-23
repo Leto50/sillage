@@ -68,7 +68,8 @@ function profile(item){
  }
  if(item.kind!=="artist")
   return {}
- return {genres:["Électronique","Synthpop"],formed:2016,wideArt:place(item)===3?"qrc:/assets/art/3.jpg":"",
+ return {art:item.art||make("artist",place(item)).art,genres:["Électronique","Synthpop"],formed:2016,
+  wideArt:place(item)===3?"qrc:/assets/art/3.jpg":"",
   biography:"Duo formé à Nantes, "+item.title+" compose une musique électronique jouée en direct, entre nappes "
    +"analogiques et batterie acoustique. Leur premier album a été enregistré en neuf nuits dans un ancien cinéma. "
    +"Texte de démonstration."}
