@@ -313,11 +313,10 @@ class PlayingTest : public QObject {
         auto song = songs(1).first();
         song.album = {"record", "Record", "album"};
         report(song);
-        const auto title = [this] {
-            return item("dockTitle")->property("item").value<QQuickItem *>();
-        };
-        QTRY_COMPARE(title()->property("text").toString(), "Song 0");
-        const auto start = [&] { return settled(title()).topLeft().toPoint() + QPoint(8, 10); };
+        QTRY_VERIFY(item("dockTitle"));
+        auto *title = item("dockTitle");
+        QTRY_COMPARE(title->property("text").toString(), "Song 0");
+        const auto start = [&] { return settled(title).topLeft().toPoint() + QPoint(8, 10); };
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, start());
         QTRY_COMPARE(nav->property("page").toString(), "track");
         QCOMPARE(nav->property("detail").toMap()["key"].toString(), "song-0");

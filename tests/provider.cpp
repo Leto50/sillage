@@ -668,11 +668,14 @@ class ProviderTest : public QObject {
         QVERIFY(forward && !forward->isEnabled());
         click(bounds(forward).center());
         QCOMPARE(nav->property("page").toString(), "albums");
-        // The empty margin of the player, in front of the first column.
-        const QPointF margin(bounds(dock).left() + 4, bounds(dock).center().y());
+        // The empty margin of the player, in front of the middle of a card.
+        const qreal cell = grid->property("cellWidth").toReal();
+        const qreal middle =
+            (std::floor(grid->mapFromScene(bounds(dock).center()).x() / cell) + 0.5) * cell;
+        const QPointF margin(grid->mapToScene({middle, 0}).x(), bounds(dock).bottom() - 4);
         int hidden = -1;
         QVERIFY(QMetaObject::invokeMethod(
-            grid, "indexAt", Q_RETURN_ARG(int, hidden), Q_ARG(qreal, 4),
+            grid, "indexAt", Q_RETURN_ARG(int, hidden), Q_ARG(qreal, middle),
             Q_ARG(qreal, grid->mapFromScene(margin).y() + grid->property("contentY").toReal())));
         QVERIFY(hidden >= 0);
         click(margin);
@@ -745,8 +748,8 @@ class ProviderTest : public QObject {
 
         // The glass looks the same each time it comes back. Compare it without its controls: Qt can
         // smooth the edges of a text in another way the second time. The page behind has some too.
-        auto *controls = dock->property("item").value<QQuickItem *>()->childItems().last();
-        QVERIFY(controls->inherits("QQuickColumnLayout"));
+        auto *controls = dock->findChild<QQuickItem *>("playerControls");
+        QVERIFY(controls);
         controls->setOpacity(0);
         const auto glass = [&] {
             QTest::qWait(300);

@@ -1,8 +1,8 @@
 import Sillage 1.0
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
+// The player: the song on the left, the progress above the transport in the middle, the volume and
+// the outputs on the right.
 Rectangle {
     id: dock
     height: T.dock
@@ -26,143 +26,62 @@ Rectangle {
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
     }
-    readonly property int button: Math.min(T.row, Math.max(T.heading + 4, Math.floor(width / 20)))
-    readonly property string trackKey: n.now.key || ""
-    onTrackKeyChanged: if (visible && T.fast) titleFade.restart()
-    readonly property var details: n.withMediaDetails(n.now)
-    // The song has a page of its own. A station has none.
-    readonly property bool documented: n.canShowTrack && !!n.now.key && n.now.kind === "track"
-    readonly property real volumeWidth: Math.min(T.dock, Math.max(T.row, width * 0.14 - T.margin))
-    readonly property int controlCount: 1 + Number(n.canOutput)
-    ColumnLayout {
+    Item {
+        id: controls
+        objectName: "playerControls"
         anchors.fill: parent
-        anchors.margins: T.gap
-        spacing: 0
-        PlaybackProgress {}
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            Transport {
-                id: transport
-                buttonWidth: dock.button
-                spacing: dock.width >= 950 ? T.gap : 0
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-            Item {
-                Layout.preferredWidth: Math.min(dock.width * 0.53,
-                    dock.width - 2 * T.pad - transport.implicitWidth - dock.controlCount * dock.button - volume.implicitWidth)
-                Layout.preferredHeight: T.track - T.gap
-                MediaContext { entry: n.now }
-                RowLayout {
-                    id: meta
-                    anchors.fill: parent
-                    anchors.margins: T.border * 4
-                    spacing: meta.width < 200 ? 0 : T.gap
-                    Cover {
-                        visible: meta.width >= 200
-                        Layout.preferredWidth: T.row
-                        Layout.preferredHeight: T.row
-                        art: n.now.art || ""
-                        MouseArea {
-                            anchors.fill: parent
-                            readonly property bool recorded: n.canBrowse && !!dock.details.album?.key
-                            enabled: recorded || dock.documented
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: recorded ? n.openLink(dock.details.album, dock.details) : n.showTrack(dock.details)
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        spacing: 0
-                        NumberAnimation on opacity {
-                            id: titleFade
-                            running: false
-                            from: 0.4
-                            to: 1
-                            duration: T.slow || T.fast
-                        }
-                        Loader {
-                            id: titleLoader
-                            objectName: "dockTitle"
-                            Layout.fillWidth: true
-                            readonly property string title: player.state.waiting
-                                ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…")
-                                : n.now.title || "Aucune lecture"
-                            sourceComponent: dock.documented && !player.state.waiting ? dockTitle : emptyTitle
-                            Component {
-                                id: dockTitle
-                                MediaLink {
-                                    id: link
-                                    text: titleLoader.title
-                                    label: T.named(n.now)
-                                    font.pixelSize: T.mediaTitle
-                                    font.weight: Font.DemiBold
-                                    contentItem: TitleText {
-                                        entry: n.now
-                                        text: link.text
-                                        font: link.font
-                                        color: link.hovered || link.activeFocus ? T.accent : T.text
-                                    }
-                                    ToolTip.visible: hovered && contentItem.cut()
-                                    onClicked: n.showTrack(dock.details)
-                                }
-                            }
-                            Component {
-                                id: emptyTitle
-                                LabelText {
-                                    text: titleLoader.title
-                                    font.weight: Font.DemiBold
-                                }
-                            }
-                        }
-                        MediaCredits {
-                            Layout.fillWidth: true
-                            entry: player.state.waiting ? ({}) : dock.details
-                            fallback: player.state.waiting ? "Démarrage de la sortie locale"
-                                : (player.state.local ? "Ce PC" : player.state.device)
-                                    || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
-                            fontSize: T.body
-                            showAlbum: width >= 200
-                        }
-                    }
-                    ActionButton {
-                        objectName: "dockFavorite"
-                        implicitWidth: dock.button
-                        readonly property var preference: n.preference(n.now, false)
-                        readonly property bool liked: preference === true
-                        visible: meta.width >= 220 && n.hasFavorites && preference !== undefined
-                        enabled: n.canSetPreference(n.now, false)
-                        glyph: liked ? "heart-filled" : "heart"
-                        tint: liked ? T.mark : T.text
-                        hint: liked ? qsTr("Remove from favorites") : qsTr("Add to favorites")
-                        onClicked: n.setPreference(n.now, false, !liked)
-                    }
-                    ActionButton {
-                        implicitWidth: dock.button
-                        id: overflow
-                        objectName: "mediaOverflow"
-                        visible: mediaMenu.available(n.now)
-                        glyph: "ellipsis"
-                        hint: qsTr("Media actions")
-                        onClicked: mediaMenu.showFor(n.now, overflow)
-                    }
-                }
-            }
-            Item {
-                Layout.fillWidth: true
-            }
+        // With less room, the bar takes the whole width, above the three groups.
+        readonly property bool roomy: width >= 1000
+        readonly property int inset: roomy ? T.gap + 4 : 2 * T.gap
+        readonly property int button: Math.min(T.row, Math.max(T.heading + 4, Math.floor(width / 20)))
+        // Around the group in the middle.
+        readonly property int air: roomy ? 2 * T.pad : T.pad
+        readonly property int coverSize: roomy ? height - 2 * inset : T.row + T.gap
+        // The middle of the line that holds the three groups.
+        readonly property real line: roomy ? height / 2 : (progress.y + progress.height + height) / 2 - T.border
+
+        DockSong {
+            id: song
+            objectName: "dockSong"
+            x: controls.inset
+            y: Math.round(controls.line - height / 2)
+            width: controls.roomy ? Math.min(400, progress.x - controls.air - x)
+                : tools.x - transport.width - 2 * controls.air - x
+            height: controls.coverSize
+            coverRadius: controls.roomy ? T.playerRadius - controls.inset : T.radius - 2
+            button: controls.button
+        }
+        PlaybackProgress {
+            id: progress
+            x: Math.round((controls.width - width) / 2)
+            y: controls.roomy ? Math.round((controls.height - height - transport.height - T.gap / 2) / 2) : T.gap
+            width: controls.roomy ? Math.min(640, Math.round(controls.width * 0.38), controls.width - 652)
+                : controls.width - 2 * controls.inset
+            spread: !controls.roomy
+        }
+        Transport {
+            id: transport
+            x: controls.roomy ? Math.round((controls.width - width) / 2) : song.x + song.width + controls.air
+            y: Math.round(controls.roomy ? progress.y + progress.height + T.gap / 2 : controls.line - height / 2)
+            buttonWidth: controls.button
+            spacing: controls.roomy ? T.gap : 0
+        }
+        Row {
+            id: tools
+            anchors.right: parent.right
+            anchors.rightMargin: controls.inset - T.gap / 2
+            y: Math.round(controls.line - height / 2)
             VolumeControl {
-                id: volume
-                sliderWidth: dock.volumeWidth
-                Layout.rightMargin: T.gap
+                sliderWidth: controls.roomy ? T.dock + T.gap : Math.max(T.row, controls.width * 0.14 - T.margin)
+            }
+            Item {
+                width: T.gap
+                height: 1
             }
             ActionButton {
                 id: speaker
                 objectName: "dockOutputs"
-                implicitWidth: dock.button
+                implicitWidth: controls.button
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
                 active: player.state.local || outputsMenu.visible && outputsMenu.button === speaker
@@ -178,7 +97,7 @@ Rectangle {
             }
             GlassButton {
                 fill: "transparent"
-                implicitWidth: dock.button
+                implicitWidth: controls.button
                 objectName: "enterImmersive"
                 glyph: "expand"
                 hint: qsTr("Fullscreen player (F11)")

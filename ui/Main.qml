@@ -460,10 +460,13 @@ ApplicationWindow {
         objectName: "playerDock"
         // Nothing can play before there is a source. A fixed player keeps its place in the window.
         visible: !win.immersive && (!setup.welcome || T.fixed)
-        x: T.fixed ? 0 : stage.x + T.margin
+        // A floating player keeps the width that both columns leave it, whether they are open or not,
+        // and stays in the middle of the page.
+        x: T.fixed ? 0 : stage.x + Math.round((stage.width - width) / 2)
         y: T.fixed ? (T.playerTop ? 0 : win.height - height)
                    : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
-        width: T.fixed ? win.width : stage.width - T.margin * 2
+        width: T.fixed ? win.width : win.width - side.railWidth - T.gap - T.margin * 2
+            - Math.round(Math.round(panel.fullWidth) * panel.beside)
         height: T.dock
         sourceComponent: win.playbackControls
     }
