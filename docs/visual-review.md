@@ -1,6 +1,6 @@
 # Sillage visual review · [#10](https://github.com/Leto50/sillage/issues/10)
 
-The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards) and [the columns](#9-columns-and-navigation) for the implemented result.
+The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards), [the columns](#9-columns-and-navigation) and [the other screens](#10-the-other-screens) for the implemented result.
 
 ## 1. Inventory
 
@@ -28,7 +28,7 @@ Each row names the visible elements first and the QML files that own them second
 | Fullscreen | Artwork, dissolve, focus veil, fallback, resting and expanded card, output popup, mode group, time, stop after current, exit, idle, queue and lyrics | ImmersivePlayer, ImmersiveArtwork, ImmersiveCard, ImmersiveQueue, TimeLeft |
 | Shared presentation | Text, icon and text buttons, focus, tooltips, scroll thumb, wheel and keyboard movement | LabelText, ActionButton, GlassButton, ThemeScrollBar, WheelScroll |
 
-**Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The implementation adds five consumers of the reference styles, `DockGlass.qml`, `PageGlass.qml`, `PageToolbar.qml`, `PanelButton.qml` and `StationCard.qml`.
+**Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The [architecture guide](architecture.md#v1-implementation) lists the files of the implementation.
 
 ## 2. What fullscreen actually defines
 
@@ -55,12 +55,14 @@ Each row names the visible elements first and the QML files that own them second
 | [ImmersivePlayer](../ui/ImmersivePlayer.qml) | Mode group radius `1.6 × T.radius`, controls `T.mark` or `T.dim`. Time and exit use `T.pill`. | Use the state language. Keep the 3.5 s idle delay, hidden cursor and resting card specific to fullscreen. |
 | [GlassButton](../ui/GlassButton.qml) | `T.pill`, `2 × T.border` focus ring, hover adds 0.2 alpha to a fill or uses `T.hover` over glass. | Single icon over artwork. The button alone does not render refraction. |
 | [Track](../ui/Track.qml) and [ImmersiveQueue](../ui/ImmersiveQueue.qml) | Current title `T.body + 8`, next `T.body + 3`, both DemiBold. Cover starts at `T.track − T.gap` and grows by `1.5 × T.gap`. | Emphasis of current versus upcoming. Growth and distance fading depend on available space and browsing state. |
-| [LyricsPanel](../ui/LyricsPanel.qml) and [LyricLine](../ui/LyricLine.qml) | Fullscreen size bounded by `T.heading` and 74 px. Secondary size 70%. Resting scale 0.91, hovered 0.94, sung 1. Focus marker `3 × T.border`. | Timed lyrics only. Word highlighting needs supplied word boundaries. |
+| [ImmersiveLyrics](../ui/ImmersiveLyrics.qml) and [ImmersiveLine](../ui/ImmersiveLine.qml) | Fullscreen size bounded by `T.heading` and 74 px. Secondary size 70%. Resting scale 0.91, hovered 0.94, sung 1. Focus marker `3 × T.border`. | Timed lyrics only. Word highlighting needs supplied word boundaries. |
 | [ImmersiveArtwork](../ui/ImmersiveArtwork.qml), [soften](../shaders/soften.frag), [immersive](../shaders/immersive.frag) | Sharp artwork, soft palette, frosted copy, focus veil, directional dissolve and separately positioned glass panes. Track change uses InOutSine over `2 × T.slow` or `T.fast`. | Renderer and behaviour, not colour tokens. Use only where artwork supplies the background. Keep the continuous phase and focus veil specific to the scene. |
 
 ## 3. Apply the reference by element
 
 **Shared** means the baseline already uses the component or role. **Adopt** identifies the proposed transfer. **Retain** identifies a browsing-specific need with no direct fullscreen equivalent. Each decision applies to the element in its existing position.
+
+These tables are the plan drawn up before the mockups, with the component names of the baseline. Where the result differs, sections 7 to 10 prevail.
 
 ### Window, navigation and controls
 
@@ -142,9 +144,11 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles. The regular queue keeps separate artist and album lines because combining them truncated both credits.
+The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
 
-The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen QML files and shader sources match the baseline.
+The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen scene and its shaders match the baseline. Only its list of outputs changed, to the one of [section 10](#10-the-other-screens).
+
+**Before** is the baseline. **After** is the result of all the sections of this review.
 
 | Demo view | 900 × 580 | 1440 × 900 |
 | --- | --- | --- |
@@ -164,7 +168,7 @@ The previous narrow detail view lost its title and actions behind the panel. Its
 | Fixed top | [Before](screenshots/visual/small/base/fixedtop.webp) · [After](screenshots/visual/small/final/fixedtop.webp) | [Before](screenshots/visual/wide/base/fixedtop.webp) · [After](screenshots/visual/wide/final/fixedtop.webp) |
 | Blur disabled | [Before](screenshots/visual/small/base/noblur.webp) · [After](screenshots/visual/small/final/noblur.webp) | [Before](screenshots/visual/wide/base/noblur.webp) · [After](screenshots/visual/wide/final/noblur.webp) |
 
-A temporary Qt driver opened the demo views under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the current Home, toolbar and columns for 63 seconds at 60 fps. It was captured at 1440 × 900 in a headless compositor on native Wayland with an RTX 4060, then encoded at 1200 × 750. It covers scrolling, the queue and lyrics panels, search, fullscreen, both themes, the three column styles, the player variants, and reduced and disabled motion. The data is the demo set and the pointer is drawn by the recording driver.
+A temporary Qt driver opened the demo views under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the final interface for 81 seconds at 60 fps. It was captured at 1440 × 900 in a headless compositor on native Wayland with an RTX 4060, then encoded at 1200 × 750. It covers the home page, an album, an artist, the library pages, a playlist and the menu of a song, the song page, the lyrics, a row dragged in the queue, search, the outputs, fullscreen, the settings, both themes, the three column styles, the player variants, and reduced and disabled motion. The data is the demo set and the pointer is drawn by the recording driver.
 
 Two additional 1440 × 900 captures check [dark artwork in a light window](screenshots/visual/wide/final/album-window-light.webp) and [bright artwork in a dark window](screenshots/visual/wide/final/album-window-dark.webp). In the earlier component pass, a three-second idle sample with `python3 tests/measure.py PID --seconds 3` recorded no additional CPU ticks after each album loaded. RSS stayed at 276.7 MiB and 274.0 MiB respectively under Xvfb with software OpenGL.
 
@@ -172,7 +176,7 @@ Two additional 1440 × 900 captures check [dark artwork in a light window](scree
 - The software suite covers foreground choice and theme independence. To check the actual shader output and a change of covers, run `QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a dbus-run-session -- ./build/provider_test pageGlassRendering` with `QT_QUICK_BACKEND` unset. This check uses Mesa OpenGL under Xvfb.
 - An earlier demo driver also ran on Hyprland with the Wayland and XCB plugins on an NVIDIA GeForce RTX 4060 Laptop GPU. The latest startup checks used 939 × 1004. Standalone Xorg, HiDPI and other GPUs remain unverified.
 - An isolated Music Assistant startup with local playback disabled loaded playlists, recommendations and artwork. Private data is excluded. No live edits, audio output changes or Discord publishing were tested.
-- This pass leaves scrolling content behind the floating player and may elide long metadata in narrow lists. The review of the screens other than Home and the contrast of custom themes stay open. Resource use belongs to [#9](https://github.com/Leto50/sillage/issues/9). No new queue actions were introduced.
+- This pass leaves scrolling content behind the floating player and may elide long metadata in narrow lists. The contrast of custom themes stays open. Resource use belongs to [#9](https://github.com/Leto50/sillage/issues/9). No new queue actions were introduced.
 
 ## 6. Column styles and Home
 
@@ -184,7 +188,7 @@ The supplied Cider Home reference guided the grouping of navigation and panel co
 | Solid columns | [Small](screenshots/visual/small/final/solid.webp) | [Wide](screenshots/visual/wide/final/solid.webp) |
 | Amber and blue | [Small](screenshots/visual/small/final/duo.webp) | [Wide](screenshots/visual/wide/final/duo.webp) |
 | Satin glass during playback | [Small](screenshots/visual/small/final/playback.webp) | [Wide](screenshots/visual/wide/final/playback.webp) |
-| Appearance controls | [Small](screenshots/visual/small/final/appearance.webp) | [Wide](screenshots/visual/wide/final/appearance.webp) |
+| End of the appearance settings | [Small](screenshots/visual/small/final/appearance.webp) | [Wide](screenshots/visual/wide/final/appearance.webp) |
 
 The producer owns the content and order of the home page. Its layout works wherever a row appears, leaving a section editor for future work. [Section 8](#8-home-page-and-shared-cards) describes the rows. The navigation test compares the album card's screen position before opening the album and after returning.
 
@@ -219,19 +223,19 @@ The home page now follows the mockup approved for this issue: the wide station c
 | Page title | 36 px | 28 px |
 | Row heading | 21 px | 18 px |
 | Stations | One wide card and two tiles, 246 px high | Three strips, 55 px high |
-| Covers in a row | Six, or five beside an open panel | Four, or two beside an open panel |
+| Covers in a row | Five, or four beside an open panel | Four, or two beside an open panel |
 | Card title and credits | 15 and 13 px | 14 and 12 px |
 
 A station card takes its colours from its own artwork. The wide card shows the artwork on the right, dissolved into a dark tint of its average colour on the left. The name takes up to three lines, then a smaller size, before it is cut. In a strip, it takes a second line, or a slightly smaller size in a low window. The buttons that appear under the pointer always lie over the artwork, so the text does not move. Radios and stations use the same card, with or without artwork.
 
 The review of this mockup is closed. These differences stay:
 
-- The player, the content of the queue panel and the rim of the central glass keep their current form. So do the track rows of the home page. [Section 9](#9-columns-and-navigation) covers the columns.
+- The player and the rim of the central glass keep their current form. So do the track rows of the home page.
 - At 900 × 580, the margins of the page and its toolbar are larger than in the mockup. The rows start 20 px lower and the covers are 142 px wide instead of 150.
-- The mockup uses slightly larger sizes in windows of 1800 px and more. Sillage keeps those of 1440 px.
+- The mockup had six covers in a row at 1440 px. They looked small in a full-size window, so there are now five, and seven at 1892 px, each about 215 px wide.
+- The mockup uses slightly larger text in windows of 1800 px and more. Sillage keeps the sizes of 1440 px.
 - A cover shrinks slightly under the pointer, as before, instead of growing.
 - The button of the wide card always reads **Listen**. No source tells Sillage which station is playing.
-- The title of **Tracks** in the library keeps its smaller size.
 
 ### Verification
 
@@ -243,18 +247,20 @@ The review of this mockup is closed. These differences stay:
 
 ## 9. Columns and navigation
 
-The background of both columns and the rows of the navigation now follow the same mockup. The content of the queue panel does not. It waits for [#60](https://github.com/Leto50/sillage/issues/60).
+The background of both columns and the rows of the navigation now follow the same mockup. [Section 10](#10-the-other-screens) covers the content of the right panel. Songs already played are not listed there. They belong to [#60](https://github.com/Leto50/sillage/issues/60).
 
 The tint of a satin or two-colour column used to fade to the window colour before it reached the page. It now touches the page, surrounds its corners and fades above and below it. Light falls from the top of each column and the middle is darker. The tones follow measurements of the mockup with a red and a blue cover, in both themes, during playback and on pause.
 
 The mockup gave each cover a pair of colours picked by hand. Sillage first averaged each half of the playing cover instead. That suits a cover with a single hue, but opposite colours cancel out: a violet and orange cover gave a nearly grey column. The columns now take the two colours that lead the cover, in the places of the accent and the reflection colour of the theme. The first tints the top of the navigation and the bottom of the panel, and the second the other two ends. On eleven of the twelve demo covers, both hues are within 25° of the pair picked by hand. A satin column shows them at the strength of the default amber and blue on pause. The stronger tint of the mockup turned the columns brown with yellow and orange covers.
 
-| Element | Usual window | Under 700 px high, or compact |
-| --- | --- | --- |
-| Search field | 36 px | 31 px |
-| Destinations | 37 px, 14 px text | 31 px, 13 px text |
-| Playlists | 39 px, 26 px covers | 32 px, 23 px covers |
-| Group labels | 12 px | 12 px |
+| Element | Standard density | Compact density | Under 700 px high |
+| --- | --- | --- | --- |
+| Search field | 36 px | 36 px | 31 px |
+| Destinations | 37 px, 14 px text | 34 px, 14 px text | 31 px, 13 px text |
+| Playlists | 39 px, 26 px covers | 36 px, 26 px covers | 32 px, 23 px covers |
+| Group labels | 12 px | 12 px | 12 px |
+
+The compact density only takes space away between items. It used to make their text and covers smaller too.
 
 Playlist names start under the labels of the destinations, and covers stand under the glyphs. The five demo playlists fit in a 900 × 580 window. Before, the second one was already cut. A playlist that the edge of the list cuts fades out. The name of the application stays visible at every height. In the light theme, the current row is filled with the accent and its text turns black or white to suit it.
 
@@ -278,3 +284,59 @@ Differences from the mockup that stay, besides those of section 8:
 - Viewed hover, keyboard focus, long names, a long list, a widened column, navigation on the right, a fixed player in both positions and a closing column, at 900 × 580, 939 × 1004, 1300 × 800 and 1440 × 900.
 - A window connected to a live Music Assistant server showed its stations, playlists and artwork with this navigation. The new colours were not checked there.
 - Not checked in this pass: a physical HiDPI screen and other GPUs.
+
+## 10. The other screens
+
+The rest of the interface follows a second mockup, approved as a whole for this issue. It is not in the repository either. [Section 5](#5-component-pass-and-matched-captures) compares its main screens with the baseline. These views complete them:
+
+| Demo view | 900 × 580 | 1440 × 900 |
+| --- | --- | --- |
+| Artists | [Small](screenshots/visual/small/final/artists.webp) | [Wide](screenshots/visual/wide/final/artists.webp) |
+| Songs | [Small](screenshots/visual/small/final/tracks.webp) | [Wide](screenshots/visual/wide/final/tracks.webp) |
+| Songs beside the queue | [Small](screenshots/visual/small/final/beside.webp) | [Wide](screenshots/visual/wide/final/beside.webp) |
+| Playlists | [Small](screenshots/visual/small/final/playlists.webp) | [Wide](screenshots/visual/wide/final/playlists.webp) |
+| End of an artist page | [Small](screenshots/visual/small/final/artist-end.webp) | [Wide](screenshots/visual/wide/final/artist-end.webp) |
+| List of outputs | [Small](screenshots/visual/small/final/outputs.webp) | [Wide](screenshots/visual/wide/final/outputs.webp) |
+| Layout settings | [Small](screenshots/visual/small/final/layout.webp) | [Wide](screenshots/visual/wide/final/layout.webp) |
+| Source settings | [Small](screenshots/visual/small/final/source.webp) | [Wide](screenshots/visual/wide/final/source.webp) |
+| First launch | [Small](screenshots/visual/small/final/welcome.webp) | [Wide](screenshots/visual/wide/final/welcome.webp) |
+
+| Screen | Result |
+| --- | --- |
+| Albums and artists | Walls of covers and of round pictures, which light the page around them. The year of an album stands beside its artist, and the size of the library at the right of the title. |
+| Playlists | Wide bands in the tint of their cover, with the name on the left. |
+| Songs | One song per line, under the names of its columns: title, artist, album and time. Every second row carries a light band. |
+| Album and playlist | Cover, name, linked artist and facts, then the same rows with a number. |
+| Artist | A round picture, or a wide photo across the top of the page when the source has one. Then the latest release, the top tracks, the albums, the singles and EPs, the compilations, similar artists and a biography. |
+| Song | A name above each value, the waveform across the page, the role before the person in the credits, and the editions that the source can play. |
+| Search | The closest result beside four songs, then one row each of artists, albums and playlists. Suggestions lie on glass over the page. |
+| Menus, outputs and dialogs | One pane of glass, with its subject at the top and an icon on each line. The outputs open beside their button. What deletes is red. |
+| Settings | Four tabs. A choice that changes the window is a small drawing of it. A first launch shows only the connection to the source. |
+| Right panel | The song that plays, with its tempo and key on one quiet line, then one song per line with its time. The sung line of the lyrics stays in the middle, and the lines dissolve near both ends. |
+
+A page keeps its content beside an open panel at every width. In a window of 1120 px or less, the panel floats inside the page. The artist then goes under the title of a song, a row holds fewer and larger covers, secondary buttons keep only their icon, and credits take one column. The colours of a page fade into those of the next one, and stay for up to 400 ms while its cover loads.
+
+These controls moved or went:
+
+- **Add to queue** left the rows of the library, of albums and of search. The menu of a song keeps it.
+- The rows of the queue panel no longer show a number and the album. Their handle takes the place of the time under the pointer.
+- The outputs no longer take the place of the right panel.
+- The song page names its artists with links instead of portraits. The full release date is in the tooltip of the year.
+- The playlist chooser no longer names the owner of a playlist. Suggestions no longer show the year of an album.
+
+Differences from the mockup that stay, besides those of sections 8 and 9:
+
+- The pictures of the demo artists are drawings. The mockup used photographs, which only a live source supplies.
+- The button that copies a link shows only for a song that has a public one.
+- New labels are English beside older French ones, until the translation layer of [#7](https://github.com/Leto50/sillage/issues/7).
+
+### Verification
+
+- Built with `cmake --build build` and ran the 24 CTest suites with Qt 6.12.1. All passed. New suites cover the pages, the panels, the menus, the settings and the listings of Music Assistant. The [validation guide](validation.md#automated-checks) describes them.
+- Ran the 133 cases of the interface suites one by one on the RTX 4060 Laptop GPU, on native Wayland with OpenGL ES 3.2 and on XWayland with OpenGL 4.6, in a headless compositor. [Results and command](validation.md#checks).
+- Viewed the screens against a disposable Music Assistant 2.11.0 server, in the window sizes and with the settings of a real desktop, then in the light theme. The [five defects](validation.md#checks) that the demo had hidden are fixed.
+- Compared each screen with the mockup side by side at 1440 × 900.
+- Followed the recording frame by frame. A page used to pass through the bare theme for two frames between two covers. `pageColours` checks that it no longer does.
+- `bandContrast`, `glassContrast` and `dialogContrast` read the pixels behind the text of playlists, suggestions and dialogs, over difficult pictures and plain sheets of six colours in both themes. Each text reaches at least 4.5:1, and the large names of playlists 3:1.
+- The new background of the pages costs nothing measurable, and neither do the panels. [Figures](validation.md#cost-of-the-new-screens).
+- Not checked: a Hyprland session with these screens, standalone Xorg, a physical HiDPI screen, other GPUs and a screen reader. The pages of a streaming service on a live server were only seen by the owner of that server.

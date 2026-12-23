@@ -184,9 +184,11 @@ Providers set `Media::publicArt` and `Media::publicLink` only for addresses anyo
 
 ### Rendering and themes
 
-[Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. At 1120 px and below, the queue overlays the content. A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels.
+[Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. In a window of 1120 px or less, the right panel floats inside the page. See [side panel](#side-panel). A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels.
 
 PageGlass uses the fullscreen softening shader to derive a 32 × 32 palette from a 128 px sample of the detail page's own artwork. The atmosphere shader stretches colours from the perimeter through the fullscreen folds. A 256 × 256 half-float layer caches the field. The page shader refracts it at the rim and diffuses neighbouring colours when blur is enabled. The central pane has no grain.
+
+`PageGlass` stacks three of these backgrounds: one in the colours of the theme and two that take turns to hold a cover. The next cover loads behind the current colours, then fades in over them within `T.slow`. The current colours stay for 400 ms at most, so a slow or missing picture leads to the theme. A page whose cover is not known yet counts as `awaiting` and keeps them too. Only the backgrounds that show are drawn, and one that has faded out releases its picture.
 
 `glassSeed` selects a position in the 120-second cycle. Fixed and Random hold that position across navigation. Random draws once per window or on demand. Keeping a pattern saves its position as Fixed. The motion timer runs only for Animated with full motion, a nonzero tint and a visible, non-minimized accelerated pane. Its 34 ms interval limits updates on high-refresh screens. The fullscreen clock remains independent.
 
@@ -224,7 +226,9 @@ A playlist is a band in the tint of its cover, which stands on the right. `stati
 
 ### Lists of songs
 
-One `SongColumns` object measures the list and gives the place of every column to the rows and to the names above them. The library form has a cover, title, artist, album, favorite, time and menu. The album form has a number, title and artist. The brief form puts the album or the artist under the title, for the few songs of an artist or a search. Under 760 px, the library form drops the album, and the album form moves the artist under the title. Every second row carries a light band. Brief rows have none.
+One `SongColumns` object measures the list and gives the place of every column to the rows and to the names above them. The library form has a cover, title, artist, album, favorite, time and menu. The album form has a number, title and artist. The brief form puts the album or the artist under the title, for the few songs of an artist or a search. Under 760 px, the library form drops the album, and the album form moves the artist under the title. Under 520 px, beside an open panel, the library form does the same and leaves the favorite to the menu. Every second row carries a light band. Brief rows have none.
+
+A source may know one song under several keys. `Media::aliases` carries the other keys of the current song, and `Navigation.playsNow` compares a row with all of them. Every view asks it which song plays.
 
 `Provider::requestCount` asks how many items a library section holds, and the source answers with `counted(ticket, total)` if it can. A library page asks for it with its first rows and never waits for it. Without an answer, the page shows its total once the whole section is loaded.
 
@@ -256,7 +260,7 @@ The source brings the rows of its own tab with `Identity::settings`. With `Ident
 
 ### Side panel
 
-The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. A smaller one lays it over the page, inside its rim and clear of the player, and the shelves of the page end before it. A click on the song pauses it. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song.
+The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. In a smaller one it floats inside the page, within its rim and clear of the player. The page gives it the room, so lists, covers and headers end before it. A click on the song pauses it. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song.
 
 The upcoming songs are rows of `SongRow` without their album. Under the pointer the handle takes the place of the time, and a badge on the cover removes the song.
 
