@@ -218,7 +218,7 @@ One `SongColumns` object measures the list and gives the place of every column t
 
 The page takes the shape of what its source knows. With `Media::wideArt`, the photo fills the top of the page, runs under the toolbar and dissolves into colours that `PageGlass` takes from it. `hero.frag` lays a veil behind the name, in the colour of the page, so that the text keeps a contrast of 5:1 on a white photo in the dark theme and on a black one in the light theme. Without a wide photo, the page starts like an album, with a round picture or with initials. A photo that cannot be read gives the same page.
 
-Below, the latest release stands beside the songs. Albums, singles and EPs, similar artists and the biography follow. `Artist.js` sorts the releases by date and gives the types `single` and `ep` their own shelf. A section without content is not created. **See all** opens a part of the artist, which is a history entry of its own.
+Below, the latest release stands beside the songs. Albums, singles and EPs, compilations, similar artists and the biography follow. `Artist.js` sorts the releases by date. The types `single` and `ep` have their own shelf, and so has `compilation`. The type is the one that the source gives: a source that calls an EP an album gets it among the albums. A section without content is not created. **See all** opens a part of the artist, which is a history entry of its own.
 
 The first answer to describe the artist decides between the photo and the round picture. The page waits up to 400 ms for it instead of changing under the reader. Songs marked `Media::popular` come first, and their section is then called **Top tracks**. Similar artists come from `Provider::requestSimilar`, which a source answers only when it can.
 

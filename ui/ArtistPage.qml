@@ -3,8 +3,8 @@ import QtQuick
 import QtQuick.Controls
 import "Artist.js" as Artist
 
-// An artist: the latest release, the songs, the albums, the shorter releases, the artists close to
-// them and a text about them. A source that knows less gets a shorter page.
+// An artist: the latest release, the songs, the albums, the shorter releases, the compilations, the
+// artists close to them and a text about them. A source that knows less gets a shorter page.
 Flickable {
     id: page
     objectName: "artistPage"
@@ -15,7 +15,7 @@ Flickable {
     readonly property bool slim: inner < 760
     readonly property int columns: T.cards(inner)
     readonly property real side: (inner - (columns - 1) * T.cardSpacing) / columns
-    readonly property bool filled: catalog.count > 0 || albumRail.count > 0 || singleRail.count > 0
+    readonly property bool filled: catalog.count + albumRail.count + singleRail.count + compilationRail.count > 0
     // What arrives apart waits for the lists above it.
     readonly property bool settled: filled || !n.loading
 
@@ -209,27 +209,17 @@ Flickable {
                 }
             }
         }
-        CardShelf {
-            id: albums
+        Releases {
             objectName: "albumShelf"
-            width: parent.width
-            colors: page.colors
-            title: "Albums"
-            model: albumRail
-            expandable: true
-            onOpened: page.show("albums")
-            delegate: Record { shelf: albums }
+            part: "albums"
         }
-        CardShelf {
-            id: singles
+        Releases {
             objectName: "singleShelf"
-            width: parent.width
-            colors: page.colors
-            title: qsTr("Singles and EPs")
-            model: singleRail
-            expandable: true
-            onOpened: page.show("singles")
-            delegate: Record { shelf: singles }
+            part: "singles"
+        }
+        Releases {
+            objectName: "compilationShelf"
+            part: "compilations"
         }
         CardShelf {
             id: peers
@@ -278,6 +268,17 @@ Flickable {
         }
     }
 
+    component Releases: CardShelf {
+        id: rack
+        required property string part
+        width: parent.width
+        colors: page.colors
+        title: n.labels[part]
+        model: n.releases[part]
+        expandable: true
+        onOpened: page.show(part)
+        delegate: Record { shelf: rack }
+    }
     // All releases have the same artist, so a card tells the year instead.
     component Record: AlbumCard {
         required property var modelData

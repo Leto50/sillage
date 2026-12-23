@@ -112,7 +112,9 @@ class PagesTest : public QObject {
                                         release("New", "album", 2024, "2024-05-01"),
                                         release("Live", "live", 2010),
                                         release("Short", "ep", 2024, "2024-11-02"),
-                                        release("Hit", "single", 1999)};
+                                        release("Hit", "single", 1999),
+                                        release("Rare", "compilation", 2005),
+                                        release("Best", "compilation", 2015)};
     }
     void openArtist(const QString &key, const QList<Media> &rows) {
         visit("detail", artist(key).view());
@@ -333,20 +335,25 @@ class PagesTest : public QObject {
     void artistReleases() {
         open();
         openArtist("one", discography());
-        // Newest first. A release without a date comes last, and singles have their own shelf.
+        // Newest first. A release without a date comes last. Shorter releases and compilations have
+        // their own shelves.
         QCOMPARE(titles(ui->rail), QStringList({"New", "Live", "Old", "Undated"}));
         QCOMPARE(titles(ui->singles), QStringList({"Short", "Hit"}));
+        QCOMPARE(titles(ui->compilations), QStringList({"Best", "Rare"}));
         QCOMPARE(ui->catalog.count(), 20);
         auto *latest = item("latestRelease");
         QVERIFY(latest);
         QCOMPARE(latest->property("entry").toMap()["title"].toString(), "Short");
-        QTRY_VERIFY(item("albumShelf") && item("singleShelf"));
+        QTRY_VERIFY(item("albumShelf") && item("singleShelf") && item("compilationShelf"));
+        QCOMPARE(item("compilationShelf")->property("title").toString(), "Compilations");
+        QTRY_VERIFY(item("compilationShelf")->y() > item("singleShelf")->y());
 
         // Nothing has a date, so no release is the latest one. Empty shelves leave no title.
         openArtist("two", songs(2) + QList<Media>{release("Undated", "", 0)});
         QTRY_COMPARE(titles(ui->rail), QStringList({"Undated"}));
         QTRY_VERIFY(!item("latestRelease"));
-        QTRY_VERIFY(!item("singleShelf") && !item("peerShelf") && !item("artistStory"));
+        QTRY_VERIFY(!item("singleShelf") && !item("compilationShelf"));
+        QTRY_VERIFY(!item("peerShelf") && !item("artistStory"));
         QTRY_COMPARE(shown("mediaRow", page()).size(), 2);
 
         // A source that knows nothing leaves a page with a name and a word about it.
@@ -492,9 +499,15 @@ class PagesTest : public QObject {
         visit("detail", part);
         QTRY_COMPARE(page()->objectName(), QString("libraryGrid"));
         QTRY_COMPARE(page()->property("count").toInt(), 2);
+        part["part"] = "compilations";
+        visit("detail", part);
+        QTRY_COMPARE(titles(ui->compilations), QStringList({"Best", "Rare"}));
+        QTRY_COMPARE(page()->property("model").value<QObject *>(), &ui->compilations);
+        back();
+        QTRY_COMPARE(nav->property("part").toString(), "singles");
         // Another artist starts from nothing.
         openArtist("two", songs(3));
-        QCOMPARE(ui->singles.count(), 0);
+        QCOMPARE(ui->singles.count() + ui->compilations.count(), 0);
         QCOMPARE(ui->catalog.count(), 3);
         back();
         QTRY_COMPARE(nav->property("part").toString(), "singles");

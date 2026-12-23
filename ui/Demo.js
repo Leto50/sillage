@@ -37,7 +37,7 @@ function detail(item){
   return t
  })
 }
-// The songs of an artist, then albums and shorter releases, from the newest to the oldest.
+// The songs of an artist, then albums, shorter releases and compilations, from the newest to the oldest.
 function discography(artist){
  const start=place(artist)
  const own={artist:artist.title,artists:[{title:artist.title,key:artist.key,kind:"artist"}]}
@@ -46,9 +46,10 @@ function discography(artist){
  const brief=[8,4,1,10,5,11,2,9,3].map((shift,i)=>release(shift,1,{title:songs[(start+shift+5)%12],
   albumType:i%4?"single":"ep",year:2026-Math.floor((i+1)/2)}))
  brief[0].releaseDate="2026-11-12"
+ const gathered=["Rétrospective","Raretés et faces B"].map((title,i)=>release(6+5*i,2,{title,albumType:"compilation",year:2024-5*i}))
  const from=[long[0],brief[0],long[1],long[0],long[2],long[1],long[0],long[3],long[1],brief[1],long[4],long[5]]
  return from.map((album,i)=>Object.assign(make("track",(start+i)%12),own,{album,art:album.art,year:album.year,popular:i<10}))
-  .concat(long,brief)
+  .concat(long,brief,gathered)
 }
 function similar(artist){
  return [8,7,1,5,2,0,3,9,6,10,4,11].map(n=>make("artist",n)).filter(other=>other.key!==artist.key)

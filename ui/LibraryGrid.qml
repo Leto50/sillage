@@ -31,15 +31,15 @@ GridView {
     bottomMargin: T.pageBottom
     readonly property string kind: n.page === "search" ? n.category
         : n.page === "artists" ? "artist" : n.page === "playlists" ? "playlist" : "album"
-    // All albums or all shorter releases of one artist.
-    readonly property bool releases: n.part === "albums" || n.part === "singles"
+    // All albums, shorter releases or compilations of one artist.
+    readonly property bool releases: !!n.releases[n.part]
     readonly property real inner: width - 2 * T.margin
     cellWidth: (inner + T.cardSpacing) / (kind === "playlist" ? T.bands(inner) : T.wall(inner))
     readonly property real side: cellWidth - T.cardSpacing
     cellHeight: kind === "playlist" ? T.bandHeight + T.cardSpacing
         : side + T.wallSpacing + (kind === "artist" ? (T.tight ? 28 : 35)
                                                     : T.cardMargin + T.cardTitleHeight + T.cardCreditHeight)
-    model: n.part === "albums" ? albumRail : n.part === "singles" ? singleRail : catalog
+    model: n.releases[n.part] || catalog
     // The count of the view follows its layout, which the header and the footer take part in.
     readonly property int held: model.count
     clip: true
@@ -82,7 +82,7 @@ GridView {
         id: heading
         PageHead {
             colors: grid.colors
-            text: n.part === "singles" ? qsTr("Singles and EPs") : n.labels[n.part || n.page] || ""
+            text: n.labels[n.part || n.page] || ""
             tally: grid.releases ? [n.detail.title, n.part === "albums" ? T.albums(grid.held) : T.releases(grid.held)]
                                    .filter(Boolean).join("  ·  ")
                 : grid.kind === "artist" ? T.artists(n.total)

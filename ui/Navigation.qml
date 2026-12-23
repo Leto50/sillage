@@ -31,7 +31,9 @@ QtObject {
     property string page: canHome ? "home" : "settings"
     // The view that shows the page. It changes once per navigation, after everything it reads.
     property string view: viewOfPage()
-    // All tracks, albums or singles of an artist, on a page of their own.
+    // What an artist released, by the name of its shelf.
+    readonly property var releases: ({albums: albumRail, singles: singleRail, compilations: compilationRail})
+    // All tracks of an artist or one of these shelves, on a page of its own.
     readonly property string part: page === "detail" && detail.part || ""
     property var history: []
     property var future: []
@@ -129,6 +131,8 @@ QtObject {
     readonly property var labels: ({
             home: "Accueil",
             albums: "Albums",
+            singles: qsTr("Singles and EPs"),
+            compilations: qsTr("Compilations"),
             artists: "Artistes",
             tracks: "Morceaux",
             playlists: "Playlists",
@@ -219,10 +223,8 @@ QtObject {
         }
         searchFailed = false;
         more = false;
-        catalog.clear();
-        albumRail.clear();
-        singleRail.clear();
-        peerRail.clear();
+        for (const rail of [catalog, albumRail, singleRail, compilationRail, peerRail])
+            rail.clear();
         release = {};
         peersKey = "";
         peersTicket = -1;
@@ -259,7 +261,7 @@ QtObject {
     }
     function viewOfPage() {
         if (page === "detail")
-            return part === "albums" || part === "singles" ? "grid" : detail.kind === "artist" && !part ? "artist" : "tracks";
+            return releases[part] ? "grid" : detail.kind === "artist" && !part ? "artist" : "tracks";
         if (page === "search")
             return category === "all" ? "overview" : category === "track" ? "tracks" : "grid";
         return ["albums", "artists", "playlists"].includes(page) ? "grid" : page;
@@ -372,8 +374,8 @@ QtObject {
             const found = Artist.arrange(items);
             release = found.latest;
             catalog.replace(found.tracks);
-            albumRail.replace(found.albums);
-            singleRail.replace(found.singles);
+            for (const shelf in releases)
+                releases[shelf].replace(found[shelf]);
             return;
         }
         catalog.replace(items);
