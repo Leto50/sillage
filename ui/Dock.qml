@@ -153,9 +153,9 @@ Rectangle {
                         implicitWidth: dock.button
                         visible: n.canQueue
                         glyph: "audio-lines"
-                        active: n.panel && !n.outputs && !n.lyricsPanel
+                        active: n.panel && !n.lyricsPanel
                         hint: "File d’attente"
-                        onClicked: n.showPanel(false)
+                        onClicked: n.showQueue()
                     }
                 }
             }
@@ -168,12 +168,21 @@ Rectangle {
                 Layout.rightMargin: T.gap
             }
             ActionButton {
+                id: speaker
+                objectName: "dockOutputs"
                 implicitWidth: dock.button
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
-                active: player.state.local
+                active: player.state.local || outputsMenu.visible && outputsMenu.button === speaker
                 hint: player.state.device || "Lecteurs"
-                onClicked: n.showPanel(true)
+                onClicked: outputsMenu.openFor(speaker, dock)
+                Connections {
+                    target: n
+                    enabled: speaker.visible
+                    function onOutputWanted() {
+                        outputsMenu.openFor(speaker, dock);
+                    }
+                }
             }
             GlassButton {
                 fill: "transparent"

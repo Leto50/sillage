@@ -452,7 +452,7 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.playback.time, playing);
         QVERIFY(source.actions.isEmpty());
 
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QCOMPARE(panel->width(), 310);
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "settings"),
                                           Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
@@ -836,7 +836,7 @@ class ProviderTest : public QObject {
             for (auto size : {QSize(900, 580), QSize(1121, 720), QSize(1320, 820)}) {
                 window->resize(size);
                 for (int state = 0; state < 3; ++state) {
-                    nav->setProperty("outputs", state == 2);
+                    nav->setProperty("lyricsPanel", state == 2);
                     nav->setProperty("panel", state != 0);
                     QCoreApplication::processEvents();
                     QVERIFY(field->hasActiveFocus() && field->isVisible());
@@ -1423,7 +1423,7 @@ class ProviderTest : public QObject {
         QVERIFY(nav && queue && menu && panel);
         // The demo starts with a few favorites.
         nav->setProperty("demoFavorites", QVariantMap{});
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_VERIFY(queue->isVisible());
         QTRY_COMPARE(panel->property("reveal").toReal(), 1);
         const auto count = queue->property("count").toInt();
@@ -1457,11 +1457,18 @@ class ProviderTest : public QObject {
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
         QTRY_VERIFY(menu->property("opened").toBool());
         QVERIFY(menu->property("activeFocus").toBool());
-        QTRY_COMPARE_WITH_TIMEOUT(menu->property("currentIndex").toInt(), 0, 1000);
+        // The song has its name above the choices.
+        QTRY_VERIFY_WITH_TIMEOUT(menu->property("currentIndex").toInt() > 0, 1000);
+        const int first = menu->property("currentIndex").toInt();
+        QQuickItem *choice = nullptr;
+        QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, choice),
+                                  Q_ARG(int, first));
+        QVERIFY(choice);
+        QCOMPARE(choice->property("text").toString(), "Play now");
         QTest::keyClick(window, Qt::Key_Down);
-        QCOMPARE(menu->property("currentIndex").toInt(), 1);
+        QCOMPARE(menu->property("currentIndex").toInt(), first + 1);
         QTest::keyClick(window, Qt::Key_Up);
-        QCOMPARE(menu->property("currentIndex").toInt(), 0);
+        QCOMPARE(menu->property("currentIndex").toInt(), first);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QVERIFY(nav->property("panel").toBool());
@@ -1534,11 +1541,11 @@ class ProviderTest : public QObject {
         QCOMPARE(favorite->property("text").toString(), "Remove from favorites");
         QTest::mouseMove(window, outsideMenu);
         // A popup clamped at the window edge may initially highlight the row under the pointer.
-        for (int step = 0;
-             step < menu->property("count").toInt() && menu->property("currentIndex").toInt() > 0;
+        for (int step = 0; step < menu->property("count").toInt() &&
+                           menu->property("currentIndex").toInt() > first;
              ++step)
             QTest::keyClick(window, Qt::Key_Up);
-        QCOMPARE(menu->property("currentIndex").toInt(), 0);
+        QCOMPARE(menu->property("currentIndex").toInt(), first);
         for (int step = 0; step < menu->property("count").toInt() && !remove->hasActiveFocus();
              ++step)
             QTest::keyClick(window, Qt::Key_Down);
@@ -1657,11 +1664,15 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(coverFits());
         for (auto button : {queueButton, outputsButton})
             QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
+        // The outputs open in a list of their own. The panel keeps the queue where it was.
+        auto outputs = window->findChild<QObject *>("outputsMenu");
+        QVERIFY(outputs);
         click(outputsButton);
-        QVERIFY(nav->property("outputs").toBool());
+        QTRY_VERIFY(outputs->property("opened").toBool());
         QCOMPARE(panel->width(), 310);
-        click(queueButton);
-        QVERIFY(!nav->property("outputs").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!outputs->property("visible").toBool());
+        QVERIFY(nav->property("panel").toBool());
         QCOMPARE(queue->property("contentY").toReal(), 220);
         window->resize(1121, 720);
         QTRY_COMPARE(stageRight(), panel->x() - gap);
@@ -2065,7 +2076,7 @@ class ProviderTest : public QObject {
         auto nav = window->findChild<QObject *>("navigation");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(nav && panel);
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(panel->width(), 310);
         QQuickItem *current = nullptr;
         for (auto row : panel->findChildren<QQuickItem *>("mediaRow"))
@@ -2338,7 +2349,7 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(source.listings,
                      (QList<std::pair<int, int>>{{playing.index, 299 - playing.index + 200}}));
         // It gives them back when it closes.
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, true)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(source.listings.last(), (std::pair<int, int>{0, 0}));
     }
     void queueEditing_data() {

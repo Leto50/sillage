@@ -54,6 +54,7 @@ function discography(artist){
  return from.map((album,i)=>Object.assign(make("track",(start+i)%12),own,{album,art:album.art,year:album.year,popular:i<10}))
   .concat(long,brief,gathered)
 }
+const outputs=[{id:"living-room",name:"Salon"},{id:"kitchen",name:"Cuisine"},{id:"office",name:"Bureau"}]
 function similar(artist){
  return [8,7,1,5,2,0,3,9,6,10,4,11].map(n=>make("artist",n)).filter(other=>other.key!==artist.key)
 }

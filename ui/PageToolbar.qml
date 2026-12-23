@@ -113,13 +113,14 @@ Item {
         x: bar.width - T.pad - bar.covered - width
         visible: n.canOutput || n.canQueue || n.canLyrics
         PanelButton {
+            id: outputs
             colors: bar.colors
             objectName: "toggleOutputs"
             visible: n.canOutput
             glyph: "monitor"
             hint: "Lecteurs"
-            active: n.panel && n.outputs && !n.lyricsPanel
-            onClicked: n.showPanel(true)
+            active: outputsMenu.visible && outputsMenu.button === outputs
+            onClicked: outputsMenu.openFor(outputs, modes)
         }
         PanelButton {
             colors: bar.colors
@@ -127,8 +128,8 @@ Item {
             visible: n.canQueue
             glyph: "audio-lines"
             hint: "File d’attente"
-            active: n.panel && !n.outputs && !n.lyricsPanel
-            onClicked: n.showPanel(false)
+            active: n.panel && !n.lyricsPanel
+            onClicked: n.showQueue()
         }
         PanelButton {
             colors: bar.colors

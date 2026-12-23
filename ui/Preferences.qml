@@ -32,10 +32,11 @@ Flickable {
             visible: status === Loader.Ready
         }
         ActionButton {
+            id: outputs
             visible: n.canOutput
             glyph: "speaker"
             text: player.state.device || qsTr("Choose an output")
-            onClicked: n.showPanel(true)
+            onClicked: outputsMenu.openFor(outputs)
         }
         LabelText {
             text: qsTr("Layout")

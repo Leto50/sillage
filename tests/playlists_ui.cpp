@@ -1,3 +1,4 @@
+#include "contrast.h"
 #include "fake_provider.h"
 #include <QJsonDocument>
 #include <QQuickItem>
@@ -5,6 +6,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QSignalSpy>
+#include <memory>
 
 // The window with a scripted source that offers playlist editing.
 struct Capable : FakeProvider {
@@ -194,7 +196,9 @@ class PlaylistUiTest : public QObject {
         w.open(size);
         w.openMenu(track);
         w.pick("addToPlaylistChoice");
-        QTRY_VERIFY(w.item("chooseNewPlaylist"));
+        QTRY_VERIFY(w.opened("playlistChooser"));
+        // Let the dialog place its lines.
+        QTest::qWait(50);
         w.click(w.item("chooseNewPlaylist"));
         QTRY_VERIFY(w.opened("playlistNaming"));
         auto *name = w.item("playlistName");
@@ -382,6 +386,109 @@ class PlaylistUiTest : public QObject {
         emit w.source.playlistEdited(w.source.edit, {}, 0);
         // Back to where the user came from, and the deleted page is gone from history.
         QCOMPARE(w.nav->property("page").toString(), "albums");
+    }
+    void dialogsInTheWindow_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::newRow("smallest") << QSize(900, 580);
+        QTest::newRow("largest") << QSize(1892, 1004);
+    }
+    void dialogsInTheWindow() {
+        QFETCH(QSize, size);
+        Window w;
+        w.open(size);
+        auto *dialogs = w.find<QObject>("playlistDialogs");
+        QVERIFY(dialogs);
+        const auto check = [&](const char *dialog, const QStringList &buttons) {
+            QTRY_VERIFY(w.opened(dialog));
+            auto *pane = w.find<QObject>(dialog)->property("background").value<QQuickItem *>();
+            QVERIFY(pane && w.fits(pane));
+            // In the middle, and as wide as the text needs, not as the window allows.
+            const auto area = pane->mapRectToScene(pane->boundingRect());
+            QVERIFY(qAbs(area.center().x() - w.window->width() / 2.) <= 1);
+            QVERIFY(area.width() <= 440);
+            qreal line = -1;
+            for (const auto &name : buttons) {
+                auto *button = w.item(name);
+                QVERIFY(button);
+                const auto place = button->mapRectToScene(button->boundingRect());
+                QVERIFY(area.contains(place));
+                QVERIFY(line < 0 || line == place.top());
+                line = place.top();
+            }
+            QTest::keyClick(w.window, Qt::Key_Escape);
+            QTRY_VERIFY(w.closed(dialog));
+        };
+        // More playlists than the window can show.
+        QList<Media> many;
+        for (int index = 0; index < 60; ++index) {
+            const auto key = QString("list%1").arg(index);
+            w.source.rights[key] = {true, true, true};
+            many << Window::list(key, "Playlist with a long name number " + QString::number(index));
+        }
+        w.openMenu(track);
+        w.pick("addToPlaylistChoice");
+        w.source.answer(Section::Playlists, many);
+        QTRY_VERIFY(w.item("playlistChoice"));
+        // No row has a ring before the arrow keys are used.
+        auto *row = w.item("playlistChoice");
+        QTRY_VERIFY(row->property("lit").toBool());
+        QVERIFY(!row->property("ringed").toBool());
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTRY_VERIFY(w.shown("playlistChoice").at(1)->property("ringed").toBool());
+        QVERIFY(!row->property("lit").toBool());
+        QVERIFY(w.item("chooseNewPlaylist"));
+        check("playlistChooser", {"cancelPlaylistChoice"});
+
+        const auto list = Window::list("mine", QString(180, 'w')).view();
+        QVERIFY(QMetaObject::invokeMethod(dialogs, "rename", Q_ARG(QVariant, list)));
+        check("playlistNaming", {"cancelPlaylistName", "acceptPlaylistName"});
+        QVERIFY(QMetaObject::invokeMethod(dialogs, "erase", Q_ARG(QVariant, list)));
+        QVERIFY(w.item("erasePlaylist")->property("danger").toBool());
+        check("playlistErasing", {"keepPlaylist", "erasePlaylist"});
+        QVERIFY(w.source.edits.isEmpty());
+    }
+    void dialogContrast() {
+        // A dialog may open over a bright cover or a dark one, in both themes.
+        Window w;
+        w.open({1280, 800});
+        QQmlComponent plain(&w.engine);
+        plain.setData("import QtQuick\nRectangle { anchors.fill: parent; z: 100 }", QUrl());
+        auto *page = w.window->property("contentItem").value<QQuickItem *>();
+        const std::unique_ptr<QObject> sheet(
+            plain.createWithInitialProperties({{"parent", QVariant::fromValue(page)}}));
+        QVERIFY2(sheet, qPrintable(plain.errorString()));
+        auto *dialogs = w.find<QObject>("playlistDialogs");
+        QVERIFY(dialogs &&
+                QMetaObject::invokeMethod(dialogs, "create", Q_ARG(QVariant, QVariant())));
+        QTRY_VERIFY(w.opened("playlistNaming"));
+        auto *naming = w.find<QObject>("playlistNaming");
+        auto *pane = naming->property("background").value<QQuickItem *>();
+        auto *field = w.item("playlistName");
+        QVERIFY(pane && field);
+        // The glass above the title, then the ground of the field without its words.
+        field->setProperty("placeholderText", "");
+        field->setProperty("cursorVisible", false);
+        const auto top = pane->mapRectToScene(QRectF(24, 6, pane->width() - 48, 14));
+        const auto well = field->mapRectToScene(field->boundingRect()).adjusted(18, 6, -18, -6);
+        for (const auto mode : {"dark", "light"}) {
+            w.ui.system.setPreference("mode", mode);
+            const auto theme = w.ui.system.appearance();
+            for (const auto &behind : {"white", "black", "yellow", "red", "blue", "#808080"}) {
+                sheet->setProperty("color", QColor(behind));
+                QTest::qWait(120);
+                const auto image = w.window->grabWindow();
+                for (const auto ink : {"text", "secondary"}) {
+                    for (const auto &area : {top, well}) {
+                        const auto found =
+                            contrast::lowest(image, area, theme[ink].value<QColor>());
+                        QVERIFY2(found >= 4.5, qPrintable(QString("%1 %2 over %3: %4:1")
+                                                              .arg(mode, ink, behind)
+                                                              .arg(found, 0, 'f', 2)));
+                    }
+                }
+            }
+        }
+        w.ui.system.setPreference("mode", "dark");
     }
     void sourceChange() {
         Window w;

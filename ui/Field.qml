@@ -3,9 +3,9 @@ import QtQuick.Controls
 
 TextField {
     id: f
-    implicitHeight: T.row
-    leftPadding: T.pad
-    rightPadding: T.pad
+    implicitHeight: 41
+    leftPadding: 14
+    rightPadding: 14
     font.family: T.family
     font.pixelSize: T.body
     color: T.text
@@ -13,9 +13,9 @@ TextField {
     selectionColor: T.accent
     selectedTextColor: T.ink
     background: Rectangle {
-        color: f.activeFocus ? T.surface : T.hover
+        color: T.well
         radius: T.radius
-        border.color: f.activeFocus ? T.focusRing : T.line
+        border.color: f.activeFocus ? T.focusRing : T.hair
         border.width: f.activeFocus && !T.immersive ? T.focusWidth : T.border
     }
 }

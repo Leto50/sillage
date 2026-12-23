@@ -38,6 +38,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/PageToolbar.qml` | Sidebar, history, refresh and panel buttons, in three glass groups over the scrolling page. |
 | `ui/PopupGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, and the small blurred picture that it shares with the toolbar. |
+| `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
+| `ui/GlassDialog.qml` | A question in the middle of the window, on glass, with its buttons. The playlist dialogs and the certificate prompt are made of it. |
 | `ui/Segments.qml` and `ui/KeyCap.qml` | A choice between a few values side by side, and the drawing of a key. |
 | `ui/SidebarContent.qml` | Search, destinations, playlists, settings and connection status, inside the resizable navigation column. |
 | `ui/ColumnSurface.qml` and `ui/ColumnEdge.qml` | Background of the navigation and the open panel, and its continuation around the page. |
@@ -51,7 +53,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/LibraryGrid.qml`, `ui/PlaylistCard.qml` and `ui/Halo.qml` | The pages of albums, artists and playlists, a playlist as a wide band, and the light or the shadow of a cover. See [library pages](#library-pages). |
 | `ui/CardShelf.qml` and `ui/ShelfHead.qml` | One row of cards that fills the width of a page, and the title of a section with **See all**. |
 | `ui/ArtistPage.qml`, `ui/Artist.js`, `ui/ArtistPhoto.qml`, `ui/ArtistBanner.qml`, `ui/LatestRelease.qml` and `ui/Story.qml` | Page of an artist: order of the releases, wide photo, name on the photo, latest release and biography. See [artist page](#artist-page). |
-| `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
+| `ui/PlaylistStore.qml` and `ui/PlaylistDialogs.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
 | `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page with its closest result, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
 | `ui/TrackDetail.qml`, `ui/SongSpecs.qml` and `ui/SongWave.qml` | Song page: the header with each value under its name, then the waveform, seekable while the song plays, with tempo, key and Camelot code. Opened from **Go to song** in the media menu or with Ctrl+I for the current song. See [song page](#song-page). |
@@ -59,7 +61,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/SongCredits.qml` and `ui/SongEditions.qml` | Credits, one row for each role with everyone who had it, and the editions that the source can play. |
 | `ui/ImmersivePlayer.qml`, `ui/ImmersiveArtwork.qml`, `ui/ImmersiveCard.qml` and `ui/ImmersiveQueue.qml` | Fullscreen player: layout, artwork scene, playback card, and the whole queue around the current track. `QueueHead`, `QueueFold`, `ClearQueue`, `TimeLeft`, `GlassButton` and `WheelScroll` are its parts. See [fullscreen player](#fullscreen-player). |
 | `ui/QueueMover.qml` and `ui/QueueSlide.qml` | Queue reordering for both queue views: the drag, its gap, edge scrolling and cancellation, and the offset of each row. See [queue reordering](#queue-reordering). |
-| `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
+| `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics in the panel that the queue uses too, with timing controls, follow mode and line delegates. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
 ### Queue reordering
@@ -190,7 +192,7 @@ Pages fill the stage and scroll behind the toolbar and the floating player. Each
 
 `PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the theme: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
 
-`PopupGlass` is the background of what opens over the window. `Frost` keeps a picture of what lies under it at a ninth of its size, blurs it with `frost.frag`, and `popup.frag` draws the pane and its shadow in one pass. The pane dims what shows through, or lightens it in a light theme, until both text colours of the theme keep a contrast of 4.5:1. Colours that respect this bound stay as they are. With blur off, nothing shows through. The software renderer draws a plain pane with a line around it.
+`PopupGlass` is the background of what opens over the window. `Frost` keeps a picture of what lies under it at a ninth of its size, blurs it with `frost.frag`, and `popup.frag` draws the pane and its shadow in one pass. The pane dims what shows through, or lightens it in a light theme, until both text colours of the theme keep a contrast of 4.5:1. Colours that respect this bound stay as they are. With blur off, nothing shows through. The software renderer draws a plain pane with a line around it. Behind a dialog the window is dimmed, and the glass takes the same veil so that it looks as if it lay above it.
 
 The fullscreen glass shader paints a whole rectangle. `trim.frag` cuts the floating player along its rounded outline so that the page shows around the corners.
 
@@ -228,6 +230,14 @@ Below, the latest release stands beside the songs. Albums, singles and EPs, comp
 
 The first answer to describe the artist decides between the photo and the round picture. The page waits up to 400 ms for it instead of changing under the reader. Songs marked `Media::popular` come first, and their section is then called **Top tracks**. Similar artists come from `Provider::requestSimilar`, which a source answers only when it can.
 
+### Menus and dialogs
+
+The window owns one menu for media and one for outputs, both made of `GlassMenu`. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
+
+`OutputsMenu` opens beside the button that asks for it, on the side of the window with enough room, and scrolls when the outputs need more. It lists this computer when the source can play there, then the outputs of the source. Playing without an output opens it beside the button of the player in use. It follows `Playback::devices`, so outputs come and go while it is open.
+
+A dialog closes with Escape or a click outside. Only the certificate prompt needs an answer, and Escape refuses.
+
 ### Fullscreen player
 
 `Main.qml` keeps the navigation tree alive, saves focus and window visibility and loads `ImmersivePlayer` only while the scene is visible. The same transport, progress, volume, outputs, media actions, queue and lyrics components serve both players. The fullscreen view changes which lyrics and analysis consumers are active. Selecting an artist or album navigates in the existing window. The scene is dark in every theme, so `T.immersive` switches the shared colour tokens to white ink while it is open. Menus and popups follow. `ImmersiveQueue` shows `Playback::entries`. It keeps the current entry at the same height while tracks advance, and does not move under a moving pointer or the keyboard cursor. Entries before the current one stay above the visible part until a scroll opens them.
@@ -252,7 +262,7 @@ An album of the library keeps the order of the service and its own favorites. So
 
 `assemble` shows a page after 1.5 s with the answers it has, and once more when the last one arrives. A failed service leaves the others in place. The page fails only when all of them do.
 
-Media credits carry provider-scoped keys and labels. Shared QML components open these keys through Navigation and use one window-owned Qt Quick Controls menu. Qt handles menu selection, activation, dismissal and focus restoration. The menu chooses the first enabled action on opening so keyboard activation can start immediately. Hover actions reserve their layout space and leave hit testing and tab order while hidden.
+Media credits carry provider-scoped keys and labels. Shared QML components open these keys through Navigation and use one window-owned Qt Quick Controls menu. Hover actions reserve their layout space and leave hit testing and tab order while hidden.
 
 The adapter uses identifiers from catalog and queue responses. It checks incomplete current-track details on track changes and other missing relationships on demand from the menu. A single queue serializes lookups, coalesces requests for the same key and clears pending work on disconnect. The playback layer caches resolved details by opaque key and retains the browse ticket for each catalog request.
 

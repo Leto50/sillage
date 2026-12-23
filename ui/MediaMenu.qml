@@ -1,21 +1,16 @@
 import QtQuick
-import QtQuick.Controls
 
-Menu {
+// What can be done with a song, an album, an artist or a playlist, under its name.
+GlassMenu {
     id: menu
     objectName: "mediaMenu"
-    required property Item windowContent
-    parent: windowContent
-    modal: true
-    // Keep Qt's modal input layer transparent.
-    Overlay.modal: Item {}
     property var item: ({})
     property bool playInDetail: false
     readonly property var details: n.withMediaDetails(item)
     readonly property var favorite: n.preference(item, false)
     readonly property var dislike: n.preference(item, true)
-
     readonly property var playlistRights: item.kind === "playlist" ? n.playlists.rights(item.key) : n.playlists.none
+    readonly property var people: n.canBrowse ? (details.artists || []).filter(artist => artist.key) : []
 
     function available(entry) {
         // Where the entry leads. Opening the entry itself takes a click, not the menu.
@@ -31,189 +26,194 @@ Menu {
         item = entry;
         playInDetail = inDetail;
         n.resolveMediaDetails(entry);
+        const tall = fullHeight(), wide = implicitWidth;
         let point = anchor.mapToItem(windowContent, position ?? Qt.point(0, anchor.height));
-        if (!position && windowContent.height - point.y < implicitHeight) {
-            const above = anchor.mapToItem(windowContent, Qt.point(0, -implicitHeight));
-            const beside = anchor.mapToItem(windowContent, Qt.point(-implicitWidth, 0));
-            if (above.y >= 0)
-                point = above;
-            else if (beside.x >= margins)
-                // Never over the button: a second click there must only close the menu.
-                point = beside;
+        if (!position) {
+            const button = anchor.mapToItem(windowContent, Qt.rect(0, 0, anchor.width, anchor.height));
+            // From the right half of the window, the right ends are aligned.
+            if (button.x + button.width / 2 > windowContent.width / 2)
+                point.x = button.right - wide;
+            if (windowContent.height - margins - point.y < tall) {
+                if (button.top - tall >= margins)
+                    point.y = button.top - tall;
+                else if (button.left - wide >= margins)
+                    // Never over the button: a second click there must only close the menu.
+                    point = Qt.point(button.left - wide, button.top);
+            }
         }
         // Open on the other side of the pointer near the right edge. Otherwise Qt shifts the menu
         // under it, and releasing the right button triggers the entry found there.
-        if (position && point.x + implicitWidth > windowContent.width - margins && point.x - implicitWidth >= margins)
-            point.x -= implicitWidth;
+        if (position && point.x + wide > windowContent.width - margins && point.x - wide >= margins)
+            point.x -= wide;
+        openedBy(position ? {hovered: true} : anchor);
         popup(point);
 
         // Qt starts popup(position) with no current item. Select one so that
         // immediate keyboard activation works from both opening gestures.
         for (let index = 0; index < count; ++index) {
             const choice = itemAt(index);
-            if (choice?.enabled && choice.visible) {
+            if (choice?.activeFocusOnTab) {
                 currentIndex = index;
                 break;
             }
         }
     }
-    margins: T.gap
-    padding: T.gap
-    implicitWidth: Math.max(T.railWidth + T.margin, implicitContentWidth + 2 * padding)
-    background: Rectangle {
-        color: T.surface
-        radius: T.immersive ? T.radius : T.popupRadius
-        border.color: T.line
-        border.width: T.border
+    implicitWidth: 268
+
+    Item {
+        objectName: "menuSubject"
+        height: 53
+        Portrait {
+            id: face
+            x: 8
+            y: 6
+            width: 40
+            height: width
+            corner: 7
+            round: menu.item.kind === "artist"
+            name: menu.item.title || ""
+            art: menu.item.art || menu.details.art || ""
+        }
+        Column {
+            anchors.left: face.right
+            anchors.leftMargin: 11
+            anchors.right: parent.right
+            anchors.rightMargin: 11
+            anchors.verticalCenter: face.verticalCenter
+            LabelText {
+                width: parent.width
+                text: menu.item.title || ""
+                textFormat: Text.PlainText
+                font.weight: T.semibold
+            }
+            LabelText {
+                width: parent.width
+                text: menu.item.artist || menu.details.artist || T.kind(menu.item.kind)
+                textFormat: Text.PlainText
+                color: T.dim
+                font.pixelSize: T.small
+            }
+        }
     }
-    component Choice: MenuItem {
-        id: choice
-        HoverHandler {
-            enabled: choice.enabled
-            cursorShape: Qt.PointingHandCursor
-        }
-        implicitHeight: T.row
-        horizontalPadding: T.pad
-        contentItem: LabelText {
-            text: choice.text
-            textFormat: Text.PlainText
-            color: choice.enabled ? T.text : Qt.alpha(T.text, T.muted)
-        }
-        background: Rectangle {
-            radius: T.radius
-            color: choice.enabled && (choice.highlighted || choice.down) ? T.hover : "transparent"
-            border.width: choice.visualFocus ? T.border : 0
-            border.color: T.focusRing
-        }
-    }
-    Choice {
+    MenuLine {}
+    MenuChoice {
+        glyph: "play"
         text: qsTr("Play now")
-        enabled: n.canPlay && menu.item.playable !== false
+        ready: n.canPlay && menu.item.playable !== false
         onTriggered: menu.item.id ? n.playQueued(menu.item) : n.play(menu.item, false, menu.playInDetail)
     }
-    Choice {
+    MenuChoice {
+        glyph: "list-start"
         text: qsTr("Play next")
-        enabled: n.canQueueItem(menu.item)
+        ready: n.canQueueItem(menu.item)
         onTriggered: n.enqueue(menu.item, true)
     }
-    Choice {
+    MenuChoice {
+        glyph: "list-end"
         text: qsTr("Add to queue")
-        enabled: n.canQueueItem(menu.item)
+        ready: n.canQueueItem(menu.item)
         onTriggered: n.enqueue(menu.item)
     }
-    Choice {
+    MenuLine {}
+    MenuChoice {
         objectName: "addToPlaylistChoice"
+        glyph: "list-plus"
         text: qsTr("Add to playlist…")
-        visible: n.playlists.canAdd(menu.item)
-        height: visible ? implicitHeight : 0
-        enabled: visible
+        offered: n.playlists.canAdd(menu.item)
         onTriggered: playlistDialogs.choose([menu.details])
     }
-    Choice {
+    MenuChoice {
         objectName: "removeFromPlaylistChoice"
+        glyph: "x"
         text: qsTr("Remove from playlist")
-        visible: !!menu.item.entry && n.playlists.rights(menu.item.playlist).tracks
-        height: visible ? implicitHeight : 0
-        enabled: visible && n.playlists.canRemove(menu.item)
+        offered: !!menu.item.entry && n.playlists.rights(menu.item.playlist).tracks
+        ready: n.playlists.canRemove(menu.item)
         onTriggered: n.playlists.remove(menu.item)
     }
-    Choice {
-        objectName: "renamePlaylistChoice"
-        text: qsTr("Rename playlist…")
-        visible: menu.playlistRights.rename
-        height: visible ? implicitHeight : 0
-        enabled: visible
-        onTriggered: playlistDialogs.rename(menu.item)
-    }
-    Choice {
-        objectName: "deletePlaylistChoice"
-        text: qsTr("Delete playlist…")
-        visible: menu.playlistRights.erase
-        height: visible ? implicitHeight : 0
-        enabled: visible
-        onTriggered: playlistDialogs.erase(menu.item)
-    }
-    Choice {
+    MenuChoice {
         objectName: "favoriteChoice"
+        glyph: menu.favorite ? "heart-filled" : "heart"
         text: menu.favorite === undefined ? qsTr("Favorites")
             : menu.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
-        enabled: menu.favorite !== undefined && n.canSetPreference(menu.item, false)
+        ready: menu.favorite !== undefined && n.canSetPreference(menu.item, false)
         onTriggered: n.setPreference(menu.item, false, !menu.favorite)
     }
-    Choice {
+    MenuChoice {
+        glyph: "thumbs-down"
         text: menu.dislike === true ? qsTr("Undo dislike") : qsTr("Dislike")
-        enabled: menu.dislike !== undefined && n.canSetPreference(menu.item, true)
+        ready: menu.dislike !== undefined && n.canSetPreference(menu.item, true)
         onTriggered: n.setPreference(menu.item, true, !menu.dislike)
     }
-    component Step: Choice {
+    MenuChoice {
+        objectName: "renamePlaylistChoice"
+        glyph: "pencil"
+        text: qsTr("Rename playlist…")
+        offered: menu.playlistRights.rename
+        onTriggered: playlistDialogs.rename(menu.item)
+    }
+    MenuChoice {
+        objectName: "deletePlaylistChoice"
+        glyph: "trash-2"
+        danger: true
+        text: qsTr("Delete playlist…")
+        offered: menu.playlistRights.erase
+        onTriggered: playlistDialogs.erase(menu.item)
+    }
+    component Step: MenuChoice {
         required property int steps
-        visible: n.canMove(menu.item)
-        height: visible ? implicitHeight : 0
-        enabled: visible && !!n.upcomingNear(menu.item, steps)
+        offered: n.canMove(menu.item)
+        ready: !!n.upcomingNear(menu.item, steps)
         onTriggered: n.stepUpcoming(menu.item, steps)
     }
+    MenuLine { offered: up.offered || removal.offered }
     Step {
+        id: up
         objectName: "moveUpChoice"
+        glyph: "chevron-up"
         text: qsTr("Move up")
         steps: -1
     }
     Step {
         objectName: "moveDownChoice"
+        glyph: "chevron-down"
         text: qsTr("Move down")
         steps: 1
     }
-    Choice {
+    MenuChoice {
+        id: removal
         objectName: "removeChoice"
+        glyph: "x"
         text: qsTr("Remove from queue")
-        visible: !!menu.item.id
-        height: visible ? implicitHeight : 0
-        enabled: visible && n.canRemove(menu.item)
+        offered: !!menu.item.id
+        ready: n.canRemove(menu.item)
         onTriggered: n.removeUpcoming(menu.item)
     }
-    Choice {
+    MenuLine { offered: song.offered || record.offered || menu.people.length > 0 }
+    MenuChoice {
+        id: song
         objectName: "goToSongChoice"
+        glyph: "music-2"
         text: qsTr("Go to song")
-        visible: n.canShowTrack && menu.item.kind === "track"
+        offered: n.canShowTrack && menu.item.kind === "track"
             && !(n.page === "track" && n.detail.key === menu.item.key)
-        height: visible ? implicitHeight : 0
-        enabled: visible
         onTriggered: n.showTrack(menu.details)
     }
-    Choice {
+    MenuChoice {
+        id: record
+        glyph: "disc-3"
         text: qsTr("Go to album")
-        visible: n.canBrowse && !!menu.details.album?.key
-        height: visible ? implicitHeight : 0
-        enabled: visible
+        offered: n.canBrowse && !!menu.details.album?.key
         onTriggered: n.openLink(menu.details.album, menu.details)
     }
     Instantiator {
-        model: n.canBrowse ? (menu.details.artists || []).filter(artist => artist.key) : []
-        delegate: Choice {
+        model: menu.people
+        delegate: MenuChoice {
             required property var modelData
+            glyph: "user-round"
             text: qsTr("Go to %1").arg(modelData.title)
             onTriggered: n.open(modelData)
         }
         onObjectAdded: (index, object) => menu.addItem(object)
         onObjectRemoved: (index, object) => menu.removeItem(object)
-    }
-    enter: Transition {
-        enabled: T.fast > 0
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: T.fast
-            easing.type: T.curve
-        }
-    }
-    exit: Transition {
-        enabled: T.fast > 0
-        NumberAnimation {
-            property: "opacity"
-            from: 1
-            to: 0
-            duration: T.fast
-            easing.type: T.curve
-        }
     }
 }

@@ -59,9 +59,12 @@ QtObject {
     // The page behind an album, an artist, a playlist or a song. It stays dark or light as the theme.
     readonly property ArtworkInk tinted: ArtworkInk { roles: T.theme.pageInk }
     readonly property real pageLuminance: theme.pageLuminance
+    // White ink on a dark ground.
+    readonly property bool dusk: immersive || pageLuminance < 0
 
-    // Warns before something is lost, in text that stays readable on the dark scene.
-    readonly property color danger: "#ff7a70"
+    // Warns before something is lost, in text and icons.
+    readonly property color danger: dusk ? "#ff7a70" : "#a3220f"
+    readonly property color onDanger: dusk ? "#1c0503" : "#ffffff"
     readonly property color ink: immersive ? "#111216" : theme.onAccent
     // The main button of a page and the text on it. The light theme darkens the accent to write
     // with it, but not to fill with it.
@@ -70,7 +73,9 @@ QtObject {
     readonly property color focusRing: immersive ? "#ffffff" : theme.focus
     readonly property color shade: immersive ? Qt.rgba(0.05, 0.052, 0.06, 0.24) : surface
     // Dims the window behind a dialog.
-    readonly property color scrim: Qt.rgba(0, 0, 0, 0.5)
+    readonly property color scrim: dusk ? Qt.rgba(0, 0, 0, 0.55) : Qt.rgba(0.118, 0.075, 0.094, 0.35)
+    // Behind a text that can be typed or copied.
+    readonly property color well: dusk ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.66)
     readonly property color topShade: bg
     readonly property real artOpacity: theme.showBackdrop ? 0.18 : 0
     // The density sets the space between items. Only a low window makes the items smaller.

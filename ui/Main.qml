@@ -20,7 +20,7 @@ ApplicationWindow {
         if (immersive || sourcePrompt.blocking)
             return;
         search.dismiss();
-        mediaMenu.close();
+        closeMenus();
         priorFocus = activeFocusItem;
         priorVisibility = visibility;
         immersive = true;
@@ -36,7 +36,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F11"
-        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !playlistDialogs.active
+        enabled: !sourcePrompt.blocking && !win.menuOpen && !playlistDialogs.active
         onActivated: win.immersive ? win.exitImmersive() : win.enterImmersive()
     }
     // Supplied by trusted application code.
@@ -69,7 +69,7 @@ ApplicationWindow {
     Binding {
         target: analysis
         property: "detailsEnabled"
-        value: win.shown && !win.immersive && n.panel && !n.outputs && !n.lyricsPanel
+        value: win.shown && !win.immersive && n.panel && !n.lyricsPanel
     }
     Binding {
         target: analysis
@@ -80,12 +80,21 @@ ApplicationWindow {
         id: mediaMenu
         windowContent: win.contentItem
     }
+    OutputsMenu {
+        id: outputsMenu
+        windowContent: win.contentItem
+    }
+    readonly property bool menuOpen: mediaMenu.visible || outputsMenu.visible
+    function closeMenus() {
+        mediaMenu.close();
+        outputsMenu.close();
+    }
     PlaylistDialogs {
         id: playlistDialogs
         anchors.fill: parent
     }
-    onActiveChanged: if (!active && mediaMenu.visible)
-        mediaMenu.close()
+    onActiveChanged: if (!active)
+        closeMenus()
     visible: true
     width: 1320
     height: 820
@@ -104,7 +113,7 @@ ApplicationWindow {
         onNavigated: showPage()
         onStayed: showPage()
         function showPage() {
-            mediaMenu.close();
+            win.closeMenus();
             win.exitImmersive();
         }
         captureView: () => content.item?.capturePosition?.() ?? null
@@ -156,12 +165,12 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Space"
-        enabled: win.windowShortcutsEnabled && !mediaMenu.visible && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
+        enabled: win.windowShortcutsEnabled && !win.menuOpen && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
         onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
         sequence: "Escape"
-        enabled: win.windowShortcutsEnabled && !mediaMenu.visible && !n.mover
+        enabled: win.windowShortcutsEnabled && !win.menuOpen && !n.mover
         onActivated: {
             if (search.suggesting) {
                 search.dismiss();
@@ -504,7 +513,7 @@ ApplicationWindow {
                 RowLayout {
                     LabelText {
                         Layout.fillWidth: true
-                        text: n.lyricsPanel ? qsTr("Lyrics") : n.outputs ? "Lecteurs" : "File d’attente"
+                        text: n.lyricsPanel ? qsTr("Lyrics") : "File d’attente"
                         font.pixelSize: T.heading
                         font.bold: true
                     }
@@ -518,25 +527,8 @@ ApplicationWindow {
                 StackLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    currentIndex: n.lyricsPanel ? 2 : n.outputs ? 1 : 0
+                    currentIndex: n.lyricsPanel ? 1 : 0
                     QueuePanel {}
-                    ColumnLayout {
-                        spacing: T.gap
-                        OutputList {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                        }
-                        ActionButton {
-                            Layout.fillWidth: true
-                            primary: true
-                            pill: true
-                            text: "Réglages audio"
-                            onClicked: {
-                                n.panel = false;
-                                n.visit("settings");
-                            }
-                        }
-                    }
                     LyricsPanel {}
                 }
             }
@@ -619,7 +611,7 @@ ApplicationWindow {
                 n.open(home.first("album"));
                 break;
             case 1:
-                n.showPanel(false);
+                n.showQueue();
                 break;
             case 2:
                 n.visit("albums");
@@ -637,7 +629,7 @@ ApplicationWindow {
                 n.showLyrics();
                 break;
             case 11:
-                n.showPanel(false);
+                n.showQueue();
                 break;
             case 5:
                 n.visit("search", {}, "a");
@@ -646,7 +638,7 @@ ApplicationWindow {
                 n.visit("settings");
                 break;
             case 7:
-                n.showPanel(true);
+                n.outputWanted();
                 break;
             case 8:
                 n.panel = false;

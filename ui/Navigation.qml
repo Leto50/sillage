@@ -60,6 +60,8 @@ QtObject {
     }
     property var detail: ({})
     signal navigated()
+    // Something should play, but there is nowhere to play it yet.
+    signal outputWanted()
     // The requested page is already open.
     signal stayed()
     signal restoreView(var position)
@@ -89,8 +91,7 @@ QtObject {
     property int countTicket: -1
     readonly property int total: counted || (paginated && !more && !loading ? catalog.count : 0)
     property bool panel: false
-    property bool outputs: false
-    // The right panel shows lyrics instead of the queue or outputs.
+    // The right panel shows lyrics instead of the queue.
     property bool lyricsPanel: false
     property var sample: Demo.make("track", 0)
     property bool paused: true
@@ -627,7 +628,7 @@ QtObject {
             return;
         }
         if (canOutput && !player.state.id && !player.state.waiting) {
-            showPanel(true);
+            outputWanted();
             return;
         }
         if (inDetail && page === "detail" && item.kind === "track" && detail.kind !== "artist")
@@ -654,10 +655,9 @@ QtObject {
         else
             alert("Simulation · aucune lecture audio");
     }
-    function showPanel(devices) {
-        if (devices ? !canOutput : !canQueue) return;
-        panel = !panel || devices !== outputs || lyricsPanel;
-        outputs = devices;
+    function showQueue() {
+        if (!canQueue) return;
+        panel = !panel || lyricsPanel;
         lyricsPanel = false;
     }
     function showLyrics() {

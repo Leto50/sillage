@@ -56,7 +56,7 @@ class QueueUiTests : public QObject {
                 if (!QTest::qWaitFor([&] { return child("immersiveQueueList"); }))
                     return false;
             } else {
-                QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false));
+                QMetaObject::invokeMethod(nav, "showQueue");
             }
             list = child(fullscreen ? "immersiveQueueList" : "queueList");
             mover = child(fullscreen ? "immersiveQueueMover" : "queueMover");

@@ -777,7 +777,7 @@ The reference is Music Assistant 2.11.0. Checked on 19 December 2026 against a d
 
 ### Automated coverage
 
-`playlists` covers the queue of edits, late answers, disconnection, rights by scope, owner and provider, repeated tracks, concurrent changes, failed and refused tasks, and reused IDs against a scripted server. `playlists_ui` covers the menus, chooser, filter, dialogs, keyboard and focus at 1280 × 800 and 900 × 580, read-only playlists, scroll position and selection, deletion and its cancellation, loss of the source, fullscreen and the demo.
+`playlists` covers the queue of edits, late answers, disconnection, rights by scope, owner and provider, repeated tracks, concurrent changes, failed and refused tasks, and reused IDs against a scripted server. `playlists_ui` covers the menus, chooser, filter, dialogs, keyboard and focus at 1280 × 800 and 900 × 580, read-only playlists, scroll position and selection, deletion and its cancellation, loss of the source, fullscreen and the demo. It also measures the text of a dialog over plain sheets of six colours in both themes, on the glass and in the name field. `menus_ui` covers the list of outputs beside each of its buttons, with more outputs than the window can hold, the choice of an output and of this computer, the keyboard, playing without an output in both players, the demo, and what is highlighted when the media menu opens.
 
 ### Live check
 
@@ -804,11 +804,11 @@ Not checked live: accounts without administrator rights, playlists of a music se
 | Your playlists could not be loaded. | Vos playlists n’ont pas pu être chargées. |
 | No playlist accepts tracks yet. | Aucune playlist n’accepte encore de morceaux. |
 | No playlist has this name. | Aucune playlist ne porte ce nom. |
-| With %1 | Avec %1 |
+| With “%1” | Avec « %1 » |
 | Name / Create / Rename / Cancel | Nom / Créer / Renommer / Annuler |
 | Delete “%1”? | Supprimer « %1 » ? |
 | The playlist is deleted for good. Its tracks stay in your library. | La playlist est supprimée définitivement. Ses morceaux restent dans votre bibliothèque. |
-| Delete playlist | Supprimer la playlist |
+| Delete | Supprimer |
 | Read-only | Lecture seule |
 | Added to “%1” / Already in “%1” | Ajouté à « %1 » / Déjà dans « %1 » |
 | Removed from the playlist / “%1” was deleted | Retiré de la playlist / « %1 » a été supprimée |

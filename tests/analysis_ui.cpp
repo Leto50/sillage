@@ -141,7 +141,7 @@ class AnalysisUiTest : public QObject {
         QCoreApplication::processEvents();
         QVERIFY(source.analysisTickets.isEmpty());
 
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(panel->width(), 310);
         QCOMPARE(source.analysisTickets.size(), 1);
         QVERIFY(source.waveformTickets.isEmpty());

@@ -198,24 +198,9 @@ Popup {
             }
         }
     }
-    enter: Transition {
-        enabled: T.fast > 0
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: T.fast
-            easing.type: T.curve
-        }
-    }
-    exit: Transition {
-        enabled: T.fast > 0
-        NumberAnimation {
-            property: "opacity"
-            from: 1
-            to: 0
-            duration: T.fast
-            easing.type: T.curve
-        }
+    enter: Fade {}
+    exit: Fade {
+        from: 1
+        to: 0
     }
 }

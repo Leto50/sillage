@@ -1,6 +1,5 @@
 import Sillage 1.0
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 // The current track and its controls over the fullscreen artwork. At rest only the title stays.
@@ -11,8 +10,7 @@ Rectangle {
     // dense enough to hide sharp artwork.
     required property bool glass
     required property bool overArtwork
-    readonly property bool choosing: outputs.visible
-    readonly property bool busy: pointer.hovered || choosing
+    readonly property bool busy: pointer.hovered
     readonly property int fullHeight: header.height + T.pad + buttons.implicitHeight + T.gap
     property real reveal: open ? 1 : 0
     Behavior on reveal { NumberAnimation { duration: T.slow; easing.type: T.curve } }
@@ -120,25 +118,17 @@ Rectangle {
             }
             ActionButton {
                 id: outputButton
+                objectName: "immersiveOutputs"
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
+                active: outputsMenu.visible && outputsMenu.button === outputButton
                 hint: player.state.device || qsTr("Audio output")
-                onClicked: outputs.open()
-                Popup {
-                    id: outputs
-                    width: Math.min(320, card.width)
-                    height: Math.min(330, card.parent.height * 0.5)
-                    x: outputButton.width - width
-                    y: -height - T.gap
-                    modal: true
-                    focus: true
-                    padding: T.pad
-                    background: Rectangle {
-                        color: T.surface
-                        border.color: T.line
-                        radius: T.radius * 1.6
+                onClicked: outputsMenu.openFor(outputButton, outputButton)
+                Connections {
+                    target: n
+                    function onOutputWanted() {
+                        outputsMenu.openFor(outputButton, outputButton);
                     }
-                    contentItem: OutputList { onSelected: outputs.close() }
                 }
             }
         }

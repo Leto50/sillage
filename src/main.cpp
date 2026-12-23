@@ -81,5 +81,9 @@ int main(int argc, char **argv) {
             QCoreApplication::exit(ok ? 0 : 1);
         });
     }
-    return app.exec();
+    int code = app.exec();
+    // A page or a row may still be under creation. Qt needs the engine to give it up.
+    delete window;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    return code;
 }
