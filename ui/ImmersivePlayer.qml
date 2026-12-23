@@ -144,10 +144,9 @@ Item {
         y: view.stacked && !view.focused ? parent.height * 0.43 : view.inset + T.row
         height: parent.height - y - view.inset - T.row - T.pad
             - (centre ? card.fullHeight : 0)
-        LyricsPanel {
+        ImmersiveLyrics {
             anchors.fill: parent
             visible: view.words
-            immersive: true
             pointing: view.controls
             typeSize: Math.round(Math.max(T.heading, Math.min(view.height * 0.057, width / 13, 74)))
             NumberAnimation on opacity {

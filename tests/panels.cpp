@@ -1,0 +1,422 @@
+#include "fake_provider.h"
+#include <QFont>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QSettings>
+#include <QTextLayout>
+#include <memory>
+
+// The panel on the right: the song that plays, then the queue or the lyrics.
+struct App {
+    FakeProvider source;
+    std::unique_ptr<Interface> ui;
+    QQmlApplicationEngine engine;
+    QQuickWindow *window = nullptr;
+    QObject *nav = nullptr;
+    QQuickItem *panel = nullptr;
+
+    bool start(const QSize &size, const QVariantMap &looks = {}) {
+        source.defer = true;
+        source.hasPanels = source.hasLyrics = source.hasSeeking = source.selectable = true;
+        ui = std::make_unique<Interface>(source);
+        ui->system.setPreference("motion", "off");
+        for (auto look = looks.cbegin(); look != looks.cend(); ++look)
+            ui->system.setPreference(look.key(), look.value());
+        ui->load(engine, false);
+        if (engine.rootObjects().isEmpty())
+            return false;
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        if (!window)
+            return false;
+        window->resize(size);
+        if (!QTest::qWaitForWindowExposed(window))
+            return false;
+        ui->session.restore();
+        emit source.outputs({{"speaker", "Speaker", 50, true}});
+        emit source.session.outputRequested("speaker");
+        nav = window->findChild<QObject *>("navigation");
+        panel = window->findChild<QQuickItem *>("rightPanel");
+        return nav && panel;
+    }
+    bool open(const char *view) {
+        return QMetaObject::invokeMethod(nav, view) && QTest::qWaitFor([this] {
+                   return panel->width() > 0 &&
+                          panel->width() == qRound(panel->property("fullWidth").toReal());
+               });
+    }
+    // The first visible item with this name inside the panel.
+    QQuickItem *item(const QString &name, QQuickItem *from = nullptr) const {
+        for (auto *child : (from ? from : panel)->childItems()) {
+            if (!child->isVisible())
+                continue;
+            if (child->objectName() == name)
+                return child;
+            if (auto *match = item(name, child))
+                return match;
+        }
+        return nullptr;
+    }
+    // What this part of the panel says, from top to bottom.
+    QStringList says(const QString &name) const {
+        QMap<qreal, QString> found;
+        auto *root = item(name);
+        for (auto *text : root ? root->findChildren<QQuickItem *>() : QList<QQuickItem *>())
+            if (text->isVisible() && text->property("lineCount").isValid() &&
+                !text->property("text").toString().isEmpty())
+                found.insert(area(text).top(), text->property("text").toString());
+        return found.values();
+    }
+    static QRectF area(QQuickItem *item) { return item->mapRectToScene(item->boundingRect()); }
+    bool click(const QString &name) {
+        auto *target = item(name);
+        if (!target)
+            return false;
+        // The panel places its parts with the next frames.
+        for (QRectF before; before != area(target);) {
+            before = area(target);
+            QTest::qWait(20);
+        }
+        QTest::mouseMove(window, area(target).center().toPoint());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, area(target).center().toPoint());
+        return true;
+    }
+    void play(const QString &title, Transport state = Transport::Paused) {
+        Timeline song;
+        song.state = state;
+        if (!title.isEmpty()) {
+            song.current = {title, title, "Artist", "", "track", 600};
+            song.current.artists = {{"artist", "Artist", "artist"}};
+        }
+        emit source.timeline(song);
+        emit source.queued({});
+    }
+    QQuickItem *lines() const { return item("lyricsList"); }
+    // A verse of the lyrics, and its words.
+    QQuickItem *line(int index) const {
+        QQuickItem *found = nullptr;
+        if (auto *list = lines())
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, found),
+                                      Q_ARG(int, index));
+        return found;
+    }
+    QQuickItem *words(int index) const {
+        auto *verse = line(index);
+        for (auto *child : verse ? verse->childItems() : QList<QQuickItem *>())
+            if (child->property("lineCount").isValid())
+                return child;
+        return nullptr;
+    }
+    // Sings one line each second.
+    bool sing(const QStringList &verses) {
+        QString text;
+        for (int at = 0; at < verses.size(); ++at)
+            text += QString("[%1:%2.00]%3\n")
+                        .arg((at + 1) / 60, 2, 10, QChar('0'))
+                        .arg((at + 1) % 60, 2, 10, QChar('0'))
+                        .arg(verses[at]);
+        if (source.lyricTickets.isEmpty())
+            return false;
+        emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(text, 600000));
+        return QTest::qWaitFor(
+            [&] { return lines() && lines()->property("count").toInt() == verses.size(); });
+    }
+    void reach(int index) {
+        emit source.elapsed(index + 1.5);
+        QTRY_COMPARE(ui->lyrics.current(), index);
+        QTRY_VERIFY(words(index));
+    }
+};
+
+class PanelTests : public QObject {
+    Q_OBJECT
+
+    // Where each row of these words starts, with the size they are drawn at.
+    static QList<int> rows(QQuickItem *words) {
+        QTextOption option;
+        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        QTextLayout layout(words->property("text").toString(),
+                           words->property("font").value<QFont>());
+        layout.setTextOption(option);
+        const auto width = words->width() - words->property("leftPadding").toReal() -
+                           words->property("rightPadding").toReal();
+        QList<int> starts;
+        layout.beginLayout();
+        for (auto row = layout.createLine(); row.isValid(); row = layout.createLine()) {
+            row.setLineWidth(width);
+            starts << row.textStart();
+        }
+        layout.endLayout();
+        return starts;
+    }
+    static QStringList numbered(int count) {
+        QStringList verses;
+        for (int at = 0; at < count; ++at)
+            verses << QString("Synthetic verse %1%2")
+                          .arg(at)
+                          .arg(at % 3 ? "" : " that needs a second row of words");
+        return verses;
+    }
+
+  private slots:
+    void initTestCase() {
+        QCoreApplication::setOrganizationName("SillageTests");
+        QCoreApplication::setApplicationName("panels_test");
+        QQuickStyle::setStyle("Basic");
+        qmlRegisterUncreatableType<Provider>("Sillage", 1, 0, "Source", "Enumerations");
+    }
+    void init() { QSettings().clear(); }
+    void cleanupTestCase() { QSettings().clear(); }
+
+    // With nothing to list, the panel says why.
+    void rest() {
+        App app;
+        QVERIFY(app.start({1440, 900}));
+        QVERIFY(app.open("showQueue"));
+        QTRY_COMPARE(app.says("queueRest"), QStringList{"The queue is empty"});
+        QVERIFY(!app.item("panelSong"));
+        QVERIFY(app.open("showLyrics"));
+        QTRY_COMPARE(app.says("lyricsState"),
+                     (QStringList{"Nothing is playing", "Lyrics will appear here."}));
+        QVERIFY(app.source.lyricTickets.isEmpty());
+
+        app.play("Song");
+        QTRY_VERIFY(app.item("panelSong"));
+        QTRY_COMPARE(app.says("lyricsState"), QStringList{"Loading lyrics…"});
+        QCOMPARE(app.source.lyricTickets.size(), 1);
+        // The source has none, then has some.
+        emit app.source.lyricsFound(app.source.lyricTickets.last(), {});
+        QTRY_COMPARE(app.says("lyricsState"),
+                     (QStringList{"No lyrics are available for this track.", "Try again"}));
+        QVERIFY(app.click("lyricsRetry"));
+        QTRY_COMPARE(app.source.lyricTickets.size(), 2);
+        QVERIFY(app.sing(numbered(4)));
+        QTRY_VERIFY(!app.item("lyricsState"));
+
+        QVERIFY(app.open("showQueue"));
+        QTRY_COMPARE(app.says("queueRest"), QStringList{"No upcoming tracks"});
+    }
+    // The song at the top of the panel starts and pauses it, and has its own menu.
+    void song() {
+        App app;
+        QVERIFY(app.start({1440, 900}));
+        app.play("Song", Transport::Playing);
+        QVERIFY(app.open("showQueue"));
+        QTRY_VERIFY(app.item("panelTitle"));
+        QCOMPARE(app.item("panelTitle")->property("text").toString(), "Song");
+        QVERIFY(!app.item("panelToggle") && !app.item("mediaOverflow", app.item("panelSong")));
+        QVERIFY(app.click("panelTitle"));
+        QCOMPARE(app.source.actions, QList<Action>{Action::Toggle});
+        QTRY_VERIFY(app.item("panelToggle"));
+        QCOMPARE(app.item("panelToggle")->property("glyph").toString(), "pause");
+        QVERIFY(app.click("panelToggle"));
+        QCOMPARE(app.source.actions.size(), 2);
+
+        auto *menu = app.window->findChild<QObject *>("mediaMenu");
+        QVERIFY(menu && app.click("mediaOverflow"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(menu->property("item").toMap()["title"].toString(), "Song");
+        QTest::keyClick(app.window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(app.source.actions.size(), 2);
+    }
+    void stops() {
+        App app;
+        QVERIFY(app.start({1440, 900}));
+        app.play("Song", Transport::Playing);
+        QList<QueueItem> upcoming;
+        for (int at = 1; at < 4; ++at)
+            upcoming << QueueItem{{QString::number(at), "Next", "Artist", "", "track", 60},
+                                  at,
+                                  QString::number(at),
+                                  "speaker",
+                                  "q",
+                                  true};
+        emit app.source.queued(upcoming);
+        QVERIFY(app.open("showQueue"));
+        QTRY_VERIFY(app.item("queueList"));
+        auto *list = app.item("queueList");
+        QTRY_COMPARE(list->property("count").toInt(), 3);
+        QTRY_VERIFY(!app.item("queueRest"));
+        const auto top = App::area(list).top();
+        Output speaker{"speaker", "Speaker", 50, true};
+        speaker.stopsAfterCurrent = true;
+        emit app.source.outputs({speaker});
+        QTRY_VERIFY(App::area(list).top() > top);
+        speaker.stopsAfterCurrent = false;
+        emit app.source.outputs({speaker});
+        QTRY_COMPARE(App::area(list).top(), top);
+    }
+
+    void wraps_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<QString>("density");
+        QTest::newRow("beside the page") << QSize(1440, 900) << "standard";
+        QTest::newRow("compact") << QSize(1892, 1004) << "compact";
+        QTest::newRow("over the page") << QSize(900, 580) << "standard";
+    }
+    // A line grows when it is sung. Its words stay on the same rows, inside the panel, and the
+    // lines around it stay where they are.
+    void wraps() {
+        QFETCH(QSize, size);
+        QFETCH(QString, density);
+        App app;
+        QVERIFY(app.start(size, {{"density", density}}));
+        app.play("Song");
+        QVERIFY(app.open("showLyrics"));
+        QTRY_COMPARE(app.source.lyricTickets.size(), 1);
+        // Every length brings the end of a row to another place in a word.
+        QStringList verses;
+        for (const QString text :
+             {"Où l’été s’élève, jamais trop vite, quatre wagons bleus filent vers la mer",
+              "Seven quick lynxes jump over my big fjord while the waltz plays till dawn",
+              "いろはにほへとちりぬるをわかよたれそつねならむうゐのおくやまけふこえて"})
+            for (int length = 7; length < text.size(); length += 3)
+                verses << text.left(length).trimmed();
+        QVERIFY(verses.size() > 50);
+        QVERIFY(app.sing(verses));
+
+        int broken = 0;
+        for (int at = 0; at < verses.size(); ++at) {
+            app.reach(at);
+            if (QTest::currentTestFailed())
+                return;
+            auto *line = app.line(at), *words = app.words(at);
+            QTRY_VERIFY(line->property("sung").toBool());
+            const int type = words->property("font").value<QFont>().pixelSize();
+            const auto sung = rows(words);
+            const auto height = line->height(), top = line->y();
+            QCOMPARE(words->scale(), 1.);
+            QCOMPARE(words->property("lineCount").toInt(), int(sung.size()));
+            QVERIFY(words->property("contentWidth").toReal() <= line->width());
+            broken += sung.size() > 1;
+            // Off again, it has the same rows and the same height.
+            emit app.source.elapsed(at + 2.5);
+            if (at + 1 == verses.size())
+                break;
+            QTRY_VERIFY(!line->property("sung").toBool());
+            QVERIFY(words->property("font").value<QFont>().pixelSize() < type);
+            QVERIFY2(rows(words) == sung, qPrintable(verses[at]));
+            QCOMPARE(line->height(), height);
+            QCOMPARE(line->y(), top);
+        }
+        QVERIFY(broken > 20);
+    }
+
+    void following_data() { wraps_data(); }
+    // The list keeps the sung line in its middle and dissolves the lines near its ends.
+    void following() {
+        QFETCH(QSize, size);
+        QFETCH(QString, density);
+        App app;
+        QVERIFY(app.start(size, {{"density", density}}));
+        app.play("Song");
+        QVERIFY(app.open("showLyrics"));
+        QTRY_COMPARE(app.source.lyricTickets.size(), 1);
+        QVERIFY(app.sing(numbered(40)));
+        QTest::mouseMove(app.window, {5, 5});
+        auto *list = app.lines();
+        const auto middle = [&](int index) {
+            const auto *line = app.line(index);
+            return line->y() + line->height() / 2 - list->property("contentY").toReal();
+        };
+        // The first line starts at the top.
+        app.reach(0);
+        QTRY_VERIFY(app.line(0)->y() >= list->property("contentY").toReal());
+        QVERIFY(middle(0) < list->height() / 4);
+        for (const int at : {20, 21, 39}) {
+            app.reach(at);
+            QTRY_VERIFY(qAbs(middle(at) - list->height() / 2) < 2);
+            for (int near = 0; near < 40; ++near) {
+                auto *words = app.words(near);
+                if (!words || app.line(near)->opacity() < 0.02)
+                    continue;
+                // Nothing is cut while it can be seen.
+                const auto top = words->mapToItem(list, QPointF()).y();
+                QVERIFY(top >= -4);
+                QVERIFY(top + words->property("contentHeight").toReal() <= list->height() + 4);
+            }
+            QCOMPARE(app.line(at)->opacity(), 1.);
+        }
+        // Someone who points at the lines can read them up to the edge.
+        app.reach(20);
+        QTRY_VERIFY(qAbs(middle(20) - list->height() / 2) < 2);
+        // How far the lines that are not cut have dissolved.
+        const auto dissolved = [&] {
+            qreal sum = 0;
+            for (int near = 0; near < 40; ++near) {
+                auto *line = app.line(near);
+                const auto top = line ? line->mapToItem(list, QPointF()).y() : -1;
+                if (line && top >= 0 && top + line->height() <= list->height())
+                    sum += 1 - line->opacity();
+            }
+            return sum;
+        };
+        const auto before = dissolved();
+        QVERIFY(before > 0.2);
+        QTest::mouseMove(app.window, App::area(list).center().toPoint());
+        QTRY_VERIFY(dissolved() < before / 2);
+    }
+    // The arrows move a cursor through the lines, with a mark beside the words. Return sings from
+    // it.
+    void cursor() {
+        App app;
+        QVERIFY(app.start({1440, 900}));
+        app.play("Song");
+        QVERIFY(app.open("showLyrics"));
+        QTRY_COMPARE(app.source.lyricTickets.size(), 1);
+        QVERIFY(app.sing(numbered(20)));
+        app.reach(8);
+        auto *list = app.lines();
+        QVERIFY(!app.item("lyricsCursor"));
+        list->forceActiveFocus(Qt::TabFocusReason);
+        // The first press marks the line that is sung.
+        QTest::keyClick(app.window, Qt::Key_Up);
+        QTest::keyClick(app.window, Qt::Key_Up);
+        QTRY_VERIFY(app.item("lyricsCursor"));
+        const auto mark = App::area(app.item("lyricsCursor"));
+        QVERIFY(App::area(list).contains(mark));
+        auto *words = app.words(7);
+        const auto start = words->mapToScene({words->property("leftPadding").toReal(), 0}).x();
+        QVERIFY(mark.right() < start);
+        QCOMPARE(app.line(7)->opacity(), 1.);
+        QTRY_VERIFY(app.item("lyricsFollow"));
+        QTest::keyClick(app.window, Qt::Key_Return);
+        QCOMPARE(app.source.actions, QList<Action>{Action::Seek});
+        QCOMPARE(app.source.values.last(), 8);
+        QTRY_VERIFY(!app.item("lyricsFollow") && !app.item("lyricsCursor"));
+    }
+    void timing() {
+        App app;
+        QVERIFY(app.start({1440, 900}));
+        app.play("Song");
+        QVERIFY(app.open("showLyrics"));
+        QTRY_COMPARE(app.source.lyricTickets.size(), 1);
+        QVERIFY(app.sing(numbered(8)));
+        const auto told = [&] {
+            auto *text = app.item("lyricsTiming");
+            return text ? text->property("text").toString() : QString();
+        };
+        QTRY_COMPARE(told(), "On time");
+        QVERIFY(!app.item("lyricsResetTiming"));
+        QVERIFY(app.click("lyricsLater"));
+        QCOMPARE(app.ui->lyrics.offset(), 250);
+        QCOMPARE(told(), "0.25 s later");
+        QVERIFY(app.click("lyricsResetTiming"));
+        QCOMPARE(app.ui->lyrics.offset(), 0);
+        QTRY_VERIFY(!app.item("lyricsResetTiming"));
+        QVERIFY(app.click("lyricsEarlier") && app.click("lyricsEarlier"));
+        QCOMPARE(told(), "0.50 s earlier");
+
+        // Plain lyrics have no timing to move.
+        app.play("Other song");
+        QTRY_COMPARE(app.source.lyricTickets.size(), 2);
+        emit app.source.lyricsFound(app.source.lyricTickets.last(),
+                                    LyricsFormat::fromPlain(u"One line\nAnother line"));
+        QTRY_VERIFY(app.lines() && app.lines()->property("count").toInt() == 2);
+        QVERIFY(!app.item("lyricsTiming") && !app.item("lyricsLater"));
+        QVERIFY(!app.item("lyricsFollow"));
+    }
+};
+QTEST_MAIN(PanelTests)
+#include "panels.moc"

@@ -19,6 +19,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, rows that the account turned on or off, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
+- **panels_ui** opens the queue and the lyrics with a scripted source. It covers what the panel says when it has nothing to list, the song at its top, the output that stops after the current song, the timing controls and the keyboard cursor. Its `wraps` case sings more than 50 lines in Latin and Japanese script in three windows and checks that no word changes rows and no line moves. Its `following` case checks that the sung line stays in the middle, that nothing visible is cut, and that a pointed list is readable.
 - **settings_ui** drives the settings with the keyboard and the pointer, and a scripted session in place of a server. It covers the four tabs and their history, the drawn choices, the switches, the values that replace those of the theme, a value that cannot be used, the first launch with a refused address and a refused token, a lost connection, the form that comes back when the server refuses the token, local listening and the pairing code. Its `readable` case checks that no text is cut and nothing leaves the page in three windows and both densities.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
@@ -541,7 +542,7 @@ The new strings are English. French translations for #7:
 | This source does not provide lyrics. | Cette source ne fournit pas de paroles. |
 | No lyrics are available for this track. | Aucune parole n’est disponible pour ce morceau. |
 | Lyrics could not be loaded. | Impossible de charger les paroles. |
-| Lyrics appear here when a track is playing. | Les paroles s’affichent ici pendant la lecture d’un morceau. |
+| Nothing is playing / Lyrics will appear here. | Aucune lecture / Les paroles s’afficheront ici. |
 | Try again | Réessayer |
 | On time | À l’heure |
 | %1 s later / %1 s earlier | %1 s plus tard / %1 s plus tôt |
@@ -629,8 +630,6 @@ The new strings are English. French translations for #7:
 | %1 BPM | %1 BPM |
 | %1 major / %1 minor | %1 majeur / %1 mineur |
 | Analysis from %1 | Analyse fournie par %1 |
-| No tempo or key from the source for this track. | La source ne fournit ni tempo ni tonalité pour ce morceau. |
-| Tempo and key could not be loaded. | Impossible de charger le tempo et la tonalité. |
 | Tempo %1 beats per minute | Tempo de %1 battements par minute |
 | Key %1 / Camelot %1 | Tonalité %1 / Camelot %1 |
 | Synthetic demo analysis | Analyse de démonstration synthétique |

@@ -65,7 +65,9 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/SongCredits.qml` and `ui/SongEditions.qml` | Credits, one row for each role with everyone who had it, and the editions that the source can play. |
 | `ui/ImmersivePlayer.qml`, `ui/ImmersiveArtwork.qml`, `ui/ImmersiveCard.qml` and `ui/ImmersiveQueue.qml` | Fullscreen player: layout, artwork scene, playback card, and the whole queue around the current track. `QueueHead`, `QueueFold`, `ClearQueue`, `TimeLeft`, `GlassButton` and `WheelScroll` are its parts. See [fullscreen player](#fullscreen-player). |
 | `ui/QueueMover.qml` and `ui/QueueSlide.qml` | Queue reordering for both queue views: the drag, its gap, edge scrolling and cancellation, and the offset of each row. See [queue reordering](#queue-reordering). |
-| `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics in the panel that the queue uses too, with timing controls, follow mode and line delegates. |
+| `ui/SidePanel.qml`, `ui/PanelSong.qml` and `ui/PanelRest.qml` | The panel on the right: the song that plays, then the queue or the lyrics, or why there is nothing to list. See [side panel](#side-panel). |
+| `ui/QueuePanel.qml` and `ui/QueueRow.qml` | The upcoming songs in the panel. |
+| `ui/LyricsList.qml` and `ui/LyricLine.qml` | The lines of the lyrics, how they follow the song and how they answer. `LyricsPanel` with `PanelLine` shows them in the panel, and `ImmersiveLyrics` with `ImmersiveLine` on the fullscreen scene. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
 ### Queue reordering
@@ -251,6 +253,14 @@ Choices that change the window are drawn. `WindowSketch` paints the window from 
 `System::overrides` names the values that the user replaced in the interface. A field of **Font and colors** shows the value in use, and offers to go back to the theme only when it is replaced. A value that cannot be used is kept, reported below the fields and ignored.
 
 The source brings the rows of its own tab with `Identity::settings`. With `Identity::login`, it also brings the form of its first connection. The welcome page shows that form when `ProviderSession::configured()` is false, which means that the source does not know where to connect. It stays until the first connection succeeds, so a refused token does not take the form away. Nothing can play before that, so a floating player is not shown.
+
+### Side panel
+
+The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. A smaller one lays it over the page, inside its rim and clear of the player, and the shelves of the page end before it. A click on the song pauses it. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song.
+
+The upcoming songs are rows of `SongRow` without their album. Under the pointer the handle takes the place of the time, and a badge on the cover removes the song.
+
+The sung line is a fifth larger than the others, which stay where they are: at rest a line already breaks at the words where it breaks once sung, so its height never changes. While the list follows the song, the sung line stays in the middle and the lines near both ends fade out before the edge cuts them. As soon as the pointer is over the list, or after a scroll, every whole line is readable. Lyrics without timings use the full width and never fade. The timing of the lyrics is moved below the list, by a quarter of a second at a time.
 
 ### Fullscreen player
 

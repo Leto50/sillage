@@ -11,7 +11,7 @@ Item {
     // Draws the copy, from `entry` and `from`.
     required property Component row
     // How far up the list may scroll during a drag.
-    property var ceiling: () => view.originY
+    property var ceiling: () => view.originY - view.topMargin
     property bool dragging: false
     // The button is down on a row, which may become a drag.
     property bool pressed: false
@@ -211,7 +211,8 @@ Item {
         onTriggered: {
             const view = mover.view;
             const low = mover.ceiling();
-            const high = view.originY + view.contentHeight - (view.footerItem?.height ?? 0) - view.height;
+            const high = view.originY + view.contentHeight + view.bottomMargin
+                - (view.footerItem?.height ?? 0) - view.height;
             const wanted = view.contentY + speed * 10 * mover.rowHeight * Math.min(frameTime, 0.05);
             const next = speed < 0 ? Math.min(view.contentY, Math.max(low, wanted))
                 : Math.max(view.contentY, Math.min(high, wanted));

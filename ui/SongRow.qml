@@ -14,6 +14,9 @@ Control {
     property bool current: false
     // Under the title of a brief row: the album, unless the page shows several artists.
     property bool credited: false
+    // The row belongs to the open page, which goes on playing after it.
+    property bool paged: true
+    property bool timed: true
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
@@ -62,7 +65,7 @@ Control {
     MediaContext {
         id: context
         entry: row.entry
-        playInDetail: true
+        playInDetail: row.paged
     }
 
     // Small icons with room around them for the pointer.
@@ -215,6 +218,7 @@ Control {
         x: row.columns.timeX
         width: row.columns.time
         height: parent.height
+        visible: row.timed
         horizontalAlignment: Text.AlignRight
         text: row.entry.duration > 0 ? T.clock(row.entry.duration) : ""
         color: row.quiet
@@ -228,6 +232,6 @@ Control {
         visible: mediaMenu.available(row.entry)
         glyph: "ellipsis"
         hint: qsTr("Media actions")
-        onClicked: mediaMenu.showFor(row.entry, overflow, null, true)
+        onClicked: mediaMenu.showFor(row.entry, overflow, null, row.paged)
     }
 }

@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -134,9 +135,9 @@ class AnalysisUiTest : public QObject {
         ui.session.restore();
         auto nav = window->findChild<QObject *>("navigation");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
-        auto summary = window->findChild<QQuickItem *>("musicalSummary");
-        auto note = window->findChild<QQuickItem *>("musicalNote");
-        QVERIFY(nav && panel && summary && note);
+        auto summary = window->findChild<QQuickItem *>("musicalFacts");
+        auto song = window->findChild<QQuickItem *>("panelSong");
+        QVERIFY(nav && panel && summary && song);
         emit source.timeline(playing("one", 200, 0));
         QCoreApplication::processEvents();
         QVERIFY(source.analysisTickets.isEmpty());
@@ -145,6 +146,9 @@ class AnalysisUiTest : public QObject {
         QTRY_COMPARE(panel->width(), 310);
         QCOMPARE(source.analysisTickets.size(), 1);
         QVERIFY(source.waveformTickets.isEmpty());
+        // Until it is analyzed, a song shows neither zero nor a guessed key.
+        QVERIFY(!summary->isVisible());
+        const auto height = song->height();
         TrackAnalysis facts;
         facts.bpm = 127.5;
         facts.key = MusicalKey::parse(u"F# minor");
@@ -154,15 +158,15 @@ class AnalysisUiTest : public QObject {
         const auto text = summary->property("text").toString();
         QVERIFY2(text.contains("BPM") && text.contains("F♯ minor") && text.contains("11A"),
                  qPrintable(text));
-        QCOMPARE(note->property("text").toString(), "Analysis from Test");
+        QTRY_VERIFY(song->height() > height);
+        const QQmlProperty origin(summary, "ToolTip.text", qmlContext(summary));
+        QCOMPARE(origin.read().toString(), "Analysis from Test");
 
-        // Unanalyzed tracks say so instead of showing zero or a guessed key.
         emit source.timeline(playing("two", 180, 0));
         QTRY_COMPARE(source.analysisTickets.size(), 2);
         emit source.analysisFound(source.analysisTickets.last(), {});
         QTRY_VERIFY(!summary->isVisible());
-        QVERIFY(note->isVisible());
-        QVERIFY(!note->property("text").toString().contains("BPM"));
+        QTRY_COMPARE(song->height(), height);
     }
     // The page stays loaded from one song to the next. Each one must wait for its own identifiers.
     void creditsFollowTheSong() {

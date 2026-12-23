@@ -364,7 +364,6 @@ Item {
                 width: parent.width
                 entry: slot.modelData
                 immersive: true
-                compact: true
                 pointing: panel.pointing
                 current: slot.current
                 upcoming: slot.modelData.place === "upcoming"
@@ -418,7 +417,6 @@ Item {
         row: Track {
             entry: reorder.entry
             immersive: true
-            compact: true
             lifted: true
         }
     }

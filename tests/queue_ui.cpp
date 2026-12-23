@@ -100,6 +100,18 @@ class QueueUiTests : public QObject {
             const auto item = slot(at);
             return item ? item->property("target").value<QQuickItem *>() : nullptr;
         }
+        // What a row shows under this name. Links come from a repeater, which does not own them.
+        static QQuickItem *part(QQuickItem *row, const QString &name) {
+            for (auto *child : row->childItems()) {
+                if (!child->isVisible())
+                    continue;
+                if (child->objectName() == name)
+                    return child;
+                if (auto *match = part(child, name))
+                    return match;
+            }
+            return nullptr;
+        }
         // Where the row is on the screen, with the gap that it makes.
         qreal top(int at) const { return row(at)->mapToItem(list, QPointF()).y(); }
         QPoint spot(int at, qreal x = 0.75) const {
@@ -224,11 +236,9 @@ class QueueUiTests : public QObject {
         const auto click = [&](const char *name) {
             QTest::mouseMove(s.window, s.spot(a + 1));
             QTest::qWait(30);
-            const auto parts = s.row(a + 1)->findChildren<QQuickItem *>(name);
-            const auto shown = std::ranges::find_if(parts, &QQuickItem::isVisible);
-            if (shown == parts.end())
+            const auto *part = Stage::part(s.row(a + 1), name);
+            if (!part)
                 return false;
-            const auto *part = *shown;
             const auto at = part->mapToScene({part->width() / 2, part->height() / 2}).toPoint();
             QTest::mouseMove(s.window, at);
             QTest::mouseClick(s.window, Qt::LeftButton, Qt::NoModifier, at);
@@ -246,7 +256,7 @@ class QueueUiTests : public QObject {
         QVERIFY(click("queueGrip"));
         QCOMPARE(s.source.actions.size(), 2);
         // A drag may start on a link, which does not open then.
-        auto *link = s.row(a)->findChild<QQuickItem *>("mediaCredit");
+        auto *link = Stage::part(s.row(a), "mediaCredit");
         QVERIFY(link);
         const auto from = link->mapToScene({8, link->height() / 2}).toPoint();
         const auto page = s.nav->property("page");
@@ -486,7 +496,7 @@ class QueueUiTests : public QObject {
         QTest::mouseClick(s.window, Qt::LeftButton, Qt::NoModifier, at);
         QVERIFY(s.source.actions.isEmpty());
         // A drag may start on the handle, a link or a button of the row.
-        auto *link = row->findChild<QQuickItem *>("mediaCredit");
+        auto *link = Stage::part(row, "mediaCredit");
         QVERIFY(link);
         for (const auto from : {at, link->mapToScene({3, 3}).toPoint()}) {
             s.press(from);

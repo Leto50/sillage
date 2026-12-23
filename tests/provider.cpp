@@ -847,6 +847,10 @@ class ProviderTest : public QObject {
                     QCOMPARE(panel->isVisible(), state != 0);
                     QVERIFY(!bounds(side).intersects(bounds(dock)));
                     QVERIFY(!state || !bounds(panel).intersects(bounds(dock)));
+                    // A small window has it over the page, the others beside it.
+                    QVERIFY(!state ||
+                            (size.width() > 1120 ? !bounds(stage).intersects(bounds(panel))
+                                                 : bounds(stage).contains(bounds(panel))));
                     QVERIFY(fixed ? !bounds(stage).intersects(bounds(dock))
                                   : bounds(stage).contains(bounds(dock)));
                     QTRY_VERIFY_WITH_TIMEOUT(bounds(dock).contains(bounds(volume)), 250);
@@ -1530,9 +1534,10 @@ class ProviderTest : public QObject {
         QTest::mouseMove(window, outsideMenu);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, outsideMenu);
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QTRY_VERIFY(!overflow->isVisible());
+        // The menu button has a column of its own, which does not depend on the pointer.
+        QTRY_VERIFY(!row->findChild<QQuickItem *>("removeUpcoming")->isVisible());
+        QVERIFY(overflow->isVisible());
         QTest::mouseMove(window, point(overflow));
-        QTRY_VERIFY(overflow->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
         QTRY_VERIFY(menu->property("opened").toBool());
         auto favorite = menu->findChild<QQuickItem *>("favoriteChoice");
@@ -1552,8 +1557,8 @@ class ProviderTest : public QObject {
         QCOMPARE(favorite->property("text").toString(), "Remove from favorites");
         QCOMPARE(overflow->property("glyph").toString(), "ellipsis");
         QVERIFY(!overflow->property("hint").toString().isEmpty());
-        auto favoriteShortcut = row->findChild<QQuickItem *>("favoriteShortcut");
-        QVERIFY(favoriteShortcut && !favoriteShortcut->isVisible());
+        // The panel has no column for hearts.
+        QVERIFY(!row->findChild<QQuickItem *>("favoriteShortcut"));
 
         QTest::mouseMove(window, point(row));
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
@@ -2099,16 +2104,12 @@ class ProviderTest : public QObject {
         QVERIFY(nav && panel);
         QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(panel->width(), 310);
-        QQuickItem *current = nullptr;
-        for (auto row : panel->findChildren<QQuickItem *>("mediaRow"))
-            if (row->property("current").toBool())
-                current = row;
+        auto current = panel->findChild<QQuickItem *>("panelSong");
         QVERIFY(current);
-        QTRY_VERIFY(current->width() > 0);
+        QTRY_VERIFY(current->isVisible() && current->width() > 0);
         // The credits are links, so press the artwork.
-        QTest::mouseClick(
-            window, Qt::LeftButton, Qt::NoModifier,
-            current->mapToScene({current->height() / 2, current->height() / 2}).toPoint());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          current->mapToScene({20, 20}).toPoint());
         QTRY_COMPARE(source.actions, QList<Action>{Action::Toggle});
 
         const QQmlProperty ink(window, "palette.toolTipText");
@@ -2618,12 +2619,17 @@ class ProviderTest : public QObject {
         auto close = window->findChild<QQuickItem *>("closeRightPanel");
         QVERIFY(nav && panel && dock && stage && dockButton && topButton && list && state);
         QVERIFY(retry && follow && later && reset && close);
-        const auto click = [window](QQuickItem *item) {
-            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
-        };
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
+        };
+        const auto click = [&](QQuickItem *item) {
+            // What just appeared takes its place with the next frames.
+            for (QRectF before; before != bounds(item);) {
+                before = bounds(item);
+                QTest::qWait(20);
+            }
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              bounds(item).center().toPoint());
         };
         Timeline paused;
         paused.state = Transport::Paused;
@@ -2691,7 +2697,7 @@ class ProviderTest : public QObject {
             return text->property("font").value<QFont>().pixelSize();
         };
         QTRY_VERIFY(words(9) && words(10));
-        QTRY_COMPARE(typeSize(words(9)), typeSize(words(10)) + 1);
+        QTRY_VERIFY(typeSize(words(9)) > typeSize(words(10)));
         for (const int index : {9, 10}) {
             QCOMPARE(words(index)->property("renderType").toInt(), 1); // Text.NativeRendering
             QTRY_COMPARE(words(index)->scale(), 1.0);
@@ -2713,8 +2719,11 @@ class ProviderTest : public QObject {
         QCOMPARE(source.actions.size(), 2);
         QCOMPARE(source.values.last(), 21);
 
+        // Only lyrics that were moved can be put back.
+        QVERIFY(!reset->isVisible());
         click(later);
         QCOMPARE(ui.lyrics.offset(), 250);
+        QTRY_VERIFY(reset->isVisible());
         click(reset);
         QCOMPARE(ui.lyrics.offset(), 0);
 

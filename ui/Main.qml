@@ -1,7 +1,6 @@
 import Sillage 1.0
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
@@ -356,7 +355,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 // Keep shelf arrows and page actions accessible beside an overlay.
                 anchors.rightMargin: n.page === "detail" || n.page === "settings" || n.page === "home"
-                    ? panel.width - panel.reservedWidth : 0
+                    ? panel.covering : 0
                 sourceComponent: ({
                         settings: setup.welcome ? welcome : preferences,
                         home: homePage,
@@ -410,7 +409,7 @@ ApplicationWindow {
             width: parent.width
             page: sheet
             colors: pane.colors
-            covered: panel.width - panel.reservedWidth
+            covered: panel.covering
         }
         // Qt Quick clips children to a rectangle. Cover only the four corners
         // so scrolling doesn't require a texture the size of the whole page.
@@ -474,15 +473,23 @@ ApplicationWindow {
         readonly property real fullWidth: Math.min(win.width * 0.31, 310)
         property real reveal: n.panel ? 1 : 0
         property real docked: win.width > 1120 ? 1 : 0
-        readonly property real reservedWidth: Math.round(width * Math.min(1, docked * 2))
-        readonly property int playerClearance: T.playerSpace ? T.playerSpace + T.pad + 2 * T.gap : 0
-        readonly property real overlayClearance: Math.min(1, (1 - docked) * 2)
+        // In a small window the panel lies over the page, inside its rim and clear of the player. It
+        // gets there first, before the page takes its place back.
+        readonly property real lift: Math.min(1, (1 - docked) * 2)
+        readonly property real beside: Math.min(1, docked * 2)
+        readonly property int rim: 6
+        readonly property int above: T.playerTop && T.playerSpace ? T.header + T.playerSpace + T.pad : T.gap + rim
+        readonly property int below: !T.playerTop && T.playerSpace ? T.playerSpace + T.pad + 2 * T.gap : T.gap + rim
+        readonly property real reservedWidth: Math.round(width * beside)
+        // How much of the page it covers.
+        readonly property real covering: Math.round((width + rim * reveal) * (1 - beside))
         anchors.right: parent.right
-        anchors.rightMargin: T.sidebarRight ? side.width : 0
-        y: win.shellTop + (T.playerTop && T.playerSpace ? Math.round((T.header + T.playerSpace + T.pad) * overlayClearance) : 0)
-        height: win.shellHeight - (y - win.shellTop) - (T.playerTop || T.fixed ? 0 : Math.round(playerClearance * overlayClearance))
+        anchors.rightMargin: (T.sidebarRight ? side.width : 0) + Math.round((T.gap + rim) * lift)
+        y: win.shellTop + Math.round(above * lift)
+        height: win.shellHeight - Math.round(above * lift) - Math.round(below * lift)
         width: Math.round(fullWidth * reveal)
         visible: width > 0 && !win.immersive
+        opacity: 1 - lift * (1 - reveal)
         clip: true
         Behavior on reveal {
             enabled: T.slow > 0
@@ -498,44 +505,12 @@ ApplicationWindow {
                 easing.type: T.curve
             }
         }
-        ColumnSurface {
+        SidePanel {
+            objectName: "panelSurface"
             width: Math.round(panel.fullWidth)
             height: parent.height
-            objectName: "panelSurface"
+            lift: panel.lift
             tones: columnArt.tones.panel
-            MouseArea {
-                // Consume input over the overlay's empty areas, too.
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                onWheel: wheel => wheel.accepted = true
-            }
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: T.pad
-                enabled: n.panel
-                spacing: T.gap
-                RowLayout {
-                    LabelText {
-                        Layout.fillWidth: true
-                        text: n.lyricsPanel ? qsTr("Lyrics") : "File d’attente"
-                        font.pixelSize: T.heading
-                        font.bold: true
-                    }
-                    PanelButton {
-                        objectName: "closeRightPanel"
-                        glyph: "x"
-                        hint: "Fermer le panneau"
-                        onClicked: n.panel = false
-                    }
-                }
-                StackLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    currentIndex: n.lyricsPanel ? 1 : 0
-                    QueuePanel {}
-                    LyricsPanel {}
-                }
-            }
         }
     }
     Component {

@@ -4,7 +4,7 @@ import QtQuick
 // that they line up and a list measures its columns once.
 QtObject {
     id: columns
-    enum Form { Library, Album, Brief }
+    enum Form { Library, Album, Brief, Queue }
     required property real width
     property int form: SongColumns.Library
     property bool numbered: false
@@ -12,18 +12,19 @@ QtObject {
     property bool hearts: true
     readonly property bool library: form === SongColumns.Library
     readonly property bool brief: form === SongColumns.Brief
+    readonly property bool queue: form === SongColumns.Queue
     // Not enough room for every column. The library drops the album, and an album puts the artist
     // under the title.
     readonly property bool slim: width < 760
     readonly property bool stacked: brief || !library && slim
     readonly property int height: brief ? (T.tight ? 47 : 54) : T.song
 
-    readonly property int pad: brief || T.tight ? 10 : 14
-    readonly property int gap: brief ? 12 : library ? (T.tight ? 12 : 16) : (T.tight ? 11 : 14)
+    readonly property int pad: queue ? 8 : brief || T.tight ? 10 : 14
+    readonly property int gap: queue ? 10 : brief ? 12 : library ? (T.tight ? 12 : 16) : (T.tight ? 11 : 14)
     readonly property int number: numbered ? 19 : 0
-    readonly property int cover: brief || library ? (T.tight ? 36 : 40) : 0
-    readonly property int heart: hearts ? 16 : 0
-    readonly property int time: library ? 42 : 38
+    readonly property int cover: queue ? (T.tight ? 34 : 42) : brief || library ? (T.tight ? 36 : 40) : 0
+    readonly property int heart: hearts && !queue ? 16 : 0
+    readonly property int time: library ? 42 : queue ? 34 : 38
     readonly property int menu: 17
 
     readonly property real coverX: pad + (number ? number + gap : 0)
