@@ -164,19 +164,9 @@ Column {
     }
     Component {
         id: failure
-        RowLayout {
-            spacing: T.gap
-            LabelText {
-                objectName: "shelfFailure"
-                text: qsTr("This section could not be loaded.")
-                color: T.dim
-            }
-            ActionButton {
-                objectName: "shelfRetry"
-                text: qsTr("Try again")
-                tint: T.accent
-                onClicked: home.request(shelf.index)
-            }
+        Retry {
+            text: qsTr("This section could not be loaded.")
+            onClicked: home.request(shelf.index)
         }
     }
     Component {
@@ -211,12 +201,13 @@ Column {
                 id: album
                 AlbumCard {
                     required property var modelData
+                    required property int index
                     width: shelf.side
                     height: cards.height
                     lines: 1
                     entry: modelData
-                    onClicked: n.open(entry)
-                    onPlay: n.play(entry)
+                    place: ({list: shelf.items, row: index})
+                    onClicked: n.open(entry, place)
                 }
             }
             Component {
@@ -248,6 +239,7 @@ Column {
             model: shelf.items
             delegate: Item {
                 required property var modelData
+                required property int index
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight
                 AlbumCard {
@@ -255,8 +247,8 @@ Column {
                     height: shelf.cardHeight
                     lines: 1
                     entry: modelData
-                    onClicked: n.open(entry)
-                    onPlay: n.play(entry)
+                    place: ({list: shelf.items, row: index})
+                    onClicked: n.open(entry, place)
                 }
             }
         }
@@ -275,7 +267,8 @@ Column {
                 entry: modelData
                 alternate: index % 2 === 0
                 current: n.playsNow(entry.key)
-                onClicked: n.open(entry)
+                place: ({list: shelf.items, row: index})
+                onClicked: n.open(entry, place)
             }
         }
     }

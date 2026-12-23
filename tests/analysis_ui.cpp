@@ -217,7 +217,8 @@ class AnalysisUiTest : public QObject {
         open("two", "JPABC2400002");
         // Opening the album of the song does not treat it as a song.
         const QVariantMap album{{"key", "record"}, {"title", "Record"}, {"kind", "album"}};
-        QVERIFY(QMetaObject::invokeMethod(nav, "open", Q_ARG(QVariant, album)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "open", Q_ARG(QVariant, album),
+                                          Q_ARG(QVariant, QVariant())));
         QTest::qWait(60);
         QVERIFY(asked.isEmpty());
         QCOMPARE(ui.credits.status(), CreditsEngine::Status::Idle);

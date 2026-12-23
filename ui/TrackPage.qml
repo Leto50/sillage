@@ -72,8 +72,15 @@ ListView {
             Qt.callLater(view.positionViewAtBeginning);
         }
     }
-    onAtYEndChanged: if (atYEnd && n.more && !n.loading)
-        n.fetch()
+    // More rows come before the user reaches the last one, so that a song near it has some to go on with.
+    function extend() {
+        forceLayout();
+        const row = indexAt(1, contentY + height / 2);
+        if (atYEnd || contentY > originY && row >= 0 && count - row < 40)
+            n.fetch();
+    }
+    onContentYChanged: Qt.callLater(extend)
+    onCountChanged: Qt.callLater(extend)
     readonly property bool album: n.page === "detail" && n.detail.kind === "album"
     readonly property bool listed: filled && !album
     readonly property SongColumns places: SongColumns {
@@ -81,6 +88,8 @@ ListView {
         form: view.album ? SongColumns.Album : SongColumns.Library
         numbered: view.album || view.playlistPage
         hearts: n.hasFavorites
+        artist: view.album && view.featured.artist || ""
+        uniform: view.album && !!catalog.artist && repeats(catalog.artist)
     }
     header: Column {
         width: view.inner
@@ -123,7 +132,6 @@ ListView {
                 actions: EntityActions {
                     colors: view.colors
                     entry: view.featured
-                    onPlay: shuffle => n.play(view.featured, shuffle)
                 }
             }
         }
@@ -161,7 +169,10 @@ ListView {
         number: index + 1
         banded: index % 2 === 0
         current: n.playsNow(entry.key)
-        onClicked: n.open(entry)
+        // An album or a playlist goes on after the song, and so does any other list. A result of a
+        // search is alone.
+        place: view.searching ? null : view.album || view.playlistPage ? {page: true} : {list: catalog, row: index}
+        onClicked: n.open(entry, place)
         Rectangle {
             anchors.fill: parent
             visible: view.searchReady && view.activeFocus && row.ListView.isCurrentItem
@@ -184,10 +195,11 @@ ListView {
     }
     Component {
         id: waiting
-        LabelText {
+        ListEnd {
             height: T.track
-            color: view.colors.dim
-            text: n.loading ? "Chargement…" : view.filled ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
+            colors: view.colors
+            filled: view.filled
+            nothing: "Aucun morceau"
         }
     }
 }

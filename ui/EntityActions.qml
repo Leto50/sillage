@@ -8,8 +8,8 @@ Row {
     // There is something to play.
     property bool ready: true
     property bool canShuffle: n.canShuffle
-    // It plays now, so the main button pauses it.
-    property bool playing: false
+    // The main button pauses what plays already.
+    readonly property bool held: n.isCurrent(entry)
     // The button of the menu is there.
     property bool menu: true
     // The buttons lie on a wide photo. They are larger there, and made of clear glass.
@@ -21,21 +21,32 @@ Row {
     // Only the main button keeps its name when there is less room than this.
     readonly property bool roomy: width >= 320
     spacing: T.tight ? 7 : 10
-    signal play(bool shuffle)
 
     ActionButton {
+        id: main
         objectName: "playEntity"
+        readonly property bool pauses: actions.held && n.playing
+        readonly property var words: ["Lecture", n.canPause ? qsTr("Pause") : qsTr("Stop")]
+        // Room for both words, so that its neighbours stay in place.
+        Text {
+            id: other
+            visible: false
+            text: main.words[main.pauses ? 0 : 1]
+            font: main.font
+        }
         colors: actions.colors
-        width: implicitContentWidth + 2 * actions.inset
+        width: Math.max(implicitContentWidth, size + spacing + other.implicitWidth) + 2 * actions.inset
         height: actions.side
         primary: true
         pill: true
         visible: n.canPlay
         enabled: actions.ready
-        glyph: actions.playing ? n.toggleGlyph : "play"
-        text: !actions.playing ? "Lecture" : n.canPause ? qsTr("Pause") : qsTr("Stop")
+        glyph: actions.held ? n.toggleGlyph : "play"
+        text: words[pauses ? 1 : 0]
         font.pixelSize: actions.fontSize
-        onClicked: actions.play(false)
+        onClicked: n.toggle(actions.entry)
+        // The second press of a double click would pause what the first one started.
+        onDoubleClicked: {}
     }
     PaneButton {
         objectName: "shuffleEntity"
@@ -49,7 +60,7 @@ Row {
         text: actions.roomy ? "Aléatoire" : ""
         hint: actions.roomy ? "" : qsTr("Shuffle")
         font.pixelSize: actions.fontSize
-        onClicked: actions.play(true)
+        onClicked: n.play(actions.entry, true)
     }
     Row {
         id: extras

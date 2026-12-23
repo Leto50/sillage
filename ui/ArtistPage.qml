@@ -116,13 +116,12 @@ Flickable {
             sourceComponent: page.wide ? banner : header
             transform: Translate { y: T.fullMotion ? Math.round(10 * (1 - page.arrival)) : 0 }
         }
-        LabelText {
+        ListEnd {
             objectName: "artistStatus"
             visible: !page.filled
-            text: n.loading ? qsTr("Loading…")
-                : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages."
-                : qsTr("Nothing to show yet.")
-            color: page.colors.dim
+            width: parent.width
+            colors: page.colors
+            nothing: qsTr("Nothing to show yet.")
         }
         Item {
             id: opening
@@ -153,7 +152,6 @@ Flickable {
                     coverSize: page.slim ? 112 : page.side
                     entry: n.release
                     onClicked: n.open(entry)
-                    onPlay: n.play(entry)
                 }
             }
             Item {
@@ -204,7 +202,8 @@ Flickable {
                         entry: modelData
                         width: places.width
                         current: n.playsNow(entry.key)
-                        onClicked: n.open(entry)
+                        place: ({list: catalog, row: index})
+                        onClicked: n.open(entry, place)
                     }
                 }
             }
@@ -292,7 +291,6 @@ Flickable {
         entry: modelData
         note: modelData.year ? String(modelData.year) : T.release(modelData.albumType)
         onClicked: n.open(entry)
-        onPlay: n.play(entry)
     }
     Component {
         id: factLine
@@ -309,7 +307,6 @@ Flickable {
             entry: page.artist
             onPhoto: page.wide
             ready: catalog.count > 0
-            onPlay: shuffle => n.play(page.artist, shuffle)
         }
     }
     Component {

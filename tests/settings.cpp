@@ -175,7 +175,9 @@ class SettingsTest final : public QObject {
 
     void tabs() {
         App app;
-        QVERIFY(app.demo({900, 580}));
+        QVERIFY(app.start("https://music.example", {900, 580}));
+        app.source.server.become(Connection::Ready, "Connected");
+        QVERIFY(app.visit("settings"));
         QTRY_VERIFY(app.item("mode-dark"));
         QCOMPARE(app.current("settings-"), "look");
         auto *page = app.item("preferencesPage");
@@ -189,11 +191,11 @@ class SettingsTest final : public QObject {
 
         // Another page opens a tab of its own. Going back finds the tab and the place of the first.
         QVERIFY(app.visit("albums"));
-        QVERIFY(app.click("toggleOutputs"));
+        QVERIFY(app.click("dockOutputs"));
         QTRY_VERIFY(app.item("outputSettings"));
         QVERIFY(app.click("outputSettings"));
         QTRY_COMPARE(app.page(), "settings");
-        QTRY_VERIFY(app.item("activeOutput"));
+        QTRY_VERIFY(app.item("sourceSettings"));
         QCOMPARE(app.current("settings-"), "source");
         QVERIFY(app.back() && app.back());
         QTRY_VERIFY(app.item("density-compact"));
@@ -478,7 +480,7 @@ class SettingsTest final : public QObject {
         QCOMPARE(app.item("pairingCode")->property("text").toString(), "402 915");
 
         emit app.source.outputs({{"kitchen", "Kitchen", 40}});
-        QVERIFY(app.click("activeOutput"));
+        QVERIFY(app.click("dockOutputs"));
         QTRY_VERIFY(app.item("output"));
         QVERIFY(app.click("output"));
         QTRY_VERIFY(!app.item("output"));

@@ -93,8 +93,7 @@ Flickable {
                         colors: view.colors
                         small: view.slim
                         entry: view.topMatch || ({})
-                        onClicked: entry.kind === "track" ? play() : n.open(entry)
-                        onPlay: n.play(entry, false, false)
+                        onClicked: n.open(entry)
                     }
                 }
             }
@@ -149,7 +148,7 @@ Flickable {
                             entry: modelData
                             width: list.width
                             current: n.playsNow(entry.key)
-                            onClicked: n.play(entry, false, false)
+                            onClicked: n.open(entry)
                         }
                     }
                 }
@@ -175,7 +174,6 @@ Flickable {
             lines: 1
             entry: modelData
             onClicked: n.open(entry)
-            onPlay: n.play(entry, false, false)
         }
         Shelf {
             id: artists

@@ -67,15 +67,11 @@ MediaCard {
         anchors.right: parent.right
         anchors.margins: T.gap
         spacing: T.gap
-        GlassButton {
-            property bool mediaTarget: true
-            visible: n.canPlay && card.entry.playable !== false && (card.revealed || activeFocus)
+        PlayButton {
+            entry: card.entry
+            revealed: card.revealed
             fill: T.onDark.text
             tint: T.onLight.text
-            focusPolicy: Qt.TabFocus
-            glyph: "play"
-            hint: qsTr("Play now")
-            onClicked: card.play()
         }
         MediaActions {
             entry: card.entry

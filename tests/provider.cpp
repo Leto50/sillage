@@ -1500,7 +1500,7 @@ class ProviderTest : public QObject {
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(nav && queue && menu && panel);
         // The demo starts with a few favorites.
-        nav->setProperty("demoFavorites", QVariantMap{});
+        nav->property("demoPlayer").value<QObject *>()->setProperty("favorites", QVariantMap{});
         QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_VERIFY(queue->isVisible());
         QTRY_COMPARE(panel->property("reveal").toReal(), 1);
@@ -1667,7 +1667,7 @@ class ProviderTest : public QObject {
         auto sidebar = window->findChild<QQuickItem *>("sidebar");
         auto queue = window->findChild<QQuickItem *>("queueList");
         auto queueButton = window->findChild<QQuickItem *>("toggleQueue");
-        auto outputsButton = window->findChild<QQuickItem *>("toggleOutputs");
+        auto outputsButton = window->findChild<QQuickItem *>("dockOutputs");
         auto closeButton = window->findChild<QQuickItem *>("closeRightPanel");
         auto sidebarButton = window->findChild<QQuickItem *>("toggleSidebar");
         QVERIFY(nav && stage && panel && sidebar && queue);
@@ -1743,8 +1743,7 @@ class ProviderTest : public QObject {
         };
         QTRY_VERIFY(detailsFit());
         QTRY_VERIFY(coverFits());
-        for (auto button : {queueButton, outputsButton})
-            QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
+        QVERIFY(queueButton->mapToScene({queueButton->width(), 0}).x() < panel->x());
         // The outputs open in a list of their own. The panel keeps the queue where it was.
         auto outputs = window->findChild<QObject *>("outputsMenu");
         QVERIFY(outputs);
@@ -2665,8 +2664,7 @@ class ProviderTest : public QObject {
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         auto dock = window->findChild<QQuickItem *>("playerDock");
         auto stage = window->findChild<QQuickItem *>("stage");
-        auto dockButton = window->findChild<QQuickItem *>("dockLyrics");
-        auto topButton = window->findChild<QQuickItem *>("toggleLyrics");
+        auto button = window->findChild<QQuickItem *>("toggleLyrics");
         auto list = window->findChild<QQuickItem *>("lyricsList");
         auto state = window->findChild<QQuickItem *>("lyricsState");
         auto retry = window->findChild<QQuickItem *>("lyricsRetry");
@@ -2674,7 +2672,7 @@ class ProviderTest : public QObject {
         auto later = window->findChild<QQuickItem *>("lyricsLater");
         auto reset = window->findChild<QQuickItem *>("lyricsResetTiming");
         auto close = window->findChild<QQuickItem *>("closeRightPanel");
-        QVERIFY(nav && panel && dock && stage && dockButton && topButton && list && state);
+        QVERIFY(nav && panel && dock && stage && button && list && state);
         QVERIFY(retry && follow && later && reset && close);
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
@@ -2689,10 +2687,10 @@ class ProviderTest : public QObject {
         paused.current = {"song", "Titre", "Artiste", "", "track", 120};
         emit source.timeline(paused);
         const auto page = nav->property("page");
-        QTRY_VERIFY(dockButton->isVisible() && topButton->isVisible());
+        QTRY_VERIFY(button->isVisible());
         QVERIFY2(source.lyricTickets.isEmpty(), "Lyrics load only while shown");
 
-        click(dockButton);
+        click(button);
         QTRY_COMPARE(panel->width(), 310);
         QVERIFY(ui.lyrics.enabled());
         QCOMPARE(source.lyricTickets.size(), 1);
@@ -2785,7 +2783,7 @@ class ProviderTest : public QObject {
         QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
         QTRY_COMPARE(panel->width(), 310);
         QVERIFY(nav->property("lyricsPanel").toBool());
-        click(topButton);
+        click(button);
         QTRY_COMPARE(panel->width(), 0);
         QCOMPARE(source.lyricTickets.size(), 2);
         QCOMPARE(nav->property("page"), page);

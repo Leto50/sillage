@@ -181,12 +181,9 @@ class ListingsTest : public QObject {
             QJsonObject entry{{"queue_item_id", "1"}, {"media_item", song("1002", "Second", "9")}};
             if (!container->isEmpty())
                 entry["origin"] = QJsonObject{{"container", *container}};
-            return QJsonObject{{"queue_id", "speaker"},
-                               {"state", *ended ? "idle" : "playing"},
-                               {"ended", *ended},
-                               {"items", 1},
-                               {"current_index", 0},
-                               {"current_item", entry}};
+            return QJsonObject{{"queue_id", "speaker"}, {"state", *ended ? "idle" : "playing"},
+                               {"ended", *ended},       {"items", 1},
+                               {"current_index", 0},    {"current_item", entry}};
         });
     }
     struct Client {

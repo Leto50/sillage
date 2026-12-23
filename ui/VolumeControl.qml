@@ -7,7 +7,7 @@ RowLayout {
     property real sliderWidth: 94
     // Let the slider take the remaining width and keep its handle in view.
     property bool stretched: false
-    property int volume: n.demo ? n.volume : player.state.volume
+    property int volume: n.demo ? n.demoPlayer.volume : player.state.volume
     property int last: 65
     spacing: T.gap
     ActionButton {

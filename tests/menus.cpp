@@ -116,7 +116,7 @@ struct App {
     void play() {
         QVERIFY(QMetaObject::invokeMethod(
             nav, "play", Q_ARG(QVariant, QVariantMap({{"key", "song"}, {"kind", "track"}})),
-            Q_ARG(QVariant, false), Q_ARG(QVariant, true)));
+            Q_ARG(QVariant, false), Q_ARG(QVariant, QVariant())));
     }
 };
 
@@ -152,27 +152,25 @@ class MenusTest final : public QObject {
                 for (int index = 0; index < count; ++index)
                     names << QString("Room %1").arg(index);
                 app.source.announce(names);
-                for (const auto name : {"toggleOutputs", "dockOutputs"}) {
-                    QTRY_VERIFY(app.item(name));
-                    auto *button = app.item(name);
-                    QVERIFY(!button->property("active").toBool());
-                    app.click(button);
-                    QTRY_VERIFY(app.open());
-                    QVERIFY(button->property("active").toBool());
+                QTRY_VERIFY(app.item("dockOutputs"));
+                auto *button = app.item("dockOutputs");
+                QVERIFY(!button->property("active").toBool());
+                app.click(button);
+                QTRY_VERIFY(app.open());
+                QVERIFY(button->property("active").toBool());
 
-                    const auto place = App::area(app.list), from = App::area(button);
-                    QVERIFY(QRectF({0, 0}, app.window->size()).contains(place));
-                    QVERIFY(!place.intersects(from));
-                    QVERIFY(place.left() <= from.left() && place.right() >= from.right());
-                    QVERIFY(place.height() >= 42 * 4);
+                const auto place = App::area(app.list), from = App::area(button);
+                QVERIFY(QRectF({0, 0}, app.window->size()).contains(place));
+                QVERIFY(!place.intersects(from));
+                QVERIFY(place.left() <= from.left() && place.right() >= from.right());
+                QVERIFY(place.height() >= 42 * 4);
 
-                    // The button closes it too.
-                    app.click(button);
-                    QTRY_VERIFY(app.closed());
-                    QTest::qWait(40);
-                    QVERIFY(app.closed());
-                    QVERIFY(!button->property("active").toBool());
-                }
+                // The button closes it too.
+                app.click(button);
+                QTRY_VERIFY(app.closed());
+                QTest::qWait(40);
+                QVERIFY(app.closed());
+                QVERIFY(!button->property("active").toBool());
             }
         }
         QVERIFY(app.source.place.chosen.isEmpty());
@@ -181,7 +179,7 @@ class MenusTest final : public QObject {
         App app;
         QVERIFY(app.start());
         app.source.announce({"Kitchen", "Studio"});
-        app.click(app.item("toggleOutputs"));
+        app.click(app.item("dockOutputs"));
         QTRY_VERIFY(app.open());
         QCOMPARE(app.offered(), QStringList({"This computer", "Kitchen", "Studio"}));
         // Outputs come and go while the list is open.
@@ -204,7 +202,7 @@ class MenusTest final : public QObject {
         QTRY_VERIFY(app.closed());
         QCOMPARE(app.source.place.chosen, QStringList({"studio", "this computer"}));
 
-        app.click(app.item("toggleOutputs"));
+        app.click(app.item("dockOutputs"));
         QTRY_VERIFY(app.open());
         here = app.item("localOutput");
         QCOMPARE(here->property("note").toString(), "Connecting…");
@@ -264,7 +262,8 @@ class MenusTest final : public QObject {
         QTRY_VERIFY(app.closed());
         QCOMPARE(app.nav->property("page").toString(), "settings");
         // They are among those of the source.
-        QTRY_VERIFY(app.item("activeOutput"));
+        QTRY_VERIFY(app.item("settings-source"));
+        QVERIFY(app.item("settings-source")->property("active").toBool());
     }
     void playingAsksForAnOutput() {
         App app;
@@ -312,15 +311,17 @@ class MenusTest final : public QObject {
     void demoOutputs() {
         App app;
         QVERIFY(app.start({1440, 900}, true));
-        app.click(app.item("toggleOutputs"));
+        app.click(app.item("dockOutputs"));
         QTRY_VERIFY(app.open());
+        // The demo has no audio to set up.
+        QVERIFY(!app.item("outputSettings"));
         QVERIFY(app.item("localOutput")->property("on").toBool());
         const auto rows = app.shown("output");
         QVERIFY(rows.size() > 1);
         const auto name = rows.last()->property("text").toString();
         app.click(rows.last());
         QTRY_VERIFY(app.closed());
-        app.click(app.item("toggleOutputs"));
+        app.click(app.item("dockOutputs"));
         QTRY_VERIFY(app.open());
         QVERIFY(app.output(name)->property("on").toBool());
         QVERIFY(!app.item("localOutput")->property("on").toBool());

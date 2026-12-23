@@ -49,7 +49,7 @@ Field {
         dismiss();
         // A suggested track starts on its own, whatever page is open behind the selector.
         if (item.kind === "track") {
-            n.play(item, false, false);
+            n.play(item);
             return;
         }
         n.open(item);

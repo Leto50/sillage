@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The cover of a card. It plays or shows a menu at once while the pointer or the keyboard is there.
+// The cover of a card. It plays, pauses or shows a menu at once while the pointer or the keyboard is
+// there.
 Item {
     id: face
     required property MediaCard card
@@ -39,17 +40,14 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: T.gap
         spacing: T.gap
-        GlassButton {
-            fill: T.overlay
-            property bool mediaTarget: true
-            visible: n.canPlay && face.card.entry.playable !== false && (face.card.revealed || activeFocus)
-            focusPolicy: Qt.TabFocus
-            glyph: "play"
-            hint: qsTr("Play now")
-            onClicked: face.card.play()
+        PlayButton {
+            entry: face.card.entry
+            place: face.card.place
+            revealed: face.card.revealed
         }
         MediaActions {
             entry: face.card.entry
+            place: face.card.place
             overArt: true
             reveal: face.card.revealed
         }

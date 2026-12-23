@@ -12,16 +12,20 @@ Button {
     required property bool lead
     readonly property bool mediaTarget: true
     readonly property bool playable: n.canOpen(entry)
+    readonly property bool held: n.isCurrent(entry)
     readonly property bool reveal: hovered || visualFocus || context.focusWithin
     readonly property int inset: Math.round(height * (lead ? 0.101 : 0.074))
     readonly property real corner: compact ? T.cardRadius - 2 : T.cardRadius + 2
     padding: 0
     focusPolicy: playable || context.enabled ? Qt.TabFocus : Qt.NoFocus
-    Accessible.name: playable ? qsTr("Play %1").arg(entry.title) : entry.title
+    Accessible.name: !playable ? entry.title : (!held || !n.playing ? qsTr("Play %1")
+        : n.canPause ? qsTr("Pause %1") : qsTr("Stop %1")).arg(entry.title)
     Keys.forwardTo: [context]
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
     onClicked: if (playable) n.open(entry)
+    // The second press of a double click would pause what the first one started.
+    onDoubleClicked: {}
     ToolTip.visible: hovered && !!words.item?.cut
     ToolTip.text: entry.title
     ToolTip.delay: T.tooltipDelay
@@ -64,13 +68,10 @@ Button {
             x: card.compact ? Math.round((card.height - width) / 2) : parent.width - width - T.gap
             y: card.compact ? Math.round((card.height - height) / 2) : T.gap
             spacing: T.gap
-            GlassButton {
-                visible: !card.compact && !card.lead && card.playable && card.reveal
-                fill: T.overlay
+            PlayButton {
+                entry: card.entry
+                revealed: !card.compact && !card.lead && card.playable && card.reveal
                 focusPolicy: Qt.NoFocus
-                glyph: "play"
-                hint: qsTr("Play now")
-                onClicked: card.clicked()
             }
             MediaActions {
                 entry: card.entry
@@ -190,19 +191,19 @@ Button {
                 }
             }
             Item { width: 1; height: column.pause; visible: card.playable }
-            GlassButton {
+            PlayButton {
                 id: listen
-                visible: card.playable
+                entry: card.entry
+                revealed: card.playable
                 implicitWidth: implicitContentWidth + 30
                 implicitHeight: card.height > 215 ? 36 : 32
                 fill: T.onDark.text
                 tint: T.onLight.text
-                glyph: "play"
-                text: qsTr("Listen")
+                text: !held || !n.playing ? qsTr("Listen") : n.canPause ? qsTr("Pause") : qsTr("Stop")
+                hint: ""
                 spacing: 6
                 font.weight: Font.Bold
                 focusPolicy: Qt.NoFocus
-                onClicked: card.clicked()
             }
         }
     }

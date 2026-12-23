@@ -6,11 +6,12 @@ Control {
     id: card
     property QtObject colors: T
     required property var entry
+    // What follows a song when it plays. See `play` in Navigation.
+    property var place: null
     readonly property bool mediaTarget: true
     readonly property bool pointed: hover.hovered
     readonly property bool revealed: pointed || context.focusWithin
     signal clicked
-    signal play
     padding: 0
     focusPolicy: n.canBrowse || context.enabled ? Qt.TabFocus : Qt.NoFocus
     Accessible.role: Accessible.Link
@@ -26,10 +27,13 @@ Control {
         enabled: n.canOpen(card.entry)
         cursorShape: Qt.PointingHandCursor
         onClicked: card.clicked()
+        // The second press of a double click would pause a song that the first one started.
+        onDoubleClicked: {}
     }
     MediaContext {
         id: context
         entry: card.entry
+        place: card.place
     }
     HoverHandler {
         id: hover

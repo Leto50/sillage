@@ -5,14 +5,21 @@ GlassMenu {
     id: menu
     objectName: "mediaMenu"
     property var item: ({})
-    property bool playInDetail: false
-    // Opened on the page of the song itself. The menu keeps its lines while it closes.
-    property bool onItsPage: false
+    // What follows a song when it plays. See `play` in Navigation.
+    property var place: null
+    // What the page behind the menu shows. No choice leads there again.
+    property var shown: ({})
+    // The song plays already. Playing it again here would only drop the songs that follow it.
+    property bool underway: false
+    readonly property bool onItsAlbum: shown.kind === "album"
+        && (place?.page === true || details.album?.key === shown.key)
     readonly property var details: n.withMediaDetails(item)
     readonly property var favorite: n.preference(item, false)
     readonly property var dislike: n.preference(item, true)
     readonly property var playlistRights: item.kind === "playlist" ? n.playlists.rights(item.key) : n.playlists.none
-    readonly property var people: n.canBrowse ? (details.artists || []).filter(artist => artist.key) : []
+    // A song may know the artist of the page by another key.
+    readonly property var people: !n.canBrowse ? [] : (details.artists || []).filter(artist => artist.key
+        && (shown.kind !== "artist" || artist.key !== shown.key && artist.title !== shown.title))
 
     function available(entry) {
         // Where the entry leads. Opening the entry itself takes a click, not the menu.
@@ -22,12 +29,14 @@ GlassMenu {
             || rights.rename || rights.erase
             || n.canSetPreference(entry, false) || n.canSetPreference(entry, true));
     }
-    function showFor(entry, anchor, position = null, inDetail = false) {
+    function showFor(entry, anchor, position = null, rest = null) {
         if (!available(entry))
             return;
         item = entry;
-        playInDetail = inDetail;
-        onItsPage = n.page === "track" && n.detail.key === entry.key;
+        place = rest;
+        // Both stay as they are while the menu closes, and so do its lines.
+        underway = entry.kind === "track" && (entry.id ? entry.place === "current" : !rest && n.playsNow(entry.key));
+        shown = win.immersive || n.part || !["detail", "track"].includes(n.page) ? {} : n.detail;
         n.resolveMediaDetails(entry);
         const tall = fullHeight(), wide = implicitWidth;
         let point = anchor.mapToItem(windowContent, position ?? Qt.point(0, anchor.height));
@@ -98,10 +107,12 @@ GlassMenu {
     }
     MenuLine {}
     MenuChoice {
+        objectName: "playNowChoice"
         glyph: "play"
         text: qsTr("Play now")
+        offered: !menu.underway
         ready: n.canPlay && menu.item.playable !== false
-        onTriggered: menu.item.id ? n.playQueued(menu.item) : n.play(menu.item, false, menu.playInDetail)
+        onTriggered: menu.item.id ? n.playQueued(menu.item) : n.play(menu.item, false, menu.place)
     }
     MenuChoice {
         glyph: "list-start"
@@ -195,14 +206,14 @@ GlassMenu {
         objectName: "goToSongChoice"
         glyph: "music-2"
         text: qsTr("Go to song")
-        offered: n.canShowTrack && menu.item.kind === "track" && !menu.onItsPage
+        offered: n.canShowTrack && menu.item.kind === "track" && menu.item.key !== menu.shown.key
         onTriggered: n.showTrack(menu.details)
     }
     MenuChoice {
         id: record
         glyph: "disc-3"
         text: qsTr("Go to album")
-        offered: n.canBrowse && !!menu.details.album?.key
+        offered: n.canBrowse && !!menu.details.album?.key && !menu.onItsAlbum
         onTriggered: n.openLink(menu.details.album, menu.details)
     }
     Instantiator {

@@ -13,7 +13,6 @@ Control {
     readonly property bool person: entry.kind === "artist"
     readonly property bool revealed: hover.hovered || context.focusWithin
     signal clicked
-    signal play
 
     implicitHeight: small ? 104 : 218
     padding: 0
@@ -34,6 +33,8 @@ Control {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: card.clicked()
+        // The second press of a double click would pause a song that the first one started.
+        onDoubleClicked: {}
     }
     MediaContext {
         id: context
@@ -125,7 +126,6 @@ Control {
             entry: card.entry
             canShuffle: false
             menu: card.revealed
-            onPlay: card.play()
         }
     }
 }

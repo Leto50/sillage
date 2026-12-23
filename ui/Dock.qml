@@ -30,6 +30,8 @@ Rectangle {
     readonly property string trackKey: n.now.key || ""
     onTrackKeyChanged: if (visible && T.fast) titleFade.restart()
     readonly property var details: n.withMediaDetails(n.now)
+    // The song has a page of its own. A station has none.
+    readonly property bool documented: n.canShowTrack && !!n.now.key && n.now.kind === "track"
     readonly property real volumeWidth: Math.min(T.dock, Math.max(T.row, width * 0.14 - T.margin))
     readonly property int controlCount: 1 + Number(n.canOutput)
     ColumnLayout {
@@ -57,18 +59,18 @@ Rectangle {
                     id: meta
                     anchors.fill: parent
                     anchors.margins: T.border * 4
-                    spacing: meta.width < 350 ? 0 : T.gap
+                    spacing: meta.width < 200 ? 0 : T.gap
                     Cover {
-                        visible: meta.width >= 350
+                        visible: meta.width >= 200
                         Layout.preferredWidth: T.row
                         Layout.preferredHeight: T.row
                         art: n.now.art || ""
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !!n.now.key && (n.canPlay || n.canBrowse && !!dock.details.album?.key)
+                            readonly property bool recorded: n.canBrowse && !!dock.details.album?.key
+                            enabled: recorded || dock.documented
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: n.canBrowse && dock.details.album?.key
-                                       ? n.openLink(dock.details.album, dock.details) : n.cmd(Source.Toggle)
+                            onClicked: recorded ? n.openLink(dock.details.album, dock.details) : n.showTrack(dock.details)
                         }
                     }
                     ColumnLayout {
@@ -89,25 +91,23 @@ Rectangle {
                             readonly property string title: player.state.waiting
                                 ? (player.state.pending ? "Lecture en attente" : "Connexion à ce PC…")
                                 : n.now.title || "Aucune lecture"
-                            sourceComponent: n.now.key && n.canPlay && !player.state.waiting ? dockTitle : emptyTitle
+                            sourceComponent: dock.documented && !player.state.waiting ? dockTitle : emptyTitle
                             Component {
                                 id: dockTitle
                                 MediaLink {
-                                    id: toggle
+                                    id: link
                                     text: titleLoader.title
                                     label: T.named(n.now)
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: qsTr("Toggle playback for %1").arg(label)
                                     font.pixelSize: T.mediaTitle
                                     font.weight: Font.DemiBold
                                     contentItem: TitleText {
                                         entry: n.now
-                                        text: toggle.text
-                                        font: toggle.font
-                                        color: toggle.hovered || toggle.activeFocus ? T.accent : T.text
+                                        text: link.text
+                                        font: link.font
+                                        color: link.hovered || link.activeFocus ? T.accent : T.text
                                     }
                                     ToolTip.visible: hovered && contentItem.cut()
-                                    onClicked: n.cmd(Source.Toggle)
+                                    onClicked: n.showTrack(dock.details)
                                 }
                             }
                             Component {
@@ -133,7 +133,7 @@ Rectangle {
                         implicitWidth: dock.button
                         readonly property var preference: n.preference(n.now, false)
                         readonly property bool liked: preference === true
-                        visible: meta.width >= 290 && n.hasFavorites && preference !== undefined
+                        visible: meta.width >= 220 && n.hasFavorites && preference !== undefined
                         enabled: n.canSetPreference(n.now, false)
                         glyph: liked ? "heart-filled" : "heart"
                         tint: liked ? T.mark : T.text
@@ -148,23 +148,6 @@ Rectangle {
                         glyph: "ellipsis"
                         hint: qsTr("Media actions")
                         onClicked: mediaMenu.showFor(n.now, overflow)
-                    }
-                    PanelButton {
-                        implicitWidth: dock.button
-                        objectName: "dockLyrics"
-                        visible: n.canLyrics
-                        glyph: "mic-vocal"
-                        active: n.panel && n.lyricsPanel
-                        hint: qsTr("Lyrics")
-                        onClicked: n.showLyrics()
-                    }
-                    PanelButton {
-                        implicitWidth: dock.button
-                        visible: n.canQueue
-                        glyph: "audio-lines"
-                        active: n.panel && !n.lyricsPanel
-                        hint: "File d’attente"
-                        onClicked: n.showQueue()
                     }
                 }
             }

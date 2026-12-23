@@ -16,18 +16,16 @@ GlassMenu {
     readonly property string current: n.demo ? sample : player.state.id
     readonly property bool usable: n.canOutput
 
-    // Beside `pane`, which holds the button, with their right ends aligned. Without a pane, the list
-    // starts where the button does.
-    function openFor(source, pane = null) {
-        const host = pane ?? source;
-        const place = host.mapToItem(windowContent, Qt.rect(0, 0, host.width, host.height));
+    // Beside `pane`, which holds the button, with their right ends aligned.
+    function openFor(source, pane) {
+        const place = pane.mapToItem(windowContent, Qt.rect(0, 0, pane.width, pane.height));
         const over = place.top - T.gap - margins;
         const under = windowContent.height - margins - place.bottom - T.gap;
         button = source;
         above = fullHeight() > under && over > under;
         edge = above ? place.top - T.gap : place.bottom + T.gap;
         room = above ? over : under;
-        x = pane ? place.right - width : place.left;
+        x = place.right - width;
         openedBy(source);
         open();
     }
@@ -92,9 +90,12 @@ GlassMenu {
         glyph: "speaker"
         text: qsTr("No outputs available")
     }
-    MenuLine {}
+    MenuLine { offered: settings.offered }
     Output {
+        id: settings
         objectName: "outputSettings"
+        // The demo has no audio to set up.
+        offered: !n.demo
         glyph: "settings-2"
         text: "Réglages audio"
         onTriggered: setup.show("source")

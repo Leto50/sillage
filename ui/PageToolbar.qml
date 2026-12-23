@@ -1,7 +1,7 @@
 import QtQuick
 
-// The page scrolls behind these buttons. Their three groups are glass, and nothing else marks the
-// row: the page stays fully visible between them.
+// The page scrolls behind these buttons. Their groups are glass, and nothing else marks the row: the
+// page stays fully visible between them. Those on the right open the column below them.
 Item {
     id: bar
     objectName: "pageToolbar"
@@ -99,7 +99,8 @@ Item {
     }
     Group {
         x: (modes.visible ? modes.x - T.gap : bar.width - T.pad - bar.covered) - width
-        visible: n.page !== "settings"
+        // The other pages follow the library by themselves.
+        visible: n.page === "home"
         PanelButton {
             colors: bar.colors
             objectName: "refreshPage"
@@ -111,17 +112,7 @@ Item {
     Group {
         id: modes
         x: bar.width - T.pad - bar.covered - width
-        visible: n.canOutput || n.canQueue || n.canLyrics
-        PanelButton {
-            id: outputs
-            colors: bar.colors
-            objectName: "toggleOutputs"
-            visible: n.canOutput
-            glyph: "monitor"
-            hint: "Lecteurs"
-            active: outputsMenu.visible && outputsMenu.button === outputs
-            onClicked: outputsMenu.openFor(outputs, modes)
-        }
+        visible: n.canQueue || n.canLyrics
         PanelButton {
             colors: bar.colors
             objectName: "toggleQueue"

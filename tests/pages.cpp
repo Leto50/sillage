@@ -638,6 +638,10 @@ class PagesTest : public QObject {
         for (const auto *name : {"songArtists", "songAlbum", "songYear", "songLength"})
             QTRY_VERIFY2(clear(item(name)), name);
         QTRY_VERIFY(fits());
+        // The name of the album is whole there, on two lines if it needs them.
+        auto *name =
+            item("mediaCredit", item("songAlbum"))->property("contentItem").value<QQuickItem *>();
+        QTRY_VERIFY(!name->property("truncated").toBool());
         QVERIFY(QMetaObject::invokeMethod(nav, "submitSearch", Q_ARG(QVariant, "song")));
         QTRY_VERIFY(item("category-playlist"));
         QTRY_VERIFY(clear(item("category-playlist")));

@@ -63,7 +63,7 @@ Control {
             focusPolicy: Qt.TabFocus
             glyph: n.toggleGlyph
             size: 17
-            hint: !n.playing ? qsTr("Play track") : n.canPause ? qsTr("Pause") : qsTr("Stop playback")
+            hint: n.toggleHint
             tint: "white"
             background: Rectangle {
                 radius: cover.radius

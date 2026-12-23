@@ -297,8 +297,8 @@ class VersionsTest : public QObject {
                              {media("track", "Last"), 2, "2", "speaker", "q"}});
         QTRY_VERIFY(item("dockTitle"));
         QTRY_COMPARE(words(item("titleVersion", item("dockTitle"))), "Live");
-        auto *toggle = item("dockTitle")->property("item").value<QQuickItem *>();
-        QCOMPARE(attached(toggle, "Accessible.name"), "Toggle playback for Song (Live)");
+        auto *link = item("dockTitle")->property("item").value<QQuickItem *>();
+        QCOMPARE(attached(link, "Accessible.name"), "Song (Live)");
 
         QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(lines("panelTitle"), QStringList{"Song|Live"});

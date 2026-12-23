@@ -26,11 +26,18 @@ ColumnSurface {
             height: side.floating ? 48 : 4 * T.gap + T.row + 4 * T.border
             anchors.left: parent.left
             anchors.leftMargin: side.inset
-            anchors.right: close.left
+            anchors.right: sleep.visible ? sleep.left : close.left
             text: n.lyricsPanel ? qsTr("Lyrics") : "File d’attente"
             font.pixelSize: 19
             font.weight: T.semibold
             font.letterSpacing: -0.4
+        }
+        SleepButton {
+            id: sleep
+            objectName: "panelStopAfterCurrent"
+            anchors.right: close.left
+            anchors.verticalCenter: heading.verticalCenter
+            visible: offered && !n.lyricsPanel && !!n.now.key
         }
         PanelButton {
             id: close

@@ -16,7 +16,8 @@ RowLayout {
     property int fontSize: T.small
     property int weight: Font.Normal
     property color tint: colors.dim
-    // Plain text after the credits, such as a year.
+    // Plain text after the credits, such as a year. The names come first, so it is left out unless
+    // they stay whole.
     property string note: ""
     // Instead of the album, the version of the entry, such as "Live". It is left out where it could
     // not be read.
@@ -95,6 +96,7 @@ RowLayout {
         onItemAdded: ++credits.created
     }
     Credit {
+        id: last
         objectName: credits.showAlbum ? "albumCredit" : "versionCredit"
         active: !!reference.title
         visible: active && (credits.showAlbum || credits.room - before >= Math.min(natural, 48))
@@ -104,7 +106,7 @@ RowLayout {
     }
     PlainCredit {
         id: extra
-        visible: !!credits.note
+        visible: !!credits.note && last.before + last.natural + Math.ceil(implicitWidth) <= credits.width
         text: "  ·  " + credits.note
     }
     Item {

@@ -12,9 +12,7 @@ Row {
     readonly property bool partial: !armed && n.upcomingPartial
     // A repeated queue never ends.
     readonly property bool endless: !armed && !n.demo && player.state.repeat !== 0
-    // Not every output can stop by itself.
-    readonly property bool sleeps: n.stopsAfterCurrent !== undefined
-    readonly property bool empty: !remaining && !sleeps
+    readonly property bool empty: !remaining && !sleep.offered
     property double end: 0
     // The position is a whole second, so the end moves back and forth by as much. Ignore that, or
     // the displayed minute could flicker.
@@ -40,7 +38,7 @@ Row {
 
     height: T.row
     leftPadding: remaining ? T.pad : 0
-    rightPadding: sleeps ? 0 : T.pad
+    rightPadding: sleep.offered ? 0 : T.pad
     spacing: T.gap
     Image {
         visible: !!bar.remaining
@@ -65,14 +63,10 @@ Row {
         color: T.dim
         Accessible.name: qsTr("Ends at %1").arg(text.slice(2))
     }
-    ActionButton {
+    SleepButton {
         id: sleep
         objectName: "stopAfterCurrent"
-        visible: bar.sleeps
-        enabled: n.canStopAfterCurrent
-        glyph: "moon-z"
-        active: bar.armed
-        hint: active ? qsTr("Keep playing after this track") : qsTr("Stop after this track")
+        tint: active ? T.mark : T.text
         // Fills the round end of its container.
         background: Rectangle {
             radius: T.pill
@@ -80,6 +74,5 @@ Row {
             border.width: sleep.visualFocus ? T.border : 0
             border.color: T.focusRing
         }
-        onClicked: n.stopAfterCurrent(!active)
     }
 }

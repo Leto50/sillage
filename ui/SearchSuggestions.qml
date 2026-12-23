@@ -32,7 +32,7 @@ Popup {
     function showMenu() {
         const row = list.itemAtIndex(highlighted);
         if (row)
-            mediaMenu.showFor(row.modelData, row, null, false);
+            mediaMenu.showFor(row.modelData, row);
     }
 
     width: Math.min(T.tight ? 350 : 384, (parent?.Window.width ?? 384) - 2 * T.gap)

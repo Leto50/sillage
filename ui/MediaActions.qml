@@ -6,7 +6,7 @@ RowLayout {
     property QtObject colors: T
     required property var entry
     property bool overArt: false
-    property bool playInDetail: false
+    property var place: null
     property bool reveal: false
     property bool showEnqueue: false
     property bool alwaysShowMenu: false
@@ -56,7 +56,7 @@ RowLayout {
             glyph: T.immersive ? "" : "ellipsis"
             text: T.immersive ? "⋯" : ""
             hint: qsTr("Media actions")
-            onClicked: mediaMenu.showFor(actions.entry, overflow, null, actions.playInDetail)
+            onClicked: mediaMenu.showFor(actions.entry, overflow, null, actions.place)
         }
     }
 }

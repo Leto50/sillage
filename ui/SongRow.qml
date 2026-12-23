@@ -14,14 +14,16 @@ Control {
     property bool current: false
     // Under the title of a brief row: the album, unless the page shows several artists.
     property bool credited: false
-    // The row belongs to the open page, which goes on playing after it.
-    property bool paged: true
+    // What follows the song when it plays. See `play` in Navigation.
+    property var place: null
     property bool timed: true
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
     readonly property bool revealed: hover.hovered || context.focusWithin
     readonly property var details: n.withMediaDetails(entry)
+    // Its artist is not the one that the page names already.
+    readonly property bool signed: !columns.repeats(entry.artist || "")
     readonly property var favorite: isTrack && n.hasFavorites ? n.preference(entry, false) : undefined
     // Secondary text takes the full ink on the lighter row under the pointer.
     readonly property color quiet: revealed ? colors.text : colors.dim
@@ -61,11 +63,13 @@ Control {
         enabled: row.actionable
         cursorShape: Qt.PointingHandCursor
         onClicked: row.clicked()
+        // The second press of a double click would pause what the first one started.
+        onDoubleClicked: {}
     }
     MediaContext {
         id: context
         entry: row.entry
-        playInDetail: row.paged
+        place: row.place
     }
 
     // Small icons with room around them for the pointer.
@@ -91,10 +95,12 @@ Control {
         active: row.columns.number > 0 && row.current
         x: row.columns.pad + (row.columns.number - width) / 2
         anchors.verticalCenter: parent.verticalCenter
+        // At rest it marks the song that plays. Under the pointer it tells what a click does.
         sourceComponent: Glyph {
             size: 15
-            glyph: n.playing ? "audio-lines" : "pause"
+            glyph: row.revealed ? n.toggleGlyph : "audio-lines"
             color: row.colors.mark
+            opacity: n.playing || row.revealed ? 1 : 0.55
         }
     }
     Loader {
@@ -117,9 +123,9 @@ Control {
                     objectName: "trackPlayShortcut"
                     property bool mediaTarget: true
                     focusPolicy: Qt.TabFocus
-                    glyph: "play"
+                    glyph: row.current ? n.toggleGlyph : "play"
                     size: 16
-                    hint: qsTr("Play track")
+                    hint: row.current ? n.toggleHint : qsTr("Play track")
                     tint: "white"
                     background: Rectangle {
                         radius: Math.min(7, width / 6)
@@ -128,6 +134,7 @@ Control {
                         border.color: "white"
                     }
                     onClicked: row.clicked()
+                    onDoubleClicked: {}
                 }
             }
         }
@@ -152,7 +159,7 @@ Control {
         }
         Loader {
             width: parent.width
-            active: row.columns.stacked
+            active: row.columns.stacked && row.signed
             visible: active
             sourceComponent: MediaCredits {
                 readonly property bool album: row.columns.brief && !row.credited && !!row.details.album?.title
@@ -171,7 +178,7 @@ Control {
         x: row.columns.artistX
         width: row.columns.artistWidth
         anchors.verticalCenter: parent.verticalCenter
-        active: width > 0
+        active: width > 0 && row.signed
         sourceComponent: MediaCredits {
             colors: row.colors
             tint: row.columns.library ? row.colors.text : row.quiet
@@ -231,6 +238,6 @@ Control {
         visible: mediaMenu.available(row.entry)
         glyph: "ellipsis"
         hint: qsTr("Media actions")
-        onClicked: mediaMenu.showFor(row.entry, overflow, null, row.paged)
+        onClicked: mediaMenu.showFor(row.entry, overflow, null, row.place)
     }
 }

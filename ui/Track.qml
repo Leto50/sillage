@@ -17,6 +17,8 @@ Control {
     // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
     property bool immersive: false
     property bool pointing: true
+    // What follows the song when it plays. See `play` in Navigation.
+    property var place: null
     readonly property int coverSize: immersive ? T.track - T.gap : T.row
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
@@ -84,11 +86,13 @@ Control {
         enabled: r.actionable
         cursorShape: r.pointing ? Qt.PointingHandCursor : Qt.BlankCursor
         onClicked: r.clicked()
+        // The second press of a double click would pause what the first one started.
+        onDoubleClicked: {}
     }
     MediaContext {
         id: context
         entry: r.entry
-        playInDetail: !r.immersive
+        place: r.place
     }
 
     RowLayout {
@@ -134,8 +138,8 @@ Control {
                 size: T.icon
                 visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
                 focusPolicy: Qt.TabFocus
-                glyph: r.immersive && r.current ? n.toggleGlyph : "play"
-                hint: glyph === "play" ? qsTr("Play track") : n.canPause ? qsTr("Pause") : qsTr("Stop playback")
+                glyph: r.current ? n.toggleGlyph : "play"
+                hint: r.current ? n.toggleHint : qsTr("Play track")
                 tint: "white"
                 background: Rectangle {
                     radius: Math.min(T.radius, width / 6)
@@ -144,6 +148,7 @@ Control {
                     border.color: r.colors.focusRing
                 }
                 onClicked: r.clicked()
+                onDoubleClicked: {}
             }
             ActionButton {
                 id: remove
@@ -292,7 +297,7 @@ Control {
             colors: r.colors
             id: trailing
             entry: r.entry
-            playInDetail: !r.immersive
+            place: r.place
             reveal: r.revealActions
             showEnqueue: !r.immersive && r.isTrack
             alwaysShowMenu: !r.immersive

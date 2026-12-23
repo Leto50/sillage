@@ -37,17 +37,15 @@ MediaCard {
         border.width: T.focusWidth
         border.color: card.colors.focusRing
     }
-    GlassButton {
-        property bool mediaTarget: true
-        visible: card.shelved && n.canPlay && card.entry.playable !== false && (card.revealed || activeFocus)
+    Loader {
+        active: card.shelved
         anchors.horizontalCenter: picture.horizontalCenter
         anchors.bottom: picture.bottom
         anchors.bottomMargin: T.gap
-        fill: T.overlay
-        focusPolicy: Qt.TabFocus
-        glyph: "play"
-        hint: qsTr("Play now")
-        onClicked: card.play()
+        sourceComponent: PlayButton {
+            entry: card.entry
+            revealed: card.revealed
+        }
     }
     LabelText {
         anchors.top: picture.bottom

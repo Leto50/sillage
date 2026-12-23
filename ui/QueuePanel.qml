@@ -20,7 +20,7 @@ Item {
         spacing: T.gap
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
-            glyph: "stop"
+            glyph: "moon-z"
             size: 15
         }
         LabelText {

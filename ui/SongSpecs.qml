@@ -8,8 +8,11 @@ GridLayout {
     property QtObject colors: T
     required property var entry
     readonly property int valueSize: T.tight ? 13 : 15
-    // The artists take a line of their own in what an open panel leaves of a small window.
+    // The artists take a line of their own in what an open panel leaves of a small window. So does the
+    // album, unless its whole name fits beside the short facts.
     readonly property bool narrow: width < 320
+    readonly property bool apart: narrow && record.implicitWidth > width
+        - [released, length].reduce((room, fact) => room + (fact.visible ? fact.implicitWidth + columnSpacing : 0), 0)
     columns: narrow ? 3 : 5
     columnSpacing: narrow ? 14 : T.tight ? 20 : 30
     rowSpacing: T.tight ? 6 : 10
@@ -74,9 +77,11 @@ GridLayout {
         }
     }
     Spec {
+        id: record
         objectName: "songAlbum"
         visible: !!specs.entry.album?.title
         label: qsTr("Album")
+        Layout.columnSpan: specs.apart ? 3 : 1
         Layout.fillWidth: true
         Layout.maximumWidth: implicitWidth
         Layout.minimumWidth: Math.min(implicitWidth, specs.narrow ? 60 : 90)
@@ -87,6 +92,7 @@ GridLayout {
             entry: specs.entry
             showArtists: false
             showAlbum: true
+            lines: specs.apart ? 2 : 1
             fontSize: specs.valueSize
             weight: T.semibold
         }
@@ -102,22 +108,25 @@ GridLayout {
         }
     }
     Spec {
+        id: released
         visible: !!year.text
         label: qsTr("Year")
         Value {
             id: year
             objectName: "songYear"
-            readonly property date released: new Date((specs.entry.releaseDate || "") + "T00:00:00")
+            readonly property date day: new Date((specs.entry.releaseDate || "") + "T00:00:00")
             text: specs.entry.year ? String(specs.entry.year) : (specs.entry.releaseDate || "").slice(0, 4)
-            ToolTip.visible: yearHover.hovered && !isNaN(released)
-            ToolTip.text: isNaN(released) ? "" : released.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+            ToolTip.visible: yearHover.hovered && !isNaN(day)
+            ToolTip.text: isNaN(day) ? "" : day.toLocaleDateString(Qt.locale(), Locale.LongFormat)
             ToolTip.delay: T.tooltipDelay
             HoverHandler { id: yearHover }
         }
     }
     Spec {
+        id: length
         visible: specs.entry.duration > 0
         label: qsTr("Length")
+        Layout.fillWidth: specs.apart
         Value {
             objectName: "songLength"
             text: T.clock(specs.entry.duration)

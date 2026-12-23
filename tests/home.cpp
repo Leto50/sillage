@@ -453,7 +453,7 @@ class HomeTest : public QObject {
         QTRY_COMPARE(rowAt(4)->y(), broken->y() + broken->height());
         QVERIFY(broken->property("bottomPadding").toReal() >= 16);
         auto retry =
-            findItems(broken, [](QQuickItem *item) { return item->objectName() == "shelfRetry"; });
+            findItems(broken, [](QQuickItem *item) { return item->objectName() == "retry"; });
         QCOMPARE(retry.size(), 1);
         // The four library rows may be loading, and no more than four rows load at the same time.
         // Answer one of them, so that the new attempt does not wait for its turn.

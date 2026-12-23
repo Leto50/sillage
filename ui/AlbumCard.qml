@@ -4,6 +4,7 @@ import QtQuick.Controls
 // A cover with the name and the artist of what it opens. An artist has a round one, and a name only.
 MediaCard {
     id: card
+    objectName: "albumCard"
     // How many lines a long title and long credits may take.
     property int lines: 2
     // Instead of the credits, where every card has the same ones.

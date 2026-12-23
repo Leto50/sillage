@@ -91,7 +91,8 @@ GridView {
                 : grid.kind === "playlist" ? T.playlists(n.total) : T.albums(n.total)
             ActionButton {
                 objectName: "createPlaylist"
-                visible: n.page === "playlists" && n.playlists.canCreate
+                // The sidebar has the same button beside its playlists.
+                visible: n.page === "playlists" && n.playlists.canCreate && !T.showSidebar
                 pill: true
                 glyph: "plus"
                 text: qsTr("New playlist")
@@ -157,7 +158,6 @@ GridView {
                 height: parent.height - T.wallSpacing
                 entry: slot.modelData
                 onClicked: n.open(entry)
-                onPlay: n.play(entry)
             }
         }
     }
@@ -174,7 +174,6 @@ GridView {
                 width: grid.side
                 entry: slot.modelData
                 onClicked: n.open(entry)
-                onPlay: n.play(entry)
             }
         }
     }
@@ -189,7 +188,6 @@ GridView {
                 width: grid.side
                 entry: slot.modelData
                 onClicked: n.open(entry)
-                onPlay: n.play(entry)
             }
         }
     }
@@ -203,9 +201,10 @@ GridView {
     }
     Component {
         id: waiting
-        LabelText {
-            text: n.loading ? "Chargement…" : grid.held ? "" : "Aucun élément"
-            color: grid.colors.dim
+        ListEnd {
+            colors: grid.colors
+            filled: grid.held > 0
+            nothing: "Aucun élément"
         }
     }
 }

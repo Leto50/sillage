@@ -4,27 +4,9 @@ import "Artist.js" as Artist
 import "Demo.js" as Demo
 import "Search.js" as Search
 
-QtObject {
+PlayerState {
     id: n
     objectName: "navigation"
-    property bool demo: demoMode
-    readonly property bool online: demo || sourceSession.connected
-    readonly property bool canBrowse: online && player.supports(Source.Catalog)
-    // The home page needs either the library shelves or the source's own shelves.
-    readonly property bool canHome: canBrowse || online && player.supports(Source.Discovery)
-    readonly property bool canSearch: online && player.supports(Source.Searchable)
-    readonly property bool canPlay: online && player.supports(Source.Playback)
-    readonly property bool hasFavorites: demo || player.supports(Source.Favorites)
-    readonly property bool canQueue: canPlay && player.supports(Source.Queue)
-    readonly property bool canEnqueue: {
-        player.mediaRevision;
-        player.state.id;
-        return canQueue && (demo || player.canEnqueue());
-    }
-    readonly property bool canLocal: online && player.supports(Source.LocalAudio)
-    readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
-    readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
-    readonly property bool canLyrics: online && (demo || player.supports(Source.Lyrics))
     readonly property var sections: ({albums: Source.Albums, artists: Source.Artists,
         tracks: Source.Tracks, playlists: Source.Playlists, search: Source.Search, detail: Source.Detail})
 
@@ -85,6 +67,8 @@ QtObject {
     property var pendingRows: []
     property int ticket: -1
     property bool loading: false
+    // The source did not answer the latest request of this page.
+    property bool failed: false
     property bool more: false
     // How many items the open library section holds, or 0 while the source has not told.
     property int counted: 0
@@ -93,50 +77,6 @@ QtObject {
     property bool panel: false
     // The right panel shows lyrics instead of the queue.
     property bool lyricsPanel: false
-    property var sample: Demo.make("track", 0)
-    property bool paused: true
-    property int volume: 65
-    property var now: demo ? sample : player.state.current
-    property bool playing: demo ? !paused : player.state.playing
-    // Some outputs can only stop.
-    readonly property bool canPause: demo || player.state.canPause
-    readonly property string toggleGlyph: !playing ? "play" : canPause ? "pause" : "stop"
-    // A list may know the playing song by another key than the queue does.
-    readonly property var aliases: demo ? [] : player.state.aliases
-    function playsNow(key) {
-        return !!key && (key === now.key || aliases.includes(key));
-    }
-    property var demoQueue: Demo.list("tracks").slice(1).map((item, index) =>
-        Object.assign(item, {id: "demo-entry-" + index, removable: true, movable: true}))
-    property var demoFavorites: ({track2: true, track6: true})
-    property var next: demo ? demoQueue : player.queue
-    readonly property var demoEarlier: ["demo-earlier-0", "demo-earlier-1"].map((id, index) =>
-        Object.assign(Demo.make("track", 10 + index), {id, place: "earlier"}))
-    // Earlier entries, the current one and upcoming ones, in queue order.
-    readonly property var entries: demo ? demoEarlier.concat(Object.assign({}, now, {place: "current"}),
-        demoQueue.map(item => Object.assign({}, item, {place: "upcoming"})))
-            .map((item, index) => Object.assign({}, item, {number: index + 1})) : player.entries
-    readonly property int currentEntry: demo ? demoEarlier.length : player.currentEntry
-    // Everything before the current entry, listed or not.
-    readonly property int earlierCount: demo ? demoEarlier.length : player.earlierCount
-    // What the current entry was played from. It has no title when the source does not know it.
-    readonly property var origin: demo ? Demo.list("playlists")[0] : player.state.origin
-    // Place of the current entry in its playlist, and the size of that playlist, or zeros.
-    readonly property int originPlace: demo ? demoEarlier.length + 1 : player.state.originPlace
-    readonly property int originSize: demo ? demoEarlier.length + 1 + demoQueue.length : player.state.originSize
-    // Everything after the current entry. The time is -1 while it is unknown.
-    readonly property int upcomingCount: demo ? demoQueue.length : player.upcomingCount
-    readonly property int upcomingTime: demo ? demoQueue.reduce((sum, item) => sum + item.duration, 0)
-                                             : player.upcomingTime
-    readonly property bool upcomingPartial: !demo && player.upcomingPartial
-    readonly property bool canClearUpcoming: {
-        player.mediaRevision;
-        return demo ? demoQueue.length > 0 : online && player.canClearUpcoming();
-    }
-    property bool demoStops: false
-    // Undefined when the output cannot end the playback by itself.
-    readonly property var stopsAfterCurrent: demo ? demoStops : player.state.stopsAfterCurrent
-    readonly property bool canStopAfterCurrent: demo || player.state.canStopAfterCurrent
     readonly property var labels: ({
             home: "Accueil",
             albums: "Albums",
@@ -231,6 +171,7 @@ QtObject {
             return;
         }
         searchFailed = false;
+        failed = false;
         more = false;
         for (const rail of [catalog, albumRail, singleRail, compilationRail, peerRail])
             rail.clear();
@@ -293,6 +234,7 @@ QtObject {
     function refresh() {
         const background = dirty;
         dirty = false;
+        failed = false;
         ticket = -1;
         pendingRows = [];
         appending = false;
@@ -371,8 +313,16 @@ QtObject {
         if (loading || !paginated || !more)
             return;
         loading = true;
+        failed = false;
         appending = true;
         requestPage(catalog.count);
+    }
+    // Asks again for what did not come: the next rows of a list, or the whole page.
+    function retry() {
+        if (more && catalog.count)
+            fetch();
+        else
+            refresh();
     }
     function publish(items) {
         if (page === "track") {
@@ -480,7 +430,7 @@ QtObject {
         if (!item.key)
             return undefined;
         if (demo)
-            return negative ? undefined : !!demoFavorites[item.key];
+            return negative ? undefined : !!demoPlayer.favorites[item.key];
         player.mediaRevision;
         const state = player.preference(item.key, negative);
         const snapshot = negative ? item.disliked : item.favorite;
@@ -496,90 +446,15 @@ QtObject {
         if (!canSetPreference(item, negative))
             return;
         if (demo)
-            demoFavorites = Object.assign({}, demoFavorites, {[item.key]: value});
+            demoPlayer.favorites = Object.assign({}, demoPlayer.favorites, {[item.key]: value});
         else
             player.setPreference(item.key, negative, value);
-    }
-    function canRemove(item) {
-        player.mediaRevision;
-        return !!item.id && (demo ? demoQueue.some(row => row.id === item.id)
-                                 : online && player.canRemoveUpcoming(item.output || "", item.queue || "", item.id));
-    }
-    function removeUpcoming(item) {
-        if (!canRemove(item))
-            return;
-        if (demo)
-            demoQueue = demoQueue.filter(row => row.id !== item.id);
-        else
-            player.removeUpcoming(item.output, item.queue, item.id);
-    }
-    // The view where the user drags an entry of the queue, if any.
-    property Item mover
-    // An entry moves by one step, around the change of the queue.
-    signal stepping(string id, string place)
-    signal stepped(string id)
-    function canMove(item) {
-        player.mediaRevision;
-        return !!item.id && (demo ? demoQueue.some(row => row.id === item.id)
-                                  : online && player.canMoveUpcoming(item.output || "", item.queue || "", item.id));
-    }
-    // The entry takes the place of another one, which makes room for it.
-    function moveUpcoming(item, place) {
-        if (!canMove(item))
-            return;
-        if (!demo) {
-            player.moveUpcoming(item.output, item.queue, item.id, place);
-            return;
-        }
-        const rows = demoQueue.filter(row => row.id !== item.id);
-        rows.splice(demoQueue.findIndex(row => row.id === place), 0, demoQueue.find(row => row.id === item.id));
-        demoQueue = rows;
-    }
-    // The entry this many places further, or nothing at an end of what can move.
-    function upcomingNear(item, steps) {
-        if (!canMove(item))
-            return "";
-        return demo ? demoQueue[demoQueue.findIndex(row => row.id === item.id) + steps]?.id ?? ""
-                    : player.upcomingNear(item.id, steps);
-    }
-    function stepUpcoming(item, steps) {
-        const place = upcomingNear(item, steps);
-        if (!place)
-            return;
-        stepping(item.id, place);
-        moveUpcoming(item, place);
-        stepped(item.id);
-    }
-    function clearUpcoming() {
-        if (demo)
-            demoQueue = [];
-        else
-            player.clearUpcoming();
-    }
-    function numberQueue(wanted) {
-        if (!demo)
-            player.numberQueue(wanted);
-    }
-    // The source lists a part of a long queue.
-    function listMore(earlier) {
-        if (!demo)
-            player.listMore(earlier);
-    }
-    function listLess() {
-        if (!demo)
-            player.listLess();
-    }
-    function stopAfterCurrent(stop) {
-        if (demo)
-            demoStops = stop;
-        else
-            player.stopAfterCurrent(stop);
     }
     function enqueue(item, next = false) {
         if (!canQueueItem(item))
             return;
         if (demo)
-            alert(qsTr("Demo queue"));
+            demoPlayer.add(demoSongs(item), next);
         else
             player.enqueue(item.key, next);
     }
@@ -587,7 +462,7 @@ QtObject {
         if (item.playable === false)
             return;
         if (demo)
-            play(item);
+            demoPlayer.jump(item.id);
         else
             player.playQueued(item.output || "", item.queue || "", item.id || "", item.index);
     }
@@ -606,13 +481,15 @@ QtObject {
     function openLink(link, song) {
         open(link.kind === "album" && song?.art ? Object.assign({}, link, {art: song.art}) : link);
     }
-    function open(item) {
+    // Shows an album, an artist or a playlist. A song plays, or pauses if it plays already. See `play`
+    // for its place.
+    function open(item, place = null) {
         if (!item.key)
             return;
         if (item.kind !== "track" && browsable(item))
             visit("detail", item);
         else
-            play(item);
+            toggle(item, place);
     }
     readonly property bool canShowTrack: online
     function showTrack(item) {
@@ -628,21 +505,51 @@ QtObject {
         systemApp.copyText(link);
         alert(qsTr("Link copied"));
     }
-    function play(item, shuffle = false, inDetail = true) {
+    function toggle(item, place = null) {
+        if (isCurrent(item))
+            cmd(Source.Toggle);
+        else
+            play(item, false, place);
+    }
+    // Starts something from its beginning. The place of a song says what follows it: `{page: true}` is
+    // the rest of the open album or playlist, `{list, row}` the rest of a list. Without one, it is alone.
+    function play(item, shuffle = false, place = null) {
         if (!canPlay || (shuffle && !canShuffle) || item.playable === false) return;
         if (demo) {
-            sample = item.kind === "track" ? item : Demo.detail(item)[0];
-            paused = false;
+            playDemo(item, place);
             return;
         }
         if (canOutput && !player.state.id && !player.state.waiting) {
             outputWanted();
             return;
         }
-        if (inDetail && page === "detail" && item.kind === "track" && detail.kind !== "artist")
+        if (item.kind === "track" && place?.page)
             player.play(detail.key, item.key, shuffle);
+        else if (item.kind === "track" && place?.list)
+            player.playSongs(following(place).map(song => song.key));
         else
             player.play(item.key, "", shuffle);
+    }
+    // The songs of a list from one of them on. A library has far more of them than a queue needs.
+    function following(place) {
+        const songs = [];
+        for (let row = place.row; row < place.list.count && songs.length < 100; ++row) {
+            const song = place.list.at(row);
+            if (song.kind === "track" && song.key && song.playable !== false)
+                songs.push(song);
+        }
+        return songs;
+    }
+    function demoSongs(item) {
+        return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)
+            : Demo.detail(item).filter(song => song.kind === "track");
+    }
+    function playDemo(item, place) {
+        const song = item.kind === "track";
+        const source = !song ? item : place?.page ? detail : {};
+        const songs = song && place?.list ? following(place) : demoSongs(source.key ? source : item);
+        const from = song ? Math.max(0, songs.findIndex(row => row.key === item.key)) : 0;
+        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? from + 1 : 0);
     }
     function cmd(name, value = 0) {
         if (!demo) {
@@ -655,11 +562,11 @@ QtObject {
             return;
         }
         if (name === Source.Toggle)
-            paused = !paused;
+            demoPlayer.paused = !demoPlayer.paused;
         else if (name === Source.Volume)
-            volume = value;
+            demoPlayer.volume = value;
         else if (name === Source.Next || name === Source.Previous)
-            sample = Demo.make("track", (parseInt(sample.key.slice(5)) + (name === Source.Next ? 1 : 11)) % 12);
+            demoPlayer.step(name === Source.Next ? 1 : -1);
         else
             alert("Simulation · aucune lecture audio");
     }
@@ -737,6 +644,7 @@ QtObject {
             if (n.searches.fail(id))
                 return;
             if (id === n.ticket) {
+                n.failed = true;
                 n.finish();
             }
         }

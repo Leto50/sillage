@@ -8,7 +8,6 @@ SongRow {
     readonly property bool movable: entry.movable === true
     readonly property bool gripped: lifted || movable && revealed
     credited: true
-    paged: false
     timed: !gripped
     background: Rectangle {
         radius: T.radius

@@ -18,7 +18,7 @@ Item {
     readonly property bool seekable: ready && current && n.canPlay && entry.duration > 0
         && (n.demo || player.supports(Source.Seeking))
     readonly property bool told: !!(trackAnalysis.tempo || trackAnalysis.keyName || trackAnalysis.camelot)
-    readonly property int space: 9
+    readonly property int space: told ? 9 : 0
     visible: height > 0
     height: drawn || told ? implicitHeight : 0
     implicitHeight: under.y + under.height
@@ -77,6 +77,27 @@ Item {
             Accessible.name: qsTr("Playback position")
             Accessible.description: qsTr("Loudness waveform from %1").arg(trackAnalysis.waveformSource)
             onCommit: number => n.cmd(Source.Seek, number)
+            // The player tells where the song is. This tells where the pointer would take it.
+            Rectangle {
+                objectName: "seekTarget"
+                visible: seek.pressed
+                x: Math.max(0, Math.min(seek.width - width, seek.width * seek.visualPosition - width / 2))
+                y: Math.round((seek.height - height) / 2)
+                width: target.implicitWidth + 16
+                height: 24
+                radius: 8
+                color: wave.colors.raised
+                border.width: T.border
+                border.color: wave.colors.hair
+                LabelText {
+                    id: target
+                    anchors.centerIn: parent
+                    text: T.clock(seek.value)
+                    color: wave.colors.text
+                    font.pixelSize: T.cardCredit
+                    font.weight: T.semibold
+                }
+            }
         }
         WaveformBars {
             id: still
@@ -104,29 +125,10 @@ Item {
         id: under
         y: wave.drawn ? bars.height + wave.space : 0
         width: parent.width
-        height: facts.y + 20
-        LabelText {
-            visible: wave.drawn
-            height: 20
-            text: T.clock(seek.pressed ? seek.value : wave.position)
-            color: wave.colors.dim
-            font.pixelSize: T.cardCredit
-        }
-        LabelText {
-            id: end
-            visible: wave.drawn
-            anchors.right: parent.right
-            height: 20
-            text: T.clock(wave.entry.duration)
-            color: wave.colors.dim
-            font.pixelSize: T.cardCredit
-        }
+        height: wave.told ? facts.height : 0
         Row {
             id: facts
             objectName: "trackFacts"
-            readonly property bool roomy: width + 2 * end.width + 2 * T.margin < under.width
-            x: wave.drawn && roomy ? Math.round((under.width - width) / 2) : 0
-            y: wave.drawn && !roomy && wave.told ? 22 : 0
             height: 20
             spacing: 22
             HoverHandler { id: analysed }

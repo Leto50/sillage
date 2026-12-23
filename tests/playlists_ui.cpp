@@ -76,11 +76,11 @@ struct Window {
         source.answer(Section::Detail, rows);
         QTRY_COMPARE(ui.catalog.count(), int(rows.size()));
     }
-    void openMenu(const QVariantMap &media) {
+    void openMenu(const QVariantMap &media, const QVariant &place = {}) {
         QVERIFY(
             QMetaObject::invokeMethod(menu, "showFor", Q_ARG(QVariant, media),
                                       Q_ARG(QVariant, QVariant::fromValue(window->contentItem())),
-                                      Q_ARG(QVariant, QPointF(40, 40)), Q_ARG(QVariant, false)));
+                                      Q_ARG(QVariant, QPointF(40, 40)), Q_ARG(QVariant, place)));
         QTRY_VERIFY(menu->property("opened").toBool());
     }
     void write(const char *text) {
@@ -218,8 +218,14 @@ class PlaylistUiTest : public QObject {
         // An empty playlist opens, so that it can be filled.
         emit w.source.playlistEdited(w.source.edit, {}, 1);
         w.visit("playlists");
+        // The sidebar has the button beside the playlists. The page has one only without it.
+        QTRY_VERIFY(w.item("newPlaylist"));
+        QVERIFY(w.fits(w.item("newPlaylist")));
+        QVERIFY(!w.item("createPlaylist"));
+        w.click(w.item("toggleSidebar"));
         QTRY_VERIFY(w.item("createPlaylist"));
-        QVERIFY(w.fits(w.item("createPlaylist")));
+        QTRY_VERIFY(w.fits(w.item("createPlaylist")));
+        QVERIFY(!w.item("newPlaylist") || !w.item("newPlaylist")->isEnabled());
         w.click(w.item("createPlaylist"));
         QTRY_VERIFY(w.opened("playlistNaming"));
         w.write("Empty");
@@ -309,11 +315,31 @@ class PlaylistUiTest : public QObject {
             {artist, {}},
             {album, {"Go to Artist"}},
             {song, {"Go to song", "Go to album", "Go to Artist"}}};
-        for (const auto &[media, expected] : menus) {
-            w.openMenu(media);
+        const auto leads = [&](const QVariantMap &media, const QStringList &expected,
+                               const QVariant &place = {}) {
+            w.openMenu(media, place);
             QTRY_COMPARE(w.destinations(), expected);
             w.menu->setProperty("visible", false);
-        }
+        };
+        for (const auto &[media, expected] : menus)
+            leads(media, expected);
+
+        // Nothing leads to the page that is open already.
+        w.visit("detail", album);
+        leads(song, {"Go to song", "Go to Artist"});
+        // A source may name the album differently, or not at all. The rows of its page belong to
+        // it.
+        auto other = song;
+        other["album"] = QVariantMap{{"key", "l2"}, {"title", "Album"}, {"kind", "album"}};
+        leads(other, {"Go to song", "Go to album", "Go to Artist"});
+        leads(other, {"Go to song", "Go to Artist"}, QVariantMap{{"page", true}});
+        w.visit("detail", artist);
+        leads(song, {"Go to song", "Go to album"});
+        leads(album, {});
+        w.visit("track", song);
+        leads(song, {"Go to album", "Go to Artist"});
+        w.visit("albums");
+        leads(song, {"Go to song", "Go to album", "Go to Artist"});
     }
     void unsupported() {
         Window w;

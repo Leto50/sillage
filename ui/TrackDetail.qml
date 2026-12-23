@@ -133,26 +133,10 @@ Flickable {
                 entry: page.entry
             }
             actions: EntityActions {
-                id: buttons
                 colors: page.colors
                 entry: page.entry
                 ready: page.entry.playable !== false
                 canShuffle: false
-                playing: page.current && n.playing
-                onPlay: page.current ? n.cmd(Source.Toggle) : n.play(page.entry, false, false)
-                PaneButton {
-                    objectName: "trackLyrics"
-                    visible: page.current && n.canLyrics
-                    colors: page.colors
-                    width: buttons.roomy ? implicitContentWidth + 2 * (T.tight ? 13 : T.pad) : height
-                    height: T.tight ? 33 : 39
-                    glyph: "mic-vocal"
-                    active: n.panel && n.lyricsPanel
-                    text: buttons.roomy ? qsTr("Lyrics") : ""
-                    hint: buttons.roomy ? "" : qsTr("Lyrics")
-                    font.pixelSize: T.body - (T.tight ? 1 : 0)
-                    onClicked: n.showLyrics()
-                }
                 PaneButton {
                     objectName: "trackShare"
                     visible: !!page.entry.link
@@ -222,7 +206,6 @@ Flickable {
                 entry: modelData
                 note: modelData.year ? String(modelData.year) : ""
                 onClicked: n.open(entry)
-                onPlay: n.play(entry)
             }
         }
     }
