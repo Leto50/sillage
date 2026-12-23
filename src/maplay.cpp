@@ -14,6 +14,7 @@ constexpr int songsAtOnce = 10;
 } // namespace
 
 void MusicAssistant::play(QString key, QString start, bool shuffle) {
+    naming.clear();
     // Only the latest choice plays, even if the look up of an earlier one ends after it.
     findWhole(key, [this, key, start, shuffle, choice = ++choices](const WholeAlbum &album) {
         if (choice != choices)
@@ -29,50 +30,62 @@ void MusicAssistant::play(QString key, QString start, bool shuffle) {
                          {"shuffle", shuffle}};
         if (!start.isEmpty())
             args["start_item"] = whole ? place : start;
-        naming = Naming{key, origin};
-        session.request(
-            playMedia, args,
-            [this, choice](QJsonValue) {
-                if (choice != choices || !naming || player.isEmpty())
-                    return;
-                naming->started = true;
-                sync();
-            },
-            [this, choice] {
-                if (choice == choices)
-                    naming.reset();
-            });
+        session.request(playMedia, args, [this, key, choice](QJsonValue) {
+            if (choice != choices || player.isEmpty())
+                return;
+            // Until this answer, a report may still tell about what played before.
+            naming = key;
+            sync();
+        });
     });
 }
 
 void MusicAssistant::playSongs(QStringList keys) {
     if (keys.isEmpty())
         return;
-    naming.reset();
+    naming.clear();
     // The chosen song does not wait for the others.
     const auto first = keys.takeFirst();
     session.request(
         playMedia,
         {{"queue_id", queue}, {"media", first}, {"option", "replace"}, {"shuffle", false}},
         [this, target = queue, keys, choice = ++choices](QJsonValue) {
-            addSongs(target, keys, choice);
+            addSongs({target, keys, choice, {}});
         });
 }
 
-void MusicAssistant::addSongs(const QString &target, const QStringList &keys, int choice) {
-    if (keys.isEmpty() || choice != choices || choice == emptied)
+void MusicAssistant::addSongs(const SongList &list) {
+    if (list.keys.isEmpty() || !wanted(list))
         return;
+    session.request("player_queues/items", {{"queue_id", list.queue}, {"offset", 0}, {"limit", 1}},
+                    [this, list](QJsonValue entries) {
+                        const auto first = entries[0]["queue_item_id"].toString();
+                        // Another client may have replaced or emptied the queue since.
+                        const bool kept = list.first.isEmpty() || list.first == first;
+                        if (!first.isEmpty() && kept && wanted(list))
+                            addPart({list.queue, list.keys, list.choice, first});
+                    });
+}
+
+void MusicAssistant::addPart(const SongList &list) {
     // The server leaves out the songs that it cannot find. A part without any other one fails, and
     // the next part may still have some.
-    const auto next = [this, target, rest = keys.mid(songsAtOnce), choice] {
-        addSongs(target, rest, choice);
+    const auto next = [this, list] {
+        // The user emptied the queue while this part was on its way.
+        if (list.choice == choices && list.choice == emptied && list.queue == queue)
+            emptyAgain();
+        else
+            addSongs({list.queue, list.keys.mid(songsAtOnce), list.choice, list.first});
     };
+    const auto part = list.keys.first(qMin(songsAtOnce, int(list.keys.size())));
     session.request(
         playMedia,
-        {{"queue_id", target},
-         {"media", QJsonArray::fromStringList(keys.first(qMin(songsAtOnce, int(keys.size()))))},
-         {"option", "add"}},
+        {{"queue_id", list.queue}, {"media", QJsonArray::fromStringList(part)}, {"option", "add"}},
         [next](QJsonValue) { next(); }, next, true);
+}
+
+bool MusicAssistant::wanted(const SongList &list) const {
+    return list.choice == choices && list.choice != emptied;
 }
 
 void MusicAssistant::enqueue(QString key, bool next) {
@@ -94,9 +107,8 @@ void MusicAssistant::learnName(const QString &address, const QString &key) {
 
 void MusicAssistant::nameOrigin(Media &container) {
     origin.clear();
-    if (naming &&
-        (naming->started || (!container.key.isEmpty() && container.key != naming->before)))
-        learnName(container.key, std::exchange(naming, {})->key);
+    if (!naming.isEmpty())
+        learnName(container.key, std::exchange(naming, {}));
     origin = container.key;
     container.aliases = names.values(origin);
 }

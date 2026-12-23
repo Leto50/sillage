@@ -492,6 +492,86 @@ class PlayingTest : public QObject {
         QVERIFY(!item("retry", page()));
     }
 
+    // A list that lost its next rows waits for the user. Scrolling near its end asks for nothing.
+    void retryWaitsForTheUser() {
+        open();
+        visit("tracks");
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        const auto rows = songs(60);
+        source->answer(Section::Tracks, rows, true);
+        source->history.clear();
+        QTRY_VERIFY(row("song-0"));
+        const auto scroll = [this](qreal to) {
+            page()->setProperty("contentY", to);
+            QTest::qWait(20);
+        };
+        scroll(1200);
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        QCOMPARE(source->lastOffset, 60);
+        emit source->browseFailed(source->history.take(Section::Tracks).last());
+        QTRY_VERIFY(nav->property("failed").toBool());
+        const auto asked = source->requests.size();
+        for (int step = 1; step < 6; ++step)
+            scroll(1200 + 40 * step);
+        QCOMPARE(source->requests.size(), asked);
+        QVERIFY(QMetaObject::invokeMethod(nav, "retry"));
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        QCOMPARE(source->lastOffset, 60);
+        source->answer(Section::Tracks, {songs(61).last()}, false);
+        QTRY_VERIFY(!nav->property("loading").toBool());
+
+        // The whole list is asked for again when it is the refresh that failed.
+        visit("albums");
+        visit("tracks");
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        source->answer(Section::Tracks, rows, true);
+        source->history.clear();
+        emit source->libraryChanged();
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        QCOMPARE(source->lastOffset, 0);
+        emit source->browseFailed(source->history.take(Section::Tracks).last());
+        QTRY_VERIFY(nav->property("failed").toBool());
+        QVERIFY(QMetaObject::invokeMethod(nav, "retry"));
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        QCOMPARE(source->lastOffset, 0);
+    }
+
+    // The rows of a list may move under an open menu. The song in the menu still plays, with those
+    // that follow it now.
+    void listThatChangedUnderItsMenu() {
+        open();
+        visit("tracks");
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        auto rows = songs(4);
+        source->answer(Section::Tracks, rows);
+        QTRY_VERIFY(row("song-1"));
+        const auto playNow = [this] {
+            auto *choice = menu->findChild<QQuickItem *>("playNowChoice");
+            QVERIFY(choice);
+            QVERIFY(QMetaObject::invokeMethod(choice, "triggered"));
+            QMetaObject::invokeMethod(menu, "close");
+        };
+        const auto change = [&](const QList<Media> &now) {
+            emit source->libraryChanged();
+            QTRY_VERIFY(source->history.contains(Section::Tracks));
+            source->answer(Section::Tracks, now);
+            QTRY_COMPARE(ui->catalog.count(), int(now.size()));
+        };
+        click(row("song-1"), Qt::RightButton);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        rows.prepend({"new", "New", "Artist", "", "track", 60});
+        change(rows);
+        playNow();
+        QCOMPARE(source->songs, QStringList({"song-1", "song-2", "song-3"}));
+
+        click(row("song-2"), Qt::RightButton);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        rows.removeAt(3);
+        change(rows);
+        playNow();
+        QCOMPARE(source->songs, QStringList{"song-2"});
+    }
+
     // The demo has a queue of its own, which answers like the one of a source.
     void demoQueue() {
         open(true);

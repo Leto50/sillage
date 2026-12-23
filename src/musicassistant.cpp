@@ -511,7 +511,7 @@ void MusicAssistant::select(QString id) {
     player = id;
     queue = id;
     origin.clear();
-    naming.reset();
+    naming.clear();
     currentLookup.clear();
     ++revision;
     leaveQueue();
@@ -1271,11 +1271,20 @@ void MusicAssistant::clearUpcoming() {
     if (!canEditQueue(queue) || ongoingRemoval())
         return;
     emptied = choices;
-    // The server can only empty the whole queue, which stops the playback. Removing what follows
-    // keeps the current entry playing.
     auto entries = std::make_shared<Removal>();
     entries->queue = queue;
     removal = entries;
+    emptyQueue(entries);
+}
+void MusicAssistant::emptyAgain() {
+    if (const auto entries = ongoingRemoval())
+        entries->again = true;
+    else
+        clearUpcoming();
+}
+void MusicAssistant::emptyQueue(std::shared_ptr<Removal> entries) {
+    // The server can only empty the whole queue, which stops the playback. Removing what follows
+    // keeps the current entry playing.
     confirmQueue([this, entries](QJsonValue active) {
         if (active["is_dynamic"].toBool()) {
             emit settings.failure(
@@ -1307,7 +1316,11 @@ void MusicAssistant::removeEntries(std::shared_ptr<Removal> entries) {
                 next();
             });
     }
-    if (!entries->waiting && entries->queue == queue)
+    if (entries->waiting || entries->queue != queue)
+        return;
+    if (std::exchange(entries->again, false))
+        emptyQueue(entries);
+    else
         sync();
 }
 void MusicAssistant::stopAfterCurrent(bool stop) {

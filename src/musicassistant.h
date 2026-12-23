@@ -132,10 +132,14 @@ class MusicAssistant final : public Provider {
         QString queue;
         QStringList ids;
         int waiting = 0;
+        // More entries came in the meantime.
+        bool again = false;
     };
     std::weak_ptr<Removal> removal;
     // The removal that empties the selected queue, if any.
     std::shared_ptr<Removal> ongoingRemoval() const;
+    void emptyQueue(std::shared_ptr<Removal> entries);
+    void emptyAgain();
     void removeEntries(std::shared_ptr<Removal> entries);
     // Where the playback stands in the queue, from its latest report.
     struct Standing {
@@ -229,18 +233,22 @@ class MusicAssistant final : public Provider {
     int choices = 0;
     // The user emptied the queue after this choice, so its list no longer fills it.
     int emptied = 0;
-    void addSongs(const QString &target, const QStringList &keys, int choice);
+    // Songs that still have to join a queue, whose first entry tells that it is the same one.
+    struct SongList {
+        QString queue;
+        QStringList keys;
+        int choice = 0;
+        QString first;
+    };
+    void addSongs(const SongList &list);
+    void addPart(const SongList &list);
+    bool wanted(const SongList &list) const;
     // The server names a collection its own way, which may not be the key that led to it. This
     // keeps the keys of each address, so that a page knows when its own content plays.
     QMultiHash<QString, QString> names;
     void learnName(const QString &address, const QString &key);
-    // What the latest request plays, until the server tells its address.
-    struct Naming {
-        QString key, before;
-        // The server plays it already.
-        bool started = false;
-    };
-    std::optional<Naming> naming;
+    // The collection that the server just started, until it tells the address of it.
+    QString naming;
     // Address of the collection that plays now.
     QString origin;
     void nameOrigin(Media &container);

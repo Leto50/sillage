@@ -99,7 +99,7 @@ class Server : public QWebSocketServer {
     // The songs of albums, by address.
     QHash<QString, QJsonArray> albums;
     QList<std::pair<QString, QJsonObject>> asked;
-    // Answers about this place wait for release().
+    // Answers about this place, or to this command, wait for letGo().
     QString late;
     QList<QJsonObject> waiting;
     void letGo() {
@@ -141,7 +141,7 @@ class Server : public QWebSocketServer {
             response["result"] = *result;
         else
             response["error_code"] = 1;
-        if (!late.isEmpty() && place == late)
+        if (!late.isEmpty() && (place == late || command == late))
             waiting << response;
         else
             socket->sendTextMessage(QJsonDocument(response).toJson());
@@ -323,6 +323,11 @@ class ListingsTest : public QObject {
         QStringList songs;
         for (int at = 0; at < 25; ++at)
             songs << "library://track/" + QString::number(at);
+        // The first entry changes when somebody else fills the queue.
+        QString head = "ours";
+        server.answers.insert("player_queues/items", [&](const QJsonObject &) {
+            return QJsonArray{QJsonObject{{"queue_item_id", head}}};
+        });
         // The second part has no song that the server finds.
         std::function<void()> onPart;
         server.answers.insert(playMedia, [&](const QJsonObject &args) -> std::optional<QJsonValue> {
@@ -365,16 +370,72 @@ class ListingsTest : public QObject {
         QTRY_COMPARE(server.of(playMedia).size(), 9);
         QTest::qWait(100);
         QCOMPARE(server.of(playMedia).size(), 9);
+        // What another client plays there does not get the rest of the list.
+        onPart = [&] { head = "theirs"; };
+        client.playback.playSongs(songs);
+        QTRY_COMPARE(server.of(playMedia).size(), 11);
+        QTest::qWait(100);
+        QCOMPARE(server.of(playMedia).size(), 11);
         // A list of one song asks for nothing else.
         onPart = {};
         client.playback.playSongs({"", "library://track/7"});
-        QTRY_COMPARE(server.of(playMedia).size(), 10);
+        QTRY_COMPARE(server.of(playMedia).size(), 12);
         QTest::qWait(50);
-        QCOMPARE(server.of(playMedia).size(), 10);
+        QCOMPARE(server.of(playMedia).size(), 12);
         QCOMPARE(server.of(playMedia).last()["media"].toString(), "library://track/7");
         client.playback.playSongs({});
         QTest::qWait(50);
-        QCOMPARE(server.of(playMedia).size(), 10);
+        QCOMPARE(server.of(playMedia).size(), 12);
+    }
+    // A part of the list may be on its way when the user empties the queue. It leaves with the
+    // rest.
+    void emptiedList() {
+        Server server;
+        const QJsonObject nowhere;
+        const bool ended = false;
+        addSpeaker(server, &nowhere, &ended);
+        QStringList queue{"first"};
+        server.answers.insert("player_queues/items", [&](const QJsonObject &args) {
+            QJsonArray rows;
+            for (const auto &id : queue.mid(args["offset"].toInt(), args["limit"].toInt()))
+                rows << QJsonObject{{"queue_item_id", id}};
+            return rows;
+        });
+        server.answers.insert("player_queues/delete_item", [&](const QJsonObject &args) {
+            queue.removeOne(args["item_id_or_index"].toString());
+            return QJsonValue();
+        });
+        server.answers.insert(playMedia, [&](const QJsonObject &args) {
+            if (args["option"] == "add")
+                server.late = playMedia;
+            return QJsonValue();
+        });
+        Client client;
+        client.listen(server);
+        QStringList songs;
+        for (int at = 0; at < 25; ++at)
+            songs << "library://track/" + QString::number(at);
+        client.playback.playSongs(songs);
+        QTRY_COMPARE(server.waiting.size(), 1);
+        client.source.clearUpcoming();
+        QTRY_VERIFY(!server.of("player_queues/items").isEmpty());
+        QTest::qWait(50);
+        queue << "second" << "third";
+        server.letGo();
+        QTRY_COMPARE(queue, QStringList{"first"});
+        QTest::qWait(50);
+        QCOMPARE(server.of(playMedia).size(), 2);
+
+        // What the user chose since then stays.
+        client.playback.playSongs(songs);
+        QTRY_COMPARE(server.waiting.size(), 1);
+        client.source.clearUpcoming();
+        client.playback.play("library://album/40");
+        QTRY_COMPARE(server.of(playMedia).size(), 5);
+        queue = {"album", "side"};
+        server.letGo();
+        QTest::qWait(100);
+        QCOMPARE(queue, QStringList({"album", "side"}));
     }
     void namesOfWhatPlays() {
         Server server;
@@ -423,6 +484,31 @@ class ListingsTest : public QObject {
         emit client.source.session.event("queue_updated", "speaker", {});
         QTRY_VERIFY(client.playback.state()["ended"].toBool());
         QCOMPARE(client.playback.state()["current"].toMap()["title"].toString(), "Second");
+    }
+    // The report of a first choice may come once the user already made a second one.
+    void namesOfQuickChoices() {
+        Server server;
+        QJsonObject container = reference("library", "album", "50", "Before");
+        const bool ended = false;
+        addSpeaker(server, &container, &ended);
+        Client client;
+        client.listen(server);
+        QTRY_COMPARE(client.origins(), QStringList{"library://album/50"});
+        const QString first = service + "://album/60", second = service + "://album/61";
+        server.late = playMedia;
+        client.playback.play(first);
+        client.playback.play(second);
+        QTRY_COMPARE(server.of(playMedia).size(), 2);
+        container = reference("library", "album", "51", "First");
+        emit client.source.session.event("queue_updated", "speaker", {});
+        QTRY_COMPARE(client.origins().value(0), "library://album/51");
+        QCOMPARE(client.origins().size(), 1);
+        container = reference("library", "album", "52", "Second");
+        server.letGo();
+        QTRY_COMPARE(client.origins(), QStringList({"library://album/52", second}));
+        container = reference("library", "album", "51", "First");
+        emit client.source.session.event("queue_updated", "speaker", {});
+        QTRY_COMPARE(client.origins(), QStringList{"library://album/51"});
     }
     void lateService() {
         Server server;

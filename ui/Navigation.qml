@@ -309,20 +309,22 @@ PlayerState {
         ticket = player.ticket();
         player.browse(ticket, sections[page], query, detail.key || "", offset);
     }
+    // The next rows of a list. After a failure, they come when the user asks again, not by scrolling.
     function fetch() {
-        if (loading || !paginated || !more)
+        if (loading || !paginated || !more || failed)
             return;
         loading = true;
-        failed = false;
         appending = true;
         requestPage(catalog.count);
     }
     // Asks again for what did not come: the next rows of a list, or the whole page.
     function retry() {
-        if (more && catalog.count)
+        if (appending && more && catalog.count) {
+            failed = false;
             fetch();
-        else
+        } else {
             refresh();
+        }
     }
     function publish(items) {
         if (page === "track") {
@@ -526,19 +528,32 @@ PlayerState {
         if (item.kind === "track" && place?.page)
             player.play(detail.key, item.key, shuffle);
         else if (item.kind === "track" && place?.list)
-            player.playSongs(following(place).map(song => song.key));
+            player.playSongs(following(item, place).map(song => song.key));
         else
             player.play(item.key, "", shuffle);
     }
     // The songs of a list from one of them on. A library has far more of them than a queue needs.
-    function following(place) {
+    function following(item, place) {
+        const first = rowOf(item, place);
+        if (first < 0)
+            return [item];
         const songs = [];
-        for (let row = place.row; row < place.list.count && songs.length < 100; ++row) {
+        for (let row = first; row < place.list.count && songs.length < 100; ++row) {
             const song = place.list.at(row);
             if (song.kind === "track" && song.key && song.playable !== false)
                 songs.push(song);
         }
         return songs;
+    }
+    // The list may have changed since the user saw this song, under an open menu for example.
+    function rowOf(item, place) {
+        if (place.list.at(place.row).key === item.key)
+            return place.row;
+        for (let row = 0; row < place.list.count; ++row) {
+            if (place.list.at(row).key === item.key)
+                return row;
+        }
+        return -1;
     }
     function demoSongs(item) {
         return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)
@@ -547,7 +562,7 @@ PlayerState {
     function playDemo(item, place) {
         const song = item.kind === "track";
         const source = !song ? item : place?.page ? detail : {};
-        const songs = song && place?.list ? following(place) : demoSongs(source.key ? source : item);
+        const songs = song && place?.list ? following(item, place) : demoSongs(source.key ? source : item);
         const from = song ? Math.max(0, songs.findIndex(row => row.key === item.key)) : 0;
         demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? from + 1 : 0);
     }
