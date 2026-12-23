@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QLocale>
+#include <QQmlIncubationController>
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
@@ -2362,6 +2363,8 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(top(chosen), 0.);
         QVERIFY(queue->property("following").toBool());
 
+        // Qt complains about the rows that it still creates when the scene goes.
+        QTRY_COMPARE(engine.incubationController()->incubatingObjectCount(), 0);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!window->property("immersive").toBool());
         QTRY_COMPARE(ink.read().value<QColor>(), normal);
