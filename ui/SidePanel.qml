@@ -24,18 +24,19 @@ ColumnSurface {
             id: heading
             // Beside the page, on the line of its toolbar.
             height: side.floating ? 48 : 4 * T.gap + T.row + 4 * T.border
-            anchors.left: parent.left
-            anchors.leftMargin: side.inset
-            anchors.right: sleep.visible ? sleep.left : close.left
+            x: side.inset
+            width: Math.min(implicitWidth, close.x - x - (sleep.visible ? sleep.width : 0))
             text: n.lyricsPanel ? qsTr("Lyrics") : "File d’attente"
             font.pixelSize: 19
             font.weight: T.semibold
             font.letterSpacing: -0.4
         }
+        // Beside the title: the button that opened the queue was at the other end of this line, and a
+        // second click there must not change the playback.
         SleepButton {
             id: sleep
             objectName: "panelStopAfterCurrent"
-            anchors.right: close.left
+            anchors.left: heading.right
             anchors.verticalCenter: heading.verticalCenter
             visible: offered && !n.lyricsPanel && !!n.now.key
         }

@@ -357,6 +357,30 @@ class PlayingTest : public QObject {
         QTRY_VERIFY(!item("panelStopAfterCurrent"));
     }
 
+    // The button of the queue moves aside when the column opens. A second click at the same place
+    // must not find a button that changes the playback.
+    void secondClickOnTheQueue() {
+        open();
+        speaker.stopsAfterCurrent = false;
+        emit source->outputs({speaker});
+        report(songs(1).first());
+        for (const QSize size : {QSize(1892, 1004), QSize(939, 1004), QSize(900, 580)}) {
+            QVERIFY(resized(window, size));
+            for (const auto *density : {"standard", "compact"}) {
+                ui->system.setPreference("density", density);
+                const auto place = settled(item("toggleQueue")).center().toPoint();
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, place);
+                QTRY_VERIFY(item("panelStopAfterCurrent"));
+                settled(item("panelStopAfterCurrent"));
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, place);
+                QVERIFY2(source->stops.isEmpty(), density);
+                QCOMPARE(asked(), std::pair(0, 0));
+                nav->setProperty("panel", false);
+                QTRY_VERIFY(!item("closeRightPanel"));
+            }
+        }
+    }
+
     // Every control has one place: the panels above the column that they open, the output beside
     // the volume, and the refresh on the only page that does not follow the library by itself.
     void onePlaceEach() {
