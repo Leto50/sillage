@@ -20,6 +20,7 @@ MediaCard {
         name: card.entry.title || ""
         art: card.entry.art || ""
         radiant: card.shelved
+        pixels: card.shelved ? 512 : T.cardPixels
         zoom: card.pointed && T.fullMotion ? 1.04 : 1
         Behavior on zoom {
             enabled: T.fullMotion

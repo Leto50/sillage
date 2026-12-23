@@ -1,10 +1,12 @@
 #include "fake_provider.h"
 #include "settled.h"
+#include <QPointer>
 #include <QQmlIncubationController>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSettings>
+#include <algorithm>
 #include <memory>
 
 // The window around the pages: the place of the player, what the keys reach, and what a click
@@ -116,6 +118,73 @@ class WindowTest : public QObject {
             ui->system.setSidebarWidth(0);
             QTRY_COMPARE(dock->width(), width);
         }
+    }
+
+    // A column that opens or closes gives the covers of a page another size. They stay in sight
+    // meanwhile, instead of loading again.
+    void coversStay_data() {
+        QTest::addColumn<QString>("page");
+        for (const auto *page : {"home", "albums", "artists", "playlists", "detail"})
+            QTest::newRow(page) << page;
+    }
+    void coversStay() {
+        QFETCH(QString, page);
+        open({1892, 1004});
+        ui->system.setPreference("density", "standard");
+        ui->system.setSidebarWidth(244);
+        QList<Media> rows;
+        const QHash<QString, std::pair<QString, Section>> listed{
+            {"albums", {"album", Section::Albums}},
+            {"artists", {"artist", Section::Artists}},
+            {"playlists", {"playlist", Section::Playlists}}};
+        for (int i = 0; i < 12; ++i)
+            rows.append({QString::number(i), "Title", "Artist",
+                         QString("qrc:/assets/art/%1.jpg").arg(i % 6),
+                         listed.value(page, {"album", {}}).first});
+        const auto art = rows.first().view();
+        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, page),
+                                          Q_ARG(QVariant, page == "detail" ? art : QVariantMap{}),
+                                          Q_ARG(QVariant, "")));
+        const auto section = page == "home"     ? Section::Albums
+                             : page == "detail" ? Section::Detail
+                                                : listed.value(page).second;
+        QTRY_VERIFY(source->history.contains(section));
+        source->answer(section, page == "detail" ? QList<Media>{} : rows);
+
+        // A row that leaves the window can take its pictures away.
+        QList<QPointer<QQuickItem>> pictures;
+        const auto find = [&](auto &&self, QQuickItem *from) -> void {
+            for (auto *child : from->childItems()) {
+                const auto url = child->property("source").toUrl().toString();
+                if (child->isVisible() && url.startsWith("qrc:/assets/art/") &&
+                    child->property("asynchronous").isValid())
+                    pictures << child;
+                self(self, child);
+            }
+        };
+        const auto shown = [&] {
+            return std::ranges::all_of(pictures, [](const QPointer<QQuickItem> &picture) {
+                return !picture ||
+                       (picture->property("status").toInt() == 1 && picture->opacity() == 1);
+            });
+        };
+        QTRY_VERIFY((pictures.clear(), find(find, item("stage")), !pictures.isEmpty()) && shown());
+
+        ui->system.setPreference("motion", "full");
+        auto *panel = window->findChild<QQuickItem *>("rightPanel");
+        int frames = 0, gaps = 0;
+        const auto watch = connect(window, &QQuickWindow::afterAnimating, window, [&] {
+            ++frames;
+            gaps += !shown();
+        });
+        for (const bool open : {true, false}) {
+            nav->setProperty("panel", open);
+            QTRY_COMPARE(panel->property("reveal").toReal(), open ? 1. : 0.);
+            QTest::qWait(60);
+        }
+        disconnect(watch);
+        QVERIFY(frames > 5);
+        QCOMPARE(gaps, 0);
     }
 };
 

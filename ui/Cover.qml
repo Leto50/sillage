@@ -12,7 +12,8 @@ Rectangle {
     // A halo around the cover reads the picture at a much smaller size.
     property bool radiant: false
     readonly property alias picture: im
-    property int pixels: width > 200 ? 512 : width > 80 ? 320 : 100
+    // The size to decode the picture at. A cover that changes its width needs one of its own.
+    property int pixels: T.pixels(width)
     height: width
     radius: round ? width / 2 : Math.min(corner, width / 6)
     color: T.hover

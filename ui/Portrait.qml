@@ -10,6 +10,7 @@ Item {
     property int corner: T.cardRadius
     property real zoom: 1
     property bool radiant: false
+    property int pixels: T.pixels(width)
     // There is none behind initials.
     readonly property Cover cover: picture.item
     readonly property string initials: name.trim().split(/\s+/).slice(0, 2)
@@ -50,6 +51,7 @@ Item {
             corner: portrait.corner
             zoom: portrait.zoom
             radiant: portrait.radiant
+            pixels: portrait.pixels
             outline: Qt.alpha(T.pageLuminance > 0 ? "#000000" : "#ffffff", T.pageLuminance > 0 ? 0.11 : 0.17)
         }
     }

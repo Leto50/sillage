@@ -17,6 +17,8 @@ Item {
         art: face.card.entry.art || ""
         round: face.round
         radiant: face.radiant
+        // The covers of a library page are larger.
+        pixels: face.radiant ? 512 : T.cardPixels
         corner: T.cardRadius
         scale: face.card.pointed ? T.coverScale : 1
         Behavior on scale {

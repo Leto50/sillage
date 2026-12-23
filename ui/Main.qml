@@ -56,6 +56,11 @@ ApplicationWindow {
         property: "shortWindow"
         value: win.height < 700
     }
+    Binding {
+        target: T
+        property: "screenScale"
+        value: Screen.devicePixelRatio
+    }
     // Lyrics load and follow playback only while a view shows them.
     Binding {
         target: lyrics

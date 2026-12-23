@@ -47,6 +47,7 @@ Item {
             id: portrait
             anchors.fill: parent
             radiant: true
+            pixels: 512
             colors: header.colors
             name: header.entry.title || ""
             art: header.entry.art || ""

@@ -8,6 +8,8 @@ QtObject {
     property bool immersive: false
     // Too low for full-size titles and cards. Main.qml sets it.
     property bool shortWindow: false
+    // Pixels of the screen for one of the window's. Main.qml sets it.
+    property real screenScale: 1
     readonly property color bg: theme.background
     readonly property color glassAccent: theme.glassAccent
     // The ink on a surface filled with that accent.
@@ -125,6 +127,12 @@ QtObject {
     readonly property int cardRadius: tight ? 11 : 15
     // Between a cover and its title.
     readonly property int cardMargin: tight ? 6 : 10
+    // Pictures are decoded at a size of their own. The one of a card never follows its width: a
+    // column that opens would load every cover of the page again, and leave gaps meanwhile.
+    readonly property int cardPixels: Math.min(512, Math.round(320 * screenScale))
+    function pixels(width) {
+        return width > 200 ? 512 : width > 80 ? 320 : 100;
+    }
     // Between two rows of a library page, and the height of a playlist there.
     readonly property int wallSpacing: compact ? 22 : 28
     readonly property int bandHeight: tight ? 108 : 156
