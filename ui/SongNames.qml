@@ -19,6 +19,7 @@ Item {
         text: qsTr("Title")
     }
     Name {
+        visible: names.columns.artistWidth > 0
         x: names.columns.artistX
         width: names.columns.artistWidth
         text: qsTr("Artist")

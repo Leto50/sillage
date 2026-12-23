@@ -14,6 +14,17 @@ Item {
     property string label: ""
     // For an option among others on a line.
     property bool low: T.tight
+    // The choices come closer together when the page leaves them less than this.
+    property real room: Infinity
+    property int created: 0
+    readonly property real words: {
+        let sum = 0;
+        for (let index = 0; created > 0 && index < buttons.count; ++index)
+            sum += Math.ceil(buttons.itemAt(index)?.implicitContentWidth ?? 0) + row.spacing;
+        return sum;
+    }
+    readonly property int inset: Math.max(5, Math.min(low ? 13 : 17,
+        Math.floor((room - 6 - words) / (2 * Math.max(1, buttons.count)))))
     readonly property bool pale: T.pageLuminance > 0
     // The keyboard made the choice, so it may want to stay there.
     signal chosen(string value, bool byKey)
@@ -46,12 +57,13 @@ Item {
         Repeater {
             id: buttons
             model: segments.choices
+            onItemAdded: ++segments.created
             delegate: ActionButton {
                 id: button
                 required property var modelData
                 objectName: segments.prefix + modelData.value
                 colors: segments.colors
-                width: Math.ceil(implicitContentWidth) + 2 * (segments.low ? 13 : 17)
+                width: Math.ceil(implicitContentWidth) + 2 * segments.inset
                 height: segments.height - 6
                 text: modelData.text
                 active: segments.current === modelData.value

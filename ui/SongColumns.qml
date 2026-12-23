@@ -16,14 +16,17 @@ QtObject {
     // Not enough room for every column. The library drops the album, and an album puts the artist
     // under the title.
     readonly property bool slim: width < 760
-    readonly property bool stacked: brief || !library && slim
+    // What an open panel leaves of a small window. The library puts the artist under the title too,
+    // and leaves the favourites to the menu.
+    readonly property bool tiny: library && width < 520
+    readonly property bool stacked: brief || tiny || !library && slim
     readonly property int height: brief ? (T.tight ? 47 : 54) : T.song
 
     readonly property int pad: queue ? 8 : brief || T.tight ? 10 : 14
-    readonly property int gap: queue ? 10 : brief ? 12 : library ? (T.tight ? 12 : 16) : (T.tight ? 11 : 14)
+    readonly property int gap: queue || tiny ? 10 : brief ? 12 : library ? (T.tight ? 12 : 16) : (T.tight ? 11 : 14)
     readonly property int number: numbered ? 19 : 0
     readonly property int cover: queue ? (T.tight ? 34 : 42) : brief || library ? (T.tight ? 36 : 40) : 0
-    readonly property int heart: hearts && !queue ? 16 : 0
+    readonly property int heart: hearts && !queue && !tiny ? 16 : 0
     readonly property int time: library ? 42 : queue ? 34 : 38
     readonly property int menu: 17
 

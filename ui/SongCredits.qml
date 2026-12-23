@@ -10,7 +10,8 @@ Item {
     // The user owns a file of this song and can complete its tags.
     property bool taggable: false
     property bool slim: false
-    readonly property int columns: width < 340 ? 1 : 2
+    // Both columns need room for whole names beside the roles.
+    readonly property int columns: width < 440 ? 1 : 2
     readonly property int gap: slim ? 26 : 44
     readonly property real side: (width - (columns - 1) * gap) / columns
     // One row for each role, with everyone who had it. The engine sorts the people by kind of work.

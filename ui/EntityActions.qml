@@ -18,6 +18,8 @@ Row {
     readonly property int side: onPhoto ? (T.tight ? 35 : 44) : T.tight ? 33 : 39
     readonly property int inset: onPhoto ? (T.tight ? 15 : 21) : T.tight ? 13 : T.pad
     readonly property int fontSize: T.body + (onPhoto ? (T.tight ? 0 : 1) : T.tight ? -1 : 0)
+    // Only the main button keeps its name when there is less room than this.
+    readonly property bool roomy: width >= 320
     spacing: T.tight ? 7 : 10
     signal play(bool shuffle)
 
@@ -37,16 +39,15 @@ Row {
     }
     PaneButton {
         objectName: "shuffleEntity"
-        readonly property bool roomy: actions.width >= 320
         colors: actions.colors
         clear: actions.onPhoto
-        width: roomy ? implicitContentWidth + 2 * actions.inset : height
+        width: actions.roomy ? implicitContentWidth + 2 * actions.inset : height
         height: actions.side
         visible: actions.canShuffle
         enabled: actions.ready
         glyph: "shuffle"
-        text: roomy ? "Aléatoire" : ""
-        hint: roomy ? "" : qsTr("Shuffle")
+        text: actions.roomy ? "Aléatoire" : ""
+        hint: actions.roomy ? "" : qsTr("Shuffle")
         font.pixelSize: actions.fontSize
         onClicked: actions.play(true)
     }

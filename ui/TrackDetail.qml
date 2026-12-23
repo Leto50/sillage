@@ -133,6 +133,7 @@ Flickable {
                 entry: page.entry
             }
             actions: EntityActions {
+                id: buttons
                 colors: page.colors
                 entry: page.entry
                 ready: page.entry.playable !== false
@@ -143,11 +144,12 @@ Flickable {
                     objectName: "trackLyrics"
                     visible: page.current && n.canLyrics
                     colors: page.colors
-                    width: implicitContentWidth + 2 * (T.tight ? 13 : T.pad)
+                    width: buttons.roomy ? implicitContentWidth + 2 * (T.tight ? 13 : T.pad) : height
                     height: T.tight ? 33 : 39
                     glyph: "mic-vocal"
                     active: n.panel && n.lyricsPanel
-                    text: qsTr("Lyrics")
+                    text: buttons.roomy ? qsTr("Lyrics") : ""
+                    hint: buttons.roomy ? "" : qsTr("Lyrics")
                     font.pixelSize: T.body - (T.tight ? 1 : 0)
                     onClicked: n.showLyrics()
                 }

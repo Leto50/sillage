@@ -180,13 +180,17 @@ QtObject {
     function releases(count) {
         return count > 1 ? qsTr("%1 releases").arg(count) : count === 1 ? qsTr("1 release") : "";
     }
+    // Three covers share a row at least, unless they get too small there.
+    function fewest(width) {
+        return width < 450 ? 2 : 3;
+    }
     // How many cards share one row of this width.
     function cards(width) {
-        return Math.max(tight ? 2 : 3, Math.round((width + cardSpacing) / (cardSpacing + (tight ? 147 : 208))));
+        return Math.max(fewest(width), Math.round((width + cardSpacing) / (cardSpacing + (tight ? 147 : 208))));
     }
     // The same for the larger covers of a library page, and for its playlists.
     function wall(width) {
-        return Math.max(3, Math.round((width + cardSpacing) / (tight ? 162 : 256)));
+        return Math.max(fewest(width), Math.round((width + cardSpacing) / (tight ? 162 : 256)));
     }
     function bands(width) {
         return Math.max(1, Math.round((width + cardSpacing) / 380));

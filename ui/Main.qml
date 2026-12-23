@@ -353,9 +353,8 @@ ApplicationWindow {
                 id: content
                 objectName: "pageContent"
                 anchors.fill: parent
-                // Keep shelf arrows and page actions accessible beside an overlay.
-                anchors.rightMargin: n.page === "detail" || n.page === "settings" || n.page === "home"
-                    ? panel.covering : 0
+                // Nothing of the page hides under a panel that lies over it.
+                anchors.rightMargin: panel.covering
                 sourceComponent: ({
                         settings: setup.welcome ? welcome : preferences,
                         home: homePage,

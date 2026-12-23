@@ -32,6 +32,7 @@ Column {
     Segments {
         id: filters
         colors: header.colors
+        room: header.width
         prefix: "category-"
         choices: header.categories.map(kind => ({value: kind, text: header.label(kind)}))
         current: n.category

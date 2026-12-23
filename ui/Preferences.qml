@@ -51,6 +51,7 @@ Flickable {
         }
         Segments {
             objectName: "settingsTabs"
+            room: body.width
             prefix: "settings-"
             choices: preferences.tabs
             current: setup.tab

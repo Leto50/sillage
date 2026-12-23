@@ -527,6 +527,79 @@ class PagesTest : public QObject {
         QVERIFY(full > 0 && shortened > 0);
     }
 
+    // An open panel leaves little of a small window. Titles stay readable there: the artist goes
+    // under them. The buttons stay inside the page, and no separator starts or ends a line of
+    // facts.
+    void besideAPanel_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::newRow("half a screen") << QSize(940, 900);
+        QTest::newRow("smallest") << QSize(900, 580);
+    }
+    void besideAPanel() {
+        QFETCH(QSize, size);
+        open(size);
+        auto rows = songs(3);
+        for (auto &song : rows) {
+            song.artists = {{"one", "Maison Nord", "artist"}};
+            song.album = {"album", "Estuary of the northern sea", "album"};
+            song.year = 2024;
+        }
+        Media list{"list", "End of the day", "Music Assistant", "", "playlist"};
+        visit("detail", list.view());
+        QTRY_VERIFY(source->history.contains(Section::Detail));
+        source->answer(Section::Detail, rows);
+        QTRY_COMPARE(shown("mediaRow", page()).size(), 3);
+        const auto below = [&] {
+            auto *row = item("mediaRow", page());
+            const auto title = settled(item("trackTitle", row));
+            return settled(item("mediaCredit", row)).top() >= title.bottom() - 4;
+        };
+        QVERIFY(!below());
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
+        QTRY_VERIFY(item("playEntity", page()));
+        QTRY_VERIFY(below());
+        const auto *places = item("mediaRow", page())->property("columns").value<QObject *>();
+        QVERIFY(places->property("titleWidth").toReal() > 130);
+        const auto fits = [&] {
+            auto *buttons = item("playEntity", page())->parentItem();
+            return buttons->childrenRect().right() <= buttons->parentItem()->width() + 1;
+        };
+        QVERIFY(fits());
+
+        const auto dots = shown("factDot", page());
+        QCOMPARE(dots.size(), 2);
+        for (const auto *dot : dots) {
+            const auto *piece = dot->parentItem();
+            const auto pieces = piece->parentItem()->childItems();
+            const bool followed = std::ranges::any_of(pieces, [&](const QQuickItem *other) {
+                return other->width() > 0 && other->y() == piece->y() && other->x() > piece->x();
+            });
+            QCOMPARE(dot->opacity(), followed ? 1. : 0.);
+        }
+
+        // No page hides anything under the panel.
+        const auto *panel = window->findChild<QQuickItem *>("rightPanel");
+        const auto clear = [&](QQuickItem *part) {
+            return part && part->mapToScene({part->width(), 0}).x() <= panel->mapToScene({}).x();
+        };
+        for (const auto *name : {"home", "albums", "artists", "tracks", "playlists"}) {
+            visit(name);
+            QTRY_VERIFY2(clear(page()), name);
+        }
+        const auto *title = page()->findChild<QQuickItem *>("pageName");
+        QVERIFY(title && !title->property("truncated").toBool());
+        visit("settings");
+        QTRY_VERIFY(clear(item("settingsTabs")));
+        emit source->timeline(Timeline{.state = Transport::Playing, .current = rows.first()});
+        QVERIFY(QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, rows.first().view())));
+        for (const auto *name : {"songArtists", "songAlbum", "songYear", "songLength"})
+            QTRY_VERIFY2(clear(item(name)), name);
+        QTRY_VERIFY(fits());
+        QVERIFY(QMetaObject::invokeMethod(nav, "submitSearch", Q_ARG(QVariant, "song")));
+        QTRY_VERIFY(item("category-playlist"));
+        QTRY_VERIFY(clear(item("category-playlist")));
+    }
+
     // A link knows little about its album. The page starts with the picture of the song that led to
     // it, and the source completes the rest.
     void albumFromALink() {

@@ -12,7 +12,9 @@ Item {
     // Between what is known and the buttons.
     property int lift: T.tight ? 11 : 17
     readonly property int gap: T.tight ? 18 : 30
-    readonly property int cover: Math.round(Math.max(T.tight ? 98 : 165, Math.min(T.tight ? 135 : 252, width * 0.207)))
+    // A very narrow page keeps room for its buttons.
+    readonly property int cover: Math.round(Math.max(Math.min(T.tight ? 98 : 165, width * 0.4),
+        Math.min(T.tight ? 135 : 252, width * 0.207)))
     readonly property real nameSize: T.tight ? 29 : Math.max(34, Math.min(53, cover * 0.224))
     // A long name is smaller, so that it seldom needs a third line.
     readonly property int titleSize: Math.round(nameSize * (words.width > 0 && measure.advanceWidth > words.width * 1.9 ? 0.7 : 1))

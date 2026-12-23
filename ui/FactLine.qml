@@ -15,23 +15,19 @@ Flow {
     readonly property int tail: 12
     readonly property var items: links.map((link, index) => ({link, text: link.title, last: index === links.length - 1}))
         .concat(notes.filter(Boolean).map(text => ({text, link: null, last: true})))
+    // The pieces can be created in any order.
+    property int created: 0
     visible: items.length > 0
 
     Repeater {
+        id: pieces
         model: facts.items
+        onItemAdded: ++facts.created
         delegate: Row {
             id: fact
             required property var modelData
             required property int index
             readonly property bool linked: !!modelData.link && !!modelData.link.key && n.canBrowse
-            LabelText {
-                visible: fact.index > 0 && !fact.modelData.link
-                text: "·"
-                leftPadding: 8
-                rightPadding: 8
-                color: facts.colors.dim
-                font.pixelSize: facts.fontSize
-            }
             Loader {
                 sourceComponent: fact.linked ? link : plain
             }
@@ -39,6 +35,18 @@ Flow {
                 visible: !fact.modelData.last
                 text: ","
                 rightPadding: 6
+                color: facts.colors.dim
+                font.pixelSize: facts.fontSize
+            }
+            // Nothing separates a fact from the next line.
+            LabelText {
+                objectName: "factDot"
+                readonly property Item next: facts.created > 0 ? pieces.itemAt(fact.index + 1) : null
+                visible: fact.modelData.last && fact.index + 1 < facts.items.length
+                opacity: next && next.y === fact.y ? 1 : 0
+                text: "·"
+                leftPadding: 8
+                rightPadding: 8
                 color: facts.colors.dim
                 font.pixelSize: facts.fontSize
             }

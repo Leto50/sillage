@@ -3,12 +3,16 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // What identifies a song, each value under its own name, so that no artist is taken for an album.
-RowLayout {
+GridLayout {
     id: specs
     property QtObject colors: T
     required property var entry
     readonly property int valueSize: T.tight ? 13 : 15
-    spacing: T.tight ? 20 : 30
+    // The artists take a line of their own in what an open panel leaves of a small window.
+    readonly property bool narrow: width < 320
+    columns: narrow ? 3 : 5
+    columnSpacing: narrow ? 14 : T.tight ? 20 : 30
+    rowSpacing: T.tight ? 6 : 10
 
     component Spec: Item {
         id: spec
@@ -46,6 +50,7 @@ RowLayout {
         objectName: "songArtists"
         visible: specs.artists.length > 0 || !!specs.entry.artist
         label: specs.artists.length > 1 ? qsTr("Artists") : qsTr("Artist")
+        Layout.columnSpan: specs.narrow ? 3 : 1
         Layout.fillWidth: true
         Layout.preferredWidth: natural
         Layout.maximumWidth: natural
@@ -74,7 +79,7 @@ RowLayout {
         label: qsTr("Album")
         Layout.fillWidth: true
         Layout.maximumWidth: implicitWidth
-        Layout.minimumWidth: Math.min(implicitWidth, 90)
+        Layout.minimumWidth: Math.min(implicitWidth, specs.narrow ? 60 : 90)
         MediaCredits {
             Layout.fillWidth: true
             colors: specs.colors
@@ -118,5 +123,8 @@ RowLayout {
             text: T.clock(specs.entry.duration)
         }
     }
-    Item { Layout.fillWidth: true }
+    Item {
+        visible: !specs.narrow
+        Layout.fillWidth: true
+    }
 }
