@@ -243,9 +243,9 @@ In an album, a song names its artists only when they are not those of the album.
 
 - `{page: true}` is the rest of the open album or playlist, through `Playback::play` with the song to start from.
 - `{list, row}` is the rest of a list, such as the songs of the library or the top tracks of an artist, through `Playback::playSongs`. A queue gets at most 100 songs of a list.
-- Without a place, the song plays alone, as from a search result.
+- Without a place, the song plays alone, as from a search result. The source decides what comes after it. By default, Music Assistant 2.11 goes on with songs of its own choice, and always plays what Sillage adds before them.
 
-`Provider::playSongs` starts the first song at once. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, and stops when the user plays something else or clears the queue, here or from another client.
+`Provider::playSongs` starts the first song at once. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, and stops when the user plays something else or clears the queue, here or from another client. A part that the server receives while another client starts something still joins it.
 
 Whatever plays can also be paused where it was started. `PlayerState.isCurrent` recognizes the current song, and the album, artist or playlist that it comes from, which `Timeline::origin` names. The main button of a page, the button of a card and a row then pause and resume instead of starting again. A source may know one thing under several keys, so `Media::aliases` carries the other keys of the current song and of its origin. `Timeline::ended` tells that the queue reached its end: its last song stays in the player, but the next click starts something again.
 

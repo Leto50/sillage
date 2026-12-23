@@ -357,7 +357,7 @@ On 23 December 2026 the maintainer asked for a review of the logic of the interf
 | Every song of an album repeated its artist. | A song names its artists only when they are not those of the album. |
 | The song page repeated the elapsed time under its waveform. | Only the player shows it. |
 | Every page had a refresh button. | Only the home page has one. The others follow the library by themselves. |
-| A song of a list played alone, then nothing. | The songs below it follow, up to 100. |
+| A song of a list played alone. The server chose what followed, if anything did. | The songs below it follow, up to 100. |
 | The large button of the page that plays, its card and its row started everything again. | They pause and resume. |
 | The title in the player paused the song. | It opens the page of the song. |
 | Only the fullscreen player could stop after the current track. | The queue panel can, too. |
@@ -370,4 +370,5 @@ A page that did not load now says so, with **Try again**. Album names stay whole
 - Built with `cmake --build build` and ran the 26 CTest suites with Qt 6.12.1. All passed. The new `playing_ui` suite is described in the [validation guide](validation.md#automated-checks).
 - Pressed every control again afterwards, on every page and in every menu, with a few of each kind of row and card. At 1892 × 1004 this was a click, a second click, a double click, the right button, Return and Space, and at 939 × 1004 a click and a double click. A temporary program compared the state of the window before and after each press. One defect came from these changes: the switch that stops after the current track lay where the button of the queue had just been. It moved, and `secondClickOnTheQueue` checks it.
 - Did the same with a scripted source that is idle, paused, at the end of its queue, on a station, without an output, empty, silent, failing, connecting and offline.
-- Not checked: a Hyprland session with these changes.
+- Played the 63 songs of a list on a disposable Music Assistant 2.11.0 server. See the [checks of the validation guide](validation.md#checks).
+- Not checked: a Hyprland session with these changes, and long lists from a music service.

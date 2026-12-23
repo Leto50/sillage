@@ -11,7 +11,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing, reconnection and the states of a connection that is refused, accepted and lost. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, the place of the closest result and of the songs beside it, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout. Its `glassContrast` case measures both text colours of each theme on the glass of the selector, over a window in one colour, for six colours. With the software renderer it measures the plain pane instead.
-- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` case is opt-in and skips by default.
+- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` and `liveSongs` cases are opt-in and skip by default.
 - **home_ui** drives the home composer and the production QML with scripted producers. It covers shelf identity, order and limits, item deduplication, the four-load limit, listing and load failures with retry, in-place refreshes without model resets, stale tickets, disconnection, a catalog-only source, a discovery source without catalog in the composer and in the application, the row, grid and list forms in both player styles, stations that play without a detail page, **See all**, position restoration after opening an item and after a background refresh, and the size of station cards in wide and small windows. Its `stationContrast` case measures the text of station cards over difficult artwork. It needs a shader backend and skips with the software renderer.
 - **columns_ui** covers the navigation and the panel. It reads the pixels around the page to check that the tint of a docked column surrounds its corners and fades, on either side and in both themes, and that a closed or overlaid column leaves none. It checks which two colours lead a cover with opposite, close, tied or single hues, that a grey cover stays grey, that both colours reach the columns at the strength of the theme's own, and that the columns follow the playing cover. It checks text and focus contrast for nine extreme covers at full tint, the alignment of playlists with the destinations, the room for five of them at 900 × 580, the fading of a cut row and the shortcut hint of the search field.
 - **pages_ui** opens the page of an artist with a scripted source. It checks the order of the releases, the parts behind **See all** and their history entries, the wide photo and the round picture, a photo that cannot be read, similar artists, the keyboard, songs that become top tracks when a slow service answers, and the picture of an album opened from a link. It also checks that the rows of the library pages end at the margins in three windows and both densities, that the light of a cover stays with it while the page scrolls, and that a playlist opens, plays and shows its menu. Other cases check that the playing song is marked under any of its addresses, that a page stays beside an open panel in small windows, and that the colours of a page fade into those of the next one, even when its cover is late. Its `bandContrast` case measures the text of playlists over difficult artwork and needs a shader backend.
@@ -771,9 +771,23 @@ env -u WAYLAND_DISPLAY -u DISPLAY gamescope --backend headless --expose-wayland 
 
 For XWayland, the inner command starts with `env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb`. This version of gamescope crashes when it closes, after the result of the test. Run `ulimit -c 0` first, or each run leaves a crash file of 4 MB on the disk.
 
-The disposable server had no music service. The owner of a server with Apple Music opened artist pages on their own library on 22 and 23 December 2026. They found compilations among the albums, which have had their own row since.
+Later that day, `liveSongs` passed on another disposable 2.11.0 server, with 63 local songs and a silent sendspin-cli 1.0.1 output:
 
-Not checked: services other than Apple Music, the versions of titles with a live server, these screens in a Hyprland session, an Xorg session, other GPUs, a physical HiDPI screen, and a screen reader.
+- The chosen song was heard after 0.15 s. The 62 others were in the queue within 0.9 s, in the order of the list.
+- Another choice, an emptied queue and another client ended the list when they came 0, 60 and 300 ms after its start. Up to ten songs still joined what the other client had just started.
+- An album, an artist and a playlist were named as the page that plays, and the end of the queue was reported.
+
+By default, this server adds 25 songs of its own choice five seconds after the last song of a queue starts. They did not come back after the queue was emptied. The test replaces the queue of its output:
+
+```sh
+SILLAGE_TEST_QUEUE_OUTPUT='<disposable output ID>' SILLAGE_TEST_URL=http://127.0.0.1:8095 \
+  QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME=/tmp/sillage-queue \
+  ./build/queue_test liveSongs < token.txt
+```
+
+These disposable servers had no music service. The owner of a server with Apple Music opened artist pages on their own library on 22 and 23 December 2026. They found compilations among the albums, which have had their own row since.
+
+Not checked: services other than Apple Music, long lists of songs from a music service, the versions of titles with a live server, these screens in a Hyprland session, an Xorg session, other GPUs, a physical HiDPI screen, and a screen reader.
 
 ### Cost of the new screens
 
