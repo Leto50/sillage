@@ -1,17 +1,23 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import "Search.js" as Search
 
-// The "All" category: a bounded sample of every kind, with access to each full category.
+// The "All" category: the closest result, a few songs, then one row of every other kind.
 Flickable {
     id: view
     objectName: "searchOverview"
+    property QtObject colors: T
+    readonly property real inner: width - 2 * T.margin
+    readonly property bool slim: inner < 760 || T.tight
     readonly property var topMatch: Search.bestMatch(n.committedRows, n.query)
-    readonly property var tracks: Search.ofKind(n.committedRows, "track")
-    readonly property int trackSample: 5
-    readonly property int columns: Math.max(3, Math.floor((body.width + T.pad) / T.cardMinWidth))
+    readonly property var songs: others("track")
+    readonly property int sample: 4
 
+    // The closest result is not repeated under its own kind.
+    function others(kind) {
+        return Search.ofKind(n.committedRows, kind)
+            .filter(row => row.kind !== topMatch?.kind || row.key !== topMatch.key);
+    }
     function capturePosition() {
         return {offset: contentY, index: -1, count: 0};
     }
@@ -22,26 +28,11 @@ Flickable {
         returnToBounds();
     }
     function focusSearchResults() {
-        let target = topMatch ? topCard.item : trackRows.itemAt(0);
-        for (let index = 0; !target && index < sections.count; ++index)
-            target = sections.itemAt(index).firstCard;
-        target?.forceActiveFocus(Qt.TabFocusReason);
-    }
-    // Keep the keyboard focus visible between the toolbar and the player.
-    function reveal(item) {
-        let parent = item;
-        while (parent && parent !== body)
-            parent = parent.parent;
-        if (!parent)
-            return;
-        const top = item.mapToItem(contentItem, 0, 0).y;
-        const bottom = top + item.height + T.pageBottom;
-        const highest = top - T.pageTop - T.pad;
-        if (top < contentY + T.pageTop)
-            contentY = highest;
-        else if (bottom > contentY + height)
-            contentY = Math.min(highest, bottom - height);
-        returnToBounds();
+        const target = closest.item ?? rows.itemAt(0);
+        if (target)
+            target.forceActiveFocus(Qt.TabFocusReason);
+        else
+            [artists, albums, playlists].find(shelf => shelf.count > 0)?.focusFirst();
     }
     // A new search reuses this view: start at the top. Back restores its position afterwards.
     function positionAtBeginning() {
@@ -54,125 +45,169 @@ Flickable {
             Qt.callLater(view.positionAtBeginning);
         }
     }
-    Connections {
-        target: view.Window.window
-        function onActiveFocusItemChanged() {
-            view.reveal(view.Window.window.activeFocusItem);
-        }
-    }
+    FocusReveal { view: view }
 
     contentWidth: width
     contentHeight: body.y + body.height + T.pageBottom
     clip: true
-    ScrollBar.vertical: ThemeScrollBar { topPadding: T.pageTop }
-
-    component SectionTitle: RowLayout {
-        id: title
-        property string text
-        property string kind
-        property int total: 0
-        property int shown: 0
-        width: parent.width
-        LabelText {
-            Layout.fillWidth: true
-            text: title.text
-            font.pixelSize: T.heading
-            font.bold: true
-        }
-        ActionButton {
-            objectName: "showAll-" + title.kind
-            visible: title.total > title.shown
-            focusPolicy: Qt.StrongFocus
-            text: qsTr("Show all %1").arg(title.total)
-            tint: T.accent
-            onClicked: n.showCategory(title.kind)
-        }
+    ScrollBar.vertical: ThemeScrollBar {
+        colors: view.colors
+        topPadding: T.pageTop
     }
 
     Column {
         id: body
         x: T.margin
-        y: T.pageTop
-        width: view.width - 2 * T.margin
-        spacing: T.pad
+        y: T.titleTop
+        width: view.inner
+        spacing: T.tight ? 20 : T.shelfSpacing
         SearchHeader {
-            id: header
             width: parent.width
+            colors: view.colors
         }
-        LabelText {
-            visible: !!view.topMatch
-            text: qsTr("Closest title match")
-            font.pixelSize: T.heading
-            font.bold: true
-        }
-        Loader {
-            id: topCard
-            width: Math.min(parent.width, 560)
-            active: !!view.topMatch
-            visible: active
-            sourceComponent: TopMatch {
-                entry: view.topMatch || ({})
-                onClicked: entry.kind === "track" ? n.play(entry, false, false) : n.open(entry)
-            }
-        }
-        SectionTitle {
-            visible: view.tracks.length > 0
-            text: header.label("track")
-            kind: "track"
-            total: view.tracks.length
-            shown: view.trackSample
-        }
-        Column {
+        Item {
+            id: first
+            // Not the visibility of the two parts, which is false for as long as this item is hidden.
+            readonly property bool sung: view.songs.length > 0
+            readonly property bool split: closest.active && sung && !view.slim
+            visible: closest.active || sung
             width: parent.width
-            Repeater {
-                id: trackRows
-                model: view.tracks.slice(0, view.trackSample)
-                delegate: Track {
-                    required property var modelData
-                    required property int index
-                    entry: modelData
-                    width: body.width
-                    alternate: index % 2 === 0
-                    current: entry.key === n.now.key && !!entry.key
-                    onClicked: n.play(entry, false, false)
+            implicitHeight: Math.max(closest.active ? best.height : 0, sung ? songList.y + songList.height : 0)
+            Item {
+                id: best
+                visible: closest.active
+                width: first.split ? (parent.width - 22) / 2.24 : parent.width
+                height: closest.y + closest.height
+                ShelfHead {
+                    id: bestHead
+                    width: parent.width
+                    colors: view.colors
+                    text: qsTr("Best result")
+                }
+                Loader {
+                    id: closest
+                    y: bestHead.height
+                    width: parent.width
+                    active: !!view.topMatch
+                    sourceComponent: TopMatch {
+                        colors: view.colors
+                        small: view.slim
+                        entry: view.topMatch || ({})
+                        onClicked: entry.kind === "track" ? play() : n.open(entry)
+                        onPlay: n.play(entry, false, false)
+                    }
                 }
             }
-        }
-        Repeater {
-            id: sections
-            model: ["artist", "album", "playlist"]
-            delegate: Column {
-                id: section
-                required property string modelData
-                readonly property var rows: Search.ofKind(n.committedRows, modelData)
-                readonly property Item firstCard: cards.count ? cards.itemAt(0) : null
-                objectName: "section-" + modelData
-                visible: rows.length > 0
-                width: body.width
-                spacing: T.pad
-                SectionTitle {
-                    text: header.label(section.modelData)
-                    kind: section.modelData
-                    total: section.rows.length
-                    shown: view.columns
+            Item {
+                id: songList
+                objectName: "section-track"
+                visible: first.sung
+                x: first.split ? best.width + 22 : 0
+                y: closest.active && !first.split ? best.height + 20 : 0
+                width: parent.width - x
+                height: list.y + list.height
+                ShelfHead {
+                    id: songsHead
+                    width: parent.width
+                    colors: view.colors
+                    text: qsTr("Tracks")
+                    more: view.songs.length > view.sample
+                    onOpened: n.showCategory("track")
                 }
-                Row {
-                    spacing: T.pad
+                // Beside the closest result, a song names its artist under its title. On their own,
+                // the songs have the columns of a library page.
+                SongColumns {
+                    id: places
+                    width: list.width
+                    form: closest.active ? SongColumns.Brief : SongColumns.Library
+                    hearts: n.hasFavorites
+                }
+                Column {
+                    id: list
+                    // The rows are a little wider than the section, so that their covers line up with it.
+                    readonly property int bleed: places.brief ? places.pad : 0
+                    x: -bleed
+                    y: songsHead.height - (places.brief ? 4 : 0)
+                    width: songList.width + 2 * bleed
+                    spacing: places.brief ? 0 : 2
+                    SongNames {
+                        width: parent.width
+                        visible: !places.brief
+                        colors: view.colors
+                        columns: places
+                    }
                     Repeater {
-                        id: cards
-                        model: section.rows.slice(0, view.columns)
-                        delegate: AlbumCard {
+                        id: rows
+                        model: view.songs.slice(0, view.sample)
+                        delegate: SongRow {
                             required property var modelData
-                            width: (body.width - (view.columns - 1) * T.pad) / view.columns
-                            height: width + (section.modelData === "artist" ? T.cardNameHeight
-                                                                            : T.cardCaptionHeight)
+                            required property int index
+                            colors: view.colors
+                            columns: places
+                            credited: true
+                            banded: index % 2 === 0
                             entry: modelData
-                            onClicked: n.open(entry)
-                            onPlay: n.play(entry, false, false)
+                            width: list.width
+                            current: !!entry.key && entry.key === n.now.key
+                            onClicked: n.play(entry, false, false)
                         }
                     }
                 }
             }
+        }
+        component Shelf: CardShelf {
+            required property string kind
+            objectName: "section-" + kind
+            width: parent.width
+            colors: view.colors
+            model: view.others(kind)
+            expandable: true
+            onOpened: n.showCategory(kind)
+        }
+        component Record: AlbumCard {
+            required property var modelData
+            required property int index
+            required property CardShelf shelf
+            visible: index < shelf.columns
+            colors: view.colors
+            width: shelf.side
+            height: shelf.side + shelf.caption
+            lines: 1
+            entry: modelData
+            onClicked: n.open(entry)
+            onPlay: n.play(entry, false, false)
+        }
+        Shelf {
+            id: artists
+            kind: "artist"
+            title: qsTr("Artists")
+            columns: Math.max(3, Math.round((width + T.cardSpacing) / (T.cardSpacing + (T.tight ? 92 : 160))))
+            caption: 9 + Math.ceil(T.body * 1.37)
+            delegate: ArtistCard {
+                required property var modelData
+                required property int index
+                visible: index < artists.columns
+                colors: view.colors
+                width: artists.side
+                entry: modelData
+                onClicked: n.open(entry)
+            }
+        }
+        Shelf {
+            id: albums
+            kind: "album"
+            title: qsTr("Albums")
+            delegate: Record { shelf: albums }
+        }
+        Shelf {
+            id: playlists
+            kind: "playlist"
+            title: qsTr("Playlists")
+            delegate: Record { shelf: playlists }
+        }
+        SearchLimit {
+            width: parent.width
+            colors: view.colors
         }
     }
 }

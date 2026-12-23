@@ -84,13 +84,14 @@ ListView {
     }
     header: Column {
         width: view.inner
-        topPadding: view.featured.title ? T.headTop : view.searching ? T.pageTop : T.titleTop
+        topPadding: view.featured.title ? T.headTop : T.titleTop
         Loader {
             width: parent.width
             active: view.searching
             visible: active
             sourceComponent: SearchHeader {
-                bottomPadding: T.pad
+                colors: view.colors
+                bottomPadding: T.tight ? 9 : 14
             }
         }
         Loader {
@@ -170,11 +171,23 @@ ListView {
             border.width: T.border
         }
     }
-    footer: LabelText {
+    footer: Loader {
         width: view.inner
-        height: view.searching ? 0 : T.track
-        visible: !view.searching
-        color: view.colors.dim
-        text: n.loading ? "Chargement…" : view.filled ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
+        sourceComponent: view.searching ? ending : waiting
+    }
+    Component {
+        id: ending
+        SearchLimit {
+            colors: view.colors
+            space: T.pad
+        }
+    }
+    Component {
+        id: waiting
+        LabelText {
+            height: T.track
+            color: view.colors.dim
+            text: n.loading ? "Chargement…" : view.filled ? "" : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages." : "Aucun morceau"
+        }
     }
 }

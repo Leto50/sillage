@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <functional>
 
-// Whether a white text stays readable on any artwork, for the cards that write on a tint of it.
+// Whether a text stays readable on any artwork, on the cards and the glass that let it through.
 namespace contrast {
 
 // Artwork that is hard to write on, saved in a folder. The list is empty when that fails.
@@ -40,20 +40,30 @@ inline double luminance(double red, double green, double blue) {
     return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
 }
 
-// The lowest contrast of a white text of this opacity with what lies behind it, in a picture of the
-// window without the text.
-inline double lowest(const QImage &image, const QRectF &area, double opacity) {
+// The lowest contrast of a text with what lies behind it, in a picture of the window without the
+// text. The ink may be translucent.
+inline double lowest(const QImage &image, const QRectF &area, const QColor &text) {
     double worst = 21;
     const qreal scale = image.devicePixelRatio();
-    const auto ink = [&](double value) { return value + (1 - value) * opacity; };
+    const auto ink = [&](double over, double below) {
+        return below + (over - below) * text.alphaF();
+    };
     for (int y = qFloor(area.top() * scale); y < area.bottom() * scale; ++y)
         for (int x = qFloor(area.left() * scale); x < area.right() * scale; ++x) {
             const auto c = image.pixelColor(x, y);
-            const double text = luminance(ink(c.redF()), ink(c.greenF()), ink(c.blueF()));
-            worst = std::min(worst,
-                             (text + 0.05) / (luminance(c.redF(), c.greenF(), c.blueF()) + 0.05));
+            const double front =
+                luminance(ink(text.redF(), c.redF()), ink(text.greenF(), c.greenF()),
+                          ink(text.blueF(), c.blueF())) +
+                0.05;
+            const double back = luminance(c.redF(), c.greenF(), c.blueF()) + 0.05;
+            worst = std::min(worst, std::max(front, back) / std::min(front, back));
         }
     return worst;
+}
+
+// The same for a white text of this opacity.
+inline double lowest(const QImage &image, const QRectF &area, double opacity) {
+    return lowest(image, area, QColor::fromRgbF(1, 1, 1, float(opacity)));
 }
 
 } // namespace contrast

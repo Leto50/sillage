@@ -27,7 +27,7 @@ target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
 set(player_shaders shaders/atmosphere.frag shaders/page.frag shaders/round.frag shaders/soften.frag
   shaders/immersive.frag shaders/trim.frag shaders/frost.frag shaders/glass.frag
-  shaders/station.frag shaders/hero.frag shaders/halo.frag)
+  shaders/station.frag shaders/hero.frag shaders/halo.frag shaders/popup.frag)
 qt_add_shaders(sillage rounded PREFIX "/" FILES ${player_shaders})
 target_link_libraries(sillage PRIVATE musicassistant Qt6::QuickControls2 Qt6::Svg)
 file(GLOB resources CONFIGURE_DEPENDS ui/* assets/icons/*.svg assets/art/*.jpg assets/icon.svg)

@@ -37,6 +37,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/PageToolbar.qml` | Sidebar, history, refresh and panel buttons, in three glass groups over the scrolling page. |
+| `ui/PopupGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, and the small blurred picture that it shares with the toolbar. |
+| `ui/Segments.qml` and `ui/KeyCap.qml` | A choice between a few values side by side, and the drawing of a key. |
 | `ui/SidebarContent.qml` | Search, destinations, playlists, settings and connection status, inside the resizable navigation column. |
 | `ui/ColumnSurface.qml` and `ui/ColumnEdge.qml` | Background of the navigation and the open panel, and its continuation around the page. |
 | `ui/HomePage.qml` and `ui/HomeShelf.qml` | Home page and shelf renderer: row, grid and list layouts, per-shelf loading and failure, **See all**, and restoration of the page and rail positions. |
@@ -50,7 +52,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/CardShelf.qml` and `ui/ShelfHead.qml` | One row of cards that fills the width of a page, and the title of a section with **See all**. |
 | `ui/ArtistPage.qml`, `ui/Artist.js`, `ui/ArtistPhoto.qml`, `ui/ArtistBanner.qml`, `ui/LatestRelease.qml` and `ui/Story.qml` | Page of an artist: order of the releases, wide photo, name on the photo, latest release and biography. See [artist page](#artist-page). |
 | `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
-| `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
+| `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page with its closest result, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
 | `ui/TrackDetail.qml`, `ui/SongSpecs.qml` and `ui/SongWave.qml` | Song page: the header with each value under its name, then the waveform, seekable while the song plays, with tempo, key and Camelot code. Opened from **Go to song** in the media menu or with Ctrl+I for the current song. See [song page](#song-page). |
 | `src/credits.*` and `src/creditsengine.*` | MusicBrainz documents and matching rules, and the engine that asks for the credits of the song on the page. They depend on no provider. |
@@ -122,9 +124,11 @@ The text in the search field is a draft. `Navigation.query` and `Navigation.cate
 
 `SearchStore` keeps the eight most recent replies, keyed by query, for the selector and the results page. A draft waits 300 ms. Submitting it reuses the pending or answered request. A reply can only fill the entry of its own ticket, so a late reply never replaces newer results. A library change or disconnection drops the cache. The committed results then refresh in place.
 
-`Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters and says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
+`Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters, and its last line says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
 
-Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Nothing is highlighted when no title qualifies. Suggestions list that match first, then take up to six results in turn from each kind.
+Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Suggestions list that match first, then take up to six results in turn from each kind.
+
+The **All** page starts with the closest result beside four songs, and does not repeat it under its own kind. When no title qualifies, the songs take the whole width, with the columns of a library page. Artists, albums and playlists follow in one row each, and **See all** opens the filter of that kind.
 
 ### Playlist editing
 
@@ -185,6 +189,8 @@ Home, search, settings, collections and missing covers use the theme background,
 Pages fill the stage and scroll behind the toolbar and the floating player. Each page keeps the room for them inside its own content, `T.pageTop` above and `T.pageBottom` below. The large page titles start a little higher, at `T.titleTop`, and so do not move from one page to the next. Only the settings stop above a player at the bottom. Keyboard focus, restored positions and `ThemeScrollAnchor` take these two strips into account.
 
 `PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the theme: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
+
+`PopupGlass` is the background of what opens over the window. `Frost` keeps a picture of what lies under it at a ninth of its size, blurs it with `frost.frag`, and `popup.frag` draws the pane and its shadow in one pass. The pane dims what shows through, or lightens it in a light theme, until both text colours of the theme keep a contrast of 4.5:1. Colours that respect this bound stay as they are. With blur off, nothing shows through. The software renderer draws a plain pane with a line around it.
 
 The fullscreen glass shader paints a whole rectangle. `trim.frag` cuts the floating player along its rounded outline so that the page shows around the corners.
 

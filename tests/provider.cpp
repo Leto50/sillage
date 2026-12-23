@@ -411,9 +411,12 @@ class ProviderTest : public QObject {
         auto row = view->property("currentItem").value<QQuickItem *>();
         QVERIFY(row);
         // Where the page comes out from behind the toolbar, or behind the player at the top.
+        // The anchor that keeps the rows in place knows it.
         const auto line = [](QQuickItem *page) {
-            auto *header = page->property("headerItem").value<QQuickItem *>();
-            return page->property("contentY").toReal() + header->property("topPadding").toReal();
+            for (const auto *child : page->children())
+                if (const auto inset = child->property("inset"); inset.isValid())
+                    return page->property("contentY").toReal() + inset.toReal();
+            return qQNaN();
         };
         const auto standard = line(view) - view->property("contentY").toReal();
         QVERIFY(standard > 0);

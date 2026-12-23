@@ -120,15 +120,11 @@ QtObject {
     readonly property int cardRadius: tight ? 11 : 15
     // Between a cover and its title.
     readonly property int cardMargin: tight ? 6 : 10
-    readonly property int cardMinWidth: compact ? 164 : 192
     // Between two rows of a library page, and the height of a playlist there.
     readonly property int wallSpacing: compact ? 22 : 28
     readonly property int bandHeight: tight ? 108 : 156
     readonly property int cardTitleHeight: Math.ceil(cardTitle * 1.37)
     readonly property int cardCreditHeight: Math.ceil(cardCredit * 1.37)
-    // Under a cover of a grid, where each text may take two lines. An artist has only a name.
-    readonly property int cardNameHeight: cardMargin + 2 * cardTitleHeight + gap
-    readonly property int cardCaptionHeight: cardNameHeight + 2 * cardCreditHeight
     readonly property int railWidth: compact ? 196 : 214
     readonly property bool sidebarRight: theme.sidebarPosition === "right"
     property bool showSidebar: true

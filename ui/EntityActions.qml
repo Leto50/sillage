@@ -10,6 +10,8 @@ Row {
     property bool canShuffle: n.canShuffle
     // It plays now, so the main button pauses it.
     property bool playing: false
+    // The button of the menu is there.
+    property bool menu: true
     // The buttons lie on a wide photo. They are larger there, and made of clear glass.
     property bool onPhoto: false
     default property alias more: extras.data
@@ -53,7 +55,7 @@ Row {
         spacing: actions.spacing
     }
     PaneButton {
-        id: menu
+        id: overflow
         objectName: "mediaOverflow"
         property bool mediaTarget: true
         colors: actions.colors
@@ -61,10 +63,10 @@ Row {
         bare: true
         width: height
         height: actions.side
-        visible: mediaMenu.available(actions.entry)
+        visible: actions.menu && mediaMenu.available(actions.entry)
         focusPolicy: Qt.TabFocus
         glyph: "ellipsis"
         hint: qsTr("Media actions")
-        onClicked: mediaMenu.showFor(actions.entry, menu)
+        onClicked: mediaMenu.showFor(actions.entry, overflow)
     }
 }

@@ -66,7 +66,7 @@ GridView {
     }
     header: Column {
         width: grid.inner
-        topPadding: n.page === "search" ? T.pageTop : T.titleTop
+        topPadding: T.titleTop
         Loader {
             width: parent.width
             sourceComponent: n.page === "search" ? searchHeading : heading
@@ -75,7 +75,8 @@ GridView {
     Component {
         id: searchHeading
         SearchHeader {
-            bottomPadding: T.pad
+            colors: grid.colors
+            bottomPadding: T.tight ? 20 : T.shelfSpacing
         }
     }
     Component {
@@ -190,8 +191,19 @@ GridView {
             }
         }
     }
-    footer: LabelText {
-        text: n.page === "search" ? "" : n.loading ? "Chargement…" : grid.held ? "" : "Aucun élément"
-        color: grid.colors.dim
+    footer: Loader {
+        width: grid.inner
+        sourceComponent: n.page === "search" ? ending : waiting
+    }
+    Component {
+        id: ending
+        SearchLimit { colors: grid.colors }
+    }
+    Component {
+        id: waiting
+        LabelText {
+            text: n.loading ? "Chargement…" : grid.held ? "" : "Aucun élément"
+            color: grid.colors.dim
+        }
     }
 }

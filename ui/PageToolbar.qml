@@ -9,38 +9,15 @@ Item {
     required property QtObject colors
     // The width that an open panel covers on the right.
     required property real covered
-    readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software
-        && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
-        && blurred.status !== ShaderEffect.Error
-    readonly property bool frosted: accelerated && T.theme.blur
+    readonly property bool frosted: backdrop.able && T.theme.blur
     height: T.gap + T.row + 4 * T.border
 
-    // One small view of the page serves every group. It is drawn again only when the page changes.
-    ShaderEffectSource {
-        id: strip
-        sourceItem: bar.frosted && bar.visible ? bar.page : null
+    // One small view of the page serves every group.
+    Frost {
+        id: backdrop
+        source: bar.frosted && bar.visible ? bar.page : null
         // The rim of the glass bends a little of what lies below it into view.
-        sourceRect: Qt.rect(0, 0, bar.width, bar.height + T.pad)
-        textureSize: Qt.size(Math.ceil(sourceRect.width), Math.ceil(sourceRect.height))
-        visible: false
-        mipmap: true
-        smooth: true
-    }
-    ShaderEffect {
-        id: blurred
-        readonly property real reach: 4.5
-        visible: false
-        width: Math.ceil(strip.sourceRect.width / 6)
-        height: Math.ceil(strip.sourceRect.height / 6)
-        fragmentShader: "qrc:/shaders/frost.frag.qsb"
-        property var page: strip
-        property vector2d gap: Qt.vector2d(reach / Math.max(1, strip.sourceRect.width),
-                                           reach / strip.sourceRect.height)
-        // Switching the layer off and on again would leave the glass with a stale, black texture.
-        // It costs nothing while no source feeds it.
-        layer.enabled: bar.accelerated
-        layer.textureSize: Qt.size(width, height)
-        layer.smooth: true
+        area: Qt.rect(0, 0, bar.width, bar.height + T.pad)
     }
 
     component Group: Item {
@@ -61,14 +38,14 @@ Item {
             anchors.fill: parent
             visible: group.glass
             fragmentShader: "qrc:/shaders/glass.frag.qsb"
-            property var frost: blurred
+            property var frost: backdrop.picture
             property real radius: T.pill
             property real pageLuminance: bar.colors.pageLuminance
             property size extent: Qt.size(width, height)
-            property rect place: Qt.rect(group.x / Math.max(1, strip.sourceRect.width),
-                                         group.y / strip.sourceRect.height,
-                                         width / Math.max(1, strip.sourceRect.width),
-                                         height / strip.sourceRect.height)
+            property rect place: Qt.rect(group.x / Math.max(1, backdrop.area.width),
+                                         group.y / backdrop.area.height,
+                                         width / Math.max(1, backdrop.area.width),
+                                         height / backdrop.area.height)
             property color base: bar.colors.bg
         }
         // Without blur, a solid fill keeps the icons readable over the page.

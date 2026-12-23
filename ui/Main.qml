@@ -552,7 +552,7 @@ ApplicationWindow {
     }
     Component {
         id: overview
-        SearchOverview {}
+        SearchOverview { colors: pane.colors }
     }
     Component {
         id: homePage
