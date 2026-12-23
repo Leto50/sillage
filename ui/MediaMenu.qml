@@ -6,6 +6,8 @@ GlassMenu {
     objectName: "mediaMenu"
     property var item: ({})
     property bool playInDetail: false
+    // Opened on the page of the song itself. The menu keeps its lines while it closes.
+    property bool onItsPage: false
     readonly property var details: n.withMediaDetails(item)
     readonly property var favorite: n.preference(item, false)
     readonly property var dislike: n.preference(item, true)
@@ -25,6 +27,7 @@ GlassMenu {
             return;
         item = entry;
         playInDetail = inDetail;
+        onItsPage = n.page === "track" && n.detail.key === entry.key;
         n.resolveMediaDetails(entry);
         const tall = fullHeight(), wide = implicitWidth;
         let point = anchor.mapToItem(windowContent, position ?? Qt.point(0, anchor.height));
@@ -194,8 +197,7 @@ GlassMenu {
         objectName: "goToSongChoice"
         glyph: "music-2"
         text: qsTr("Go to song")
-        offered: n.canShowTrack && menu.item.kind === "track"
-            && !(n.page === "track" && n.detail.key === menu.item.key)
+        offered: n.canShowTrack && menu.item.kind === "track" && !menu.onItsPage
         onTriggered: n.showTrack(menu.details)
     }
     MenuChoice {
