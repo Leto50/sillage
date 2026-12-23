@@ -734,6 +734,7 @@ See [complete artists and albums](architecture.md#complete-artists-and-albums) f
 | A library artist lists only what the library holds | `controllers/music/media/artists.py` |
 | The server keeps 100 releases of an artist at Apple Music, and reads only the first page of the top songs, which has ten. Apple has more | `providers/apple_music/media.py` |
 | The name takes the place of the ID when Apple Music leaves the relation out | `providers/apple_music/parsers.py` |
+| A release of Apple Music can be a single, a compilation, a live album or a soundtrack, never an EP, which therefore stands among the albums | `providers/apple_music/parsers.py` |
 | `player_queues/play_media` plays nothing when `start_item` is not in the album | `controllers/player_queues/media_resolver.py` |
 
 ### Behavior and limits
