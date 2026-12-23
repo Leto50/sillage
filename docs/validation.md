@@ -768,7 +768,7 @@ env -u WAYLAND_DISPLAY -u DISPLAY gamescope --backend headless --expose-wayland 
   env QT_QPA_PLATFORM=wayland ./build/pages_test bandContrast
 ```
 
-For XWayland, the inner command starts with `env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb`.
+For XWayland, the inner command starts with `env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb`. This version of gamescope crashes when it closes, after the result of the test. Run `ulimit -c 0` first, or each run leaves a crash file of 4 MB on the disk.
 
 The disposable server had no music service. The owner of a server with Apple Music opened artist pages on their own library on 22 and 23 December 2026. They found compilations among the albums, which have had their own row since.
 
