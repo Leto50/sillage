@@ -185,6 +185,57 @@ class ProviderTest : public QObject {
         list.clear();
         QCOMPARE(list.duration(), 0);
     }
+    void listArtist() {
+        Catalog list;
+        QSignalSpy changes(&list, &Catalog::artistChanged);
+        const auto row = [](const char *key, const char *artist) {
+            return QVariant(QVariantMap{{"key", key}, {"artist", artist}});
+        };
+        list.replace({row("a", "Alma"), row("b", "alma "), row("c", "")});
+        QCOMPARE(list.artist(), "Alma");
+        list.append({row("d", "Alma, Guest")});
+        QCOMPARE(list.artist(), "");
+        list.replace({row("a", ""), row("d", "Alma, Guest")});
+        QCOMPARE(list.artist(), "Alma, Guest");
+        QCOMPARE(changes.size(), 3);
+        list.clear();
+        QCOMPARE(list.artist(), "");
+    }
+    void listsWaitForThisComputer() {
+        FakeProvider source;
+        source.hasPanels = source.selectable = true;
+        Playback playback(source);
+        source.session.restore();
+        QSignalSpy failures(&playback, &Playback::failure);
+        playback.playSongs({"a", "b"});
+        QCOMPARE(failures.size(), 1);
+        QCOMPARE(source.plays, 0);
+        emit source.session.localStarting();
+        playback.playSongs({"a", "b"});
+        QVERIFY(playback.state()["pending"].toBool());
+        // The latest choice counts.
+        playback.play("album", "song");
+        playback.playSongs({"c", "", "d"});
+        emit source.session.localResolved("pc");
+        emit source.outputs({{"pc", "PC", 50, true}});
+        QVERIFY(!playback.state()["pending"].toBool());
+        QCOMPARE(source.plays, 1);
+        QCOMPARE(source.songs, QStringList({"c", "d"}));
+        // Pause forgets a choice that did not start yet.
+        emit source.session.localStarting();
+        emit source.outputs({});
+        playback.playSongs({"e"});
+        playback.control(Action::Toggle);
+        QVERIFY(!playback.state()["pending"].toBool());
+        emit source.session.localResolved("pc");
+        emit source.outputs({{"pc", "PC", 50, true}});
+        QCOMPARE(source.plays, 1);
+        // Nothing to play is no choice.
+        playback.playSongs({"", ""});
+        playback.play("");
+        QCOMPARE(source.plays, 1);
+        QCOMPARE(failures.size(), 1);
+    }
     void substitution() {
         FakeProvider source;
         Interface ui(source);

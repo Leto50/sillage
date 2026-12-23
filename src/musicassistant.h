@@ -33,6 +33,7 @@ class MusicAssistant final : public Provider {
     void requestSimilar(int ticket, QString key) override;
     void select(QString) override;
     void play(QString, QString, bool) override;
+    void playSongs(QStringList keys) override;
     void enqueue(QString, bool) override;
     bool canEnqueue() const override;
     void control(Action, int) override;
@@ -216,13 +217,33 @@ class MusicAssistant final : public Provider {
     struct WholeAlbum {
         QString key;
         QHash<QString, QString> places;
+        // False once the album changed at the server.
+        bool checked = false;
     };
     QHash<QString, WholeAlbum> wholeAlbums;
     // The library may also hold an album without a picture. Its songs have one.
     QHash<QString, QString> songCovers;
     void coverAlbums(const QList<Media> &rows, std::function<void(QList<Media>)> done);
     void findWhole(const QString &key, std::function<void(WholeAlbum)> done);
+    // Counts what the user chose to play. Only the latest choice may still change the queue.
     int choices = 0;
+    // The user emptied the queue after this choice, so its list no longer fills it.
+    int emptied = 0;
+    void addSongs(const QString &target, const QStringList &keys, int choice);
+    // The server names a collection its own way, which may not be the key that led to it. This
+    // keeps the keys of each address, so that a page knows when its own content plays.
+    QMultiHash<QString, QString> names;
+    void learnName(const QString &address, const QString &key);
+    // What the latest request plays, until the server tells its address.
+    struct Naming {
+        QString key, before;
+        // The server plays it already.
+        bool started = false;
+    };
+    std::optional<Naming> naming;
+    // Address of the collection that plays now.
+    QString origin;
+    void nameOrigin(Media &container);
     void devices();
     void sync();
     void handle(QString name, QString id, QJsonValue data);

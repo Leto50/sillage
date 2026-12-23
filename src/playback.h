@@ -4,6 +4,7 @@
 #include <QCache>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <functional>
 
 class Playback : public QObject {
     Q_OBJECT
@@ -56,6 +57,8 @@ class Playback : public QObject {
     bool canPlay() const;
     bool canPause() const { return canPlay() && (!needsOutput() || device.canPause); }
     Q_INVOKABLE void play(QString key, QString start = "", bool random = false);
+    // The songs of a list, from the chosen one on.
+    Q_INVOKABLE void playSongs(QStringList keys);
     Q_INVOKABLE bool canEnqueue() const;
     Q_INVOKABLE void enqueue(QString key, bool next);
     int mediaRevision() const { return revision; }
@@ -129,8 +132,10 @@ class Playback : public QObject {
     void updateDevices();
     QElapsedTimer clock;
     QTimer timer, startup;
-    QString pendingKey, pendingStart, localOutputId;
-    bool pendingRandom = false;
+    QString localOutputId;
+    // A choice that waits for this computer to be ready.
+    std::function<void()> pending;
+    void begin(std::function<void()> choice);
     void resolveOutput();
     // Entries as the source reports them, and as they are displayed, with the moves that it has not
     // confirmed yet.

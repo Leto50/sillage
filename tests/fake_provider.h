@@ -15,7 +15,10 @@ class FakeSession final : public ProviderSession {
 class FakeProvider : public Provider {
   public:
     FakeSession session;
-    QString played;
+    // The latest request: what plays, the song it starts from, and the songs of a list.
+    QString played, startedAt;
+    QStringList songs;
+    int plays = 0;
     QList<Action> actions;
     QList<Section> requests;
     QStringList searched;
@@ -102,8 +105,15 @@ class FakeProvider : public Provider {
         similarTicket = ticket;
         similarTo << key;
     }
-    void play(QString key, QString, bool) override {
+    void playSongs(QStringList keys) override {
+        play(keys.value(0), {}, false);
+        songs = keys;
+    }
+    void play(QString key, QString start, bool) override {
+        ++plays;
         played = key;
+        startedAt = start;
+        songs.clear();
         Timeline t;
         t.state = Transport::Playing;
         t.current = {key, "Titre", "Artiste", "", "track", 45};

@@ -34,6 +34,8 @@ void MusicAssistant::readAlbum(const QString &key, std::shared_ptr<AlbumRead> al
 void MusicAssistant::browseAlbum(int ticket, const QString &key) {
     const auto own = std::make_shared<AlbumRead>(), whole = std::make_shared<AlbumRead>();
     const auto describe = [this, key, own, whole] {
+        for (const auto &record : {own->record, whole->record})
+            learnName(record["uri"].toString(), key);
         auto album = media(own->record);
         complete(album, media(whole->record));
         if (album.art.isEmpty())
@@ -48,7 +50,7 @@ void MusicAssistant::browseAlbum(int ticket, const QString &key) {
                 emit browseFailed(ticket);
             return;
         }
-        WholeAlbum album{whole->answered ? whole->key : QString(), {}};
+        WholeAlbum album{whole->answered ? whole->key : QString(), {}, true};
         auto songs = joinAlbum(listed(whole->songs), listed(own->songs), album.places);
         if (const auto title = media(own->record).title; !title.isEmpty()) {
             describe();
@@ -108,17 +110,19 @@ void MusicAssistant::coverAlbums(const QList<Media> &rows, std::function<void(QL
 
 void MusicAssistant::findWhole(const QString &key, std::function<void(WholeAlbum)> done) {
     const auto ref = parseMediaUri(key);
-    if (ref.provider != "library" || ref.kind != "album" || wholeAlbums.contains(key)) {
-        done(wholeAlbums.value(key));
+    const auto known = wholeAlbums.value(key);
+    if (ref.provider != "library" || ref.kind != "album" || known.checked) {
+        done(known);
         return;
     }
-    const auto unknown = [done] { done({}); };
+    const auto unknown = [done, known] { done(known); };
     session.request(
         "music/item_by_uri", {{"uri", key}},
-        [this, key, ref, done, unknown](QJsonValue record) {
+        [this, key, ref, done, known, unknown](QJsonValue record) {
             if (!heldByName(record)) {
-                wholeAlbums.insert(key, {});
-                done({});
+                const WholeAlbum itself{{}, {}, true};
+                wholeAlbums.insert(key, itself);
+                done(itself);
                 return;
             }
             session.request(
@@ -127,41 +131,16 @@ void MusicAssistant::findWhole(const QString &key, std::function<void(WholeAlbum
                  {"provider_instance_id_or_domain", ref.provider},
                  {"in_library_only", true},
                  everything},
-                [this, key, done](QJsonValue songs) {
-                    const WholeAlbum album{albumPlace(songs.toArray()), {}};
+                [this, key, done, known](QJsonValue songs) {
+                    WholeAlbum album{albumPlace(songs.toArray()), {}, true};
+                    if (album.key == known.key)
+                        album.places = known.places;
                     wholeAlbums.insert(key, album);
                     done(album);
                 },
                 unknown, true);
         },
         unknown, true);
-}
-
-void MusicAssistant::play(QString key, QString start, bool shuffle) {
-    // Only the latest choice plays, even if the look up of an earlier one ends after it.
-    findWhole(key, [this, key, start, shuffle, choice = ++choices](const WholeAlbum &album) {
-        if (choice != choices)
-            return;
-        // The server plays nothing when the album does not have the song to start from.
-        const bool whole =
-            !album.key.isEmpty() && (start.isEmpty() || album.places.contains(start));
-        QJsonObject args{{"queue_id", queue},
-                         {"media", whole ? album.key : key},
-                         {"option", "replace"},
-                         {"shuffle", shuffle}};
-        if (!start.isEmpty())
-            args["start_item"] = whole ? album.places.value(start) : start;
-        session.request("player_queues/play_media", args);
-    });
-}
-
-void MusicAssistant::enqueue(QString key, bool next) {
-    findWhole(key, [this, key, next](const WholeAlbum &album) {
-        session.request("player_queues/play_media",
-                        {{"queue_id", queue},
-                         {"media", album.key.isEmpty() ? key : album.key},
-                         {"option", next ? "next" : "add"}});
-    });
 }
 
 void MusicAssistant::addToPlaylist(int ticket, QString key, QStringList media) {

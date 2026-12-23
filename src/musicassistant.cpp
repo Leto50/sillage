@@ -243,6 +243,7 @@ MusicAssistant::MusicAssistant() {
         listedItems.clear();
         wholeAlbums.clear();
         songCovers.clear();
+        names.clear();
         favoriteEvents.clear();
         resolutions.clear();
         currentLookup.clear();
@@ -509,6 +510,8 @@ void MusicAssistant::select(QString id) {
     queueRefresh.stop();
     player = id;
     queue = id;
+    origin.clear();
+    naming.reset();
     currentLookup.clear();
     ++revision;
     leaveQueue();
@@ -528,6 +531,7 @@ void MusicAssistant::sync() {
                 leaveQueue();
             queue = route;
             if (observedQueue.isEmpty()) {
+                origin.clear();
                 currentLookup.clear();
                 leaveQueue();
                 emit timeline({});
@@ -563,9 +567,10 @@ void MusicAssistant::sync() {
                 }
             }
             // Servers before 2.11 do not tell where an entry comes from.
-            const auto origin = media(q["current_item"]["origin"]["container"].toObject());
-            if (numbersWanted && origin.kind == "playlist")
-                readNumbers(origin.key);
+            auto container = media(q["current_item"]["origin"]["container"].toObject());
+            nameOrigin(container);
+            if (numbersWanted && container.kind == "playlist")
+                readNumbers(container.key);
             const int place = numberOf(q["current_item"]);
             emit timeline({state == "playing"  ? Transport::Playing
                            : state == "paused" ? Transport::Paused
@@ -573,8 +578,8 @@ void MusicAssistant::sync() {
                            repeat == "one"   ? Repeat::One
                            : repeat == "all" ? Repeat::All
                                              : Repeat::Off,
-                           q["shuffle_enabled"].toBool(), index, elapsed, current, origin, place,
-                           place ? numbering.size : 0});
+                           q["shuffle_enabled"].toBool(), index, elapsed, current, container, place,
+                           place ? numbering.size : 0, q["ended"].toBool()});
             const int size = q["items"].toInt();
             if (size != standing.size)
                 forgetEntries();
@@ -727,7 +732,9 @@ void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
         name == "media_item_deleted") {
         if (!library.isActive())
             library.start(1200);
-        wholeAlbums.remove(id);
+        // Its songs keep their places until its page is read again.
+        if (const auto known = wholeAlbums.find(id); known != wholeAlbums.end())
+            known->checked = false;
         songCovers.remove(id);
         auto item = data.toObject();
         if (name == "media_item_deleted")
@@ -917,6 +924,7 @@ void MusicAssistant::resolveNext() {
         [this, key, refreshFavorite](QJsonValue data) {
             if (playlists.learn(data.toObject(), key))
                 emit mediaActionsChanged();
+            learnName(data["uri"].toString(), key);
             auto result = profile(data.toObject());
             if (!result.key.isEmpty() && result.kind == parseMediaUri(key).kind) {
                 result.key = key;
@@ -1262,6 +1270,7 @@ std::shared_ptr<MusicAssistant::Removal> MusicAssistant::ongoingRemoval() const 
 void MusicAssistant::clearUpcoming() {
     if (!canEditQueue(queue) || ongoingRemoval())
         return;
+    emptied = choices;
     // The server can only empty the whole queue, which stops the playback. Removing what follows
     // keeps the current entry playing.
     auto entries = std::make_shared<Removal>();

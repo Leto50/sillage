@@ -168,6 +168,27 @@ class ListingsTest : public QObject {
             service + "://album/2001",
             QJsonArray{song("1001", "First", "2001"), second, song("1003", "Third", "2001")});
     }
+    static constexpr auto playMedia = "player_queues/play_media";
+    // A speaker that plays from this collection, or from none, until its queue ends.
+    static void addSpeaker(Server &server, const QJsonObject *container, const bool *ended) {
+        server.answers.insert("auth/scopes", [](const QJsonObject &) {
+            return QJsonObject{{"user", QJsonArray{"*"}}};
+        });
+        server.answers.insert("players/all", [](const QJsonObject &) {
+            return QJsonArray{QJsonObject{{"player_id", "speaker"}, {"name", "Speaker"}}};
+        });
+        server.answers.insert("player_queues/get_active_queue", [=](const QJsonObject &) {
+            QJsonObject entry{{"queue_item_id", "1"}, {"media_item", song("1002", "Second", "9")}};
+            if (!container->isEmpty())
+                entry["origin"] = QJsonObject{{"container", *container}};
+            return QJsonObject{{"queue_id", "speaker"},
+                               {"state", *ended ? "idle" : "playing"},
+                               {"ended", *ended},
+                               {"items", 1},
+                               {"current_index", 0},
+                               {"current_item", entry}};
+        });
+    }
     struct Client {
         MusicAssistant source;
         Playback playback{source};
@@ -176,6 +197,14 @@ class ListingsTest : public QObject {
             source.session.open(server.url(), "secret");
             QTRY_VERIFY(source.session.online);
         }
+        // With a player, so that the server tells what plays.
+        void listen(const Server &server) {
+            open(server);
+            QTRY_COMPARE(playback.deviceModel()->count(), 1);
+            playback.choose("speaker");
+            QTRY_VERIFY(!server.of("player_queues/get_active_queue").isEmpty());
+        }
+        QStringList origins() const { return playback.state()["originKeys"].toStringList(); }
         QList<Media> rows(int at = 0) const { return results[at][1].value<QList<Media>>(); }
         bool partial(int at = 0) const { return results[at][2].toBool(); }
     };
@@ -204,7 +233,7 @@ class ListingsTest : public QObject {
         QCOMPARE(header["artists"].toList().size(), 1);
 
         // The library's album holds one song, so the whole one plays, from the chosen song on.
-        const QString play = "player_queues/play_media";
+        const QString play = playMedia;
         client.source.play(album, "library://track/5", false);
         QTRY_COMPARE(server.of(play).size(), 1);
         QCOMPARE(server.of(play)[0]["media"].toString(), service + "://album/2001");
@@ -229,7 +258,7 @@ class ListingsTest : public QObject {
                                    {{"provider_mappings", QJsonArray{copyOf("2002")}}}));
         Client client;
         client.open(server);
-        const QString play = "player_queues/play_media";
+        const QString play = playMedia;
         client.source.play("library://album/12", "", false);
         QTRY_COMPARE(server.of(play).size(), 1);
         QCOMPARE(server.of(play)[0]["media"].toString(), service + "://album/2001");
@@ -248,6 +277,155 @@ class ListingsTest : public QObject {
         QTest::qWait(100);
         QCOMPARE(server.of(play).size(), 4);
         QCOMPARE(server.of(play)[3]["media"].toString(), "library://track/5");
+    }
+    void albumChangedAtTheServer() {
+        Server server;
+        addNamedAlbum(server);
+        Client client;
+        client.open(server);
+        const QString album = "library://album/12", whole = service + "://album/2001";
+        const auto played = [&] {
+            const auto request = server.of(playMedia).last();
+            return QStringList{request["media"].toString(), request["start_item"].toString()};
+        };
+        // Its page was never read, and yet this song is at the service only.
+        client.source.play(album, "apple_music://track/1003", false);
+        QTRY_COMPARE(server.of(playMedia).size(), 1);
+        QCOMPARE(played(), QStringList({whole, "apple_music://track/1003"}));
+
+        client.source.browse(1, Section::Detail, "", album, 0);
+        QTRY_COMPARE(client.results.size(), 1);
+        // The server completes its items in the background, while their page is open.
+        emit client.source.session.event("media_item_updated", album, {});
+        client.source.play(album, "apple_music://track/1003", false);
+        QTRY_COMPARE(server.of(playMedia).size(), 2);
+        QCOMPARE(played(), QStringList({whole, "apple_music://track/1003"}));
+        client.source.play(album, "library://track/5", false);
+        QTRY_COMPARE(server.of(playMedia).size(), 3);
+        QCOMPARE(played(), QStringList({whole, "apple_music://track/1002"}));
+        // The place is still known when the server no longer answers about the album.
+        server.records.remove(album);
+        emit client.source.session.event("media_item_updated", album, {});
+        client.source.play(album, "library://track/5", false);
+        QTRY_COMPARE(server.of(playMedia).size(), 4);
+        QCOMPARE(played(), QStringList({whole, "apple_music://track/1002"}));
+        // Its songs are elsewhere once the album is.
+        addNamedAlbum(server);
+        server.albums.insert(
+            album, QJsonArray{owned(song("1002", "Second", "2009"), "5", "12", "Estuary")});
+        emit client.source.session.event("media_item_updated", album, {});
+        client.source.play(album, "library://track/5", false);
+        QTRY_COMPARE(server.of(playMedia).size(), 5);
+        QCOMPARE(played(), QStringList({album, "library://track/5"}));
+    }
+    void songsOfAList() {
+        Server server;
+        const QJsonObject nowhere;
+        const bool ended = false;
+        addSpeaker(server, &nowhere, &ended);
+        QStringList songs;
+        for (int at = 0; at < 25; ++at)
+            songs << "library://track/" + QString::number(at);
+        // The second part has no song that the server finds.
+        std::function<void()> onPart;
+        server.answers.insert(playMedia, [&](const QJsonObject &args) -> std::optional<QJsonValue> {
+            if (args["option"] == "add" && onPart)
+                onPart();
+            if (args["media"].toArray().contains("library://track/11"))
+                return std::nullopt;
+            return QJsonValue();
+        });
+        Client client;
+        client.listen(server);
+        client.playback.playSongs(songs);
+        QTRY_COMPARE(server.of(playMedia).size(), 4);
+        QTest::qWait(100);
+        const auto requests = server.of(playMedia);
+        QCOMPARE(requests.size(), 4);
+        // The chosen song starts alone and at once, in the order of the list.
+        QCOMPARE(requests[0]["media"].toString(), songs[0]);
+        QCOMPARE(requests[0]["option"].toString(), "replace");
+        QCOMPARE(requests[0]["shuffle"], QJsonValue(false));
+        QStringList added;
+        for (const auto &request : requests.sliced(1)) {
+            QCOMPARE(request["option"].toString(), "add");
+            QCOMPARE(request["queue_id"].toString(), "speaker");
+            QVERIFY(request["media"].toArray().size() <= 10);
+            for (const QJsonValue song : request["media"].toArray())
+                added << song.toString();
+        }
+        QCOMPARE(added, songs.sliced(1));
+
+        // Another choice ends the list, and so does an emptied queue.
+        onPart = [&] { client.playback.play("library://track/99"); };
+        client.playback.playSongs(songs);
+        QTRY_COMPARE(server.of(playMedia).size(), 7);
+        QTest::qWait(100);
+        QCOMPARE(server.of(playMedia).size(), 7);
+        QCOMPARE(server.of(playMedia).last()["media"].toString(), "library://track/99");
+        onPart = [&] { client.source.clearUpcoming(); };
+        client.playback.playSongs(songs);
+        QTRY_COMPARE(server.of(playMedia).size(), 9);
+        QTest::qWait(100);
+        QCOMPARE(server.of(playMedia).size(), 9);
+        // A list of one song asks for nothing else.
+        onPart = {};
+        client.playback.playSongs({"", "library://track/7"});
+        QTRY_COMPARE(server.of(playMedia).size(), 10);
+        QTest::qWait(50);
+        QCOMPARE(server.of(playMedia).size(), 10);
+        QCOMPARE(server.of(playMedia).last()["media"].toString(), "library://track/7");
+        client.playback.playSongs({});
+        QTest::qWait(50);
+        QCOMPARE(server.of(playMedia).size(), 10);
+    }
+    void namesOfWhatPlays() {
+        Server server;
+        addNamedAlbum(server);
+        // The server names the album of the page the way the music service does.
+        QJsonObject container = reference("apple_music", "album", "2001", "Estuary");
+        bool ended = false;
+        addSpeaker(server, &container, &ended);
+        Client client;
+        client.listen(server);
+        QTRY_COMPARE(client.origins(), QStringList{"apple_music://album/2001"});
+        const QString page = "library://album/12";
+        client.source.browse(1, Section::Detail, "", page, 0);
+        QTRY_COMPARE(client.origins(), QStringList({"apple_music://album/2001", page}));
+
+        // A card may lead to an album that the library holds under another address.
+        const QString card = service + "://album/77";
+        server.answers.insert(playMedia, [&](const QJsonObject &) -> std::optional<QJsonValue> {
+            container = reference("library", "album", "40", "Ritual");
+            return QJsonValue();
+        });
+        client.playback.play(card);
+        QTRY_COMPARE(client.origins(), QStringList({"library://album/40", card}));
+        // Refused, so the card is not what plays.
+        const QString refused = service + "://album/78";
+        server.answers.insert(playMedia, [](const QJsonObject &) { return std::nullopt; });
+        QSignalSpy failures(&client.playback, &Playback::failure);
+        client.playback.play(refused);
+        QTRY_COMPARE(failures.size(), 1);
+        container = reference("library", "album", "41", "Void");
+        emit client.source.session.event("queue_updated", "speaker", {});
+        QTRY_COMPARE(client.origins(), QStringList{"library://album/41"});
+        // A song on its own comes from nowhere.
+        server.answers.insert(playMedia, [&](const QJsonObject &) -> std::optional<QJsonValue> {
+            container = {};
+            return QJsonValue();
+        });
+        client.playback.play("library://track/5");
+        QTRY_VERIFY(client.origins().isEmpty());
+        container = reference("library", "album", "42", "Canopy");
+        emit client.source.session.event("queue_updated", "speaker", {});
+        QTRY_COMPARE(client.origins(), QStringList{"library://album/42"});
+        // The server stays on the last song of a queue that it played to the end.
+        QVERIFY(!client.playback.state()["ended"].toBool());
+        ended = true;
+        emit client.source.session.event("queue_updated", "speaker", {});
+        QTRY_VERIFY(client.playback.state()["ended"].toBool());
+        QCOMPARE(client.playback.state()["current"].toMap()["title"].toString(), "Second");
     }
     void lateService() {
         Server server;

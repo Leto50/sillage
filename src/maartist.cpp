@@ -101,6 +101,7 @@ void MusicAssistant::describeArtist(int ticket, const QString &key, const QStrin
             const auto record = data.toObject();
             auto artist = profile(record);
             const auto ref = parseMediaUri(artist.key);
+            learnName(artist.key, key);
             ArtistRead read{key, ref.valid() && ref.kind == "artist" ? artist.key : address,
                             artist.title};
             if (!artist.key.isEmpty()) {

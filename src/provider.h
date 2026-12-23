@@ -48,7 +48,8 @@ struct Media {
     // Open identifiers of the recording: MusicBrainz ID and ISRCs.
     QString recordingId;
     QStringList isrcs;
-    // For the current item: its other keys at the source, where a list may use one of them.
+    // For the current item and its origin: their other keys at the source, where a list or a page
+    // may use one of them.
     QStringList aliases;
     // For a row of a playlist: the playlist that lists it and the source's own identity of this
     // occurrence, which tells repeated tracks apart.
@@ -123,6 +124,8 @@ struct Timeline {
     // Place of the current item in the playlist that it was played from, from one, and the size of
     // that playlist. Zeros when they are unknown.
     int originPlace = 0, originSize = 0;
+    // The queue played to its end. The current item is only the last one that was heard.
+    bool ended = false;
     bool operator==(const Timeline &) const = default;
 };
 struct QueueOccurrence {
@@ -288,6 +291,9 @@ class Provider : public QObject {
     virtual void requestCount(int /*ticket*/, Section) {}
     virtual void select(QString id) = 0;
     virtual void play(QString key, QString start, bool shuffle) = 0;
+    // Songs that no album or playlist holds together, in this order. The first one starts at once.
+    // A source that plays one thing at a time leaves the others out.
+    virtual void playSongs(QStringList keys) { play(keys.value(0), {}, false); }
     virtual void enqueue(QString key, bool next) = 0;
     virtual void control(Action action, int value) = 0;
     virtual bool canEnqueue() const { return true; }

@@ -36,7 +36,7 @@ Playback::Playback(Provider &source)
     });
     startup.setSingleShot(true);
     connect(&startup, &QTimer::timeout, this, [this] {
-        pendingKey.clear();
+        pending = nullptr;
         emit changed();
         emit failure(
             {ErrorKind::LocalAudio, "Ce PC reste introuvable. Vérifiez les réglages audio."});
@@ -196,14 +196,19 @@ qint64 Playback::elapsedMs() const {
     return time.current.duration > 0 ? qMin<qint64>(value, time.current.duration * 1000LL) : value;
 }
 QVariantMap Playback::state() const {
+    auto originKeys = time.origin.aliases;
+    if (!time.origin.key.isEmpty())
+        originKeys.prepend(time.origin.key);
     return {{"current", time.current.view()},
             {"aliases", time.current.aliases},
             {"origin", time.origin.view()},
+            {"originKeys", originKeys},
             {"originPlace", time.originPlace},
             {"originSize", time.originSize},
             {"playing", time.state == Transport::Playing},
+            {"ended", time.ended},
             {"waiting", waiting()},
-            {"pending", !pendingKey.isEmpty()},
+            {"pending", bool(pending)},
             {"local", !localOutputId.isEmpty() && !device.id.isEmpty()},
             {"device", device.name},
             {"id", device.id},
@@ -233,7 +238,7 @@ void Playback::identifyLocal(QString outputId) {
 }
 void Playback::cancelLocal() {
     startup.stop();
-    pendingKey.clear();
+    pending = nullptr;
     localOutputId.clear();
     preferred.clear();
     resolveOutput();
@@ -270,10 +275,8 @@ void Playback::resolveOutput() {
         }
         source.select(device.id);
     }
-    if (!device.id.isEmpty() && !pendingKey.isEmpty()) {
-        const QString key = std::exchange(pendingKey, QString());
-        source.play(key, pendingStart, pendingRandom);
-    }
+    if (!device.id.isEmpty() && pending)
+        std::exchange(pending, nullptr)();
     emit changed();
 }
 bool Playback::require(Feature feature) {
@@ -299,22 +302,28 @@ void Playback::useLocal() {
     if (require(Feature::LocalAudio))
         source.sessionState().useLocal();
 }
-void Playback::play(QString key, QString start, bool random) {
-    if (!require(Feature::Playback) || (random && !require(Feature::Shuffling)))
-        return;
+void Playback::begin(std::function<void()> choice) {
     if (waiting() && device.id.isEmpty()) {
-        pendingKey = key;
-        pendingStart = start;
-        pendingRandom = random;
+        pending = std::move(choice);
         emit changed();
         return;
     }
     if (needsOutput() && device.id.isEmpty()) {
-        emit failure({ErrorKind::Playback, "Sélectionnez un lecteur dans les réglages"});
+        emit failure({ErrorKind::Playback, "Sélectionnez un lecteur"});
         return;
     }
-    if (!key.isEmpty())
-        source.play(key, start, random);
+    choice();
+}
+void Playback::play(QString key, QString start, bool random) {
+    if (key.isEmpty() || !require(Feature::Playback) || (random && !require(Feature::Shuffling)))
+        return;
+    begin([=, this] { source.play(key, start, random); });
+}
+void Playback::playSongs(QStringList keys) {
+    keys.removeAll({});
+    if (keys.isEmpty() || !require(Feature::Playback))
+        return;
+    begin([=, this] { source.playSongs(keys); });
 }
 void Playback::control(Action action, int value) {
     if (!require(Feature::Playback))
@@ -347,9 +356,9 @@ void Playback::control(Action action, int value) {
     default:
         break;
     }
-    if (waiting() && !pendingKey.isEmpty() &&
+    if (waiting() && pending &&
         (action == Action::Toggle || action == Action::Pause || action == Action::Stop)) {
-        pendingKey.clear();
+        pending = nullptr;
         emit changed();
         return;
     }

@@ -22,7 +22,7 @@ if(SILLAGE_CONTACT)
 endif()
 set_property(SOURCE src/creditsengine.cpp PROPERTY COMPILE_DEFINITIONS
   "SILLAGE_USER_AGENT=\"${SILLAGE_USER_AGENT}\"")
-add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/maartist.cpp src/maalbum.cpp src/malisting.cpp src/maplaylists.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
+add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/maartist.cpp src/maalbum.cpp src/maplay.cpp src/malisting.cpp src/maplaylists.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
 target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
 set(player_shaders shaders/atmosphere.frag shaders/page.frag shaders/round.frag shaders/soften.frag
