@@ -1,8 +1,8 @@
 # Sillage visual review · [#10](https://github.com/Leto50/sillage/issues/10)
 
-The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards), [the columns](#9-columns-and-navigation) and [the other screens](#10-the-other-screens) for the implemented result.
+The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards), [the columns](#9-columns-and-navigation), [the other screens](#10-the-other-screens) and [the place of each control](#11-one-place-for-each-control) for the implemented result.
 
-The captures and the recording of this page show the former app icon. The record in [assets/icon.svg](../assets/icon.svg) replaced it afterwards.
+The captures and the recording of this page show the former app icon, and the controls where they were before section 11. The record in [assets/icon.svg](../assets/icon.svg) replaced the icon.
 
 ## 1. Inventory
 
@@ -345,3 +345,29 @@ Differences from the mockup that stay, besides those of sections 8 and 9:
 - `bandContrast`, `glassContrast` and `dialogContrast` read the pixels behind the text of playlists, suggestions and dialogs, over difficult pictures and plain sheets of six colours in both themes. Each text reaches at least 4.5:1, and the large names of playlists 3:1.
 - The new background of the pages costs nothing measurable, and neither do the panels. [Figures](validation.md#cost-of-the-new-screens).
 - Not checked: a Hyprland session with these screens, standalone Xorg, a physical HiDPI screen, other GPUs and a screen reader. The pages of a streaming service on a live server were only seen by the owner of that server.
+
+## 11. One place for each control
+
+On 23 December 2026 the maintainer asked for a review of the logic of the interface, not only of its look: controls that exist twice, and controls that do not do what they show. Every control of every page was pressed, and what it changed was written down. Two rules came out of it. A control appears once, beside what it changes. A click follows what plays.
+
+| Before | Now |
+| --- | --- |
+| The queue, the lyrics and the outputs had buttons in the toolbar and in the player. | The queue and the lyrics are above the column that they open. The outputs are beside the volume. |
+| The sidebar named the playlists twice, as a page and above their list. | One heading opens the page. The button beside it creates a playlist. |
+| Every song of an album repeated its artist. | A song names its artists only when they are not those of the album. |
+| The song page repeated the elapsed time under its waveform. | Only the player shows it. |
+| Every page had a refresh button. | Only the home page has one. The others follow the library by themselves. |
+| A song of a list played alone, then nothing. | The songs below it follow, up to 100. |
+| The large button of the page that plays, its card and its row started everything again. | They pause and resume. |
+| The title in the player paused the song. | It opens the page of the song. |
+| Only the fullscreen player could stop after the current track. | The queue panel can, too. |
+| Menus offered to go to the open page, and to play the song that plays, which dropped the rest of the queue. | They do not. |
+
+A page that did not load now says so, with **Try again**. Album names stay whole beside an open panel. Three things repeat on purpose: the waveform of the song page beside the progress bar, the large **Pause** button beside the one of the player, and the song at the top of the right panel.
+
+### Verification
+
+- Built with `cmake --build build` and ran the 26 CTest suites with Qt 6.12.1. All passed. The new `playing_ui` suite is described in the [validation guide](validation.md#automated-checks).
+- Pressed every control again afterwards, on every page and in every menu, with a few of each kind of row and card. At 1892 × 1004 this was a click, a second click, a double click, the right button, Return and Space, and at 939 × 1004 a click and a double click. A temporary program compared the state of the window before and after each press. One defect came from these changes: the switch that stops after the current track lay where the button of the queue had just been. It moved, and `secondClickOnTheQueue` checks it.
+- Did the same with a scripted source that is idle, paused, at the end of its queue, on a station, without an output, empty, silent, failing, connecting and offline.
+- Not checked: a Hyprland session with these changes.
