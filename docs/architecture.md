@@ -41,6 +41,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/PlayerState.qml`, `ui/PlayerCommands.qml` and `ui/DemoPlayer.qml` | What plays, what the source allows and the queue around it, then what the user asks of the player, which `Navigation` extends. The demo has a queue of its own. See [playing](#playing). |
 | `ui/OpenList.qml` and `ui/ListSearch.qml` | The order and the search of the open list, published as `n.list`, and the field of the search in the toolbar. See [order and search of a list](#order-and-search-of-a-list). |
 | `ui/Dock.qml`, `ui/DockSong.qml` and `ui/VolumeControl.qml` | The player: the song on the left, the progress above the transport in the middle, the volume and the outputs on the right. In a narrow window the progress takes the whole width above the three groups. |
+| `ui/PlayerKeys.qml` and `ui/VolumeState.qml` | The keys of the player, in the window and in fullscreen alike, and the volume that they share with both volume controls. See [keyboard and mouse](#keyboard-and-mouse). |
 | `ui/PageToolbar.qml` | The sidebar and the history on the left, the queue and the lyrics on the right above the column that they open, in glass groups over the scrolling page. The search of the open list stands beside them. The home page has a refresh there instead, because the other pages follow the library by themselves. |
 | `ui/PopupGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, and the small blurred picture that it shares with the toolbar. |
 | `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
@@ -288,6 +289,18 @@ Whatever plays can also be paused where it was started. `PlayerState.isCurrent` 
 
 The demo has no source, so `DemoPlayer` keeps its queue and answers like one.
 
+### Back to the song that plays
+
+Ctrl+J shows the song in the player among the others, in the middle of what the toolbar and the player leave free. `placeOfPlaying` in `Navigation` chooses where:
+
+1. What the music comes from, which `Timeline::origin` names: a playlist, an album, or all tracks of an artist, because the page of an artist only shows a few.
+2. When the source does not tell, the open list if it holds the song. A result of the search of everything does not count, since nothing follows it.
+3. Else the album of the song. It also stands in for a playlist that the song has left, once that playlist is open.
+
+Without any of them, as for a radio station or a file without an album, the key does nothing and the menu has no line for it.
+
+An open list goes there without loading anything. Only the last screen of the way moves, so 5,000 songs do not run past. A search stays when it shows the song, and ends otherwise. On a page that opens, the history entry carries `{playing: true}` instead of a place, and `TrackPage` finds the row once the list is there. `Catalog::locate` looks for every key of the song, and prefers the copy with the number of `Timeline::originPlace` when a playlist repeats a song. From fullscreen, the window gets its size back a little after the page shows, so the page keeps the song in its middle for one second, or until the user scrolls.
+
 ### Versions of a title
 
 A source may give apart from a title what tells two recordings or two releases of one name apart, such as "Live" or "Deluxe Edition". `Media::version` carries it, and the interface writes it in a quieter ink:
@@ -310,7 +323,7 @@ The first answer to describe the artist decides between the photo and the round 
 
 ### Menus and dialogs
 
-The window owns one menu for media and one for outputs, both made of `GlassMenu`. A page may add its own. The menu that is open tells the window, whose shortcuts then wait. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
+The window owns one menu for media and one for outputs, both made of `GlassMenu`. A page may add its own. The menu that is open tells the window, whose shortcuts then wait. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. For the song in the player, the line that leads [back to it](#back-to-the-song-that-plays) names what opens, or the open list. Lines that have a key for that song show it. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
 
 `OutputsMenu` opens beside the button that asks for it, on the side of the window with enough room, and scrolls when the outputs need more. It lists this computer when the source can play there, then the outputs of the source. Playing without an output opens it beside the button of the player in use, and the choice of an output then starts what was asked for. Closing the list gives that up. While this computer connects, the choice of another output starts it there instead. Choosing this computer again retries a connection that failed. The list follows `Playback::devices`, so outputs come and go while it is open.
 
@@ -322,7 +335,11 @@ A click on the picture at the top of a page opens `CoverZoom` over the blurred w
 
 Tab outlines a control, and Return or Space presses it. A click leaves no focus behind it. Controls take the focus from Tab only (`Qt.TabFocus`), and `ClickFocus` lies over the page to see every press first and let it through. A text field gives the focus back when the click is somewhere else, and what Tab had outlined loses its outline. A menu, a dialog, the large picture and the fullscreen player return the focus to where it was, with its outline only when the keyboard closed them.
 
-Space plays or pauses unless a text field or an outlined control needs it, which `keysTaken` in `Main.qml` tells. A slider only takes the arrows. A key that stays down counts once. Ctrl+K leads to the search of everything and Ctrl+F to the one of the open list, or to the first one on a page without a list. Escape closes the suggestions, else the search of the list, else the column on the right. The side buttons of a mouse go back and forward. The wheel over the volume changes it by 5% per notch. Fingers on a touchpad scroll further, so each of their steps is 2%. A command leaves at most every 100 ms, and the control shows the level that was asked for until the source has had one second to answer, or until another output plays.
+Space plays or pauses unless a text field or an outlined control needs it, which `keysTaken` in `Main.qml` tells. A slider only takes the arrows. A key that stays down counts once. Ctrl+K leads to the search of everything and Ctrl+F to the one of the open list, or to the first one on a page without a list. Escape closes the suggestions, else the search of the list, else the column on the right. The side buttons of a mouse go back and forward.
+
+`PlayerKeys` holds the keys that act on what plays, in the window, in fullscreen and beside a large cover: M silences the output and gives it its level back, Ctrl+S shuffles, Ctrl+R turns the repeat, and Ctrl+J leads [back to the song](#back-to-the-song-that-plays). They wait behind a menu or a dialog. The first three also wait while a text field has the keyboard, and do nothing for a source or an output that cannot do it. In fullscreen, they bring the controls back to show what they changed.
+
+`VolumeState` keeps the level that was asked for and the one that comes back after a silence, for both volume controls and the key. The control shows what was asked for until the source has had one second to answer, or until another output plays. The level that comes back is the last one that stayed, for each output, whoever changed it. The steps of a wheel on its way to silence are not among them. The wheel over the volume changes it by 5% per notch. Fingers on a touchpad scroll further, so each of their steps is 2%. A command leaves at most every 100 ms.
 
 ### Settings and first launch
 
