@@ -323,11 +323,12 @@ void Playback::play(QString key, QString start, bool random) {
         return;
     begin([=, this] { source.play(key, start, random); });
 }
-void Playback::playSongs(QStringList keys) {
+void Playback::playSongs(QStringList keys, QString rest, QString start, Order order,
+                         bool reversed) {
     keys.removeAll({});
-    if (keys.isEmpty() || !require(Feature::Playback))
+    if ((keys.isEmpty() && rest.isEmpty()) || !require(Feature::Playback))
         return;
-    begin([=, this] { source.playSongs(keys); });
+    begin([=, this] { source.playSongs(keys, {rest, start, {order, reversed}}); });
 }
 void Playback::control(Action action, int value) {
     if (!require(Feature::Playback))
@@ -372,12 +373,13 @@ void Playback::control(Action action, int value) {
     }
     source.control(action, value);
 }
-void Playback::browse(int ticket, Section category, QString query, QString parent, int offset) {
+void Playback::browse(int ticket, Section category, QString query, QString parent, int offset,
+                      Order order, bool reversed) {
     if (!require(category == Section::Search ? Feature::Searchable : Feature::Catalog)) {
         emit browseFailed(ticket);
         return;
     }
-    source.browse(ticket, category, query, parent, offset);
+    source.browse(ticket, category, query, parent, offset, {order, reversed});
 }
 void Playback::count(int ticket, Section section) {
     if (supports(Feature::Catalog))

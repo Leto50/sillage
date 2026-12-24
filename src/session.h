@@ -21,6 +21,8 @@ class Session : public QObject {
     bool online = false;
     // Connected, or still trying to. It gives up when the token or the certificate is refused.
     bool persists() const { return enabled; }
+    // The version of what the server understands.
+    int schema = 0;
     QString role, user;
     QSet<QString> playerFilter;
     // Recommendation rows that the listener turned on or off in the official client.

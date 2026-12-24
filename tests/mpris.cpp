@@ -56,7 +56,7 @@ class FakeProvider final : public Provider {
                 Feature::Shuffling, Feature::Repeating, Feature::VolumeControl};
     }
     ProviderSession &sessionState() override { return session; }
-    void browse(int, Section, QString, QString, int) override {}
+    void browse(int, Section, QString, QString, int, Sorting) override {}
     void select(QString id) override { selected << id; }
     void play(QString, QString, bool) override {}
     void enqueue(QString, bool) override {}

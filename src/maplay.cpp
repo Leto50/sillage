@@ -30,34 +30,52 @@ void MusicAssistant::play(QString key, QString start, bool shuffle) {
                          {"shuffle", shuffle}};
         if (!start.isEmpty())
             args["start_item"] = whole ? place : start;
-        session.request(playMedia, args, [this, key, choice](QJsonValue) {
-            if (choice != choices || player.isEmpty())
-                return;
-            // Until this answer, a report may still tell about what played before.
-            naming = key;
-            sync();
-        });
+        session.request(playMedia, args,
+                        [this, key, choice](QJsonValue) { nameNext(key, choice); });
     });
 }
 
-void MusicAssistant::playSongs(QStringList keys) {
-    if (keys.isEmpty())
+// The rest of a playlist, as the server takes it.
+QJsonObject MusicAssistant::restArgs(const Rest &rest) const {
+    auto args = sortArgs(Section::Detail, rest.sorting);
+    args["media"] = rest.key;
+    if (!rest.start.isEmpty())
+        args["start_item"] = rest.start;
+    return args;
+}
+
+void MusicAssistant::playSongs(QStringList keys, Rest rest) {
+    if (keys.isEmpty() && rest.key.isEmpty())
         return;
     naming.clear();
     // The chosen song does not wait for the others.
-    const auto first = keys.takeFirst();
-    session.request(
-        playMedia,
-        {{"queue_id", queue}, {"media", first}, {"option", "replace"}, {"shuffle", false}},
-        [this, target = queue, output = player, keys, choice = ++choices](QJsonValue) {
-            // An output in a group plays the queue of that group. When it was chosen just before
-            // the song, the server has named that queue in the meantime.
-            addSongs({output == player ? queue : target, keys, choice, {}});
-        });
+    const bool alone = !keys.isEmpty();
+    auto args = alone ? QJsonObject{{"media", keys.takeFirst()}} : restArgs(rest);
+    args["queue_id"] = queue;
+    args["option"] = "replace";
+    args["shuffle"] = false;
+    session.request(playMedia, args,
+                    [=, this, target = queue, output = player, choice = ++choices](QJsonValue) {
+                        if (!alone) {
+                            nameNext(rest.key, choice);
+                            return;
+                        }
+                        // An output in a group plays the queue of that group. When it was chosen
+                        // just before the song, the server has named that queue in the meantime.
+                        addSongs({output == player ? queue : target, keys, choice, {}, rest});
+                    });
+}
+
+// Until the answer to a choice, a report may still tell about what played before it.
+void MusicAssistant::nameNext(const QString &key, int choice) {
+    if (choice != choices || player.isEmpty())
+        return;
+    naming = key;
+    sync();
 }
 
 void MusicAssistant::addSongs(const SongList &list) {
-    if (list.keys.isEmpty() || !wanted(list))
+    if ((list.keys.isEmpty() && list.rest.key.isEmpty()) || !wanted(list))
         return;
     session.request("player_queues/items", {{"queue_id", list.queue}, {"offset", 0}, {"limit", 1}},
                     [this, list](QJsonValue entries) {
@@ -65,25 +83,29 @@ void MusicAssistant::addSongs(const SongList &list) {
                         // Another client may have replaced or emptied the queue since.
                         const bool kept = list.first.isEmpty() || list.first == first;
                         if (!first.isEmpty() && kept && wanted(list))
-                            addPart({list.queue, list.keys, list.choice, first});
+                            addPart({list.queue, list.keys, list.choice, first, list.rest});
                     });
 }
 
 void MusicAssistant::addPart(const SongList &list) {
+    // The rest of a playlist comes after the last song, all at once.
+    const bool ending = list.keys.isEmpty();
     // The server leaves out the songs that it cannot find. A part without any other one fails, and
     // the next part may still have some.
-    const auto next = [this, list] {
+    const auto next = [this, list, ending] {
         // The user emptied the queue while this part was on its way.
         if (list.choice == choices && list.choice == emptied && list.queue == queue)
             emptyAgain();
         else
-            addSongs({list.queue, list.keys.mid(songsAtOnce), list.choice, list.first});
+            addSongs({list.queue, list.keys.mid(songsAtOnce), list.choice, list.first,
+                      ending ? Rest{} : list.rest});
     };
     const auto part = list.keys.first(qMin(songsAtOnce, int(list.keys.size())));
-    session.request(
-        playMedia,
-        {{"queue_id", list.queue}, {"media", QJsonArray::fromStringList(part)}, {"option", "add"}},
-        [next](QJsonValue) { next(); }, next, true);
+    auto args =
+        ending ? restArgs(list.rest) : QJsonObject{{"media", QJsonArray::fromStringList(part)}};
+    args["queue_id"] = list.queue;
+    args["option"] = "add";
+    session.request(playMedia, args, [next](QJsonValue) { next(); }, next, true);
 }
 
 bool MusicAssistant::wanted(const SongList &list) const {

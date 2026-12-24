@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.6 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets DBus Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.6)
 add_library(core STATIC src/playback.cpp src/lyrics.cpp src/lyricsengine.cpp src/analysis.cpp src/analysisengine.cpp src/credits.cpp src/creditsengine.cpp src/system.cpp src/theme.cpp src/covertones.cpp src/mpris.cpp src/artwork.cpp
-  src/discordipc.cpp src/presence.cpp src/discord.cpp src/shelves.cpp src/home.cpp src/playlists.cpp src/provider.h src/catalog.h)
+  src/discordipc.cpp src/presence.cpp src/discord.cpp src/shelves.cpp src/home.cpp src/playlists.cpp src/arrangement.cpp src/catalog.cpp src/provider.h)
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC Qt6::DBus Qt6::Network Qt6::Quick)
 # The application identifier is public. It names Sillage in the Discord profile.
@@ -22,7 +22,7 @@ if(SILLAGE_CONTACT)
 endif()
 set_property(SOURCE src/creditsengine.cpp PROPERTY COMPILE_DEFINITIONS
   "SILLAGE_USER_AGENT=\"${SILLAGE_USER_AGENT}\"")
-add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/maartist.cpp src/maalbum.cpp src/maplay.cpp src/malisting.cpp src/maplaylists.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
+add_library(musicassistant STATIC src/session.cpp src/tls.cpp src/musicassistant.cpp src/malibrary.cpp src/maartist.cpp src/maalbum.cpp src/maplay.cpp src/malisting.cpp src/maplaylists.cpp src/masession.cpp src/localplayer.cpp src/audiotunnel.cpp)
 target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
 set(player_shaders shaders/atmosphere.frag shaders/page.frag shaders/round.frag shaders/soften.frag
@@ -90,6 +90,11 @@ if(BUILD_TESTING)
   add_test(NAME recommendations COMMAND recommendations_test)
   set_tests_properties(recommendations PROPERTIES
     ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-recommendations" TIMEOUT 60)
+  # The order and the search of a list, without a window.
+  qt_add_executable(arrangement_test tests/arrangement.cpp)
+  target_link_libraries(arrangement_test PRIVATE core Qt6::Test)
+  add_test(NAME arrangement COMMAND arrangement_test)
+  set_tests_properties(arrangement PROPERTIES TIMEOUT 60)
   qt_add_executable(listings_test tests/listings.cpp)
   target_link_libraries(listings_test PRIVATE musicassistant Qt6::Test)
   add_test(NAME listings COMMAND listings_test)

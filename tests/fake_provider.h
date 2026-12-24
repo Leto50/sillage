@@ -15,9 +15,11 @@ class FakeSession final : public ProviderSession {
 class FakeProvider : public Provider {
   public:
     FakeSession session;
-    // The latest request: what plays, the song it starts from, and the songs of a list.
+    // The latest request: what plays, the song it starts from, the songs of a list and the playlist
+    // that goes on after them.
     QString played, startedAt;
     QStringList songs;
+    Rest rest{};
     int plays = 0;
     QList<Action> actions;
     QList<Section> requests;
@@ -83,8 +85,21 @@ class FakeProvider : public Provider {
     SearchScope searchScope() const override {
         return {{"track", "artist", "album", "playlist"}, searchCap};
     }
-    void browse(int ticket, Section section, QString query, QString, int offset) override {
+    // The sections that the source searches and the orders that it knows by itself, then what the
+    // latest listing asked for.
+    QSet<Section> finds;
+    QHash<Section, QSet<Order>> sorts;
+    QString lastQuery;
+    Sorting lastSorting{};
+    bool canFind(Section section) const override { return finds.contains(section); }
+    bool canSort(Section section, Order order) const override {
+        return sorts.value(section).contains(order);
+    }
+    void browse(int ticket, Section section, QString query, QString, int offset,
+                Sorting sorting) override {
         requests << section;
+        lastQuery = query;
+        lastSorting = sorting;
         if (section == Section::Search)
             searched << query;
         tickets[section] = ticket;
@@ -111,15 +126,17 @@ class FakeProvider : public Provider {
         similarTicket = ticket;
         similarTo << key;
     }
-    void playSongs(QStringList keys) override {
-        play(keys.value(0), {}, false);
+    void playSongs(QStringList keys, Rest next) override {
+        play(keys.value(0, next.key), keys.isEmpty() ? next.start : QString(), false);
         songs = keys;
+        rest = next;
     }
     void play(QString key, QString start, bool) override {
         ++plays;
         played = key;
         startedAt = start;
         songs.clear();
+        rest = {};
         Timeline t;
         t.state = Transport::Playing;
         t.current = {key, "Titre", "Artiste", "", "track", 45};

@@ -32,7 +32,7 @@ class Source final : public Provider {
         return features;
     }
     ProviderSession &sessionState() override { return session; }
-    void browse(int, Section, QString, QString, int) override {}
+    void browse(int, Section, QString, QString, int, Sorting) override {}
     void select(QString) override {}
     void play(QString, QString, bool) override { QFAIL("A move must not start the playback"); }
     void enqueue(QString, bool) override {}

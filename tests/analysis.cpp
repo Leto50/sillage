@@ -30,7 +30,7 @@ class Source final : public Provider {
     Identity identity() const override { return {"analysis", "Analysis", {}, {}}; }
     QSet<Feature> capabilities() const override { return features; }
     ProviderSession &sessionState() override { return session; }
-    void browse(int, Section, QString, QString, int) override {}
+    void browse(int, Section, QString, QString, int, Sorting) override {}
     void select(QString) override {}
     void play(QString, QString, bool) override {}
     void enqueue(QString, bool) override {}
