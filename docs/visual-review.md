@@ -372,3 +372,28 @@ A page that did not load now says so, with **Try again**. Album names stay whole
 - Did the same with a scripted source that is idle, paused, at the end of its queue, on a station, without an output, empty, silent, failing, connecting and offline.
 - Played the 63 songs of a list on a disposable Music Assistant 2.11.0 server. See the [checks of the validation guide](validation.md#checks).
 - Not checked: a Hyprland session with these changes, and long lists from a music service.
+
+### Second pass
+
+The maintainer then went through a second list. These changes were accepted:
+
+| Before | Now |
+| --- | --- |
+| Playing without an output opened the list of outputs, and the song had to be started again. | The song starts with the chosen output. |
+| A click left the keyboard in the search field, or an outline on a button. | It leaves nothing behind. **Tab** outlines a button, then Return and Space press it. |
+| The title led to the page of the song in the player only. | It does in the right panel and in fullscreen too. In the panel, the cover pauses. |
+| The side buttons of a mouse did nothing, nor did the wheel over the volume. | They go back and forward, and change the volume. |
+| A home page without content repeated its message for every shelf. | It says it once, with one **Try again** if nothing came. |
+| The large buttons of an empty album looked ready. | They are greyed. |
+| The picture of a page had the menu of the button beside it, under the right button. | A click enlarges it, and another one closes it. |
+| The next covers of a library were requested at its last row. | They are requested two screens earlier. |
+| The outputs had several names, and a station lasted 0:00. | They have one name, and a station shows no length. |
+
+How each of them was checked:
+
+- Ran the 28 CTest suites with Qt 6.12.1. All passed. The new `window_ui` and `input_ui` suites are described in the [validation guide](validation.md#automated-checks).
+- Ran the 15 interface suites again with Mesa OpenGL under Xvfb, where the shaders are real. This showed three outdated tests and no defect of the application: one still expected the refresh button on every page, one ignored the pictures that a shader draws, and one could click before the last layout was drawn. All pass now. The windows need the focus there, so the virtual screen needs a window manager or a program that gives it.
+- Sent wheel steps and side buttons to the demo as a Wayland client of a small test compositor. The volume went from 65 to 70, 80, 75 and 87, the last one with a touchpad, and the pages went back and forward.
+- Looked at the empty and the silent home page, the grey buttons, long titles in the three players, the outputs with a waiting song, and enlarged pictures, in both themes at 1892 × 1004 and 939 × 1004. An album slightly longer than the window opened 40 px too low. It now stays at its top, and `restsAtTheTop` checks it.
+- Fixed what a review of the code found, such as a suggestion that opened the list of outputs without giving it the keyboard, a key that paused again while it stayed down, and a waiting song that the choice of another output lost. The new cases cover them.
+- Not checked: a Hyprland session with these changes, a physical mouse, a group of outputs on a real server, and the new cases with OpenGL ES.

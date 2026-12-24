@@ -41,6 +41,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/PopupGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, and the small blurred picture that it shares with the toolbar. |
 | `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
 | `ui/GlassDialog.qml` | A question in the middle of the window, on glass, with its buttons. The playlist dialogs and the certificate prompt are made of it. |
+| `ui/ClickFocus.qml` | Takes the focus of the keyboard away from what was clicked. See [keyboard and mouse](#keyboard-and-mouse). |
 | `ui/Segments.qml` and `ui/KeyCap.qml` | A choice between a few values side by side, and the drawing of a key. |
 | `ui/Preferences.qml`, `ui/SettingsState.qml` and `ui/*Settings.qml` | The settings in four tabs, the tab that shows, and the content of each. See [settings and first launch](#settings-and-first-launch). |
 | `ui/SettingsTab.qml`, `ui/SettingRow.qml` and `ui/SettingLine.qml` | A tab, one subject with its name on the left, and one option on a line. `Toggle`, `Segments`, `TextAction` and `PictureChoices` are the controls that go there. |
@@ -56,6 +57,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/PlayButton.qml` | The round play button of a card, which pauses what it started. |
 | `ui/ListEnd.qml` and `ui/Retry.qml` | The end of a list: more is coming, it did not come, or there is nothing. **Try again** asks the source once more. |
 | `ui/EntityHeader.qml`, `ui/EntityActions.qml`, `ui/FactLine.qml` and `ui/Portrait.qml` | The top of an album, an artist, a playlist or a song: picture, name, facts that may lead to another page, and buttons. An artist without a picture shows initials. |
+| `ui/CoverZoom.qml` | The picture at the top of a page, as large as the window allows. See [menus and dialogs](#menus-and-dialogs). |
 | `ui/PageHead.qml` | The title of a library page, with the size of the library and the actions of the page. |
 | `ui/MediaCard.qml`, `ui/CardCover.qml`, `ui/AlbumCard.qml` and `ui/ArtistCard.qml` | What every card shares: the click, the keyboard and the menu. Then a cover with its play button, and the cards made of them. |
 | `ui/LibraryGrid.qml`, `ui/PlaylistCard.qml` and `ui/Halo.qml` | The pages of albums, artists and playlists, a playlist as a wide band, and the light or the shadow of a cover. See [library pages](#library-pages). |
@@ -119,6 +121,8 @@ Items are ordinary `Media` values, so a shelf can mix kinds. `Media::playable` a
 `Home::refresh()` lists every producer and composes only when all have answered, so the page never shows a partial order. Composition keeps producer order and the order of each listing, skips shelves without an ID or a title and the second occurrence of a key, and keeps at most 24 shelves. Rows are reconciled with inserts, moves and removals, never a model reset, and a surviving shelf keeps its items while they reload. A producer whose listing fails keeps the shelves it showed before, and the page reports that some sections could not be updated, with **Try again**.
 
 A shelf loads its items when its delegate is created. The view keeps delegates for one screen beyond the visible area, so shelves further down wait until the user scrolls toward them. At most four shelves load at once and the rest wait in a queue. Items are deduplicated by key within a shelf, items without a key are dropped and each shelf keeps at most 24. A shelf that returns nothing is hidden. A failed load shows **This section could not be loaded.** with **Try again**, or keeps the previous items and marks the page incomplete. Late answers carry an unknown ticket and are ignored. Losing the session clears the page.
+
+`Home::outcome` sums the shelves up. It is `ready` as soon as one of them has items, `loading` until then, and `empty` when all of them answered with nothing. When nothing came at all and nothing is still expected it is `failed`, then `retrying` while the page asks again. In these last two states the page hides its shelves and says it once, with one **Try again**. An empty library gets one sentence too.
 
 For each populated shelf, `Home` exposes the kind that all items share, or nothing when they differ. Radios count as stations. `HomeShelf` uses that role on horizontal rows, at any position in the producer's order. Mixed rows, grids and lists keep their normal cards.
 
@@ -223,7 +227,7 @@ The [theme guide](themes.md) defines the version 2 contract, precedence, live re
 
 ### Library pages
 
-Albums, artists and playlists share one `GridView`, and so do the parts of an artist. `T.wall` and `T.bands` choose how many cards fit in a row, and the cards share the whole width. The density changes the gaps, not the covers.
+Albums, artists and playlists share one `GridView`, and so do the parts of an artist. `T.wall` and `T.bands` choose how many cards fit in a row, and the cards share the whole width. The density changes the gaps, not the covers. Once the user scrolls, the next covers are requested as soon as less than two screens are left below.
 
 Each cover lights the page around it. `Halo` draws that light from the layer that already rounds the cover, whose small mipmaps are the blurred picture, so it needs no blur pass. The lights lie in one item behind all the cells, or they would cover the neighbours. A cell kept for reuse hides its light. Before Qt 6.9, a grid does not tell its cells that it keeps them, so `systemApp.gridPools` turns their reuse off. Those versions only reuse the cells of removed rows anyway. Initials and a missing picture have none, and neither does the software renderer. The same item, with a plain colour, is the shadow under the picture at the top of an album, an artist, a playlist or a song.
 
@@ -245,7 +249,7 @@ In an album, a song names its artists only when they are not those of the album.
 - `{list, row}` is the rest of a list, such as the songs of the library or the top tracks of an artist, through `Playback::playSongs`. A queue gets at most 100 songs of a list.
 - Without a place, the song plays alone, as from a search result. The source decides what comes after it. By default, Music Assistant 2.11 goes on with songs of its own choice, and always plays what Sillage adds before them.
 
-`Provider::playSongs` starts the first song at once. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, and stops when the user plays something else or clears the queue, here or from another client. A part that the server receives while another client starts something still joins it.
+`Provider::playSongs` starts the first song at once. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, and stops when the user plays something else or clears the queue, here or from another client. The parts follow the output into the queue of its group. A part that the server receives while another client starts something still joins it.
 
 Whatever plays can also be paused where it was started. `PlayerState.isCurrent` recognizes the current song, and the album, artist or playlist that it comes from, which `Timeline::origin` names. The main button of a page, the button of a card and a row then pause and resume instead of starting again. A source may know one thing under several keys, so `Media::aliases` carries the other keys of the current song and of its origin. `Timeline::ended` tells that the queue reached its end: its last song stays in the player, but the next click starts something again.
 
@@ -275,9 +279,17 @@ The first answer to describe the artist decides between the photo and the round 
 
 The window owns one menu for media and one for outputs, both made of `GlassMenu`. A page may add its own. The menu that is open tells the window, whose shortcuts then wait. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
 
-`OutputsMenu` opens beside the button that asks for it, on the side of the window with enough room, and scrolls when the outputs need more. It lists this computer when the source can play there, then the outputs of the source. Playing without an output opens it beside the button of the player in use. It follows `Playback::devices`, so outputs come and go while it is open.
+`OutputsMenu` opens beside the button that asks for it, on the side of the window with enough room, and scrolls when the outputs need more. It lists this computer when the source can play there, then the outputs of the source. Playing without an output opens it beside the button of the player in use, and the choice of an output then starts what was asked for. Closing the list gives that up. While this computer connects, the choice of another output starts it there instead. Choosing this computer again retries a connection that failed. The list follows `Playback::devices`, so outputs come and go while it is open.
 
 A dialog closes with Escape or a click outside. Only the certificate prompt needs an answer, and Escape refuses.
+
+A click on the picture at the top of a page opens `CoverZoom` over the blurred window. The copy that the page has already loaded grows from its place, and a copy of up to 1536 px replaces it when it is ready. A click anywhere, Escape or Return brings it back. Without full motion it fades.
+
+### Keyboard and mouse
+
+Tab outlines a control, and Return or Space presses it. A click leaves no focus behind it. Controls take the focus from Tab only (`Qt.TabFocus`), and `ClickFocus` lies over the page to see every press first and let it through. A text field gives the focus back when the click is somewhere else, and what Tab had outlined loses its outline. A menu, a dialog, the large picture and the fullscreen player return the focus to where it was, with its outline only when the keyboard closed them.
+
+Space plays or pauses unless a text field or an outlined control needs it, which `keysTaken` in `Main.qml` tells. A slider only takes the arrows. A key that stays down counts once. The side buttons of a mouse go back and forward. The wheel over the volume changes it by 5% per notch. Fingers on a touchpad scroll further, so each of their steps is 2%. A command leaves at most every 100 ms, and the control shows the level that was asked for until the source has had one second to answer, or until another output plays.
 
 ### Settings and first launch
 
@@ -291,7 +303,7 @@ The source brings the rows of its own tab with `Identity::settings`. With `Ident
 
 ### Side panel
 
-The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. In a smaller one it floats inside the page, within its rim and clear of the player. The page gives it the room, so lists, covers and headers end before it. A click on the song pauses it. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song. The switch that ends the playback after the current track stands beside the title of the queue. It keeps clear of the place that the button of the queue leaves when the column opens, so a second click there changes nothing.
+The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. In a smaller one it floats inside the page, within its rim and clear of the player. The page gives it the room, so lists, covers and headers end before it. A click on the cover of the song pauses it, and its title opens its page. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song. The switch that ends the playback after the current track stands beside the title of the queue. It keeps clear of the place that the button of the queue leaves when the column opens, so a second click there changes nothing.
 
 The upcoming songs are rows of `SongRow` without their album. Under the pointer the handle takes the place of the time, and a badge on the cover removes the song.
 
