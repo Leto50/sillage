@@ -15,13 +15,16 @@ GlassMenu {
     property string sample: ""
     readonly property string current: n.demo ? sample : player.state.id
     readonly property bool usable: n.canOutput
+    // What waits for an output, if any. Closing the list without a choice gives it up.
+    property var start: null
 
     // Beside `pane`, which holds the button, with their right ends aligned.
-    function openFor(source, pane) {
+    function openFor(source, pane, waiting = null) {
         const place = pane.mapToItem(windowContent, Qt.rect(0, 0, pane.width, pane.height));
         const over = place.top - T.gap - margins;
         const under = windowContent.height - margins - place.bottom - T.gap;
         button = source;
+        start = waiting;
         above = fullHeight() > under && over > under;
         edge = above ? place.top - T.gap : place.bottom + T.gap;
         room = above ? over : under;
@@ -34,8 +37,12 @@ GlassMenu {
             sample = id;
         else if (id)
             player.choose(id);
-        else if (!sourceSession.local)
+        else if (!player.state.local)
             player.useLocal();
+        // The closing list still takes clicks.
+        const waiting = start;
+        start = null;
+        waiting?.();
     }
 
     implicitWidth: 290
@@ -49,7 +56,7 @@ GlassMenu {
         leftPadding: 11
         topPadding: 8
         bottomPadding: 7
-        text: qsTr("Listen on")
+        text: qsTr("Audio output")
         color: T.dim
         font.pixelSize: 13
         font.weight: T.semibold
@@ -88,7 +95,7 @@ GlassMenu {
         offered: !devices.count && !local.offered
         ready: false
         glyph: "speaker"
-        text: qsTr("No outputs available")
+        text: qsTr("No audio output available")
     }
     MenuLine { offered: settings.offered }
     Output {

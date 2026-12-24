@@ -64,6 +64,28 @@ class InputTest : public QObject, private Shell {
         QVERIFY(free());
     }
 
+    // Without an output, a suggestion opens the list of outputs, which answers the keyboard.
+    void suggestionWithoutAnOutput() {
+        open({1440, 900}, false);
+        key(Qt::Key_K, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_S);
+        QTRY_VERIFY(source->history.contains(Section::Search));
+        source->answer(Section::Search, {{"song", "Song", "Artist", "", "track", 60}});
+        QTRY_VERIFY(item("suggestion"));
+        key(Qt::Key_Down);
+        key(Qt::Key_Return);
+        QTRY_VERIFY(menuOpen());
+        QVERIFY(source->played.isEmpty());
+        for (int line = 0; line < 3 && !item("output")->property("lit").toBool(); ++line)
+            key(Qt::Key_Down);
+        QVERIFY(item("output")->property("lit").toBool());
+        key(Qt::Key_Return);
+        QTRY_VERIFY(!menuOpen());
+        QCOMPARE(source->played, "song");
+        QCOMPARE(source->plays, 1);
+        QVERIFY(free());
+    }
+
     // Whatever is clicked works, and keeps neither the focus nor an outline.
     void clickedControls() {
         open();

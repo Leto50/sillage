@@ -234,6 +234,19 @@ class ProviderTest : public QObject {
         playback.playSongs({"", ""});
         playback.play("");
         QCOMPARE(source.plays, 1);
+        // Another output takes the choice over, but not one that is gone.
+        emit source.session.localStarting();
+        emit source.outputs({{"kitchen", "Kitchen", 50, true}});
+        playback.playSongs({"f"});
+        playback.choose("attic");
+        QVERIFY(!playback.state()["pending"].toBool());
+        QCOMPARE(source.plays, 1);
+        emit source.session.localStarting();
+        playback.playSongs({"g"});
+        playback.choose("kitchen");
+        QVERIFY(!playback.state()["pending"].toBool());
+        QCOMPARE(source.plays, 2);
+        QCOMPARE(source.songs, QStringList{"g"});
         QCOMPARE(failures.size(), 1);
     }
     void substitution() {

@@ -298,7 +298,7 @@ Control {
             reveal: r.revealActions
             showEnqueue: !r.immersive && r.isTrack
             alwaysShowMenu: !r.immersive
-            duration: r.isTrack && (!r.immersive || r.entry.duration) ? T.clock(r.entry.duration) : ""
+            duration: r.isTrack && r.entry.duration ? T.clock(r.entry.duration) : ""
         }
     }
     // Beside the cover. The whole row can be dragged, and this says so.

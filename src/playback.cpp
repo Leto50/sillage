@@ -38,8 +38,8 @@ Playback::Playback(Provider &source)
     connect(&startup, &QTimer::timeout, this, [this] {
         pending = nullptr;
         emit changed();
-        emit failure(
-            {ErrorKind::LocalAudio, "Ce PC reste introuvable. Vérifiez les réglages audio."});
+        emit failure({ErrorKind::LocalAudio,
+                      tr("This computer could not be found. Check the audio settings.")});
     });
     connect(&source, &Provider::browseFailed, this, &Playback::browseFailed);
     const auto views = [](const QList<Media> &items) {
@@ -221,9 +221,13 @@ QVariantMap Playback::state() const {
             {"repeat", int(time.repeat)}};
 }
 void Playback::select(QString id) {
+    // What waited for this computer plays on the output chosen instead.
+    auto waited = std::exchange(pending, nullptr);
     cancelLocal();
+    pending = std::move(waited);
     preferred = id;
     resolveOutput();
+    pending = nullptr;
 }
 void Playback::waitForLocal() {
     preferred.clear();
@@ -309,7 +313,7 @@ void Playback::begin(std::function<void()> choice) {
         return;
     }
     if (needsOutput() && device.id.isEmpty()) {
-        emit failure({ErrorKind::Playback, "Sélectionnez un lecteur"});
+        emit failure({ErrorKind::Playback, tr("Choose an audio output.")});
         return;
     }
     choice();
@@ -333,7 +337,7 @@ void Playback::control(Action action, int value) {
         if (!require(Feature::VolumeControl))
             return;
         if (needsOutput() && device.volume < 0) {
-            emit failure({ErrorKind::Unsupported, "Volume indisponible sur ce lecteur"});
+            emit failure({ErrorKind::Unsupported, tr("This audio output has no volume control.")});
             return;
         }
         break;
@@ -363,7 +367,7 @@ void Playback::control(Action action, int value) {
         return;
     }
     if (needsOutput() && device.id.isEmpty()) {
-        emit failure({ErrorKind::Playback, "Aucun lecteur sélectionné"});
+        emit failure({ErrorKind::Playback, tr("Choose an audio output.")});
         return;
     }
     source.control(action, value);
@@ -390,7 +394,7 @@ void Playback::enqueue(QString key, bool next) {
     if (!require(Feature::Queue))
         return;
     if (needsOutput() && device.id.isEmpty()) {
-        emit failure({ErrorKind::Playback, "Sélectionnez un lecteur"});
+        emit failure({ErrorKind::Playback, tr("Choose an audio output.")});
         return;
     }
     if (!source.canEnqueue()) {

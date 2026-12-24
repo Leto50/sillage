@@ -1,50 +1,20 @@
 import Sillage 1.0
 import QtQuick
-import QtQuick.Controls
 
-// The song that plays, above what the right panel lists.
-Control {
+// The song that plays, above what the right panel lists. Its cover pauses it, and its title leads to
+// its page.
+Item {
     id: song
     objectName: "panelSong"
     // Also tells the tempo and the key.
     property bool analysed: false
     readonly property int size: 43
-    readonly property bool mediaTarget: true
     readonly property bool revealed: hover.hovered || context.focusWithin
     readonly property var details: n.withMediaDetails(n.now)
 
     implicitHeight: Math.max(size, words.height)
-    focusPolicy: Qt.TabFocus
-    background: Rectangle {
-        visible: song.visualFocus
-        anchors.fill: parent
-        anchors.margins: -T.border * 4
-        radius: T.radius
-        color: "transparent"
-        border.width: T.focusWidth
-        border.color: T.focusRing
-    }
-    function toggle() {
-        if (n.canPlay)
-            n.cmd(Source.Toggle);
-    }
-    Accessible.role: Accessible.Button
-    Accessible.name: qsTr("Toggle playback for %1").arg(T.named(n.now))
-    Accessible.onPressAction: toggle()
-    Keys.onReturnPressed: toggle()
-    Keys.onEnterPressed: toggle()
-    Keys.onSpacePressed: toggle()
     Keys.forwardTo: [context]
-    HoverHandler {
-        id: hover
-        cursorShape: n.canPlay ? Qt.PointingHandCursor : undefined
-    }
-    MouseArea {
-        anchors.fill: parent
-        enabled: n.canPlay
-        cursorShape: Qt.PointingHandCursor
-        onClicked: song.toggle()
-    }
+    HoverHandler { id: hover }
     MediaContext {
         id: context
         entry: n.now
@@ -57,10 +27,10 @@ Control {
         art: n.now.art || ""
         ActionButton {
             objectName: "panelToggle"
-            property bool mediaTarget: true
             anchors.fill: parent
-            visible: n.canPlay && (song.revealed || activeFocus)
-            focusPolicy: Qt.TabFocus
+            visible: n.canPlay
+            // Tab reaches it, too, and then it shows.
+            opacity: song.revealed ? 1 : 0
             glyph: n.toggleGlyph
             size: 17
             hint: n.toggleHint
@@ -71,7 +41,7 @@ Control {
                 border.width: parent.visualFocus ? T.border : 0
                 border.color: "white"
             }
-            onClicked: song.toggle()
+            onClicked: n.cmd(Source.Toggle)
         }
     }
     Column {
@@ -81,17 +51,12 @@ Control {
         anchors.right: overflow.visible ? overflow.left : parent.right
         // Two lines stand beside the middle of the cover.
         topPadding: 1
-        TitleText {
+        SongTitle {
             objectName: "panelTitle"
-            width: parent.width
+            width: Math.min(implicitWidth, parent.width)
             height: 22
-            entry: n.now
             font.pixelSize: 15
             font.letterSpacing: -0.2
-            HoverHandler { id: overTitle }
-            ToolTip.visible: overTitle.hovered && cut()
-            ToolTip.text: T.named(n.now)
-            ToolTip.delay: T.tooltipDelay
         }
         MediaCredits {
             width: parent.width
@@ -115,7 +80,6 @@ Control {
         width: 34
         height: width
         visible: mediaMenu.available(n.now) && (song.revealed || activeFocus)
-        focusPolicy: Qt.TabFocus
         glyph: "ellipsis"
         size: 17
         hint: qsTr("Media actions")

@@ -42,8 +42,9 @@ PlayerState {
     }
     property var detail: ({})
     signal navigated()
-    // Something should play, but there is nowhere to play it yet.
-    signal outputWanted()
+    // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
+    // the user chooses.
+    signal outputWanted(var start)
     // The requested page is already open.
     signal stayed()
     signal restoreView(var position)
@@ -522,7 +523,7 @@ PlayerState {
             return;
         }
         if (canOutput && !player.state.id && !player.state.waiting) {
-            outputWanted();
+            outputWanted(() => play(item, shuffle, place));
             return;
         }
         if (item.kind === "track" && place?.page)

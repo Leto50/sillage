@@ -193,7 +193,8 @@ class PanelTests : public QObject {
         QVERIFY(app.open("showQueue"));
         QTRY_COMPARE(app.says("queueRest"), QStringList{"No upcoming tracks"});
     }
-    // The song at the top of the panel starts and pauses it, and has its own menu.
+    // The cover at the top of the panel pauses the song, its title leads to its page, and it has
+    // its own menu.
     void song() {
         App app;
         QVERIFY(app.start({1440, 900}));
@@ -201,13 +202,22 @@ class PanelTests : public QObject {
         QVERIFY(app.open("showQueue"));
         QTRY_VERIFY(app.item("panelTitle"));
         QCOMPARE(app.item("panelTitle")->property("text").toString(), "Song");
-        QVERIFY(!app.item("panelToggle") && !app.item("mediaOverflow", app.item("panelSong")));
-        QVERIFY(app.click("panelTitle"));
-        QCOMPARE(app.source.actions, QList<Action>{Action::Toggle});
         QTRY_VERIFY(app.item("panelToggle"));
-        QCOMPARE(app.item("panelToggle")->property("glyph").toString(), "pause");
+        QCOMPARE(app.item("panelToggle")->opacity(), 0.0);
+        QVERIFY(!app.item("mediaOverflow", app.item("panelSong")));
+        // Only the words lead there, not the empty line after them.
+        QVERIFY(app.item("panelTitle")->width() < App::area(app.item("panelSong")).width() / 2);
         QVERIFY(app.click("panelToggle"));
-        QCOMPARE(app.source.actions.size(), 2);
+        QCOMPARE(app.source.actions, QList<Action>{Action::Toggle});
+        QTRY_COMPARE(app.item("panelToggle")->opacity(), 1.0);
+        QCOMPARE(app.item("panelToggle")->property("glyph").toString(), "pause");
+        QVERIFY(app.click("panelTitle"));
+        QCOMPARE(app.source.actions.size(), 1);
+        auto *nav = app.window->findChild<QObject *>("navigation");
+        QTRY_COMPARE(nav->property("page").toString(), "track");
+        QCOMPARE(nav->property("detail").toMap()["title"].toString(), "Song");
+        // The panel stays beside the page.
+        QVERIFY(app.item("panelSong"));
 
         auto *menu = app.window->findChild<QObject *>("mediaMenu");
         QVERIFY(menu && app.click("mediaOverflow"));
@@ -215,7 +225,7 @@ class PanelTests : public QObject {
         QCOMPARE(menu->property("item").toMap()["title"].toString(), "Song");
         QTest::keyClick(app.window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QCOMPARE(app.source.actions.size(), 2);
+        QCOMPARE(app.source.actions.size(), 1);
     }
     void stops() {
         App app;

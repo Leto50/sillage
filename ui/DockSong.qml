@@ -46,20 +46,19 @@ Item {
         SongTitle {
             id: title
             objectName: "dockTitle"
-            width: parent.width
+            width: Math.min(implicitWidth, parent.width)
             entry: song.waiting ? ({}) : n.now
-            text: song.waiting ? player.state.pending ? "Lecture en attente" : "Connexion à ce PC…"
+            text: song.waiting ? player.state.pending ? "Lecture en attente" : qsTr("Connecting to this computer…")
                 : n.now.title || "Aucune lecture"
             font.pixelSize: T.body + 2
-            font.weight: T.semibold
             font.letterSpacing: -0.2
         }
         MediaCredits {
             width: parent.width
             entry: song.waiting ? ({}) : song.details
-            fallback: song.waiting ? "Démarrage de la sortie locale"
-                : (player.state.local ? "Ce PC" : player.state.device)
-                    || (n.canOutput ? "Sélectionner un lecteur" : sourceSession.status)
+            fallback: song.waiting ? qsTr("Starting the audio output")
+                : (player.state.local ? qsTr("This computer") : player.state.device)
+                    || (n.canOutput ? qsTr("Choose an audio output") : sourceSession.status)
             fontSize: T.body
             showAlbum: width >= 170
         }

@@ -1,5 +1,4 @@
 #include "fake_provider.h"
-#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -8,6 +7,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
+#include <algorithm>
 
 // Every envelope and tempo below is synthetic test data.
 namespace {
@@ -159,8 +159,11 @@ class AnalysisUiTest : public QObject {
         QVERIFY2(text.contains("BPM") && text.contains("F♯ minor") && text.contains("11A"),
                  qPrintable(text));
         QTRY_VERIFY(song->height() > height);
-        const QQmlProperty origin(summary, "ToolTip.text", qmlContext(summary));
-        QCOMPARE(origin.read().toString(), "Analysis from Test");
+        const auto &extras = summary->children();
+        const auto tip = std::ranges::find_if(
+            extras, [](auto *extra) { return extra->inherits("QQuickToolTipAttached"); });
+        QVERIFY(tip != extras.end());
+        QCOMPARE((*tip)->property("text").toString(), "Analysis from Test");
 
         emit source.timeline(playing("two", 180, 0));
         QTRY_COMPARE(source.analysisTickets.size(), 2);

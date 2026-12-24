@@ -11,6 +11,9 @@
 class Place final : public ProviderSession {
   public:
     QStringList chosen;
+    // The user chose this computer before, whether it answers or not.
+    bool remembered = false;
+    bool local() const override { return remembered; }
     void restore() override { become(Connection::Ready); }
     void become(Connection state) {
         connection = state;
@@ -224,8 +227,7 @@ class MenusTest final : public QObject {
         auto *button = app.item("dockOutputs");
         QVERIFY(button);
         button->forceActiveFocus(Qt::TabFocusReason);
-        // Space belongs to playback in this window.
-        app.key(Qt::Key_Select);
+        app.key(Qt::Key_Space);
         QTRY_VERIFY(app.open());
         app.key(Qt::Key_Down);
         QTRY_VERIFY(app.item("localOutput")->property("lit").toBool());
@@ -237,7 +239,7 @@ class MenusTest final : public QObject {
         QCOMPARE(app.source.place.chosen, QStringList({"kitchen"}));
         QTRY_VERIFY(button->hasActiveFocus());
 
-        app.key(Qt::Key_Select);
+        app.key(Qt::Key_Return);
         QTRY_VERIFY(app.open());
         app.key(Qt::Key_Escape);
         QTRY_VERIFY(app.closed());
@@ -250,7 +252,7 @@ class MenusTest final : public QObject {
         QVERIFY(app.start());
         app.click(app.item("dockOutputs"));
         QTRY_VERIFY(app.open());
-        QCOMPARE(app.offered(), QStringList({"No outputs available"}));
+        QCOMPARE(app.offered(), QStringList({"No audio output available"}));
         auto *none = app.item("noOutput");
         QVERIFY(!none->isEnabled());
         app.click(none);
@@ -293,13 +295,14 @@ class MenusTest final : public QObject {
         QVERIFY2(screen.contains(App::area(app.list)),
                  qPrintable(QDebug::toString(App::area(app.list)) + QDebug::toString(screen) +
                             QDebug::toString(App::area(app.item("immersiveOutputs")))));
+        QVERIFY(app.source.played.isEmpty());
         app.click(app.output("Kitchen"));
         QTRY_VERIFY(app.closed());
         QCOMPARE(app.source.place.chosen, QStringList({"kitchen"}));
         QVERIFY(app.window->property("immersive").toBool());
-        app.play();
-        QTRY_COMPARE(app.source.played, "song");
-        QVERIFY(app.closed());
+        // The song that waited for it plays.
+        QCOMPARE(app.source.played, "song");
+        QCOMPARE(app.source.plays, 1);
 
         // The settings are in the window.
         app.click(app.item("immersiveOutputs"));
@@ -307,6 +310,72 @@ class MenusTest final : public QObject {
         app.click(app.item("outputSettings"));
         QTRY_VERIFY(!app.window->property("immersive").toBool());
         QCOMPARE(app.nav->property("page").toString(), "settings");
+    }
+    void onlyTheLastSongWaits_data() {
+        QTest::addColumn<bool>("animated");
+        QTest::newRow("still") << false;
+        QTest::newRow("animated") << true;
+    }
+    void onlyTheLastSongWaits() {
+        QFETCH(bool, animated);
+        QSettings().setValue("appearance/animations", animated);
+        App app;
+        QVERIFY(app.start());
+        app.source.announce({"Kitchen", "Studio"});
+        // Closing the list without a choice gives the song up.
+        app.play();
+        QTRY_VERIFY(app.open());
+        app.key(Qt::Key_Escape);
+        QTRY_VERIFY(app.closed());
+        app.click(app.item("dockOutputs"));
+        QTRY_VERIFY(app.open());
+        app.click(app.output("Kitchen"));
+        QTRY_VERIFY(app.closed());
+        QCOMPARE(app.source.place.chosen, QStringList({"kitchen"}));
+        QCOMPARE(app.source.plays, 0);
+
+        // This computer needs some time to start. The song plays once it is ready.
+        app.source.announce({"Studio"});
+        app.play();
+        QTRY_VERIFY(app.open());
+        app.click(app.item("localOutput"));
+        QTRY_VERIFY(app.closed());
+        QCOMPARE(app.source.place.chosen.last(), "this computer");
+        QCOMPARE(app.source.plays, 0);
+        QVERIFY(app.ui->playback.state().value("pending").toBool());
+        emit app.source.place.localResolved("laptop");
+        app.source.announce({"Laptop", "Studio"});
+        QCOMPARE(app.source.played, "song");
+        QCOMPARE(app.source.plays, 1);
+
+        // It can be chosen again when it did not answer the first time.
+        emit app.source.place.localStopped();
+        app.source.place.remembered = true;
+        app.source.place.become(Connection::Ready);
+        app.source.place.chosen.clear();
+        app.play();
+        QTRY_VERIFY(app.open());
+        QCOMPARE(app.item("localOutput")->property("note").toString(), "Unavailable");
+        app.click(app.item("localOutput"));
+        QTRY_VERIFY(app.closed());
+        QCOMPARE(app.source.place.chosen, QStringList{"this computer"});
+        QCOMPARE(app.source.plays, 1);
+        QVERIFY(app.ui->playback.state().value("pending").toBool());
+    }
+    // A double click is one choice, although the closing list still takes the second click.
+    void doubleClickOnAnOutput() {
+        QSettings().setValue("appearance/animations", true);
+        App app;
+        QVERIFY(app.start());
+        app.source.announce({"Kitchen"});
+        app.play();
+        QTRY_VERIFY(app.open());
+        const auto place = settled(app.output("Kitchen")).center().toPoint();
+        QTest::mouseMove(app.window, place);
+        QTest::mouseDClick(app.window, Qt::LeftButton, Qt::NoModifier, place);
+        QTRY_VERIFY(app.closed());
+        QCOMPARE(app.source.played, "song");
+        QCOMPARE(app.source.plays, 1);
     }
     void demoOutputs() {
         App app;

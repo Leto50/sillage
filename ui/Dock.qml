@@ -85,13 +85,13 @@ Rectangle {
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
                 active: player.state.local || outputsMenu.visible && outputsMenu.button === speaker
-                hint: player.state.device || "Lecteurs"
+                hint: player.state.device || qsTr("Audio output")
                 onClicked: outputsMenu.openFor(speaker, dock)
                 Connections {
                     target: n
                     enabled: speaker.visible
-                    function onOutputWanted() {
-                        outputsMenu.openFor(speaker, dock);
+                    function onOutputWanted(start) {
+                        outputsMenu.openFor(speaker, dock, start);
                     }
                 }
             }

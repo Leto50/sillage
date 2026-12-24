@@ -5,10 +5,12 @@ import QtQuick.Controls
 MediaLink {
     id: link
     property var entry: n.now
+    // The words only, not the empty line after them.
+    implicitWidth: contentItem.natural
     enabled: n.canShowTrack && !!entry.key && entry.kind === "track"
     text: entry.title || ""
     label: T.named(entry)
-    font.weight: Font.DemiBold
+    font.weight: T.semibold
     contentItem: TitleText {
         entry: link.entry
         text: link.text

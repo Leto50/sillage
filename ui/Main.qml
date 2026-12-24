@@ -643,7 +643,7 @@ ApplicationWindow {
                 n.visit("settings");
                 break;
             case 7:
-                n.outputWanted();
+                n.outputWanted(null);
                 break;
             case 8:
                 n.panel = false;

@@ -46,10 +46,10 @@ Rectangle {
                 to: 1
                 duration: T.slow || T.fast
             }
-            TitleText {
+            SongTitle {
                 objectName: "immersiveTitle"
                 Layout.fillWidth: true
-                entry: n.now
+                Layout.maximumWidth: implicitWidth
                 text: n.now.title || qsTr("Nothing playing")
                 font.pixelSize: T.body + 4
                 font.weight: Font.DemiBold
@@ -127,8 +127,8 @@ Rectangle {
                 onClicked: outputsMenu.openFor(outputButton, outputButton)
                 Connections {
                     target: n
-                    function onOutputWanted() {
-                        outputsMenu.openFor(outputButton, outputButton);
+                    function onOutputWanted(start) {
+                        outputsMenu.openFor(outputButton, outputButton, start);
                     }
                 }
             }

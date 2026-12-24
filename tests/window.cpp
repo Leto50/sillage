@@ -126,6 +126,34 @@ class WindowTest : public QObject, private Shell {
         QVERIFY(frames > 5);
         QCOMPARE(gaps, 0);
     }
+
+    // The title leads to the page of the song from the fullscreen player too, and leaves it.
+    void fullscreenTitle() {
+        open();
+        album();
+        window->setProperty("immersive", true);
+        QTRY_VERIFY(item("immersiveTitle"));
+        auto *title = item("immersiveTitle");
+        click(title);
+        QTRY_VERIFY(!window->property("immersive").toBool());
+        QCOMPARE(nav->property("page").toString(), "track");
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "song-0");
+        QCOMPARE(toggles(), 0);
+    }
+
+    // A station has no end, so its player does not tell one.
+    void stationLength() {
+        open();
+        QTRY_VERIFY(item("remainingTime"));
+        Timeline now;
+        now.state = Transport::Playing;
+        now.current = {"song", "Song", "Artist", "", "track", 60};
+        emit source->timeline(now);
+        QTRY_COMPARE(item("remainingTime")->property("text").toString(), "−1:00");
+        now.current = {"radio", "Radio", "", "", "station"};
+        emit source->timeline(now);
+        QTRY_COMPARE(item("remainingTime")->property("text").toString(), "");
+    }
 };
 
 QTEST_MAIN(WindowTest)

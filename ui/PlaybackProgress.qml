@@ -52,13 +52,14 @@ GridLayout {
         onCommit: number => n.cmd(Source.Seek, number)
     }
     LabelText {
+        objectName: "remainingTime"
         Layout.row: bar.stacked ? 1 : 0
         Layout.column: 2
         Layout.minimumWidth: bar.side
         Layout.alignment: Qt.AlignRight
         horizontalAlignment: bar.spread ? Text.AlignRight : Text.AlignLeft
-        text: n.now.duration ? "−" + T.clock(n.now.duration - bar.elapsed)
-            : T.clock(n.now.duration)
+        // A station has no end.
+        text: n.now.duration ? "−" + T.clock(n.now.duration - bar.elapsed) : n.now.title ? "" : T.clock(0)
         font.pixelSize: T.small
         color: T.dim
     }
