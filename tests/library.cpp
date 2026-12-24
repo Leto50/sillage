@@ -1,3 +1,5 @@
+#include "arrangement.h"
+#include "live.h"
 #include "scripted_server.h"
 
 // The library of Music Assistant and its playlists: the orders that the server knows, what a search
@@ -323,6 +325,112 @@ class LibraryTest : public QObject {
         client.playback.playSongs({});
         QTest::qWait(50);
         QCOMPARE(server.of(playMedia).size(), 9);
+    }
+
+    // What a real server sorts, finds and plays. See docs/validation.md.
+    void liveLists() {
+        Live live;
+        if (live.output.isEmpty())
+            QSKIP("Isolated Music Assistant server and disposable output required");
+        live.open();
+        auto &source = live.ma;
+        QSignalSpy results(&source, &Provider::results), failed(&source, &Provider::browseFailed),
+            warnings(&live.playback, &Playback::warning);
+        int ticket = 0;
+        // The rows of a list, page after page. A long library does not have to come whole.
+        constexpr int enough = 300;
+        const auto list = [&](Section section, const QString &query, const QString &parent,
+                              Sorting sorting) {
+            QList<Media> rows;
+            for (bool more = true; more && failed.isEmpty() && rows.size() < enough;) {
+                results.clear();
+                source.browse(++ticket, section, query, parent, int(rows.size()), sorting);
+                [&] { QTRY_VERIFY_WITH_TIMEOUT(!results.isEmpty() || !failed.isEmpty(), 30000); }();
+                if (results.isEmpty())
+                    break;
+                rows << results.last()[1].value<QList<Media>>();
+                more = results.last()[2].toBool();
+            }
+            return rows;
+        };
+        const auto sortedKeys = [](const QList<Media> &rows) {
+            auto all = keys(rows);
+            all.sort();
+            return all;
+        };
+        const auto whole = list(Section::Tracks, "", "", {});
+        QVERIFY(whole.size() >= 40);
+        for (const auto order : {Order::ByTitle, Order::ByArtist, Order::ByDuration}) {
+            const auto up = list(Section::Tracks, "", "", {order, false}),
+                       down = list(Section::Tracks, "", "", {order, true});
+            QCOMPARE(up.size(), whole.size());
+            QCOMPARE(down.size(), whole.size());
+            if (whole.size() < enough) {
+                QCOMPARE(sortedKeys(up), sortedKeys(whole));
+                QCOMPARE(sortedKeys(down), sortedKeys(whole));
+            }
+            QVERIFY(keys(up) != keys(down));
+            if (order == Order::ByDuration) {
+                QVERIFY(std::ranges::is_sorted(up, {}, &Media::duration));
+                QVERIFY(std::ranges::is_sorted(down, std::greater{}, &Media::duration));
+            } else {
+                qInfo() << order << titles(up.first(8)) << titles(down.first(8));
+            }
+        }
+
+        // The last word of the title and the first one of the artist, in capitals and without
+        // accents.
+        for (const auto &song : whole.first(40)) {
+            const auto query = Arrangement::words(song.title).last() + ' ' +
+                               Arrangement::words(song.artist).first();
+            const auto found = list(Section::Tracks, query.toUpper(), "", {Order::ByTitle, false});
+            QVERIFY2(keys(found).contains(song.key), qPrintable(query));
+        }
+        QVERIFY(list(Section::Tracks, "nothing has this name", "", {}).isEmpty());
+        QCOMPARE(failed.size(), 0);
+        if (!source.canSort(Section::Detail, Order::ByTitle)) {
+            qInfo() << "This server does not sort playlists";
+            return;
+        }
+
+        const auto made = live.ask("music/playlists/create_playlist", {{"name", "Sillage check"}});
+        const auto playlist = made["uri"].toString();
+        const auto some = whole.first(qMin(100, int(whole.size())));
+        live.ask("music/playlists/add_playlist_tracks",
+                 {{"db_playlist_id", made["item_id"]},
+                  {"uris", QJsonArray::fromStringList(keys(some))}});
+        QTRY_COMPARE_WITH_TIMEOUT(list(Section::Detail, "", playlist, {}).size(), some.size(),
+                                  60000);
+        const auto listed = list(Section::Detail, "", playlist, {});
+        for (const auto order : {Order::ByTitle, Order::ByArtist, Order::ByAlbum, Order::ByDuration,
+                                 Order::AsListed}) {
+            for (const bool reversed : {false, true}) {
+                if (reversed && order == Order::AsListed)
+                    continue;
+                const auto page = list(Section::Detail, "", playlist, {order, reversed});
+                // Every row still tells its place in the playlist.
+                QCOMPARE(page.size(), listed.size());
+                for (const auto &row : page)
+                    QCOMPARE(row.key, listed[row.number - 1].key);
+                const auto names = titles(page);
+                // The server goes on after the chosen song as the page does.
+                live.playback.playSongs({}, playlist, page[10].key, order, reversed);
+                QTRY_COMPARE_WITH_TIMEOUT(live.playback.time.current.title, names[10], 10000);
+                QTRY_COMPARE_WITH_TIMEOUT(live.held("name"), names.sliced(10), 10000);
+                QCOMPARE(live.playback.time.origin.title, "Sillage check");
+                // Two songs that a search found, then the rest after the second one.
+                live.playback.playSongs({page[3].key, page[7].key}, playlist, page[8].key, order,
+                                        reversed);
+                QTRY_COMPARE_WITH_TIMEOUT(live.playback.time.current.title, names[3], 10000);
+                QTRY_COMPARE_WITH_TIMEOUT(
+                    live.held("name"), (QStringList{names[3], names[7]} + names.sliced(8)), 10000);
+            }
+        }
+        live.playback.control(Action::Stop);
+        live.ask("music/library/remove_item",
+                 {{"media_type", "playlist"}, {"library_item_id", made["item_id"]}});
+        QCOMPARE(warnings.size(), 0);
+        QCOMPARE(failed.size(), 0);
     }
 };
 QTEST_GUILESS_MAIN(LibraryTest)
