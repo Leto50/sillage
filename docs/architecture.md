@@ -37,6 +37,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/PlayerState.qml` and `ui/DemoPlayer.qml` | What plays, what the source allows and the queue around it, which `Navigation` extends. The demo has a queue of its own. See [playing](#playing). |
+| `ui/Dock.qml`, `ui/DockSong.qml` and `ui/VolumeControl.qml` | The player: the song on the left, the progress above the transport in the middle, the volume and the outputs on the right. In a narrow window the progress takes the whole width above the three groups. |
 | `ui/PageToolbar.qml` | The sidebar and the history on the left, the queue and the lyrics on the right above the column that they open, in glass groups over the scrolling page. The home page adds a refresh, because the other pages follow the library by themselves. |
 | `ui/PopupGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, and the small blurred picture that it shares with the toolbar. |
 | `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
@@ -207,6 +208,8 @@ Home, search, settings, collections and missing covers use the theme background,
 
 Pages fill the stage and scroll behind the toolbar and the floating player. Each page keeps the room for them inside its own content, `T.pageTop` above and `T.pageBottom` below. The large page titles start a little higher, at `T.titleTop`, and so do not move from one page to the next. Keyboard focus, restored positions and `ThemeScrollAnchor` take these two strips into account.
 
+The floating player keeps the width that both columns leave it, whether they are open or not, and stays in the middle of the page. Only the width of a column or of the window changes it.
+
 `PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the theme: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
 
 `PopupGlass` is the background of what opens over the window. `Frost` keeps a picture of what lies under it at a ninth of its size, blurs it with `frost.frag`, and `popup.frag` draws the pane and its shadow in one pass. The pane dims what shows through, or lightens it in a light theme, until both text colours of the theme keep a contrast of 4.5:1. Colours that respect this bound stay as they are. With blur off, nothing shows through. The software renderer draws a plain pane with a line around it. Behind a dialog the window is dimmed, and the glass takes the same veil so that it looks as if it lay above it.
@@ -221,7 +224,7 @@ For #9, compare idle and scrolling CPU, GPU time and memory at the same window s
 
 A preliminary #25 check used the Release demo at 1320 × 820 under Xvfb with Mesa llvmpipe and Qt 6.12.1. Each configuration ran in a fresh process for two seconds before one three-second idle sample with `python tests/measure.py PID --seconds 3`. Floating RSS was 250.5 MiB with blur and 245.5 MiB without it. Fixed RSS was 248.8 and 243.3 MiB respectively. All four samples recorded zero extra CPU ticks. These short software OpenGL runs cannot establish GPU cost, interactive performance or a desktop baseline.
 
-Library lists and grids reuse delegates and request async artwork decoding at the display size. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
+Library lists and grids reuse delegates and request async artwork decoding at the display size. A card or the header of a page keeps one decoding size, such as `T.cardPixels`, when its width changes. Otherwise a column that opens would load every cover again and leave gaps meanwhile. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
 
 The [theme guide](themes.md) defines the version 2 contract, precedence, live reload, and the extension boundary for trusted components.
 

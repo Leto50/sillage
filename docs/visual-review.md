@@ -375,10 +375,12 @@ A page that did not load now says so, with **Try again**. Album names stay whole
 
 ### Second pass
 
-The maintainer then went through a second list. These changes were accepted:
+The maintainer then asked for another player, reported covers that flickered, and went through a second list. These changes were accepted:
 
 | Before | Now |
 | --- | --- |
+| The parts of the player were spread over it, and its width followed the open columns. | It has three groups: the song with a larger cover, the progress above the transport, and the volume with the outputs. Its width is the one that both columns leave it, open or not. |
+| The covers of the home page went blank for a moment when a column opened or closed. | They stay in sight. |
 | Playing without an output opened the list of outputs, and the song had to be started again. | The song starts with the chosen output. |
 | A click left the keyboard in the search field, or an outline on a button. | It leaves nothing behind. **Tab** outlines a button, then Return and Space press it. |
 | The title led to the page of the song in the player only. | It does in the right panel and in fullscreen too. In the panel, the cover pauses. |
