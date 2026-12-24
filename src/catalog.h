@@ -35,6 +35,11 @@ class Catalog final : public QAbstractListModel {
         return items.value(index.row());
     }
     Q_INVOKABLE QVariantMap at(int row) const { return items.value(row).toMap(); }
+    // The first row that shows a song under one of these keys, or -1. When it comes several times,
+    // the one that has this number in the playlist, if any.
+    Q_INVOKABLE int locate(const QStringList &keys, int number) const;
+    // The song is somewhere in the list, shown or not.
+    Q_INVOKABLE bool holds(const QStringList &keys) const;
     // An empty list has no order and no search either.
     Q_INVOKABLE void clear();
     Q_INVOKABLE void append(const QVariantList &page);

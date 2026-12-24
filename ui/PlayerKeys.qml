@@ -32,4 +32,16 @@ Item {
         offered: n.canRepeat
         onActivated: n.repeat()
     }
+    // It leads to a song, so it works in a text field too, and leaves it.
+    Shortcut {
+        sequence: "Ctrl+J"
+        autoRepeat: false
+        enabled: keys.free && n.canShowPlaying
+        onActivated: {
+            const written = keys.typing;
+            n.showPlaying();
+            if (written)
+                stage.forceActiveFocus();
+        }
+    }
 }

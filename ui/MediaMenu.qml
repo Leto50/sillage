@@ -11,6 +11,8 @@ GlassMenu {
     property var shown: ({})
     // The song plays already. Playing it again here would only drop the songs that follow it.
     property bool underway: false
+    // For that song, where Ctrl+J leads: the open list, or a playlist, an album or an artist.
+    property var lead: ({})
     readonly property bool onItsAlbum: shown.kind === "album"
         && (place?.page === true || details.album?.key === shown.key)
     readonly property var details: n.withMediaDetails(item)
@@ -37,6 +39,9 @@ GlassMenu {
         // Both stay as they are while the menu closes, and so do its lines.
         underway = entry.kind === "track" && (entry.id ? entry.place === "current" : !rest && n.playsNow(entry.key));
         shown = win.immersive || n.part || !["detail", "track"].includes(n.page) ? {} : n.detail;
+        const spot = underway && n.canShowPlaying ? n.placeOfPlaying() : {};
+        // The list behind the fullscreen player does not show, but what the music comes from has a name.
+        lead = spot.here && !(win.immersive && spot.page) ? {kind: "list"} : spot.page ?? {};
         n.resolveMediaDetails(entry);
         const tall = fullHeight(), wide = implicitWidth;
         let point = anchor.mapToItem(windowContent, position ?? Qt.point(0, anchor.height));
@@ -200,21 +205,35 @@ GlassMenu {
         ready: n.canRemove(menu.item)
         onTriggered: n.removeUpcoming(menu.item)
     }
-    MenuLine { offered: song.offered || record.offered || menu.people.length > 0 }
+    MenuLine { offered: song.offered || whence.offered || record.offered || menu.people.length > 0 }
     MenuChoice {
         id: song
         objectName: "goToSongChoice"
         glyph: "music-2"
         text: qsTr("Go to song")
+        note: menu.underway && !win.immersive ? "Ctrl+I" : ""
         offered: n.canShowTrack && menu.item.kind === "track" && menu.item.key !== menu.shown.key
         onTriggered: n.showTrack(menu.details)
     }
     MenuChoice {
+        id: whence
+        objectName: "showPlayingChoice"
+        glyph: menu.lead.kind === "list" ? "locate-fixed" : "list-music"
+        text: menu.lead.kind === "list" ? qsTr("Show in list")
+            : menu.lead.kind === "playlist" ? qsTr("Go to playlist") : qsTr("Go to tracks by %1").arg(menu.lead.title)
+        note: "Ctrl+J"
+        offered: ["list", "playlist", "artist"].includes(menu.lead.kind)
+        onTriggered: n.showPlaying()
+    }
+    MenuChoice {
         id: record
+        objectName: "goToAlbumChoice"
+        readonly property bool leads: menu.lead.kind === "album"
         glyph: "disc-3"
         text: qsTr("Go to album")
+        note: leads ? "Ctrl+J" : ""
         offered: n.canBrowse && !!menu.details.album?.key && !menu.onItsAlbum
-        onTriggered: n.openLink(menu.details.album, menu.details)
+        onTriggered: leads ? n.showPlaying() : n.openLink(menu.details.album, menu.details)
     }
     Instantiator {
         model: menu.people

@@ -33,12 +33,12 @@ QtObject {
     readonly property string toggleHint: !playing ? qsTr("Play") : canPause ? qsTr("Pause") : qsTr("Stop playback")
     // The queue reached its end. Its last song stays in the player, but nothing goes on from there.
     readonly property bool ended: !demo && player.state.ended
-    // A list may know the playing song by another key than the queue does.
-    readonly property var aliases: demo ? [] : player.state.aliases
+    // The keys of the song in the player. A list may know it by another one than the queue does.
+    readonly property var songKeys: [now.key || ""].concat(Array.from(demo ? [] : player.state.aliases))
     // The same for the album, artist or playlist that it comes from.
     readonly property var originKeys: demo ? [demoPlayer.origin.key] : player.state.originKeys
     function playsNow(key) {
-        return !!key && !ended && (key === now.key || aliases.includes(key));
+        return !!key && !ended && songKeys.includes(key);
     }
     // Whether this song plays, or what the music comes from. A pause changes nothing to it.
     function isCurrent(item) {

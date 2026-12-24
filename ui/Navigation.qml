@@ -456,8 +456,11 @@ PlayerCommands {
         return !!item.key && (browsable(item) || (canPlay && item.playable !== false));
     }
     // The album of a song has the picture of the song until the source sends its own.
+    function pictured(link, song) {
+        return link.kind === "album" && song?.art ? Object.assign({}, link, {art: song.art}) : link;
+    }
     function openLink(link, song) {
-        open(link.kind === "album" && song?.art ? Object.assign({}, link, {art: song.art}) : link);
+        open(pictured(link, song));
     }
     // Shows an album, an artist or a playlist. A song plays, or pauses if it plays already. See `play`
     // for its place.
@@ -478,6 +481,53 @@ PlayerCommands {
         for (const field of ["id", "queue", "output", "index", "place", "playlist", "entry"])
             delete media[field];
         visit("track", media);
+    }
+    // The page of what the music comes from, with its songs: a playlist, an album, or all tracks of an
+    // artist. Nothing when the source does not tell.
+    readonly property var originPage: !origin.key || !browsable(origin) ? null
+        : origin.kind === "artist" ? Object.assign({}, origin, {part: "tracks"}) : origin
+    readonly property var albumPage: {
+        const song = withMediaDetails(now);
+        return song.album?.key ? pictured(song.album, song) : null;
+    }
+    readonly property bool canShowPlaying: canBrowse && !!now.key && now.kind === "track"
+        && !!(originPage || albumPage)
+    function isOpen(place, keys) {
+        return page === "detail" && part === (place.part || "") && keys.includes(detail.key);
+    }
+    // Where the song in the player is among others: `here` when the open list has it, else the page to
+    // open. The album of the song stands in for a source that does not tell, and for a list that the
+    // song has left.
+    function placeOfPlaying() {
+        const listed = catalog.holds(songKeys);
+        if (originPage && !isOpen(originPage, originKeys))
+            return {page: originPage};
+        if (originPage ? listed || loading : listed && view === "tracks" && page !== "search")
+            return {here: true, page: originPage};
+        // The page of an artist only shows a few of their songs.
+        if (listed && view === "artist")
+            return {page: Object.assign({}, detail, {part: "tracks"})};
+        return albumPage && !isOpen(albumPage, [albumPage.key]) ? {page: albumPage} : {};
+    }
+    function showPlaying() {
+        const place = placeOfPlaying();
+        if (place.here)
+            reveal();
+        else if (place.page)
+            navigate({page: "detail", detail: place.page, query: "", position: {playing: true}});
+        else
+            stayed();
+    }
+    // The open list brings the song to the middle of the page, out of a search that does not show it.
+    function reveal() {
+        const shown = () => catalog.locate(songKeys, originPlace) >= 0;
+        if (!shown())
+            list.close();
+        stayed();
+        if (shown())
+            restoreView({playing: true, near: true});
+        else
+            resumeView = Object.assign({}, resumeView, {playing: true});
     }
     function share(link) {
         systemApp.copyText(link);

@@ -136,6 +136,30 @@ class ArrangementTest : public QObject {
         QCOMPARE(list.count(), 1);
     }
 
+    // Where a song is, under any of its keys. The number tells the copies apart.
+    void locate() {
+        auto songs = QList{song("One"), song("Two"), song("One"), song("Three")};
+        for (int at = 0; at < songs.size(); ++at)
+            songs[at].number = at + 1;
+        Catalog list;
+        list.replace(rows(songs));
+        QCOMPARE(list.locate({"three"}, 0), 3);
+        QCOMPARE(list.locate({"other", "two"}, 0), 1);
+        QCOMPARE(list.locate({"one"}, 0), 0);
+        QCOMPARE(list.locate({"one"}, 3), 2);
+        QCOMPARE(list.locate({"one"}, 2), 0);
+        QCOMPARE(list.locate({"other"}, 0), -1);
+        QCOMPARE(list.locate({}, 1), -1);
+        // A search hides it, but the list still has it. So does what the source found.
+        list.arrange(Order::ByTitle, true, "two");
+        QCOMPARE(list.locate({"two"}, 0), 0);
+        QCOMPARE(list.locate({"three"}, 0), -1);
+        QVERIFY(list.holds({"three"}) && !list.holds({"other"}));
+        list.find(rows({song("Far")}));
+        QCOMPARE(list.locate({"far"}, 0), 0);
+        QVERIFY(list.holds({"far"}) && list.holds({"three"}));
+    }
+
     // An order and a search hold for what the list becomes, and the whole list is still there.
     void changes() {
         Catalog list;
