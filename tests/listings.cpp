@@ -315,6 +315,31 @@ class ListingsTest : public QObject {
         QTRY_COMPARE(server.of(playMedia).size(), 5);
         QCOMPARE(played(), QStringList({album, "library://track/5"}));
     }
+    // An output in a group plays the queue of that group, which the server names a little later.
+    void songsForAGroup() {
+        Server server;
+        const QJsonObject nowhere;
+        const bool ended = false;
+        addSpeaker(server, &nowhere, &ended);
+        server.answers.insert("player_queues/get_active_queue", [](const QJsonObject &) {
+            return QJsonObject{{"queue_id", "group"}, {"state", "idle"}};
+        });
+        server.answers.insert("player_queues/items", [](const QJsonObject &args) {
+            return args["queue_id"].toString() == "group"
+                       ? QJsonArray{QJsonObject{{"queue_item_id", "ours"}}}
+                       : QJsonArray();
+        });
+        server.answers.insert(playMedia, [](const QJsonObject &) { return QJsonValue(); });
+        Client client;
+        client.open(server);
+        QTRY_COMPARE(client.playback.deviceModel()->count(), 1);
+        client.playback.choose("speaker");
+        client.playback.playSongs({"library://track/1", "library://track/2"});
+        QTRY_COMPARE(server.of(playMedia).size(), 2);
+        QCOMPARE(server.of(playMedia)[0]["queue_id"].toString(), "speaker");
+        QCOMPARE(server.of(playMedia)[1]["queue_id"].toString(), "group");
+        QCOMPARE(server.of(playMedia)[1]["option"].toString(), "add");
+    }
     void songsOfAList() {
         Server server;
         const QJsonObject nowhere;

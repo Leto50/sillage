@@ -49,8 +49,10 @@ void MusicAssistant::playSongs(QStringList keys) {
     session.request(
         playMedia,
         {{"queue_id", queue}, {"media", first}, {"option", "replace"}, {"shuffle", false}},
-        [this, target = queue, keys, choice = ++choices](QJsonValue) {
-            addSongs({target, keys, choice, {}});
+        [this, target = queue, output = player, keys, choice = ++choices](QJsonValue) {
+            // An output in a group plays the queue of that group. When it was chosen just before
+            // the song, the server has named that queue in the meantime.
+            addSongs({output == player ? queue : target, keys, choice, {}});
         });
 }
 
