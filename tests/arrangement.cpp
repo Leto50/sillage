@@ -254,6 +254,49 @@ class ArrangementTest : public QObject {
         QCOMPARE(list.course(song("Gone").view(), 0, 100)["start"], "");
     }
 
+    // The source sorts the playlist its own way, and goes on with it from there.
+    void adopted() {
+        const auto place = [](Media song, int number) {
+            song.entry = QString::number(number);
+            song.number = number;
+            return song.view();
+        };
+        const auto one = song("The One"), two = song("Two"), again = song("Again");
+        Catalog list;
+        const auto numbers = [&] {
+            QList<int> all;
+            for (int row = 0; row < list.count(); ++row)
+                all << list.at(row)["number"].toInt();
+            return all;
+        };
+        list.replace({place(one, 1), place(two, 2), place(again, 3), place(one, 4)});
+        QVERIFY(!list.adopt({place(again, 3), place(one, 1), place(one, 4), place(two, 2)}));
+        QCOMPARE(numbers(), QList({1, 2, 3, 4}));
+        list.arrange(Order::ByTitle, false, "");
+        QCOMPARE(numbers(), QList({3, 1, 4, 2}));
+        // This source starts a title after its article, and with the last copy of a song.
+        QVERIFY(list.adopt({place(again, 3), place(one, 4), place(one, 1), place(two, 2)}));
+        QCOMPARE(numbers(), QList({3, 4, 1, 2}));
+        // One that does not tell the places has equal copies of a song.
+        const QVariantList unplaced{one.view(), again.view(), two.view(), one.view()};
+        QVERIFY(list.adopt(unplaced));
+        QCOMPARE(numbers(), QList({1, 3, 2, 4}));
+        list.arrange(Order::ByTitle, false, "one");
+        QCOMPARE(numbers(), QList({1, 4}));
+        const auto way = list.course(list.at(0), 0, 100);
+        QCOMPARE(keys(way["songs"]), QStringList({"the one", "the one"}));
+        QCOMPARE(way["start"], "");
+        // Its answer may be about a playlist that changed since.
+        QVERIFY(!list.adopt({place(again, 3), place(one, 1), place(two, 2)}));
+        QVERIFY(!list.adopt({place(one, 5), place(again, 3), place(two, 2), place(one, 1)}));
+        QVERIFY(!list.adopt({song("New").view(), again.view(), two.view(), one.view()}));
+        list.arrange(Order::ByTitle, false, "");
+        QCOMPARE(numbers(), QList({1, 3, 2, 4}));
+        // The next version of the playlist goes by the order of Sillage again.
+        list.replace({place(two, 1), place(one, 2), place(again, 3)});
+        QCOMPARE(numbers(), QList({3, 2, 1}));
+    }
+
     // A long playlist changes its order at once, and keeps its rows: they only show other songs.
     void longList() {
         constexpr int size = 5000;

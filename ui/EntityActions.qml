@@ -5,6 +5,8 @@ Row {
     id: actions
     property QtObject colors: T
     required property var entry
+    // How the page shows its list, for a playlist. See `play` in PlayerCommands.
+    property var place: null
     // There is something to play.
     property bool ready: true
     property bool canShuffle: n.canShuffle
@@ -44,7 +46,7 @@ Row {
         glyph: actions.held ? n.toggleGlyph : "play"
         text: words[pauses ? 1 : 0]
         font.pixelSize: actions.fontSize
-        onClicked: n.toggle(actions.entry)
+        onClicked: n.toggle(actions.entry, actions.place)
         // The second press of a double click would pause what the first one started.
         onDoubleClicked: {}
     }
@@ -78,6 +80,6 @@ Row {
         visible: actions.menu && mediaMenu.available(actions.entry)
         glyph: "ellipsis"
         hint: qsTr("Media actions")
-        onClicked: mediaMenu.showFor(actions.entry, overflow)
+        onClicked: mediaMenu.showFor(actions.entry, overflow, null, actions.place)
     }
 }

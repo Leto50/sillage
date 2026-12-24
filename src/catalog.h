@@ -44,6 +44,11 @@ class Catalog final : public QAbstractListModel {
     Q_INVOKABLE void reorder(const QVariantList &rows);
     // Shows the list in this order, and only the rows that hold every word of the query.
     Q_INVOKABLE void arrange(Provider::Order order, bool reversed, const QString &query);
+    // The source sorted the same list by itself. Its order takes the place of the one that the list
+    // is in, unless it is not about the same rows.
+    Q_INVOKABLE bool adopt(const QVariantList &rows);
+    // The list is in an order that its source found.
+    Q_INVOKABLE bool adopted() const { return sourced; }
     // Shows what the source of the list found in it, until the list is arranged again.
     Q_INVOKABLE void find(const QVariantList &rows);
     Q_INVOKABLE void findMore(const QVariantList &page);
@@ -85,6 +90,7 @@ class Catalog final : public QAbstractListModel {
     QList<qsizetype> places;
     // The rows that are shown come from the source, which searched the list.
     bool given = false;
+    bool sourced = false;
     int seconds = 0;
     QString shared;
 };

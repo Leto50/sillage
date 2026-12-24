@@ -11,6 +11,9 @@ QString identity(const QVariant &item) {
 QString keyOf(const QVariant &item) {
     return item.toMap().value("key").toString();
 }
+QString entryOf(const QVariant &item) {
+    return item.toMap().value("entry").toString();
+}
 bool plays(const QVariant &item) {
     const auto row = item.toMap();
     const auto playable = row.value("playable");
@@ -69,6 +72,36 @@ void Catalog::arrange(Provider::Order order, bool reversed, const QString &query
     refill(search());
     if (before != narrowed())
         emit narrowedChanged();
+}
+
+bool Catalog::adopt(const QVariantList &rows) {
+    if (sorting.order == Order::AsListed || rows.size() != whole.size())
+        return false;
+    // A song that comes several times has as many places. The source may tell which one is which.
+    QHash<QString, QList<qsizetype>> held;
+    for (qsizetype place = 0; place < whole.size(); ++place)
+        held[keyOf(whole[place])] << place;
+    QVariantList sorted;
+    sorted.reserve(rows.size());
+    for (const auto &row : rows) {
+        auto &copies = held[keyOf(row)];
+        const auto entry = entryOf(row);
+        const auto copy =
+            entry.isEmpty()
+                ? copies.cbegin()
+                : std::ranges::find(std::as_const(copies), entry,
+                                    [this](qsizetype place) { return entryOf(whole[place]); });
+        if (copy == copies.cend())
+            return false;
+        sorted << whole[*copy];
+        copies.erase(copy);
+    }
+    ordered = sorted;
+    sourced = true;
+    texts.clear();
+    if (!given)
+        refill(search());
+    return true;
 }
 
 void Catalog::find(const QVariantList &rows) {
@@ -148,6 +181,7 @@ int Catalog::rowOf(const QVariantMap &song, int row) const {
 void Catalog::sort() {
     texts.clear();
     ordered.clear();
+    sourced = false;
     if (sorting.order == Order::AsListed)
         return;
     QList<Arrangement::Line> lines;

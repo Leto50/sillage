@@ -40,6 +40,20 @@ PlayerCommands {
         onRemoved: key => n.forget(key)
         onEdited: n.refresh()
     }
+    list: OpenList {
+        demo: n.demo
+        page: n.page
+        part: n.part
+        detail: n.detail
+        paged: n.paginated
+        section: n.sections[n.page] ?? Source.Tracks
+        rows: n.releases[n.part] || catalog
+        settled: !n.loading || n.appending
+        more: n.more
+        capture: () => n.captureView()
+        onWanted: n.relist()
+        onWidened: behind => n.relax(behind)
+    }
     signal navigated()
     // The requested page is already open.
     signal stayed()
@@ -70,7 +84,7 @@ PlayerCommands {
     // How many items the open library section holds, or 0 while the source has not told.
     property int counted: 0
     property int countTicket: -1
-    readonly property int total: counted || (paginated && !more && !loading ? catalog.count : 0)
+    readonly property int total: counted || (paginated && !list.query && !more && !loading ? catalog.total : 0)
     property bool panel: false
     // The right panel shows lyrics instead of the queue.
     property bool lyricsPanel: false
@@ -93,6 +107,7 @@ PlayerCommands {
             detail,
             query,
             category,
+            list: list.state(),
             position: captureView()
         };
     }
@@ -102,6 +117,7 @@ PlayerCommands {
     function navigate(s) {
         if (s.page === page && s.detail.key === detail.key && (s.detail.part || "") === part && s.query === query
                 && (page !== "search" || (s.category || "all") === category)) {
+            list.close();
             stayed();
             return;
         }
@@ -155,11 +171,13 @@ PlayerCommands {
     }
     function load(s) {
         searches.cancelDraft();
+        list.leave();
         ++generation;
         resumeView = s.position || null;
         // An artist and the pages of all their tracks or albums share the same lists.
         if (page === "detail" && s.page === "detail" && detail.kind === "artist" && s.detail.key === detail.key) {
             detail = s.detail;
+            list.start(s.list);
             view = viewOfPage();
             navigated();
             if (!loading)
@@ -183,6 +201,7 @@ PlayerCommands {
         if (s.page === "search")
             category = s.category || "all";
         page = s.page;
+        list.start(s.list);
         view = viewOfPage();
         if (page === "search") {
             ticket = -1;
@@ -236,7 +255,8 @@ PlayerCommands {
         appending = false;
         if (page !== "search")
             loading = false;
-        if (page === "home" || (background && page !== "playlists"))
+        list.outdate();
+        if (page === "home" || (background && (page !== "playlists" || list.query)))
             refreshSidebar();
         if (page === "search") {
             if (canSearch && query)
@@ -282,7 +302,7 @@ PlayerCommands {
             player.resolveMedia(detail.key, true);
         loading = true;
         targetCount = paginated ? Math.max(catalog.count, resumeView?.count || 0) : 0;
-        if (page === "playlists")
+        if (page === "playlists" && !list.query)
             playlistsTicket = -1;
         requestPage(0);
         if (page === "detail" && detail.kind === "artist" && peersKey !== detail.key) {
@@ -303,7 +323,40 @@ PlayerCommands {
     }
     function requestPage(offset) {
         ticket = player.ticket();
-        player.browse(ticket, sections[page], query, detail.key || "", offset);
+        if (paginated)
+            player.browse(ticket, sections[page], list.query, "", offset, list.order, list.reversed);
+        else
+            player.browse(ticket, sections[page], query, detail.key || "", offset);
+    }
+    // The open library from its first page on, in another order or with another search.
+    function relist() {
+        failed = false;
+        appending = false;
+        pendingRows = [];
+        targetCount = 0;
+        loading = true;
+        requestPage(0);
+    }
+    // The search of the open list ended. The page goes back to where it was before.
+    function relax(behind) {
+        const top = {offset: 0, header: 0, index: -1, count: 0};
+        if (list.library) {
+            ticket = -1;
+            pendingRows = [];
+            appending = false;
+            loading = false;
+            failed = false;
+            more = behind?.more ?? false;
+            if (!behind?.whole) {
+                resumeView = behind?.position ?? top;
+                if (behind?.position)
+                    refresh();
+                else
+                    relist();
+                return;
+            }
+        }
+        restoreView(behind?.position ?? top);
     }
     // The next rows of a list. After a failure, they come when the user asks again, not by scrolling.
     function fetch() {
@@ -341,6 +394,8 @@ PlayerCommands {
         ticket = -1;
         pendingRows = [];
         loading = false;
+        if (page === "detail")
+            list.compare();
         restorePosition();
         if (dirty)
             Qt.callLater(updateLibrary);
@@ -458,7 +513,7 @@ PlayerCommands {
     property Connections backend: Connections {
         target: player
         function onResults(id, data, canContinue) {
-            if (n.searches.receive(id, data, canContinue))
+            if (n.searches.receive(id, data, canContinue) || n.list.adopt(id, data, canContinue))
                 return;
             if (id === n.playlistsTicket) {
                 n.playlistsTicket = -1;
@@ -473,10 +528,10 @@ PlayerCommands {
                     n.finish();
             } else if (id === n.ticket) {
                 if (n.appending) {
-                    catalog.append(data);
+                    n.list.extend(data);
                 } else {
                     // A refresh spans every loaded page. Publish only the complete snapshot.
-                    if (n.page === "playlists" && !n.pendingRows.length)
+                    if (n.page === "playlists" && !n.list.query && !n.pendingRows.length)
                         sidebarPlaylists.replace(data);
                     for (const row of data)
                         n.pendingRows.push(row);
@@ -484,7 +539,7 @@ PlayerCommands {
                         n.requestPage(n.pendingRows.length);
                         return;
                     }
-                    n.publish(n.pendingRows);
+                    n.list.receive(n.pendingRows);
                 }
                 n.more = n.paginated && canContinue && data.length > 0;
                 n.finish();
@@ -503,6 +558,8 @@ PlayerCommands {
                 return;
             if (id === n.ticket) {
                 n.failed = true;
+                if (n.paginated && !n.appending)
+                    n.list.refuse();
                 n.finish();
             }
         }

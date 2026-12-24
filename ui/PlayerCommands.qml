@@ -5,8 +5,9 @@ import "Demo.js" as Demo
 // What the user asks of the player, and of the songs, albums and playlists that the pages show.
 PlayerState {
     property PlaylistStore playlists
-    // The open album, artist, playlist or song.
+    // The open album, artist, playlist or song, and how the user looks at its list.
     property var detail: ({})
+    property OpenList list
     signal alert(string msg)
     // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
     // the user chooses.
@@ -93,58 +94,50 @@ PlayerState {
         else
             play(item, false, place);
     }
-    // Starts something from its beginning. The place of a song says what follows it: `{page: true}` is
-    // the rest of the open album or playlist, `{list, row}` the rest of a list. Without one, it is alone.
+    // Starts something from its beginning. The place of a song says what follows it: `{list, row}` is
+    // the rest of a list, and `page` tells that the open album or playlist is what plays there.
+    // Without a place, it is alone. A playlist has one too when the page shows it in another way.
     function play(item, shuffle = false, place = null) {
         if (!canPlay || (shuffle && !canShuffle) || item.playable === false) return;
+        const song = shuffle ? null : startOf(item, place);
         if (demo) {
-            playDemo(item, place);
+            playDemo(item, song, place);
             return;
         }
         if (canOutput && !player.state.id && !player.state.waiting) {
             outputWanted(() => play(item, shuffle, place));
             return;
         }
-        if (item.kind === "track" && place?.page)
-            player.play(detail.key, item.key, shuffle);
-        else if (item.kind === "track" && place?.list)
-            player.playSongs(following(item, place).map(song => song.key));
-        else
+        // A library has far more songs than a queue needs.
+        const most = 100;
+        if (song && place.page && list.sourced()) {
+            const course = place.list.course(song, place.row, most);
+            player.playSongs(course.songs.map(row => row.key), course.start ? detail.key : "", course.start,
+                             list.order, list.reversed);
+        } else if (song && place.list) {
+            player.playSongs(place.list.following(song, place.row, most).map(row => row.key));
+        } else if (song) {
+            player.play(detail.key, song.key, false);
+        } else {
             player.play(item.key, "", shuffle);
-    }
-    // The songs of a list from one of them on. A library has far more of them than a queue needs.
-    function following(item, place) {
-        const first = rowOf(item, place);
-        if (first < 0)
-            return [item];
-        const songs = [];
-        for (let row = first; row < place.list.count && songs.length < 100; ++row) {
-            const song = place.list.at(row);
-            if (song.kind === "track" && song.key && song.playable !== false)
-                songs.push(song);
         }
-        return songs;
     }
-    // The list may have changed since the user saw this song, under an open menu for example.
-    function rowOf(item, place) {
-        if (place.list.at(place.row).key === item.key)
-            return place.row;
-        for (let row = 0; row < place.list.count; ++row) {
-            if (place.list.at(row).key === item.key)
-                return row;
-        }
-        return -1;
+    // The song of the list to start with, if any.
+    function startOf(item, place) {
+        if (item.kind === "track")
+            return place ? item : null;
+        return place?.list?.count && !list.plain ? place.list.at(place.row) : null;
     }
     function demoSongs(item) {
         return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)
             : Demo.detail(item).filter(song => song.kind === "track");
     }
-    function playDemo(item, place) {
-        const song = item.kind === "track";
-        const source = !song ? item : place?.page ? detail : {};
-        const songs = song && place?.list ? following(item, place) : demoSongs(source.key ? source : item);
-        const from = song ? Math.max(0, songs.findIndex(row => row.key === item.key)) : 0;
-        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? from + 1 : 0);
+    function playDemo(item, song, place) {
+        const source = item.kind !== "track" ? item : place?.page ? detail : {};
+        const songs = song && place.list ? place.list.following(song, place.row, 1000)
+            : demoSongs(source.key ? source : item);
+        const from = song ? Math.max(0, songs.findIndex(row => row.key === song.key)) : 0;
+        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? playlists.tracks(source).length : 0);
     }
     function cmd(name, value = 0) {
         if (!demo) {

@@ -117,7 +117,8 @@ QtObject {
         return demoTracks[playlist.key] ?? numbered(playlist.key, Demo.detail(playlist));
     }
     function numbered(key, rows) {
-        return rows.map((row, index) => Object.assign({}, row, {playlist: key, entry: String(index + 1)}));
+        return rows.map((row, index) => Object.assign({}, row,
+            {playlist: key, entry: String(index + 1), number: index + 1}));
     }
     function keep(key, rows) {
         demoTracks = Object.assign({}, demoTracks, {[key]: numbered(key, rows)});

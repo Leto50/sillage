@@ -17,20 +17,22 @@ struct Shell {
     QObject *nav = nullptr;
     Output speaker{"speaker", "Speaker", 50, true, {}};
 
-    // Without a chosen output, the user still has to pick one.
-    void open(const QSize &size = {1440, 900}, bool chosen = true) {
+    // Without a chosen output, the user still has to pick one. The demo has no source.
+    void open(const QSize &size = {1440, 900}, bool chosen = true, bool demo = false) {
         source = std::make_unique<FakeProvider>();
         source->defer = source->hasPanels = source->hasSearch = source->selectable = true;
         source->hasLyrics = source->hasVolume = source->hasShuffling = source->hasPlaylists = true;
         ui = std::make_unique<Interface>(*source);
         ui->system.setPreference("motion", "off");
         engine = std::make_unique<QQmlApplicationEngine>();
-        ui->load(*engine, false);
+        ui->load(*engine, demo);
         QVERIFY(!engine->rootObjects().isEmpty());
         window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
         QVERIFY(window && resized(window, size) && focused(window));
         nav = window->findChild<QObject *>("navigation");
         QVERIFY(nav);
+        if (demo)
+            return;
         ui->session.restore();
         emit source->outputs({speaker});
         if (chosen)

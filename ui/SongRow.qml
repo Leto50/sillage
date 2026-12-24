@@ -14,7 +14,7 @@ Control {
     property bool current: false
     // Under the title of a brief row: the album, unless the page shows several artists.
     property bool credited: false
-    // What follows the song when it plays. See `play` in Navigation.
+    // What follows the song when it plays. See `play` in PlayerCommands.
     property var place: null
     property bool timed: true
     readonly property bool mediaTarget: true

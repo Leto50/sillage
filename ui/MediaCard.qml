@@ -6,7 +6,7 @@ Control {
     id: card
     property QtObject colors: T
     required property var entry
-    // What follows a song when it plays. See `play` in Navigation.
+    // What follows a song when it plays. See `play` in PlayerCommands.
     property var place: null
     readonly property bool mediaTarget: true
     readonly property bool pointed: hover.hovered
