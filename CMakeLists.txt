@@ -100,6 +100,12 @@ if(BUILD_TESTING)
   add_test(NAME listings COMMAND listings_test)
   set_tests_properties(listings PROPERTIES
     ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-listings" TIMEOUT 60)
+  # The orders and the search of the library, and what plays from a sorted playlist.
+  qt_add_executable(library_test tests/library.cpp)
+  target_link_libraries(library_test PRIVATE musicassistant Qt6::Test)
+  add_test(NAME library COMMAND library_test)
+  set_tests_properties(library PROPERTIES
+    ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-library" TIMEOUT 60)
   qt_add_executable(playlists_test tests/playlists.cpp)
   target_link_libraries(playlists_test PRIVATE musicassistant Qt6::Test Qt6::QuickControls2)
   add_test(NAME playlists COMMAND playlists_test)
