@@ -15,7 +15,8 @@ Item {
     readonly property string trackKey: n.now.key || ""
     // Restarting a timer stops it for an instant, so its running state would flicker.
     property bool awake: true
-    property bool keyboard: false
+    // Tab has outlined one of the controls.
+    readonly property bool keyboard: !!win.activeFocusItem?.visualFocus
     property bool queue: false
     property bool lyricsFocus: false
     readonly property real inset: Math.min(width, height) * 0.035
@@ -51,7 +52,8 @@ Item {
     onVisibleChanged: if (visible) wake()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space && n.canPlay) {
-            n.cmd(Source.Toggle);
+            if (!event.isAutoRepeat)
+                n.cmd(Source.Toggle);
             event.accepted = true;
         }
         wake();
@@ -69,7 +71,6 @@ Item {
     Connections {
         target: win
         function onActiveFocusItemChanged() {
-            view.keyboard = !!win.activeFocusItem?.visualFocus;
             wake();
         }
     }

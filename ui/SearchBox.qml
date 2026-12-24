@@ -10,7 +10,8 @@ Field {
     // True while the selector accepts keyboard input, excluding its closing animation.
     property bool suggesting: false
     signal resultsRequested
-    signal entityOpened
+    // A suggestion was chosen, so the field needs the focus no more.
+    signal finished
 
     readonly property bool light: T.bg.hslLightness > 0.5
     implicitHeight: T.tight ? 31 : 36
@@ -47,13 +48,13 @@ Field {
     }
     function choose(item) {
         dismiss();
+        // The list of outputs can open next, and takes the focus then.
+        finished();
         // A suggested track starts on its own, whatever page is open behind the selector.
-        if (item.kind === "track") {
+        if (item.kind === "track")
             n.play(item);
-            return;
-        }
-        n.open(item);
-        entityOpened();
+        else
+            n.open(item);
     }
     function submit() {
         const query = text.trim();
@@ -162,7 +163,10 @@ Field {
         y: box.height + T.gap
         selectorHeight: box.selectorHeight
         onChosen: item => box.choose(item)
-        onSubmitted: box.submit()
+        onSubmitted: {
+            box.submit();
+            box.finished();
+        }
         onAboutToHide: {
             box.suggesting = false;
             n.searches.cancelDraft();

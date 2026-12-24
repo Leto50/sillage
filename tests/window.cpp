@@ -1,75 +1,15 @@
-#include "fake_provider.h"
-#include "settled.h"
+#include "shell.h"
 #include <QPointer>
-#include <QQmlIncubationController>
-#include <QQuickItem>
-#include <QQuickStyle>
-#include <QQuickWindow>
-#include <QSettings>
 #include <algorithm>
-#include <memory>
 
-// The window around the pages: the place of the player, what the keys reach, and what a click
-// leaves behind.
-class WindowTest : public QObject {
+// The window around the pages: the place of the player, what each page says, and the large picture.
+class WindowTest : public QObject, private Shell {
     Q_OBJECT
 
-    std::unique_ptr<FakeProvider> source;
-    std::unique_ptr<Interface> ui;
-    std::unique_ptr<QQmlApplicationEngine> engine;
-    QQuickWindow *window = nullptr;
-    QObject *nav = nullptr;
-
-    void open(const QSize &size = {1440, 900}) {
-        source = std::make_unique<FakeProvider>();
-        source->defer = source->hasPanels = source->hasSearch = source->selectable = true;
-        source->hasLyrics = true;
-        ui = std::make_unique<Interface>(*source);
-        ui->system.setPreference("motion", "off");
-        engine = std::make_unique<QQmlApplicationEngine>();
-        ui->load(*engine, false);
-        QVERIFY(!engine->rootObjects().isEmpty());
-        window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
-        QVERIFY(window && resized(window, size) && focused(window));
-        nav = window->findChild<QObject *>("navigation");
-        QVERIFY(nav);
-        ui->session.restore();
-        emit source->outputs({{"speaker", "Speaker", 50, true, {}}});
-        emit source->session.outputRequested("speaker");
-    }
-    // Delegates belong to the visual tree, not to the object tree.
-    QQuickItem *item(const QString &name, QQuickItem *from = nullptr) {
-        for (auto *child : (from ? from : window->contentItem())->childItems()) {
-            if (!child->isVisible())
-                continue;
-            if (child->objectName() == name && child->height() > 0)
-                return child;
-            if (auto *match = item(name, child))
-                return match;
-        }
-        return nullptr;
-    }
-    static QRectF area(QQuickItem *item) { return item->mapRectToScene(item->boundingRect()); }
-    void click(QQuickItem *target, Qt::MouseButton button = Qt::LeftButton) {
-        QVERIFY(target);
-        QTest::mouseClick(window, button, Qt::NoModifier, settled(target).center().toPoint());
-    }
-
   private slots:
-    void initTestCase() {
-        QCoreApplication::setOrganizationName("SillageTests");
-        QCoreApplication::setApplicationName("window_test");
-        QQuickStyle::setStyle("Basic");
-        qmlRegisterUncreatableType<Provider>("Sillage", 1, 0, "Source", "Enumerations");
-    }
+    void initTestCase() { prepare("window_test"); }
     void init() { QSettings().clear(); }
-    void cleanup() {
-        engine.reset();
-        ui.reset();
-        source.reset();
-        window = nullptr;
-        QSettings().clear();
-    }
+    void cleanup() { close(); }
 
     // The player has the width that both columns leave it, whether they are open or not, and stays
     // in the middle of the page.
@@ -151,13 +91,13 @@ class WindowTest : public QObject {
         QTRY_VERIFY(source->history.contains(section));
         source->answer(section, page == "detail" ? QList<Media>{} : rows);
 
-        // A row that leaves the window can take its pictures away.
+        // A row that leaves the window can take its pictures away. The one of a playlist is hidden
+        // where a shader draws it.
         QList<QPointer<QQuickItem>> pictures;
         const auto find = [&](auto &&self, QQuickItem *from) -> void {
-            for (auto *child : from->childItems()) {
+            for (auto *child : from->isVisible() ? from->childItems() : QList<QQuickItem *>()) {
                 const auto url = child->property("source").toUrl().toString();
-                if (child->isVisible() && url.startsWith("qrc:/assets/art/") &&
-                    child->property("asynchronous").isValid())
+                if (url.startsWith("qrc:/assets/art/") && child->property("asynchronous").isValid())
                     pictures << child;
                 self(self, child);
             }

@@ -149,7 +149,7 @@ ColumnLayout {
         selectorHeight: win.shellHeight - column.y - height - 2 * T.gap
             - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
         onResultsRequested: content.item?.focusSearchResults?.()
-        onEntityOpened: stage.forceActiveFocus()
+        onFinished: stage.forceActiveFocus()
     }
     Destination {
         target: "home"

@@ -7,10 +7,16 @@ ApplicationWindow {
     readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
     readonly property bool shown: visible && visibility !== Window.Minimized
+    // The keys write in a text field, or press what Tab outlined. A slider only takes the arrows.
+    readonly property bool keysTaken: activeFocusItem instanceof TextInput
+        || !(activeFocusItem instanceof Scrub)
+            && (activeFocusItem?.visualFocus ?? activeFocusItem?.mediaTarget ?? false)
     readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !playlistDialogs.active && !immersive
     property bool immersive: false
     property int priorVisibility: Window.Windowed
     property Item priorFocus
+    // Tab had outlined it.
+    property bool priorOutline: false
     property bool showWords: true
     readonly property bool immersiveQueue: (immersiveLoader.item as ImmersivePlayer)?.queue ?? false
     readonly property SearchBox search: sideContent.search
@@ -20,7 +26,9 @@ ApplicationWindow {
             return;
         search.dismiss();
         closeMenus();
-        priorFocus = activeFocusItem;
+        // A text field does not get the keyboard back.
+        priorFocus = activeFocusItem instanceof TextInput ? null : activeFocusItem;
+        priorOutline = activeFocusItem?.visualFocus ?? false;
         priorVisibility = visibility;
         immersive = true;
         showFullScreen();
@@ -30,7 +38,8 @@ ApplicationWindow {
             return;
         immersive = false;
         visibility = priorVisibility;
-        (priorFocus?.visible && priorFocus.enabled ? priorFocus : stage).forceActiveFocus();
+        const back = priorFocus?.visible && priorFocus.enabled ? priorFocus : stage;
+        back.forceActiveFocus(priorOutline ? Qt.TabFocusReason : Qt.OtherFocusReason);
         priorFocus = null;
     }
     Shortcut {
@@ -173,7 +182,8 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Space"
-        enabled: win.windowShortcutsEnabled && !win.menuOpen && n.canPlay && !search.activeFocus && !win.activeFocusItem?.mediaTarget && n.page !== "settings"
+        autoRepeat: false
+        enabled: win.windowShortcutsEnabled && !win.menuOpen && n.canPlay && !win.keysTaken
         onActivated: n.cmd(Source.Toggle)
     }
     Shortcut {
@@ -587,6 +597,10 @@ ApplicationWindow {
             id: hide
             interval: 4600
         }
+    }
+    ClickFocus {
+        id: clicks
+        rest: immersiveLoader.item as Item ?? stage
     }
     property int step: 0
     function exercise() {

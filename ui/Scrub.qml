@@ -6,6 +6,7 @@ Slider {
     padding: 0
     implicitHeight: T.pad
     implicitWidth: T.dock
+    focusPolicy: Qt.TabFocus
     // Optional loudness envelope drawn instead of the line, one level per bar. Empty keeps the
     // standard bar.
     property var envelope: []

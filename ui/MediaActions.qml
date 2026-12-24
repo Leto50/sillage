@@ -24,7 +24,6 @@ RowLayout {
             property bool mediaTarget: true
             anchors.fill: parent
             visible: actions.reveal || activeFocus
-            focusPolicy: Qt.TabFocus
             glyph: "plus"
             hint: qsTr("Add to queue")
             onClicked: n.enqueue(actions.entry)
@@ -52,7 +51,6 @@ RowLayout {
             property bool mediaTarget: true
             anchors.fill: parent
             visible: actions.alwaysShowMenu || actions.reveal || activeFocus
-            focusPolicy: Qt.TabFocus
             glyph: T.immersive ? "" : "ellipsis"
             text: T.immersive ? "⋯" : ""
             hint: qsTr("Media actions")

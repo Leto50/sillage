@@ -805,7 +805,8 @@ class ProviderTest : public QObject {
                 if (group->isVisible() && group->property("glass").toBool())
                     panes.append(
                         {group->mapRectToScene(group->boundingRect()), group->height() / 2});
-            QCOMPARE(panes.size(), 4);
+            // The player, the buttons on the left and the ones that open a column.
+            QCOMPARE(panes.size(), 3);
             // Signed distance to a rounded rectangle, positive outside.
             const auto away = [](QPointF at, QRectF box, qreal radius) {
                 const qreal x = std::abs(at.x() - box.center().x()) - box.width() / 2 + radius;
@@ -1929,7 +1930,7 @@ class ProviderTest : public QObject {
         const auto page = nav->property("page");
         const auto state = window->visibility();
         enter->forceActiveFocus(Qt::TabFocusReason);
-        click(enter);
+        QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
         QPointer<QQuickItem> scene = window->findChild<QQuickItem *>("immersivePlayer");
         QVERIFY(scene && !dock->isVisible());
@@ -1966,6 +1967,11 @@ class ProviderTest : public QObject {
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(window->visibility(), QWindow::FullScreen);
+        // The controls and the words stay awake while one of them has the outline.
+        QVERIFY(overflow->property("visualFocus").toBool());
+        QVERIFY(scene->property("keyboard").toBool());
+        scene->forceActiveFocus(Qt::MouseFocusReason);
+        QVERIFY(!scene->property("keyboard").toBool());
         const auto words = LyricsFormat::fromLrc(
             u"[00:01]<00:01>First <00:03>& <test>\n[00:05]Second\n[00:08]\n[00:10]Last", 120000);
         emit source.lyricsFound(source.lyricTickets.last(), words);
@@ -2087,6 +2093,7 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(!scene);
         QVERIFY(dock->isVisible() && !ui.lyrics.enabled());
         QCOMPARE(window->activeFocusItem(), enter);
+        QVERIFY(enter->property("visualFocus").toBool());
         QCOMPARE(nav->property("page"), page);
         QCOMPARE(ui.playback.queueModel()->count(), 1);
         QCOMPARE(ui.playback.time.state, Transport::Paused);
@@ -2118,6 +2125,8 @@ class ProviderTest : public QObject {
             click(window->findChild<QQuickItem *>("exitImmersive"));
         }
         QTRY_COMPARE(window->visibility(), state);
+        // The pointer took over from the keyboard, so nothing keeps the outline.
+        QTRY_COMPARE(window->activeFocusItem(), window->findChild<QQuickItem *>("stage"));
     }
     void immersiveQueue() {
         const auto previous = QCoreApplication::applicationName();

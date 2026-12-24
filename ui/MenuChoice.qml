@@ -25,6 +25,16 @@ MenuItem {
     Accessible.checkable: on
     Accessible.checked: on
     Accessible.description: note
+    // The pointer takes over from the keyboard.
+    onTriggered: if (hovered && menu)
+        menu.keyed = false
+    // The key that opened the menu can still be down. It chooses nothing until it is pressed again.
+    Keys.onPressed: event => held(event)
+    Keys.onReleased: event => held(event)
+    function held(event) {
+        event.accepted = event.isAutoRepeat
+            && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
+    }
     HoverHandler {
         enabled: choice.enabled
         cursorShape: Qt.PointingHandCursor

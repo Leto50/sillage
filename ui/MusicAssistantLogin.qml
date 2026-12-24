@@ -66,8 +66,6 @@ Column {
             primary: true
             text: qsTr("Connect")
             font.pixelSize: form.welcome ? 15 : T.body
-            Keys.onReturnPressed: clicked()
-            Keys.onEnterPressed: clicked()
             onClicked: form.submit()
         }
         PaneButton {

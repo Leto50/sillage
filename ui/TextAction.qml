@@ -8,10 +8,7 @@ ActionButton {
     rightPadding: 0
     implicitWidth: Math.ceil(leftPadding + implicitContentWidth)
     implicitHeight: 24
-    focusPolicy: Qt.StrongFocus
     tint: hovered || visualFocus ? colors.text : colors.dim
-    Keys.onReturnPressed: clicked()
-    Keys.onEnterPressed: clicked()
     topInset: -4
     bottomInset: -4
     leftInset: -8

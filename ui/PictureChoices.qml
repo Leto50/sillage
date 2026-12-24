@@ -31,7 +31,7 @@ Grid {
             width: choices.cell
             height: picture.height + 9 + caption.height
             hoverEnabled: true
-            focusPolicy: Qt.StrongFocus
+            focusPolicy: Qt.TabFocus
             text: modelData.text
             Accessible.role: Accessible.RadioButton
             Accessible.name: choices.label + ", " + text

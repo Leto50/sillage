@@ -114,7 +114,6 @@ Control {
                 anchors.fill: parent
                 visible: r.favoriteAvailable && (r.revealActions || activeFocus)
                 enabled: n.canSetPreference(r.entry, false)
-                focusPolicy: Qt.TabFocus
                 glyph: r.favorite === true ? "heart-filled" : "heart"
                 tint: r.favorite === true ? r.colors.mark : r.colors.dim
                 hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
@@ -137,7 +136,6 @@ Control {
                 anchors.fill: cover
                 size: T.icon
                 visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
-                focusPolicy: Qt.TabFocus
                 glyph: r.current ? n.toggleGlyph : "play"
                 hint: r.current ? n.toggleHint : qsTr("Play track")
                 tint: "white"
@@ -159,7 +157,6 @@ Control {
                 x: T.border * 2 - width / 2
                 y: (parent.height - r.height) / 2
                 visible: r.upcoming && n.canRemove(r.entry) && (r.revealActions || activeFocus)
-                focusPolicy: Qt.TabFocus
                 hint: qsTr("Remove from queue")
                 background: Item {
                     Rectangle {

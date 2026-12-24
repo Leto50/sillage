@@ -79,7 +79,6 @@ Control {
         width: size + 12
         height: width
         anchors.verticalCenter: parent.verticalCenter
-        focusPolicy: Qt.TabFocus
     }
 
     LabelText {
@@ -122,7 +121,6 @@ Control {
                 sourceComponent: ActionButton {
                     objectName: "trackPlayShortcut"
                     property bool mediaTarget: true
-                    focusPolicy: Qt.TabFocus
                     glyph: row.current ? n.toggleGlyph : "play"
                     size: 16
                     hint: row.current ? n.toggleHint : qsTr("Play track")

@@ -153,7 +153,7 @@ Item {
             visible: n.playlists.canCreate
             glyph: "plus"
             text: qsTr("New playlist")
-            focusPolicy: Qt.StrongFocus
+            focusPolicy: Qt.TabFocus
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             Keys.onDownPressed: choices.forceActiveFocus(Qt.TabFocusReason)
@@ -308,8 +308,6 @@ Item {
                 id: keepPlaylist
                 objectName: "keepPlaylist"
                 text: qsTr("Cancel")
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
                 onClicked: erasing.close()
             },
             ActionButton {
@@ -318,8 +316,6 @@ Item {
                 primary: true
                 danger: true
                 text: qsTr("Delete")
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
                 onClicked: {
                     const playlist = erasing.target;
                     erasing.close();

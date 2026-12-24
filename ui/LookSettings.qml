@@ -156,7 +156,7 @@ SettingsTab {
                     width: 39
                     height: 39
                     hoverEnabled: true
-                    focusPolicy: Qt.StrongFocus
+                    focusPolicy: Qt.TabFocus
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: qsTr("Accent %1").arg(modelData)
                     Accessible.checkable: true

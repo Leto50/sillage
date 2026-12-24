@@ -41,7 +41,6 @@ SongRow {
         x: row.columns.coverX + 2 - width / 2
         y: (row.height - row.columns.cover) / 2 + 2 - height / 2
         visible: n.canRemove(row.entry) && (row.revealed || activeFocus)
-        focusPolicy: Qt.TabFocus
         hint: qsTr("Remove from queue")
         background: Item {
             Rectangle {

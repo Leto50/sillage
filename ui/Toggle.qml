@@ -9,7 +9,7 @@ AbstractButton {
     implicitWidth: 42
     implicitHeight: 37
     hoverEnabled: true
-    focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : T.muted
     Accessible.role: Accessible.CheckBox
     Accessible.name: label

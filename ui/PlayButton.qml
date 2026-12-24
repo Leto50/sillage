@@ -12,7 +12,6 @@ GlassButton {
     property bool mediaTarget: true
     visible: n.canPlay && entry.playable !== false && (revealed || activeFocus)
     fill: T.overlay
-    focusPolicy: Qt.TabFocus
     glyph: held ? n.toggleGlyph : "play"
     hint: held ? n.toggleHint : qsTr("Play now")
     onClicked: n.toggle(entry, place)

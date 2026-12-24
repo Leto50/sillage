@@ -130,12 +130,9 @@ Column {
                 text: modelData[1]
                 tint: active || hovered ? T.text : T.dim
                 icon.color: T.mark
-                focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.CheckBox
                 Accessible.checkable: true
                 Accessible.checked: active
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
                 onClicked: discord.set(key, !active)
                 background: Rectangle {
                     radius: height / 2

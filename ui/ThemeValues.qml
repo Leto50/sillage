@@ -13,7 +13,7 @@ Column {
         objectName: "themeValues"
         implicitHeight: 36
         text: qsTr("Font and colors")
-        focusPolicy: Qt.StrongFocus
+        focusPolicy: Qt.TabFocus
         Accessible.role: Accessible.Button
         Accessible.description: values.open ? qsTr("Open") : qsTr("Closed")
         Keys.onReturnPressed: clicked()

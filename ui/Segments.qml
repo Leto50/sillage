@@ -70,13 +70,10 @@ Item {
                 tint: active || hovered ? colors.text : colors.dim
                 font.pixelSize: T.tight ? 13 : T.body
                 font.weight: active ? T.semibold : Font.Medium
-                focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: segments.label ? segments.label + ", " + text : text
                 Accessible.checkable: true
                 Accessible.checked: active
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
                 onClicked: segments.chosen(modelData.value, visualFocus)
                 background: Rectangle {
                     radius: height / 2

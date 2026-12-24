@@ -6,6 +6,9 @@ import QtQuick.Layouts
 AbstractButton {
     id: fold
     text: qsTr("Previous tracks")
+    focusPolicy: Qt.TabFocus
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
     Accessible.name: qsTr("Hide previous tracks")
     contentItem: RowLayout {
         // The columns of the rows below: durations, then actions.

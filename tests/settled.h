@@ -4,9 +4,10 @@
 #include <QSignalSpy>
 #include <QTest>
 
-// Waits for the next frame. Until then, items keep the places of the previous layout.
+// Waits for the next frame. Until then, items keep the places of the previous layout. A frame that
+// another thread still draws belongs to that layout, so its end does not count.
 inline void drawn(QQuickWindow *window) {
-    QSignalSpy frames(window, &QQuickWindow::frameSwapped);
+    QSignalSpy frames(window, &QQuickWindow::afterAnimating);
     window->update();
     frames.wait();
 }

@@ -76,7 +76,6 @@ Row {
         width: height
         height: actions.side
         visible: actions.menu && mediaMenu.available(actions.entry)
-        focusPolicy: Qt.TabFocus
         glyph: "ellipsis"
         hint: qsTr("Media actions")
         onClicked: mediaMenu.showFor(actions.entry, overflow)

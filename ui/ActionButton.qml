@@ -15,6 +15,8 @@ Button {
     property string hint: ""
     property int size: T.icon
     property int cursor: Qt.PointingHandCursor
+    // Tab reaches a button. A click does not leave the focus on it.
+    focusPolicy: Qt.TabFocus
     readonly property color fill: danger ? T.danger : T.fill
     readonly property color onFill: danger ? T.onDanger : T.onFill
     property color tint: primary ? onFill : active ? b.colors.mark : b.colors.text
@@ -65,6 +67,13 @@ Button {
     ToolTip.text: hint
     ToolTip.delay: T.tooltipDelay
     Accessible.name: hint || text
+    // Return presses a button as Space does. A key that stays down counts once.
+    Keys.onReturnPressed: event => enter(event)
+    Keys.onEnterPressed: event => enter(event)
+    function enter(event) {
+        if (!event.isAutoRepeat)
+            clicked();
+    }
     HoverHandler {
         enabled: b.enabled
         cursorShape: b.cursor

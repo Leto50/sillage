@@ -9,6 +9,8 @@ Popup {
     property string lead: ""
     // As wide as the dialog may be.
     property int breadth: 420
+    // Whether the keyboard opened it, and still has it.
+    property bool keyed: false
     default property alias content: body.data
     // The buttons, at the right end of the last line.
     property alias answers: foot.data
@@ -21,12 +23,20 @@ Popup {
     Overlay.modal: Rectangle {
         color: T.scrim
     }
+    Overlay.onPressed: keyed = false
+    onAboutToShow: keyed = win.openMenu?.keyed ?? win.activeFocusItem?.visualFocus ?? false
+    onClosed: clicks.resume(keyed)
     background: PopupGlass {
         radius: 20
         veil: T.scrim.a
     }
     contentItem: ColumnLayout {
         spacing: 0
+        PointHandler {
+            acceptedButtons: Qt.AllButtons
+            onActiveChanged: if (active)
+                dialog.keyed = false
+        }
         LabelText {
             Layout.fillWidth: true
             text: dialog.title
