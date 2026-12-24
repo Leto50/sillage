@@ -6,6 +6,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSettings>
+#include <functional>
 #include <memory>
 
 // The whole window with a scripted source and one output, and what a user does in it.
@@ -16,12 +17,17 @@ struct Shell {
     QQuickWindow *window = nullptr;
     QObject *nav = nullptr;
     Output speaker{"speaker", "Speaker", 50, true, {}};
+    // Changes what the source can do before the window asks.
+    std::function<void(FakeProvider &)> limits;
 
     // Without a chosen output, the user still has to pick one. The demo has no source.
     void open(const QSize &size = {1440, 900}, bool chosen = true, bool demo = false) {
         source = std::make_unique<FakeProvider>();
         source->defer = source->hasPanels = source->hasSearch = source->selectable = true;
-        source->hasLyrics = source->hasVolume = source->hasShuffling = source->hasPlaylists = true;
+        source->hasLyrics = source->hasVolume = source->hasPlaylists = true;
+        source->hasShuffling = source->hasRepeating = true;
+        if (limits)
+            limits(*source);
         ui = std::make_unique<Interface>(*source);
         ui->system.setPreference("motion", "off");
         engine = std::make_unique<QQmlApplicationEngine>();

@@ -22,8 +22,8 @@ RowLayout {
         visible: n.canShuffle
         glyph: "shuffle"
         active: player.state.shuffle
-        hint: qsTr("Shuffle")
-        onClicked: n.cmd(Source.Shuffle, active ? 0 : 1)
+        hint: qsTr("Shuffle (Ctrl+S)")
+        onClicked: n.shuffle()
     }
     Step {
         enabled: n.canPlay
@@ -45,10 +45,10 @@ RowLayout {
         onClicked: n.cmd(Source.Next)
     }
     Mode {
-        visible: n.canPlay && player.supports(Source.Repeating)
+        visible: n.canRepeat
         glyph: player.state.repeat === 2 ? "repeat-1" : "repeat"
         active: player.state.repeat !== 0
-        hint: qsTr("Repeat")
-        onClicked: n.cmd(Source.RepeatMode, player.state.repeat === 1 ? 2 : active ? 0 : 1)
+        hint: qsTr("Repeat (Ctrl+R)")
+        onClicked: n.repeat()
     }
 }

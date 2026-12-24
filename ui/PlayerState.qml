@@ -20,6 +20,7 @@ QtObject {
     readonly property bool canLocal: online && player.supports(Source.LocalAudio)
     readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
     readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
+    readonly property bool canRepeat: canPlay && player.supports(Source.Repeating)
     readonly property bool canLyrics: online && (demo || player.supports(Source.Lyrics))
 
     property DemoPlayer demoPlayer: DemoPlayer {}

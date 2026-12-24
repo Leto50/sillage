@@ -309,8 +309,8 @@ class InputTest : public QObject, private Shell {
         };
         // The source has had the time to answer.
         const auto settles = [&] {
-            const auto *control = slider->parentItem();
-            return QTest::qWaitFor([&] { return control->property("aim").toReal() < 0; }, 2000);
+            const auto *volume = nav->property("volume").value<QObject *>();
+            return QTest::qWaitFor([&] { return volume->property("aim").toReal() < 0; }, 2000);
         };
         QCOMPARE(level(), 50);
         turn(overSlider, 120);
