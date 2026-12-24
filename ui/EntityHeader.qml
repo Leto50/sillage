@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 
 // The top of an album, a playlist, an artist or a song: its picture, its name, what is known about
 // it, and what can be done with it.
@@ -27,12 +28,28 @@ Item {
         font.pixelSize: header.nameSize
         font.weight: Font.Bold
     }
-    Item {
+    // A click shows the picture as large as the window allows.
+    AbstractButton {
+        id: face
         objectName: "featuredCover"
+        // How far the large picture took this one away.
+        readonly property real gone: coverZoom.away && coverZoom.origin === face ? coverZoom.progress : -1
         y: header.height - height
         width: header.cover
         height: width
-        MediaContext { entry: header.entry }
+        padding: 0
+        focusPolicy: Qt.TabFocus
+        enabled: portrait.cover?.picture.status === Image.Ready
+        Accessible.name: qsTr("Enlarge the picture")
+        onClicked: coverZoom.show(face, header.entry.art, header.round)
+        // A key that stays down counts once. It may have closed the picture just before.
+        Keys.onReturnPressed: event => enter(event)
+        Keys.onEnterPressed: event => enter(event)
+        function enter(event) {
+            if (!event.isAutoRepeat)
+                clicked();
+        }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         Halo {
             y: 8
             width: parent.width
@@ -41,7 +58,7 @@ Item {
             blur: 12
             radius: header.round ? width / 2 : T.cardRadius
             shade: "#000000"
-            opacity: 0.2
+            opacity: 0.2 * (1 - Math.max(0, face.gone))
         }
         Portrait {
             id: portrait
@@ -52,6 +69,23 @@ Item {
             name: header.entry.title || ""
             art: header.entry.art || ""
             round: header.round
+            opacity: face.gone < 0 ? 1 : 0
+            zoom: face.hovered && T.fullMotion ? 1.03 : 1
+            Behavior on zoom {
+                enabled: T.fullMotion
+                NumberAnimation {
+                    duration: T.slow
+                    easing.type: T.curve
+                }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: face.visualFocus
+            color: "transparent"
+            radius: header.round ? width / 2 : T.cardRadius
+            border.width: T.focusWidth
+            border.color: header.colors.focusRing
         }
     }
     Column {

@@ -332,6 +332,134 @@ class WindowTest : public QObject, private Shell {
         QTest::qWait(40);
         QVERIFY(source->history.value(section).isEmpty());
     }
+
+    // The cover at the top of a page grows to the size of the window, and goes back to its place.
+    void coverZoom_data() {
+        QTest::addColumn<QString>("motion");
+        for (const auto *motion : {"full", "reduced", "off"})
+            QTest::newRow(motion) << motion;
+    }
+    void coverZoom() {
+        QFETCH(QString, motion);
+        // The large picture has more pixels than those of the page.
+        open({900, 640});
+        ui->system.setPreference("motion", motion);
+        ui->system.setPreference("speed", "fast");
+        auto *zoom = window->findChild<QObject *>("coverZoom");
+        QVERIFY(zoom);
+        const auto opened = [&] { return zoom->property("opened").toBool(); };
+        const auto closed = [&] { return !zoom->property("visible").toBool(); };
+        const QString art = "qrc:/assets/art/4.jpg";
+        source->largeArt[art] = "qrc:/assets/art/5.jpg";
+        visit("detail", Media{"record", "Record", "Artist", art, "album"}.view());
+        QTRY_VERIFY(item("featuredCover") && item("featuredCover")->isEnabled());
+        auto *cover = item("featuredCover");
+        // The page has come to rest.
+        QTRY_COMPARE(item("pageContent")->opacity(), 1.0);
+        const auto place = settled(cover);
+
+        click(cover);
+        QTRY_VERIFY(opened());
+        QTRY_VERIFY(item("zoomedDetail"));
+        QCOMPARE(item("zoomedCover")->property("art").toString(), art);
+        QCOMPARE(item("zoomedDetail")->property("art").toString(), source->largeArt[art]);
+        const auto large = settled(item("zoomedCover"));
+        QVERIFY(large.width() > 2 * place.width());
+        QVERIFY(QRectF({0, 0}, window->size()).contains(large));
+        QCOMPARE(large.center().toPoint(), QRectF({0, 0}, window->size()).center().toPoint());
+        QVERIFY(!item("zoomedCover")->property("round").toBool());
+        // The window waits, but the music does not.
+        key(Qt::Key_K, Qt::ControlModifier);
+        key(Qt::Key_F11);
+        QVERIFY(!window->property("immersive").toBool());
+        QCOMPARE(toggles(), 0);
+        key(Qt::Key_Space);
+        QCOMPARE(toggles(), 1);
+        QVERIFY(opened());
+
+        // A click anywhere sends it back.
+        clickAt({20, 20});
+        QTRY_VERIFY(closed());
+        QVERIFY(!item("zoomedCover"));
+        QCOMPARE(settled(cover), place);
+        QVERIFY(free());
+
+        click(cover);
+        QTRY_VERIFY(opened());
+        key(Qt::Key_Escape);
+        QTRY_VERIFY(closed());
+        QVERIFY(free());
+        QCOMPARE(nav->property("page").toString(), "detail");
+
+        // The keyboard finds its place again.
+        QVERIFY(reach("featuredCover"));
+        for (const auto [opens, closes] : {std::pair(Qt::Key_Return, Qt::Key_Escape),
+                                           std::pair(Qt::Key_Space, Qt::Key_Return)}) {
+            key(opens);
+            QTRY_VERIFY(opened());
+            const int before = toggles();
+            hold(opens);
+            QVERIFY(opened());
+            QCOMPARE(toggles(), before);
+            QTest::keyPress(window, closes);
+            QTRY_VERIFY(closed());
+            QTRY_COMPARE(window->activeFocusItem(), cover);
+            hold(Qt::Key_Return);
+            QVERIFY(closed());
+            QTest::keyRelease(window, closes);
+            QVERIFY(cover->property("visualFocus").toBool());
+        }
+        // The pointer takes over from the keyboard.
+        key(Qt::Key_Return);
+        QTRY_VERIFY(opened());
+        clickAt({20, 20});
+        QTRY_VERIFY(closed());
+        QVERIFY(free());
+
+        // Closed on its way, it turns back from where it is.
+        const auto progress = [&] { return zoom->property("progress").toReal(); };
+        click(cover);
+        QVERIFY(QTest::qWaitFor([&] { return progress() > 0; }));
+        qreal last = progress();
+        bool shrinks = true;
+        const auto watch = connect(window, &QQuickWindow::afterAnimating, window, [&] {
+            shrinks &= progress() <= last;
+            last = progress();
+        });
+        QVERIFY(QMetaObject::invokeMethod(zoom, "close"));
+        QTRY_VERIFY(closed());
+        disconnect(watch);
+        QVERIFY(shrinks);
+
+        // Another page takes the large picture away.
+        click(cover);
+        QTRY_VERIFY(opened());
+        visit("albums");
+        QTRY_VERIFY(closed());
+    }
+
+    // The picture of an artist stays round. A page without a picture has nothing to show.
+    void coverZoomKinds() {
+        open();
+        auto *zoom = window->findChild<QObject *>("coverZoom");
+        QVERIFY(zoom);
+        visit("detail", Media{"artist", "Artist", "", "qrc:/assets/art/2.jpg", "artist"}.view());
+        QTRY_VERIFY(source->history.contains(Section::Detail));
+        source->answer(Section::Detail, {{"song", "Song", "Artist", "", "track", 60}});
+        QTRY_VERIFY(item("featuredCover") && item("featuredCover")->isEnabled());
+        click(item("featuredCover"));
+        QTRY_VERIFY(item("zoomedCover"));
+        QVERIFY(item("zoomedCover")->property("round").toBool());
+        key(Qt::Key_Escape);
+        QTRY_VERIFY(!zoom->property("visible").toBool());
+
+        visit("detail", Media{"bare", "Bare", "Artist", "", "album"}.view());
+        QTRY_VERIFY(item("featuredCover"));
+        QVERIFY(!item("featuredCover")->isEnabled());
+        click(item("featuredCover"));
+        QVERIFY(!zoom->property("visible").toBool());
+        QVERIFY(!reach("featuredCover"));
+    }
 };
 
 QTEST_MAIN(WindowTest)

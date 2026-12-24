@@ -11,7 +11,8 @@ ApplicationWindow {
     readonly property bool keysTaken: activeFocusItem instanceof TextInput
         || !(activeFocusItem instanceof Scrub)
             && (activeFocusItem?.visualFocus ?? activeFocusItem?.mediaTarget ?? false)
-    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !playlistDialogs.active && !immersive
+    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !playlistDialogs.active
+        && !coverZoom.visible && !immersive
     property bool immersive: false
     property int priorVisibility: Window.Windowed
     property Item priorFocus
@@ -107,6 +108,7 @@ ApplicationWindow {
         id: playlistDialogs
         anchors.fill: parent
     }
+    CoverZoom { id: coverZoom }
     onActiveChanged: if (!active)
         closeMenus()
     visible: true
@@ -128,6 +130,7 @@ ApplicationWindow {
         onStayed: showPage()
         function showPage() {
             win.closeMenus();
+            coverZoom.close();
             win.exitImmersive();
         }
         captureView: () => content.item?.capturePosition?.() ?? null
@@ -601,6 +604,12 @@ ApplicationWindow {
     ClickFocus {
         id: clicks
         rest: immersiveLoader.item as Item ?? stage
+        // The side buttons of a mouse.
+        TapHandler {
+            enabled: win.windowShortcutsEnabled && !win.menuOpen
+            acceptedButtons: Qt.BackButton | Qt.ForwardButton
+            onTapped: (point, button) => n.back(button === Qt.ForwardButton)
+        }
     }
     property int step: 0
     function exercise() {

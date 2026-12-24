@@ -1,6 +1,6 @@
 #include "shell.h"
 
-// What the keys reach, and what a click leaves behind.
+// What the keys reach, what a click leaves behind, and the other gestures of a mouse.
 class InputTest : public QObject, private Shell {
     Q_OBJECT
 
@@ -255,6 +255,118 @@ class InputTest : public QObject, private Shell {
         click(item("exitImmersive"));
         QTRY_VERIFY(!item("immersivePlayer"));
         QTRY_VERIFY(free());
+    }
+
+    // The side buttons of a mouse go back and forward, wherever the pointer is.
+    void sideButtons() {
+        open();
+        album();
+        visit("albums");
+        const auto page = [this] { return nav->property("page").toString(); };
+        clickAt({700, 400}, Qt::BackButton);
+        QCOMPARE(page(), "detail");
+        click(item("playerControls"), Qt::BackButton);
+        QCOMPARE(page(), "home");
+        // There is nothing before the first page.
+        clickAt({700, 400}, Qt::BackButton);
+        QCOMPARE(page(), "home");
+        click(item("toggleSidebar"), Qt::ForwardButton);
+        QCOMPARE(page(), "detail");
+        source->answer(Section::Detail, {{"song", "Song", "Artist", "", "track", 60}});
+        QTRY_VERIFY(item("mediaRow"));
+        click(item("mediaRow"), Qt::ForwardButton);
+        QCOMPARE(page(), "albums");
+        clickAt({700, 400}, Qt::ForwardButton);
+        QCOMPARE(page(), "albums");
+        QCOMPARE(source->plays, 0);
+
+        // An open menu only closes.
+        QTRY_VERIFY(item("dockOutputs"));
+        click(item("dockOutputs"));
+        QTRY_VERIFY(menuOpen());
+        clickAt({700, 400}, Qt::BackButton);
+        QTRY_VERIFY(!menuOpen());
+        QCOMPARE(page(), "albums");
+    }
+
+    // The wheel changes the volume over its button and its slider. The source hears of it at a pace
+    // that it can follow, and has the last word.
+    void volumeWheel() {
+        open();
+        ui->system.setPreference("density", "standard");
+        QTRY_VERIFY(item("volumeSlider") && item("volumeSlider")->isEnabled());
+        auto *slider = item("volumeSlider");
+        const auto overSlider = settled(slider).center();
+        const auto overButton = settled(item("volumeButton")).center();
+        const auto level = [&] { return slider->property("value").toInt(); };
+        const auto sent = [&] { return source->values; };
+        const auto turn = [&](QPointF place, int angle, Qt::ScrollPhase phase = Qt::NoScrollPhase) {
+            QTest::wheelEvent(window, place, {0, angle}, {}, Qt::NoModifier, phase);
+        };
+        const auto report = [&](int volume) {
+            speaker.volume = volume;
+            emit source->outputs({speaker});
+        };
+        // The source has had the time to answer.
+        const auto settles = [&] {
+            const auto *control = slider->parentItem();
+            return QTest::qWaitFor([&] { return control->property("aim").toReal() < 0; }, 2000);
+        };
+        QCOMPARE(level(), 50);
+        turn(overSlider, 120);
+        QCOMPARE(level(), 55);
+        QCOMPARE(sent(), QList<int>{55});
+        QCOMPARE(source->actions.last(), Action::Volume);
+        // Finer steps add up. The latest one reaches the source a little later.
+        for (int part = 0; part < 6; ++part)
+            turn(overButton, -40);
+        QCOMPARE(level(), 45);
+        QTRY_COMPARE(sent().last(), 45);
+        QVERIFY(sent().size() <= 3);
+        // An answer that comes late does not pull the slider back.
+        report(55);
+        QCOMPARE(level(), 45);
+        report(45);
+        QVERIFY(settles());
+        QCOMPARE(level(), 45);
+        report(20);
+        QTRY_COMPARE(level(), 20);
+        // Fingers on a touchpad go further, for a smaller step.
+        turn(overSlider, 120, Qt::ScrollUpdate);
+        QCOMPARE(level(), 22);
+
+        // The button and the slider answer at once too, even right after the wheel.
+        click(item("volumeButton"));
+        QCOMPARE(level(), 0);
+        QCOMPARE(sent().last(), 0);
+        click(item("volumeButton"));
+        QCOMPARE(level(), 22);
+        QCOMPARE(sent().last(), 22);
+
+        // Another output has a level of its own.
+        const Output other{"other", "Other", 70, true, {}};
+        emit source->outputs({speaker, other});
+        emit source->session.outputRequested("other");
+        QCOMPARE(level(), 70);
+        emit source->session.outputRequested("speaker");
+        QCOMPARE(level(), 20);
+
+        // It stops at both ends, and does nothing without a volume.
+        const auto before = sent().size();
+        for (int notch = 0; notch < 8; ++notch)
+            turn(overSlider, -120);
+        QCOMPARE(level(), 0);
+        QTRY_COMPARE(sent().last(), 0);
+        QVERIFY(sent().size() - before <= 3);
+        // The last step was still on its way when the output lost its volume.
+        turn(overSlider, 120);
+        turn(overSlider, 120);
+        const auto silent = sent().size();
+        report(-1);
+        QTRY_VERIFY(!slider->isEnabled());
+        turn(overSlider, 120);
+        QTest::qWait(150);
+        QCOMPARE(sent().size(), silent);
     }
 };
 
