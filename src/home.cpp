@@ -1,6 +1,7 @@
 #include "home.h"
 #include <QQmlEngine>
 #include <QSet>
+#include <algorithm>
 
 namespace {
 QString layoutName(Shelf::Layout layout) {
@@ -249,6 +250,8 @@ void Home::compose() {
         // Shelves already shown reload in the background and keep their items meanwhile.
         if (entry.status != Status::Idle)
             enqueue(entry.key);
+        if (entry.status == Status::Failed)
+            setStatus(i, Status::Loading);
     }
     if (previousCount != count())
         emit countChanged();
@@ -317,10 +320,9 @@ void Home::loaded(int ticket, const QVariantList &rows) {
     if (key.isEmpty())
         return;
     schedulePump();
-    const int row = find(key);
-    if (row < 0)
-        return;
-    updateItems(row, usable(rows));
+    if (const int row = find(key); row >= 0)
+        updateItems(row, usable(rows));
+    review();
 }
 
 void Home::updateItems(int row, const QVariantList &items) {
@@ -339,13 +341,12 @@ void Home::loadFailed(int ticket) {
         return;
     schedulePump();
     const int row = find(key);
-    if (row < 0)
-        return;
     // A shelf that already shows items keeps them, and the page says that it is incomplete.
-    if (entries[row].items->count() > 0)
+    if (row >= 0 && entries[row].items->count() > 0)
         setListing(listing, true);
-    else
+    else if (row >= 0)
         setStatus(row, Status::Failed);
+    review();
 }
 
 int Home::find(const QString &key) const {
@@ -360,13 +361,40 @@ void Home::setStatus(int row, Status status) {
         return;
     entries[row].status = status;
     emit dataChanged(index(row), index(row), {StatusRole});
+    review();
 }
 
 void Home::setListing(bool active, bool failed) {
-    if (listing == active && partial == failed)
-        return;
+    const bool changed = listing != active || partial != failed;
     listing = active;
     partial = failed;
+    review(changed);
+}
+
+// Also tells what else changed in the status of the page, so that it changes once.
+void Home::review(bool changed) {
+    const auto any = [this](Status status) {
+        return std::ranges::any_of(entries,
+                                   [=](const auto &entry) { return entry.status == status; });
+    };
+    const bool idle = any(Status::Idle);
+    const bool failing = any(Status::Failed) || (partial && !idle);
+    // Others can still answer after the one that failed.
+    const bool waiting =
+        listing || any(Status::Loading) || (failing && !(loads.isEmpty() && queue.isEmpty()));
+    QString next = "empty";
+    if (any(Status::Ready))
+        next = "ready";
+    else if (waiting)
+        next = result == "failed" || result == "retrying" ? "retrying" : "loading";
+    else if (failing)
+        next = "failed";
+    // The view asks for the shelves that nobody requested yet once it shows them.
+    else if (idle)
+        next = "loading";
+    if (next == result && !changed)
+        return;
+    result = next;
     emit statusChanged();
 }
 
@@ -441,5 +469,6 @@ void Home::preview(const QVariantList &shelves) {
     if (!reuse) {
         endResetModel();
         emit countChanged();
+        review();
     }
 }

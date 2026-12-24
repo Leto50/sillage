@@ -132,6 +132,8 @@ ListView {
                 actions: EntityActions {
                     colors: view.colors
                     entry: view.featured
+                    // The source knows what to play before this page does.
+                    ready: view.filled || n.loading || n.failed
                 }
             }
         }

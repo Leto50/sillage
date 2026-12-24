@@ -66,7 +66,7 @@ ListView {
         width: view.width - 2 * T.margin
         spacing: T.gap
         Item {
-            visible: !home.count
+            visible: home.outcome !== "ready"
             Layout.preferredHeight: T.pad
         }
         LabelText {
@@ -75,16 +75,16 @@ ListView {
             visible: !!text
             color: T.dim
             wrapMode: Text.Wrap
-            text: home.loading && !home.count ? qsTr("Loading…")
-                : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages."
-                : home.incomplete ? qsTr("Some sections could not be updated.")
-                : !home.count ? qsTr("Nothing to show yet.") : ""
+            text: !n.online ? "Connectez une source dans les réglages."
+                : home.outcome === "retrying" || home.loading && !home.count ? qsTr("Loading…")
+                : home.outcome === "empty" ? qsTr("Nothing to show yet. Add music to your library and it will appear here.") : ""
         }
-        ActionButton {
+        Retry {
             objectName: "homeRetry"
-            visible: home.incomplete && !home.loading
-            text: qsTr("Try again")
-            tint: T.accent
+            readonly property bool failed: home.outcome === "failed"
+            Layout.fillWidth: true
+            visible: n.online && (failed || home.outcome === "ready" && home.incomplete && !home.loading)
+            text: failed ? qsTr("The source did not answer.") : qsTr("Some sections could not be updated.")
             onClicked: n.refresh()
         }
     }

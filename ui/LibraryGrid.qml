@@ -57,8 +57,15 @@ GridView {
     }
     HeaderAnchor { target: grid }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
-    onAtYEndChanged: if (atYEnd && n.more && !n.loading)
-        n.fetch()
+    // More covers come before the user reaches the last ones.
+    function extend() {
+        forceLayout();
+        const left = originY + contentHeight - contentY - height;
+        if (atYEnd || contentY > originY && left < 2 * height)
+            n.fetch();
+    }
+    onContentYChanged: Qt.callLater(extend)
+    onCountChanged: Qt.callLater(extend)
     Connections {
         target: n
         function onNavigated() {

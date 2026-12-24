@@ -12,6 +12,10 @@ class Home final : public QAbstractListModel {
     Q_PROPERTY(bool loading READ loading NOTIFY statusChanged)
     // True when a producer could not list its shelves, or a shelf kept older items.
     Q_PROPERTY(bool incomplete READ incomplete NOTIFY statusChanged)
+    // What the shelves amount to: "ready" as soon as one has something, "loading" until then, and
+    // "empty" when none has. Nothing came at all when it is "failed", then "retrying" while the
+    // page asks for it again.
+    Q_PROPERTY(QString outcome READ outcome NOTIFY statusChanged)
   public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -35,6 +39,7 @@ class Home final : public QAbstractListModel {
     int count() const { return int(entries.size()); }
     bool loading() const { return listing; }
     bool incomplete() const { return partial; }
+    QString outcome() const { return result; }
     int rowCount(const QModelIndex &parent = {}) const override {
         return parent.isValid() ? 0 : count();
     }
@@ -82,6 +87,7 @@ class Home final : public QAbstractListModel {
     int find(const QString &key) const;
     void setStatus(int row, Status status);
     void setListing(bool active, bool failed);
+    void review(bool changed = false);
     void remove(int row);
     Catalog *newCatalog();
 
@@ -96,4 +102,5 @@ class Home final : public QAbstractListModel {
     QStringList queue;
     bool pumpScheduled = false;
     bool listing = false, partial = false, previewing = false;
+    QString result = "empty";
 };

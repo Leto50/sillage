@@ -20,7 +20,8 @@ Column {
     // Saved horizontal positions, by shelf ID.
     property var rails: ({})
     readonly property string form: layout === "list" || layout === "grid" ? layout : "row"
-    readonly property bool hidden: status === "empty"
+    // When nothing came at all, the page says it once for all its shelves.
+    readonly property bool hidden: status === "empty" || ["failed", "retrying"].includes(home.outcome)
     readonly property int listRows: 5
     // Choose the treatment from the items, independently of shelf name or order.
     readonly property bool stations: form === "row" && kind === "station"

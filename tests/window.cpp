@@ -154,6 +154,184 @@ class WindowTest : public QObject, private Shell {
         emit source->timeline(now);
         QTRY_COMPARE(item("remainingTime")->property("text").toString(), "");
     }
+
+    // The home page says once that it is empty, or that nothing came.
+    void homeInOneLine() {
+        open();
+        const auto says = [this](const char *name = "homeStatus") {
+            auto *words = item(name);
+            return words ? words->property("text").toString() : QString();
+        };
+        const QList<Section> sections{Section::Albums, Section::Artists, Section::Playlists,
+                                      Section::Tracks};
+        const auto asked = [&] {
+            return std::ranges::all_of(
+                sections, [&](Section section) { return source->history.contains(section); });
+        };
+        const auto fail = [&] {
+            for (auto section : sections)
+                for (int ticket : source->history.take(section))
+                    emit source->browseFailed(ticket);
+        };
+        QTRY_VERIFY(asked());
+        for (auto section : sections)
+            source->answer(section, {});
+        QTRY_VERIFY(says().startsWith("Nothing to show yet."));
+        QVERIFY(!item("homeShelf"));
+        QVERIFY(!item("homeRetry"));
+
+        // Sections that showed nothing reload quietly, then all of them fail.
+        emit source->libraryChanged();
+        QTRY_VERIFY(asked());
+        // The first failure is not the last word.
+        for (int ticket : source->history.take(Section::Albums))
+            emit source->browseFailed(ticket);
+        QVERIFY(!item("homeRetry"));
+        fail();
+        QTRY_COMPARE(says("homeRetry"), "The source did not answer.");
+        QVERIFY(says().isEmpty());
+        QVERIFY(!item("homeShelf"));
+
+        // A new attempt says that it goes on, and may fail as well.
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            click(item("retry"));
+            QTRY_VERIFY(asked());
+            QCOMPARE(says(), "Loading…");
+            QVERIFY(!item("homeRetry"));
+            QVERIFY(!item("homeShelf"));
+            if (!attempt) {
+                fail();
+                QTRY_COMPARE(says("homeRetry"), "The source did not answer.");
+            }
+        }
+        // As soon as something comes, each section speaks for itself.
+        source->answer(Section::Albums, {{"record", "Record", "Artist", "", "album"}});
+        QTRY_VERIFY(item("homeShelf"));
+        QVERIFY(says().isEmpty());
+        fail();
+        QTRY_VERIFY(item("retry"));
+        QVERIFY(!item("homeRetry"));
+    }
+
+    // An empty album or playlist has nothing to play. Until its songs are known, the source
+    // decides.
+    void emptyList_data() {
+        QTest::addColumn<QString>("kind");
+        QTest::newRow("album") << "album";
+        QTest::newRow("playlist") << "playlist";
+    }
+    void emptyList() {
+        QFETCH(QString, kind);
+        open();
+        const Media list{"list", "List", "", "", kind};
+        const auto offered = [this] {
+            auto *play = item("playEntity"), *shuffle = item("shuffleEntity");
+            return play && shuffle && play->isEnabled() && shuffle->isEnabled();
+        };
+        visit("detail", list.view());
+        QTRY_VERIFY(source->history.contains(Section::Detail));
+        QTRY_VERIFY(offered());
+        source->answer(Section::Detail, {});
+        QTRY_VERIFY(item("playEntity") && !item("playEntity")->isEnabled());
+        QVERIFY(item("shuffleEntity") && !item("shuffleEntity")->isEnabled());
+        click(item("playEntity"));
+        click(item("shuffleEntity"));
+        QCOMPARE(source->plays, 0);
+
+        visit("albums");
+        visit("detail", list.view());
+        QTRY_VERIFY(source->history.contains(Section::Detail));
+        emit source->browseFailed(source->history.take(Section::Detail).last());
+        QTRY_VERIFY(nav->property("failed").toBool());
+        QTRY_VERIFY(offered());
+
+        visit("albums");
+        visit("detail", list.view());
+        QTRY_VERIFY(source->history.contains(Section::Detail));
+        source->answer(Section::Detail, {{"song", "Song", "Artist", "", "track", 60}});
+        QTRY_VERIFY(offered());
+        click(item("playEntity"));
+        QCOMPARE(source->played, "list");
+    }
+
+    // A page stays at its top while its header finds its height, and when a column takes some room.
+    void restsAtTheTop_data() {
+        QTest::addColumn<int>("songs");
+        QTest::newRow("shorter than the window") << 6;
+        // The view then moves the page by itself, but not far enough.
+        QTest::newRow("a little longer") << 9;
+        QTest::newRow("much longer") << 40;
+    }
+    void restsAtTheTop() {
+        QFETCH(int, songs);
+        open({939, 1004});
+        album(songs);
+        auto *page = item("trackPage");
+        QVERIFY(page);
+        const auto resting = [&] {
+            return page->property("contentY") == page->property("originY");
+        };
+        QTRY_VERIFY(resting());
+        const auto header = [&] { return page->property("headerItem").value<QQuickItem *>(); };
+        const auto height = header()->height();
+        for (bool panel : {true, false}) {
+            nav->setProperty("panel", panel);
+            QTRY_COMPARE(header()->height() < height, panel);
+            QTRY_VERIFY(resting());
+        }
+    }
+
+    // More covers come while there are still some to look at.
+    void longLibrary_data() {
+        QTest::addColumn<QString>("page");
+        for (const auto *page : {"albums", "artists", "playlists"})
+            QTest::newRow(page) << page;
+    }
+    void longLibrary() {
+        QFETCH(QString, page);
+        open({900, 580});
+        const QHash<QString, std::pair<QString, Section>> listed{
+            {"albums", {"album", Section::Albums}},
+            {"artists", {"artist", Section::Artists}},
+            {"playlists", {"playlist", Section::Playlists}}};
+        const auto [kind, section] = listed.value(page);
+        const auto more = [&, kind = kind](int from, int count) {
+            QList<Media> rows;
+            for (int i = from; i < from + count; ++i)
+                rows.append({QString::number(i), "Title", "Artist", "", kind});
+            return rows;
+        };
+        visit(page);
+        QTRY_VERIFY(source->history.contains(section));
+        source->answer(section, more(0, 90), true);
+        source->history.clear();
+        QTRY_VERIFY(item("libraryGrid"));
+        auto *grid = item("libraryGrid");
+        QTRY_COMPARE(grid->property("count").toInt(), 90);
+        const auto left = [&] {
+            return grid->property("originY").toReal() + grid->property("contentHeight").toReal() -
+                   grid->property("contentY").toReal() - grid->height();
+        };
+        // Opening the page asks for nothing more, nor does its middle.
+        QTest::qWait(40);
+        QVERIFY(source->history.value(section).isEmpty());
+        const auto scroll = [&](qreal screens) {
+            grid->setProperty("contentY", grid->property("contentY").toReal() + left() -
+                                              screens * grid->height());
+        };
+        scroll(2.5);
+        QTest::qWait(40);
+        QVERIFY(source->history.value(section).isEmpty());
+        scroll(1.5);
+        QTRY_VERIFY(source->history.contains(section));
+        QCOMPARE(source->lastOffset, 90);
+        QVERIFY(left() > grid->height());
+        source->answer(section, more(90, 10), false);
+        QTRY_COMPARE(grid->property("count").toInt(), 100);
+        scroll(0);
+        QTest::qWait(40);
+        QVERIFY(source->history.value(section).isEmpty());
+    }
 };
 
 QTEST_MAIN(WindowTest)
