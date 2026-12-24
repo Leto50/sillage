@@ -16,6 +16,9 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **columns_ui** covers the navigation and the panel. It reads the pixels around the page to check that the tint of a docked column surrounds its corners and fades, on either side and in both themes, and that a closed or overlaid column leaves none. It checks which two colours lead a cover with opposite, close, tied or single hues, that a grey cover stays grey, that both colours reach the columns at the strength of the theme's own, and that the columns follow the playing cover. It checks text and focus contrast for nine extreme covers at full tint, the alignment of playlists with the destinations, the room for five of them at 900 × 580, the fading of a cut row and the shortcut hint of the search field.
 - **pages_ui** opens the page of an artist with a scripted source. It checks the order of the releases, the parts behind **See all** and their history entries, the wide photo and the round picture, a photo that cannot be read, similar artists, the keyboard, songs that become top tracks when a slow service answers, and the picture of an album opened from a link. It also checks that the rows of the library pages end at the margins in three windows and both densities, that the light of a cover stays with it while the page scrolls, and that a playlist opens, plays and shows its menu. Other cases check that the playing song is marked under any of its addresses, that a page stays beside an open panel in small windows, and that the colours of a page fade into those of the next one, even when its cover is late. Its `bandContrast` case measures the text of playlists over difficult artwork and needs a shader backend.
 - **playing_ui** clicks through the production QML with a scripted source, and checks what starts, pauses or opens: a song of a list with those that follow it, a song of an album or a playlist, a search result, the main button of a page, the button of a card, the title in the player, the switch that ends the playback after the current track, **Try again**, and the queue of the demo. It also checks that each control has one place, that an album names its artist once, and that a second click where the button of the queue was changes nothing that plays, in three windows and both densities.
+- **arrangement** checks the lists that Sillage holds whole: the rules of each order, ties, songs without an artist or a time, the search by words, what plays after a song, the order that a source found by itself, and a list that changes meanwhile. Its `longList` case sorts and searches 5,000 songs without creating or removing a row.
+- **lists_ui** sorts and searches the open list with the pointer and the keyboard, with a source that does both for its library, or neither. It covers what each click asks for, a refused order, what plays next, the numbers, the history, the place of the page after a search, the room for the field in three windows, playlists that are sorted twice, and the demo. Its `longPlaylist` case measures 5,000 songs on the page.
+- **library** runs the Music Assistant adapter against a scripted server that answers like 2.10.16 and 2.11.0. It checks the orders that it asks for, what a search of one or several words finds, playlists sorted by the server, and the songs found with the rest of a playlist after them. Its `liveLists` case is opt-in and skips by default.
 - **listings** runs the Music Assistant adapter against a scripted server that answers like 2.11.0. It checks that the page of an artist joins the library and the services, that an artist or an album known only by a name is found, that the whole album plays from the chosen song, that the rest of a list stops for another choice, an emptied queue or another client, and follows an output into the queue of its group, that a slow or failing service delays or removes only its own part, and that albums without a picture borrow one.
 - **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, rows that the account turned on or off, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
@@ -914,6 +917,56 @@ The screens reviewed for #10 use the strings below, besides those listed in the 
 | Show the credits | Afficher les crédits |
 | Opening the page of a song asks MusicBrainz, an open music database, who made it. No account is needed. | Ouvrir la page d’un morceau demande à MusicBrainz, une base de données musicale ouverte, qui l’a créé. Aucun compte n’est nécessaire. |
 | MusicBrainz receives the identifiers of the recording, or its title, artist and duration. | MusicBrainz reçoit les identifiants de l’enregistrement, ou son titre, son artiste et sa durée. |
+
+## Order and search of a list (issue #70)
+
+See [order and search of a list](architecture.md#order-and-search-of-a-list) for the rules.
+
+### Music Assistant API
+
+Read in the source code of 2.10.16 and 2.11.0, then checked on 25 December 2026 against a disposable server of each version.
+
+| Need | Command | Notes |
+|---|---|---|
+| Sort the library | `music/tracks/library_items` | By title, artist or duration. No version sorts it by album. |
+| Search a section of the library | `library_items` with `search` | One text as it is, in the names, then in the names of the artists. |
+| Sort a playlist | `music/playlists/playlist_tracks` with `sort_field` | Since 2.11.0. Each row keeps its `position`. |
+| Go on with a sorted playlist | `player_queues/play_media` with `start_item` and `sort_field` | Since 2.11.0. The playlist stays the origin of the queue. |
+
+### Behavior and limits
+
+- **On 2.10.16, a sorted playlist plays at most 100 songs from the chosen one.** Sillage sorts it, and the server knows nothing about that order. In its own order, the whole playlist follows.
+- A search in the library asks for 200 items at once. When several words are each in the names of more than 200 items, a song that holds them in two different names can be missing.
+- What a search finds in the library comes in one order when it fits in one answer. Longer answers keep the order of the server, which puts the names first.
+- An album cannot be sorted or searched. Ctrl+F leads to the search of everything there.
+- When a song is in a sorted playlist several times, 2.11.0 goes on after its first copy.
+
+### Live check
+
+`liveLists` passed on both versions, on a closed network, with 5,060 invented local songs and a silent sendspin-cli 1.0.1 output. It read the first 300 songs of the library in each order and direction, and found 40 of them by the last word of their title and the first one of their artist, in capitals and without accents. On 2.11.0 it then sorted a playlist of 100 songs in every order and direction. The queue of the server was the rest of the page each time, from the chosen song and after two songs of a search.
+
+The test replaces the queue of its output, and creates and deletes a playlist:
+
+```sh
+SILLAGE_TEST_QUEUE_OUTPUT='<disposable output ID>' SILLAGE_TEST_URL=http://127.0.0.1:8095 \
+  QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME=/tmp/sillage-library \
+  ./build/library_test liveLists < token.txt
+```
+
+With a playlist of 5,000 of these songs, 2.11.0 answered in 0.4 to 0.6 s in any order, and in 0.3 s when it had to play the last 2,500 of them. Sillage does not wait for that: on the same computer, the page changed 14 ms after a click on a column and 15 ms after a letter of a search, with the software renderer.
+
+Not checked: a playlist of a music service in another order, a group of outputs, a Hyprland session and a screen reader.
+
+### Interface strings
+
+| English | Français |
+|---|---|
+| Title / Artist / Album / Time | Titre / Artiste / Album / Durée |
+| Sort by title / Sort by artist / Sort by album / Sort by time | Trier par titre / Trier par artiste / Trier par album / Trier par durée |
+| Ascending / Descending | Croissant / Décroissant |
+| Search in this list / Search in this list (Ctrl+F) | Rechercher dans cette liste / Rechercher dans cette liste (Ctrl+F) |
+| Close the search | Fermer la recherche |
+| No results | Aucun résultat |
 
 ## Playlist editing (issue #35)
 
