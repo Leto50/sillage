@@ -182,7 +182,7 @@ Two additional 1440 × 900 captures check [dark artwork in a light window](scree
 
 ## 6. Column styles and Home
 
-The supplied Cider Home reference guided the grouping of navigation and panel controls, the space given to artwork and the relationship between the side panels and floating player. Sillage keeps its central glass, with an amber accent and a restrained blue reflection. The default uses Satin glass, Fixed at the start of the cycle, 65% overall tint and 8% reflection. The [appearance guide](themes.md#columns-and-central-glass) covers the independent choices and how to keep a pattern.
+A Home reference supplied by the maintainer guided the grouping of navigation and panel controls, the space given to artwork and the relationship between the side panels and floating player. Sillage keeps its central glass, with an amber accent and a restrained blue reflection. The default uses Satin glass, Fixed at the start of the cycle, 65% overall tint and 8% reflection. The [appearance guide](themes.md#columns-and-central-glass) covers the independent choices and how to keep a pattern.
 
 | Native demo view | 900 × 580 | 1440 × 900 |
 | --- | --- | --- |

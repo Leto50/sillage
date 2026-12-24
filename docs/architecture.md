@@ -194,7 +194,7 @@ Providers set `Media::publicArt` and `Media::publicLink` only for addresses anyo
 
 ### Rendering and themes
 
-[Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. In a window of 1120 px or less, the right panel floats inside the page. See [side panel](#side-panel). A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels.
+In a window of 1120 px or less, the right panel floats inside the page. See [side panel](#side-panel). A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels.
 
 PageGlass uses the fullscreen softening shader to derive a 32 × 32 palette from a 128 px sample of the detail page's own artwork. The atmosphere shader stretches colours from the perimeter through the fullscreen folds. A 256 × 256 half-float layer caches the field. The page shader refracts it at the rim and diffuses neighbouring colours when blur is enabled. The central pane has no grain.
 

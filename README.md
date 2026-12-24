@@ -2,7 +2,7 @@
 
 # Sillage
 
-Sillage is a general-purpose native Linux music player. Its animated interface takes inspiration from Cider and supports customization through JSON themes. The project aims to stay lightweight and work with different music sources.
+Sillage is a general-purpose native Linux music player. Its animated interface can be customized with JSON themes. The project aims to stay lightweight and work with different music sources.
 
 [Version française](README.fr.md)
 
