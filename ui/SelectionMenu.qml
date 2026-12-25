@@ -93,6 +93,6 @@ GlassMenu {
         glyph: "square-dashed"
         text: qsTr("Clear selection")
         note: "Esc"
-        onTriggered: selection.clear()
+        onTriggered: n.picks.cancel()
     }
 }

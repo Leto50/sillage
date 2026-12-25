@@ -19,7 +19,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **arrangement** checks the lists that Sillage holds whole: the rules of each order, ties, songs without an artist or a time, the search by words, what plays after a song, the order that a source found by itself, and a list that changes meanwhile. Its `longList` case sorts and searches 5,000 songs without creating or removing a row.
 - **lists_ui** sorts and searches the open list with the pointer and the keyboard, with a source that does both for its library, or neither. It covers what each click asks for, a refused order, what plays next, the numbers, the history, the place of the page after a search, the room for the field in three windows, playlists that are sorted twice, and the demo. Its `longPlaylist` case measures 5,000 songs on the page.
 - **selection** checks which songs of a list are picked: one by one, up to another one, a song that is there twice, a whole library with some left out, and a list that changes order, loses a song or shows only what a search finds.
-- **selection_ui** picks songs with the pointer and the keyboard, and takes each line of their menu. It covers links and buttons under a click with Ctrl, songs found by a search, the order in which they play, a library whose other pages load first, fail or are given up, playlists that accept songs, refuse them or change meanwhile, what ends a selection, and the demo. Its `longPlaylist` case measures 5,000 songs.
+- **selection_ui** picks songs with the pointer and the keyboard, and takes each line of their menu. It covers links and buttons under a click with Ctrl, songs found by a search, the order in which they play, a long playlist in an order that the source does not know, a library whose other pages load first or fail, two choices that wait for them, playlists that accept songs, refuse them or change meanwhile, what ends a selection and when the user hears of it, and the demo. Its `longPlaylist` case measures 5,000 songs.
 - **drag_ui** drags one song and several to the playlists of the left column. It covers those that cannot take them or have not been described yet, a drop anywhere else, Escape, a column that scrolls under the pointer, a hand that is quick or shakes, a finger that scrolls, a page that changes meanwhile, the pages that offer the drag and those that do not, and the demo.
 - **library** runs the Music Assistant adapter against a scripted server that answers like 2.10.16 and 2.11.0. It checks the orders that it asks for, what a search of one or several words finds, playlists sorted by the server, and the songs found with the rest of a playlist after them. Its `liveLists` case is opt-in and skips by default.
 - **listings** runs the Music Assistant adapter against a scripted server that answers like 2.11.0. It checks that the page of an artist joins the library and the services, that an artist or an album known only by a name is found, that the whole album plays from the chosen song, that the rest of a list stops for another choice, an emptied queue or another client, and follows an output into the queue of its group, that a slow or failing service delays or removes only its own part, and that albums without a picture borrow one.
@@ -1006,7 +1006,7 @@ See [several songs at once](architecture.md#several-songs-at-once) and [songs dr
 
 - Songs that the playlist already holds are skipped by Music Assistant. The message then tells how many of them joined it.
 - Songs that cannot play stay out of the queue, and still join a playlist.
-- Picking everything in a library loads its other pages once an action is chosen. When one of them does not come, nothing is done.
+- Picking everything in a library loads its other pages once an action is chosen. When one of them does not come, or when the selection ends before, nothing is done.
 - **A song that the server has already loaded stays before those that play next.** When it loads one while a long selection still joins the queue, that song comes before the rest of the selection.
 - 2.10.16 does not keep several songs together in a shuffled queue. They join it one by one there.
 - The songs of the open playlist cannot be dropped on that same playlist.
@@ -1055,6 +1055,7 @@ Not checked: a Hyprland session, a real touch screen, a screen reader, a music s
 | %1 tracks added to “%2” / %1 of %2 tracks added to “%3” | %1 morceaux ajoutés à « %2 » / %1 morceaux sur %2 ajoutés à « %3 » |
 | %1 tracks removed from the playlist | %1 morceaux retirés de la playlist |
 | Some tracks could not be loaded. Nothing was changed. | Certains morceaux n’ont pas pu être chargés. Rien n’a changé. |
+| The selection ended before all tracks were loaded. Nothing was changed. | La sélection s’est terminée avant le chargement de tous les morceaux. Rien n’a changé. |
 
 ## Playlist editing (issue #35)
 

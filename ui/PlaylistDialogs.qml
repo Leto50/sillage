@@ -42,6 +42,14 @@ Item {
         erasing.close();
         removing.close();
     }
+    // The playlist may change behind the question. It closes with the same words.
+    Connections {
+        target: n.picks
+        function onLabelChanged() {
+            if (selection.marked)
+                removing.label = n.picks.label;
+        }
+    }
     // The songs of the question are not picked any more.
     Connections {
         target: selection

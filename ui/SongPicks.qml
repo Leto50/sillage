@@ -17,8 +17,8 @@ QtObject {
     // They are the open album or playlist, which its source plays under its own name.
     readonly property bool whole: n.page === "detail" && ["album", "playlist"].includes(n.detail.kind)
         && !n.part && count > 0 && count === catalog.total
-    // What to do once the rest of a library is here.
-    property var waiting: null
+    // What to do once the rest of a library is here, one after the other.
+    property var waiting: []
 
     function has(song) {
         selection.revision;
@@ -34,7 +34,8 @@ QtObject {
     }
     // The songs in the order of the list. Those that cannot play are left out.
     function play() {
-        if (whole)
+        // A source that cannot play the playlist in the order of the page gets its songs.
+        if (whole && (n.demo || !n.list.playlist || n.list.sourced()))
             n.play(n.detail, false, n.list.playlist ? {page: true, list: catalog, row: 0} : null);
         else
             collect(() => n.playPicked());
@@ -62,25 +63,25 @@ QtObject {
             then();
             return;
         }
-        waiting = then;
+        waiting = waiting.concat([then]);
         if (n.failed)
             n.retry();
         else
             n.fetch();
     }
     function proceed() {
-        if (!waiting || n.loading)
+        if (!waiting.length || n.loading)
             return;
         if (partial && !n.failed) {
             n.fetch();
             return;
         }
-        const then = waiting;
-        waiting = null;
+        const wanted = waiting;
+        waiting = [];
         if (n.failed)
             n.alert(qsTr("Some tracks could not be loaded. Nothing was changed."));
         else
-            then();
+            wanted.forEach(then => then());
     }
     property Connections pages: Connections {
         target: n
@@ -88,11 +89,18 @@ QtObject {
             Qt.callLater(picks.proceed);
         }
     }
+    // The user wants none of them any more, nor what still waits for the others.
+    function cancel() {
+        waiting = [];
+        selection.clear();
+    }
     property Connections end: Connections {
         target: selection
         function onChanged() {
-            if (!selection.everything)
-                picks.waiting = null;
+            if (selection.everything || !picks.waiting.length)
+                return;
+            picks.waiting = [];
+            n.alert(qsTr("The selection ended before all tracks were loaded. Nothing was changed."));
         }
     }
 }

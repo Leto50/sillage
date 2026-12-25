@@ -216,7 +216,7 @@ ApplicationWindow {
                 return;
             }
             if (n.picks.any)
-                selection.clear();
+                n.picks.cancel();
             else if (n.list.searching)
                 n.list.close();
             else

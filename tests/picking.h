@@ -103,15 +103,19 @@ struct Picking : Shell {
         answer(Section::Playlists, lists);
         QTRY_VERIFY(line("mine"));
     }
-    void openPlaylist(QList<Media> rows, const QString &key = "mine") {
+    // The same as the rows of a playlist.
+    static QList<Media> placed(QList<Media> rows, const QString &key) {
         for (int at = 0; at < rows.size(); ++at) {
             rows[at].playlist = key;
             rows[at].entry = QString::number(at + 1);
             rows[at].number = at + 1;
         }
+        return rows;
+    }
+    void openPlaylist(const QList<Media> &rows, const QString &key = "mine") {
         visit("detail", list(key, key).view());
         QTRY_VERIFY(source->history.contains(Section::Detail));
-        answer(Section::Detail, rows);
+        answer(Section::Detail, placed(rows, key));
         QTRY_VERIFY(row(0));
     }
     void openLibrary(const QList<Media> &rows, bool more = false) {

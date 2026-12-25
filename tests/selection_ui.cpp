@@ -181,6 +181,19 @@ class SelectionUiTest : public QObject, private Picking {
         QVERIFY(!item("playPickedChoice"));
     }
 
+    // The source cannot play a long playlist in the order of the page, so it gets every song of it.
+    void wholeInAnotherOrder() {
+        openWindow();
+        openPlaylist(songs(250));
+        click(item("sortBy1"));
+        all();
+        choose(0, "playPickedChoice");
+        QCOMPARE(source->songs.size(), 250);
+        for (const int at : {0, 120, 249})
+            QCOMPARE(source->songs[at], ui->catalog.at(at)["key"].toString());
+        QVERIFY(source->rest.key.isEmpty());
+    }
+
     // All the songs of a library, those of its later pages included.
     void library() {
         openWindow();
@@ -200,13 +213,28 @@ class SelectionUiTest : public QObject, private Picking {
         QVERIFY(untouched());
         answer(Section::Tracks, songs(2, 8));
         QTRY_COMPARE(source->queuings.size(), 1);
-        QCOMPARE(source->queuings.last().second, names({0, 1, 3, 4, 5, 6, 7, 8, 9}));
+        const auto kept = names({0, 1, 3, 4, 5, 6, 7, 8, 9});
+        QCOMPARE(source->queuings.last().second, kept);
         QTRY_COMPARE(picked().size(), 9);
         // Now that they are here, the next action does not ask again.
         source->history.clear();
         choose(0, "addPickedChoice");
         QTRY_VERIFY(opened("playlistChooser"));
         QVERIFY(!waits());
+        key(Qt::Key_Escape);
+        QTRY_VERIFY(closed("playlistChooser"));
+
+        // Two requests wait for the same songs.
+        visit("albums");
+        openLibrary(songs(4), true);
+        all();
+        choose(0, "queuePickedChoice");
+        choose(0, "playPickedChoice");
+        answer(Section::Tracks, songs(1, 4));
+        QTRY_COMPARE(source->plays, 1);
+        QCOMPARE(source->songs, names({0, 1, 2, 3, 4}));
+        QCOMPARE(source->queuings.size(), 2);
+        QCOMPARE(source->queuings.last().second, source->songs);
     }
 
     // A page that does not come: nothing is done with a part of the songs.
@@ -228,19 +256,38 @@ class SelectionUiTest : public QObject, private Picking {
         answer(Section::Tracks, songs(2, 4));
         QTRY_COMPARE(source->queuings.size(), 1);
         QCOMPARE(source->queuings.last().second.size(), 6);
+    }
 
-        // Escape ends the selection while the source still answers.
-        visit("albums");
+    // The selection ends while the source still answers. A user who did not ask for it is told.
+    void selectionThatEnds_data() {
+        QTest::addColumn<QString>("way");
+        QTest::addColumn<int>("told");
+        QTest::newRow("Escape") << "Escape" << 0;
+        QTest::newRow("its menu") << "clearSelectionChoice" << 0;
+        QTest::newRow("another order") << "sortBy1" << 1;
+        QTest::newRow("another page") << "albums" << 1;
+    }
+    void selectionThatEnds() {
+        QFETCH(QString, way);
+        openWindow();
+        source->sorts[Section::Tracks] = {Order::ByTitle};
         openLibrary(songs(3), true);
         all();
         choose(0, "playPickedChoice");
         QTRY_VERIFY(waits());
-        key(Qt::Key_Escape);
-        const int plays = source->plays;
+        QSignalSpy told(nav, SIGNAL(alert(QString)));
+        if (way == "Escape")
+            key(Qt::Key_Escape);
+        else if (way == "clearSelectionChoice")
+            choose(0, "clearSelectionChoice");
+        else if (way == "sortBy1")
+            click(item(way));
+        else
+            visit(way);
         answer(Section::Tracks, songs(2, 3));
         QTest::qWait(30);
-        QCOMPARE(source->plays, plays);
-        QVERIFY(picked().isEmpty());
+        QVERIFY(untouched() && !ui->selection.everything());
+        QTEST(int(told.size()), "told");
     }
 
     // One question, one edit.
@@ -283,20 +330,22 @@ class SelectionUiTest : public QObject, private Picking {
     void songsThatLeave() {
         openWindow();
         openPlaylist(songs());
-        pick(5);
-        pick(6);
+        for (const int at : {3, 5, 6})
+            pick(at);
         choose(5, "removePickedChoice");
         QTRY_VERIFY(opened("trackRemoval"));
-        source->history.clear();
-        emit source->libraryChanged();
-        QTRY_VERIFY(waits(Section::Detail));
-        auto rows = songs(5);
-        for (int at = 0; at < 5; ++at) {
-            rows[at].playlist = "mine";
-            rows[at].entry = QString::number(at + 1);
-        }
-        answer(Section::Detail, rows);
+        const auto *question = window->findChild<QObject *>("trackRemoval");
+        const auto shorten = [this](int count) {
+            source->history.clear();
+            emit source->libraryChanged();
+            QTRY_VERIFY(waits(Section::Detail));
+            answer(Section::Detail, placed(songs(count), "mine"));
+        };
+        shorten(6);
+        QCOMPARE(question->property("title").toString(), "Remove 2 tracks?");
+        shorten(3);
         QTRY_VERIFY(closed("trackRemoval"));
+        QCOMPARE(question->property("title").toString(), "Remove 2 tracks?");
         QVERIFY(untouched());
     }
 
