@@ -90,7 +90,7 @@ Rectangle {
         id: buttons
         objectName: "immersiveControls"
         x: T.pad
-        y: header.y + header.height + T.gap / 2
+        y: header.y + header.height + Math.round(T.gap / 2)
         width: parent.width - 2 * T.pad
         // The rows overlap where they are empty: the times are at the ends of the buttons, and the
         // buttons have room around their icons.

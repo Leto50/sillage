@@ -255,6 +255,106 @@ class PanelTests : public QObject {
         QTRY_COMPARE(App::area(list).top(), top);
     }
 
+    void ends_data() {
+        QTest::addColumn<QString>("style");
+        QTest::addColumn<QString>("position");
+        for (const auto *style : {"floating", "fixed"})
+            for (const auto *position : {"bottom", "top"})
+                QTest::addRow("%s, %s", style, position) << QString(style) << QString(position);
+    }
+    // Nothing marks the place where a fixed player hides the rest of the queue: a row that does not
+    // fit fades there. Everywhere else the list ends with its panel, and its rows stay as they are.
+    void ends() {
+        QFETCH(QString, style);
+        QFETCH(QString, position);
+        App app;
+        app.source.hasReordering = true;
+        QVERIFY(app.start({1440, 900}, {{"playerStyle", style}, {"playerPosition", position}}));
+        app.play("Song", Transport::Playing);
+        QList<QueueItem> upcoming;
+        for (int at = 1; at < 31; ++at) {
+            const auto id = QString::number(at);
+            upcoming << QueueItem{
+                {id, "Next " + id, "Artist", "", "track", 60}, at, id, "speaker", "q", true};
+        }
+        emit app.source.queued(upcoming);
+        QVERIFY(app.open("showQueue"));
+        QTRY_VERIFY(app.item("queueList"));
+        auto *list = app.item("queueList");
+        QTRY_COMPARE(list->property("count").toInt(), 30);
+        const bool fades = style == "fixed" && position == "bottom";
+        const auto start = list->property("contentY").toReal();
+        const auto row = [&](int at) {
+            QQuickItem *found = nullptr;
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, found),
+                                      Q_ARG(int, at));
+            return found;
+        };
+        // The last row that an end of the list cuts. Every row must look as its place asks.
+        const auto cut = [&](bool &right) {
+            int last = -1;
+            right = true;
+            for (int at = 0; at < 30; ++at) {
+                const auto place = row(at) ? App::area(row(at)) : QRectF();
+                if (!row(at) || !App::area(list).intersects(place))
+                    continue;
+                const bool whole = App::area(list).adjusted(0, -0.5, 0, 0.5).contains(place);
+                last = whole ? last : at;
+                right = right && (row(at)->opacity() < 1) == (fades && !whole);
+            }
+            return last;
+        };
+        // Whatever the place of the list, some row meets one of its ends.
+        bool right = false;
+        for (const int moved : {0, 20, 40}) {
+            list->setProperty("contentY", start + moved);
+            settled(list);
+            QVERIFY(cut(right) >= 0);
+            QVERIFY(right);
+        }
+        // While a song moves down to that end, those above it go up by one place.
+        auto *mover = app.item("queueMover");
+        const int low = cut(right);
+        QVERIFY(mover && low > 2);
+        const auto before = App::area(row(low)).top();
+        mover->setProperty("from", 1);
+        mover->setProperty("to", low);
+        mover->setProperty("dragging", true);
+        QTRY_VERIFY(App::area(row(low)).top() < before);
+        cut(right);
+        QVERIFY(right);
+        mover->setProperty("dragging", false);
+        QTRY_COMPARE(App::area(row(low)).top(), before);
+        // A row shows whole under the pointer, and comes into sight with the keyboard.
+        const auto seen = App::area(row(low)).intersected(App::area(list));
+        QTest::mouseMove(app.window, seen.center().toPoint());
+        QTRY_COMPARE(row(low)->opacity(), 1);
+        QTest::mouseMove(app.window, {5, 5});
+        QTRY_COMPARE(row(low)->opacity() < 1, fades);
+        row(low)->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(App::area(list).adjusted(0, -0.5, 0, 0.5).contains(App::area(row(low))));
+        QCOMPARE(row(low)->opacity(), 1);
+    }
+
+    void level_data() { ends_data(); }
+    // The title of the panel is on the line of the buttons above the page, wherever the player is.
+    void level() {
+        QFETCH(QString, style);
+        QFETCH(QString, position);
+        for (const auto *density : {"standard", "compact"}) {
+            App app;
+            QVERIFY(app.start(
+                {1440, 900},
+                {{"playerStyle", style}, {"playerPosition", position}, {"density", density}}));
+            QVERIFY(app.open("showQueue"));
+            auto *close = app.item("closeRightPanel"),
+                 *button = app.item("toggleQueue", app.window->contentItem());
+            QVERIFY(close && button);
+            const auto apart = settled(close).center().y() - settled(button).center().y();
+            QVERIFY2(std::abs(apart) <= 1, qPrintable(QString::number(apart)));
+        }
+    }
+
     void wraps_data() {
         QTest::addColumn<QSize>("size");
         QTest::addColumn<QString>("density");

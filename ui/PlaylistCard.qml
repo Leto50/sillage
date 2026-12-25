@@ -28,6 +28,19 @@ MediaCard {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: T.tight ? 13 : 24
         spacing: T.tight ? 2 : 4
+        // As wide as the longest word of the name.
+        LabelText {
+            id: word
+            visible: false
+            width: 1
+            text: name.text
+            textFormat: Text.PlainText
+            elide: Text.ElideNone
+            wrapMode: Text.WordWrap
+            font.pixelSize: card.nameSize
+            font.weight: Font.Bold
+            font.letterSpacing: card.nameSize * -0.035
+        }
         LabelText {
             id: name
             objectName: "playlistName"
@@ -37,11 +50,13 @@ MediaCard {
             color: T.onDark.text
             wrapMode: Text.Wrap
             maximumLineCount: 2
-            font.pixelSize: card.nameSize
+            // A word that is too long gets smaller first, and breaks last.
+            font.pixelSize: Math.max(Math.round(card.nameSize * 0.7), Math.min(card.nameSize,
+                Math.floor(card.nameSize * width / Math.max(1, word.contentWidth))))
             font.weight: Font.Bold
-            font.letterSpacing: card.nameSize * -0.035
+            font.letterSpacing: word.font.letterSpacing
             lineHeightMode: Text.FixedHeight
-            lineHeight: T.tight ? 21 : 27
+            lineHeight: Math.round(font.pixelSize * 1.17)
         }
         LabelText {
             id: owner

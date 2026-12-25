@@ -886,11 +886,13 @@ class ProviderTest : public QObject {
         auto side = window->findChild<QQuickItem *>("sidebar");
         auto stage = window->findChild<QQuickItem *>("stage");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto shown = window->findChild<QQuickItem *>("panelContent");
         auto field = window->findChild<QQuickItem *>("searchField");
         auto volume = window->findChild<QQuickItem *>("volumeSlider");
         auto title = window->findChild<QQuickItem *>("dockTitle");
         auto progress = window->findChild<QQuickItem *>("progressSlider");
-        QVERIFY(nav && dock && side && stage && panel && field && volume && title && progress);
+        QVERIFY(nav && dock && side && stage && panel && shown && field && volume && title &&
+                progress);
         QVERIFY(progress->property("anchored").toBool());
         QVERIFY(volume->property("anchored").toBool());
         field->forceActiveFocus();
@@ -916,7 +918,7 @@ class ProviderTest : public QObject {
                     QCOMPARE(dock->width() == window->width(), fixed);
                     QCOMPARE(panel->isVisible(), state != 0);
                     QVERIFY(!bounds(side).intersects(bounds(dock)));
-                    QVERIFY(!state || !bounds(panel).intersects(bounds(dock)));
+                    QVERIFY(!state || !bounds(shown).intersects(bounds(dock)));
                     // A small window has it over the page, the others beside it.
                     QVERIFY(!state ||
                             (size.width() > 1120 ? !bounds(stage).intersects(bounds(panel))
@@ -2687,6 +2689,7 @@ class ProviderTest : public QObject {
         ui.session.restore();
         auto nav = window->findChild<QObject *>("navigation");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto shown = window->findChild<QQuickItem *>("panelContent");
         auto dock = window->findChild<QQuickItem *>("playerDock");
         auto stage = window->findChild<QQuickItem *>("stage");
         auto button = window->findChild<QQuickItem *>("toggleLyrics");
@@ -2697,7 +2700,7 @@ class ProviderTest : public QObject {
         auto later = window->findChild<QQuickItem *>("lyricsLater");
         auto reset = window->findChild<QQuickItem *>("lyricsResetTiming");
         auto close = window->findChild<QQuickItem *>("closeRightPanel");
-        QVERIFY(nav && panel && dock && stage && button && list && state);
+        QVERIFY(nav && panel && shown && dock && stage && button && list && state);
         QVERIFY(retry && follow && later && reset && close);
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
@@ -2734,7 +2737,7 @@ class ProviderTest : public QObject {
         emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(lrc, 120000));
         QTRY_COMPARE(list->property("count").toInt(), 40);
         QVERIFY(list->isVisible() && !state->isVisible());
-        QVERIFY(!bounds(panel).intersects(bounds(dock)));
+        QVERIFY(!bounds(shown).intersects(bounds(dock)));
         QVERIFY(style == "fixed" ? !bounds(stage).intersects(bounds(dock))
                                  : bounds(stage).contains(bounds(dock)));
 
