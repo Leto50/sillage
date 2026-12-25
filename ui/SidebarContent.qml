@@ -18,6 +18,9 @@ ColumnLayout {
     // The name of a group stands close to what follows it.
     readonly property int headingHeight: T.tight ? 34 : T.compact ? 40 : 46
     readonly property int headingFoot: T.tight ? 5 : 7
+    // The cover of a fixed player stands right below. The name of the application then keeps its
+    // distance from it, and joins the settings above.
+    readonly property bool overPlayer: T.fixed && !T.playerTop
     spacing: 0
 
     // The surface of a row. The current page is lit like the glass.
@@ -209,6 +212,7 @@ ColumnLayout {
         delegate: ItemDelegate {
             id: playlist
             required property var modelData
+            required property int index
             readonly property int coverSize: T.tight ? 23 : 26
             readonly property bool mediaTarget: true
             readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
@@ -226,12 +230,9 @@ ColumnLayout {
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             width: ListView.view.width
             height: column.playlistHeight
-            // Fade a row that the edge of the list would cut.
-            opacity: {
-                const top = y - playlistList.contentY;
-                const hidden = Math.max(0, -top, top + height - playlistList.height) / height;
-                return Math.pow(1 - Math.min(1, hidden), 2);
-            }
+            opacity: hovered || visualFocus ? 1 : T.whole(playlist, playlistList)
+            onVisualFocusChanged: if (visualFocus)
+                playlistList.positionViewAtIndex(index, ListView.Contain)
             verticalPadding: (height - coverSize) / 2
             // The cover stands under the icons above, and the name under their labels.
             leftPadding: column.inset - Math.round((coverSize - T.icon) / 2)
@@ -275,13 +276,15 @@ ColumnLayout {
         glyph: "settings-2"
     }
     Rectangle {
+        visible: !column.overPlayer
         Layout.fillWidth: true
         Layout.topMargin: T.tight ? 6 : 11
         implicitHeight: T.border
         color: Qt.alpha(T.text, 0.12)
     }
     RowLayout {
-        Layout.topMargin: T.tight ? 8 : 13
+        Layout.topMargin: T.tight || column.overPlayer ? 8 : 13
+        Layout.bottomMargin: column.overPlayer ? T.tight ? 6 : 12 : 0
         Layout.leftMargin: column.inset
         spacing: 10
         Image {

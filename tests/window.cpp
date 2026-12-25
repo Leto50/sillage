@@ -6,6 +6,20 @@
 class WindowTest : public QObject, private Shell {
     Q_OBJECT
 
+    // Opens the page of a song from this album.
+    bool song(const QString &record) {
+        Media song{"song on " + record, "Song", "Someone", "", "track", 192};
+        song.artists = {{"artist", "Someone Else", "artist"}};
+        song.album = {"album", record, "album"};
+        song.year = 2024;
+        return QMetaObject::invokeMethod(nav, "showTrack", Q_ARG(QVariant, song.view())) &&
+               QTest::qWaitFor([&] {
+                   auto *link =
+                       item("songAlbum") ? item("mediaCredit", item("songAlbum")) : nullptr;
+                   return link && link->property("text").toString() == record;
+               });
+    }
+
   private slots:
     void initTestCase() { prepare("window_test"); }
     void init() { QSettings().clear(); }
@@ -57,6 +71,113 @@ class WindowTest : public QObject, private Shell {
             QVERIFY(centred());
             ui->system.setSidebarWidth(0);
             QTRY_COMPARE(dock->width(), width);
+        }
+    }
+
+    // Half a screen leaves the title of the song some room, and every icon of the player stands on
+    // whole pixels.
+    void playerControls_data() {
+        QTest::addColumn<QString>("style");
+        QTest::addColumn<QString>("density");
+        for (const auto *style : {"floating", "fixed"})
+            for (const auto *density : {"standard", "compact"})
+                QTest::addRow("%s, %s", style, density) << QString(style) << QString(density);
+    }
+    void playerControls() {
+        QFETCH(QString, style);
+        QFETCH(QString, density);
+        open({939, 1004});
+        ui->system.setPreference("playerStyle", style);
+        ui->system.setPreference("density", density);
+        album();
+        auto *dock = item("playerDock");
+        QTRY_VERIFY(dock && item("dockTitle"));
+        QTRY_VERIFY(item("dockTitle")->parentItem()->width() >= 110);
+        for (const auto width : {939, 940, 1892, 1893}) {
+            QVERIFY(resized(window, {width, 1004}));
+            for (const auto *name :
+                 {"dockSong", "dockOutputs", "enterImmersive", "mediaOverflow"}) {
+                auto *control = item(name, dock);
+                QVERIFY2(control, name);
+                const auto place = settled(control).topLeft();
+                QVERIFY2(
+                    place == QPointF(place.toPoint()),
+                    qPrintable(QString("%1 at %2, %3").arg(name).arg(place.x()).arg(place.y())));
+            }
+        }
+    }
+
+    // Names stay whole in a small window. A long word gets smaller before it breaks, and the
+    // artists of a song take a line of their own when the album needs the room too.
+    void wholeNames_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<bool>("queue");
+        QTest::newRow("half a screen") << QSize(939, 1004) << false;
+        QTest::newRow("half a screen with the queue") << QSize(939, 1004) << true;
+        QTest::newRow("low window with the queue") << QSize(1200, 690) << true;
+        QTest::newRow("whole screen") << QSize(1892, 1004) << false;
+    }
+    void wholeNames() {
+        QFETCH(QSize, size);
+        QFETCH(bool, queue);
+        open(size);
+        nav->setProperty("panel", queue);
+        visit("playlists");
+        QTRY_VERIFY(source->history.contains(Section::Playlists));
+        source->answer(Section::Playlists,
+                       {{"one", "Électronique douce", "Someone", "", "playlist"},
+                        {"two", "Rock", "Someone", "", "playlist"}});
+        QTRY_VERIFY(item("playlistName"));
+        auto *name = item("playlistName");
+        const int lines = name->property("lineCount").toInt();
+        // Breaking only between words changes nothing.
+        name->setProperty("wrapMode", 1);
+        QTRY_VERIFY(name->property("contentWidth").toReal() <= name->width() + 1);
+        QCOMPARE(name->property("lineCount").toInt(), lines);
+
+        QVERIFY(song("The Name of a Record"));
+        for (const auto *fact : {"songArtists", "songAlbum"}) {
+            QTRY_VERIFY2(item(fact) && item("mediaCredit", item(fact)), fact);
+            auto *words =
+                item("mediaCredit", item(fact))->property("contentItem").value<QQuickItem *>();
+            QTRY_VERIFY2(!words->property("truncated").toBool(), fact);
+        }
+        auto *artists = item("songArtists"), *year = item("songYear"), *length = item("songLength");
+        QVERIFY(artists && year && length);
+        const auto facts = area(artists->parentItem());
+        for (auto *fact : {artists, item("songAlbum"), year, length})
+            QVERIFY(settled(fact).right() <= facts.right() + 1);
+        // A large window keeps them all on one line.
+        if (size.width() == 1892)
+            QCOMPARE(settled(artists).top(), settled(item("songAlbum")).top());
+    }
+
+    // A wider page never puts the facts of a song on more lines than a narrower one, and they keep
+    // their lines while the page hides behind the fullscreen player.
+    void factLines() {
+        open({1200, 800});
+        QString record = "Record";
+        double room = 0;
+        // At some of these lengths, the facts fit on one line only with less space between them.
+        for (int step = 0; step < 30; ++step, record += "s") {
+            QVERIFY(song(record));
+            QTRY_VERIFY(item("songAlbum")->property("natural").toReal() > room);
+            room = item("songAlbum")->property("natural").toReal();
+            auto *facts = item("songArtists")->parentItem();
+            bool narrow = true;
+            for (int width = 200; width <= 900; width += 5) {
+                facts->setWidth(width);
+                QVERIFY2(narrow || !facts->property("narrow").toBool(),
+                         qPrintable(QString("%1 at %2").arg(record).arg(width)));
+                narrow = facts->property("narrow").toBool();
+            }
+            QVERIFY(!narrow);
+            facts->setWidth(200);
+            QVERIFY(facts->property("narrow").toBool());
+            auto *page = item("pageContent");
+            page->setVisible(false);
+            QVERIFY(facts->property("narrow").toBool());
+            page->setVisible(true);
         }
     }
 

@@ -27,7 +27,8 @@ target_link_libraries(musicassistant PUBLIC core Qt6::WebSockets)
 qt_add_executable(sillage src/main.cpp src/sources.cpp)
 set(player_shaders shaders/atmosphere.frag shaders/page.frag shaders/round.frag shaders/soften.frag
   shaders/immersive.frag shaders/trim.frag shaders/frost.frag shaders/glass.frag
-  shaders/station.frag shaders/hero.frag shaders/halo.frag shaders/popup.frag)
+  shaders/station.frag shaders/hero.frag shaders/halo.frag shaders/popup.frag
+  shaders/wash.frag)
 qt_add_shaders(sillage rounded PREFIX "/" FILES ${player_shaders})
 target_link_libraries(sillage PRIVATE musicassistant Qt6::QuickControls2 Qt6::Svg)
 file(GLOB resources CONFIGURE_DEPENDS ui/* assets/icons/*.svg assets/art/*.jpg assets/icon.svg)
@@ -242,5 +243,5 @@ if(BUILD_TESTING)
   add_test(NAME ui COMMAND sillage --smoke)
   set_tests_properties(ui provider_ui search_ui analysis_ui home_ui columns_ui pages_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config" TIMEOUT 15 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
   # These drive a live window through many layouts.
-  set_tests_properties(provider_ui search_ui pages_ui PROPERTIES TIMEOUT 60)
+  set_tests_properties(provider_ui search_ui columns_ui pages_ui PROPERTIES TIMEOUT 60)
 endif()

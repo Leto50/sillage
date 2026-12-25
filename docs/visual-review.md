@@ -1,8 +1,8 @@
 # Sillage visual review · [#10](https://github.com/Leto50/sillage/issues/10)
 
-The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards), [the columns](#9-columns-and-navigation), [the other screens](#10-the-other-screens) and [the place of each control](#11-one-place-for-each-control) for the implemented result.
+The inventory uses [main at baa15e5](https://github.com/Leto50/sillage/tree/baa15e5/ui) as the baseline. The fullscreen renderer, its interactions and its geometry are the reference. See the [matched captures](#5-component-pass-and-matched-captures), [column styles](#6-column-styles-and-home), [the home page](#8-home-page-and-shared-cards), [the columns](#9-columns-and-navigation), [the other screens](#10-the-other-screens), [the place of each control](#11-one-place-for-each-control) and [the fixed player](#12-fixed-player-and-whole-names) for the implemented result.
 
-The captures and the recording of this page show the former app icon, and the controls where they were before section 11. The record in [assets/icon.svg](../assets/icon.svg) replaced the icon.
+The final captures and the recording were taken again on 25 December 2026, with everything described here. Sections 1 to 11 keep the text of their time, so a later section can replace a decision of an earlier one.
 
 ## 1. Inventory
 
@@ -111,7 +111,7 @@ These tables are the plan drawn up before the mockups, with the component names 
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
 | Floating player | Adopt the ImmersiveCard radius `2 × T.radius` and original glass effect where contrast and blur allow. Retain `T.surface`, `T.line`, `T.border` as fallback. | Keep the user's surface and a safe opaque path for light themes, no blur and software rendering. |
-| Fixed player and placement | Retain `T.surface`, `T.dock`, `T.playerSpace`, `T.pageTop`, `T.pageBottom`. | No page sits underneath a fixed player. Preserve both positions. |
+| Fixed player and placement | Retain `T.dock`, `T.playerSpace`, `T.pageTop`, `T.pageBottom`. Its surface went with [section 12](#12-fixed-player-and-whole-names). | No page sits underneath a fixed player. Preserve both positions. |
 | Cover, title, artist, album and waiting state | Adopt card `T.body + 4` DemiBold and `T.body` dim credits. Fade only on track-key change using the card recipe. | Preserve thumbnail and title actions, linked credits, waiting and no-track states. |
 | Previous, play, pause, stop and next | Shared Transport. Adopt roomy icon targets `T.heading + 4` and `T.title` within available button bounds. | Keep pending cancellation, pause capability and keyboard names. |
 | Shuffle, repeat, favorite, overflow | Adopt `T.dim` inactive mode, `T.mark` active mode or liked heart, `T.text` neutral heart and ellipsis. | Use provider state. Unknown favorite state stays unavailable. |
@@ -146,7 +146,7 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The fixed player, software path, disabled blur and themes with dark text use an opaque surface. Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
+The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The software path, disabled blur and themes with dark text use an opaque surface. So did the fixed player, until [section 12](#12-fixed-player-and-whole-names). Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
 
 The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen scene and its shaders match the baseline. Only its list of outputs changed, to the one of [section 10](#10-the-other-screens).
 
@@ -170,7 +170,7 @@ The previous narrow detail view lost its title and actions behind the panel. Its
 | Fixed top | [Before](screenshots/visual/small/base/fixedtop.webp) · [After](screenshots/visual/small/final/fixedtop.webp) | [Before](screenshots/visual/wide/base/fixedtop.webp) · [After](screenshots/visual/wide/final/fixedtop.webp) |
 | Blur disabled | [Before](screenshots/visual/small/base/noblur.webp) · [After](screenshots/visual/small/final/noblur.webp) | [Before](screenshots/visual/wide/base/noblur.webp) · [After](screenshots/visual/wide/final/noblur.webp) |
 
-A temporary Qt driver opened the demo views under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the final interface for 81 seconds at 60 fps. It was captured at 1440 × 900 in a headless compositor on native Wayland with an RTX 4060, then encoded at 1200 × 750. It covers the home page, an album, an artist, the library pages, a playlist and the menu of a song, the song page, the lyrics, a row dragged in the queue, search, the outputs, fullscreen, the settings, both themes, the three column styles, the player variants, and reduced and disabled motion. The data is the demo set and the pointer is drawn by the recording driver.
+A temporary Qt driver opened the demo views under Xvfb with Mesa llvmpipe. Qt captured the window at native size. The [silent recording](screenshots/visual/motion.mp4) shows the final interface for 94 seconds at 60 fps. It was captured at 1440 × 900 in a headless compositor on native Wayland with an RTX 4060, then encoded at 1200 × 750. It covers the home page, an album, an artist, the library pages, a playlist and the menu of a song, the song page, the lyrics, a row dragged in the queue, an enlarged picture, search, the outputs, fullscreen, the settings, both themes, the three column styles, the fixed player at the bottom and at the top, and reduced and disabled motion. The data is the demo set and the pointer is drawn by the recording driver.
 
 Two additional 1440 × 900 captures check [dark artwork in a light window](screenshots/visual/wide/final/album-window-light.webp) and [bright artwork in a dark window](screenshots/visual/wide/final/album-window-dark.webp). In the earlier component pass, a three-second idle sample with `python3 tests/measure.py PID --seconds 3` recorded no additional CPU ticks after each album loaded. RSS stayed at 276.7 MiB and 274.0 MiB respectively under Xvfb with software OpenGL.
 
@@ -399,3 +399,27 @@ How each of them was checked:
 - Looked at the empty and the silent home page, the grey buttons, long titles in the three players, the outputs with a waiting song, and enlarged pictures, in both themes at 1892 × 1004 and 939 × 1004. An album slightly longer than the window opened 40 px too low. It now stays at its top, and `restsAtTheTop` checks it.
 - Fixed what a review of the code found, such as a suggestion that opened the list of outputs without giving it the keyboard, a key that paused again while it stayed down, and a waiting song that the choice of another output lost. The new cases cover them.
 - Not checked: a Hyprland session with these changes, a physical mouse, a group of outputs on a real server, and the new cases with OpenGL ES.
+
+## 12. Fixed player and whole names
+
+On 25 December 2026 the maintainer asked for another fixed player, and for names that stay whole when Sillage takes half of a screen.
+
+| Before | Now |
+| --- | --- |
+| A fixed player was an opaque strip with a line along it, and cut both columns. | It has no surface and no outline. It lies on the frame of the window, the columns go on behind it, and the page ends against it. |
+| Nothing linked this strip to the music. | The light of the playing cover comes from the edge of the window behind the player, and is gone before the page. Solid columns and software rendering show none. |
+| In half a screen, the title in the player had room for about twelve letters. | The groups of the player stand closer together, and the title keeps at least 110 px. |
+| A long word of the name of a playlist broke in two on its card. | It gets smaller first, down to 70% of its size, and breaks last. |
+| The page of a song cut the artist and the album although their line had room. | Each fact is as wide as its text. The artists take a line of their own when the facts do not fit on one, and so does the album after them. |
+| On Wayland, a window without the frame that Qt draws could get 16-bit colours, which turn a soft light into bands. | Sillage asks for 8 bits per colour. |
+| A low window that grew could leave an empty column beside the covers of a library. | The covers fill the width. |
+
+The three groups of the player are those of [section 11](#second-pass). A fixed player still reserves its own room, and no page goes under it. A row of navigation or of the queue that it would cut fades, unless the pointer or the keyboard is on it.
+
+### Verification
+
+- Built with `cmake --build build` and ran the 28 CTest suites with Qt 6.12.1. All passed. New cases of `columns_ui`, `panels_ui` and `window_ui` are described in the [validation guide](validation.md#automated-checks).
+- Ran `columns_ui`, `panels_ui`, `pages_ui`, `home_ui`, `window_ui`, `settings_ui`, `queue_ui` and `provider_ui` on the RTX 4060 Laptop GPU, on native Wayland with OpenGL ES in a headless gamescope. `libraryWalls` failed there, also before this change, and showed the empty column. All cases pass now. In two of the first seven runs of `window_ui`, a window did not open or get the keyboard within five seconds. The cause was not found.
+- Looked at the fixed player at the bottom and at the top, in both themes and densities, at 1892 × 1004, 1400 × 760, 1200 × 690, 939 × 1004 and 900 × 580, with navigation on either side or closed, beside the queue and the lyrics, under the menus, at the first start, and at display scales of 1.25 and 1.5. Also compared eleven covers at 100% tint in both themes.
+- Counted the levels of each colour in a gradient on Wayland, in a window without the frame of Qt: 32, 64 and 32 before, and at least 252 of 256 after.
+- Not checked: a Hyprland session with these changes, a physical HiDPI screen and other GPUs.
