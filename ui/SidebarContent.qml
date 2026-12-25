@@ -7,6 +7,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: column
     property alias search: search
+    property alias playlists: playlistList
     readonly property bool light: T.bg.hslLightness > 0.5
     readonly property int rowHeight: T.tight ? 31 : T.compact ? 34 : 37
     readonly property int playlistHeight: T.tight ? 32 : T.compact ? 36 : 39
@@ -211,6 +212,8 @@ ColumnLayout {
             readonly property int coverSize: T.tight ? 23 : 26
             readonly property bool mediaTarget: true
             readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
+            // While songs are dragged, only the playlist that would get them is lit.
+            readonly property bool lit: songDrag.dragging ? songDrag.target?.key === modelData.key : selected
             Accessible.name: modelData.title
             ToolTip.visible: hovered && playlistTitle.truncated
             ToolTip.text: modelData.title
@@ -234,12 +237,17 @@ ColumnLayout {
             leftPadding: column.inset - Math.round((coverSize - T.icon) / 2)
             rightPadding: T.gap
             background: Plate {
-                lit: playlist.selected
+                lit: playlist.lit
                 hovered: playlist.hovered
                 focused: playlist.visualFocus
             }
             contentItem: RowLayout {
                 spacing: column.inset + T.icon + column.iconSpacing - playlist.leftPadding - playlist.coverSize
+                opacity: songDrag.dragging && songDrag.refused(playlist.modelData) ? T.muted : 1
+                Behavior on opacity {
+                    enabled: T.fast > 0
+                    NumberAnimation { duration: T.fast; easing.type: T.curve }
+                }
                 Cover {
                     objectName: "sidebarPlaylistCover"
                     Layout.preferredWidth: playlist.coverSize
@@ -253,10 +261,10 @@ ColumnLayout {
                     objectName: "sidebarPlaylistTitle"
                     Layout.fillWidth: true
                     text: modelData.title
-                    color: playlist.selected && column.light ? T.glassInk : T.text
+                    color: playlist.lit && column.light ? T.glassInk : T.text
                     textFormat: Text.PlainText
                     font.pixelSize: column.textSize
-                    font.weight: playlist.selected ? Font.Bold : Font.Medium
+                    font.weight: playlist.lit ? Font.Bold : Font.Medium
                 }
             }
             onClicked: n.open(modelData)

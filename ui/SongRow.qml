@@ -82,6 +82,8 @@ Control {
     HoverHandler {
         id: hover
         cursorShape: row.actionable ? Qt.PointingHandCursor : undefined
+        onHoveredChanged: if (row.pickable)
+            songDrag.hover(row, hovered)
     }
     MouseArea {
         anchors.fill: parent

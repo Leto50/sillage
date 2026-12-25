@@ -641,6 +641,15 @@ ApplicationWindow {
             onTapped: (point, button) => n.back(button === Qt.ForwardButton)
         }
     }
+    SongDrag {
+        id: songDrag
+        anchors.fill: parent
+        z: 2
+        visible: !win.immersive
+        page: content.item as Item
+        column: side
+        playlists: sideContent.playlists
+    }
     property int step: 0
     function exercise() {
         cycle.start();
