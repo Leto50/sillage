@@ -1,4 +1,5 @@
 #include "picking.h"
+#include <QQmlProperty>
 
 // Songs that the pointer takes from a list to a playlist of the left column.
 class DragUiTest : public QObject, private Picking {
@@ -80,6 +81,24 @@ class DragUiTest : public QObject, private Picking {
         QCOMPARE(source->edits, QStringList{"add mine song-1 song-4 song-6"});
         QCOMPARE(picked(), (QList{1, 4, 6}));
         QCOMPARE(source->plays, 0);
+    }
+
+    // A name that looks like a page of the web shows as it is written, beside the pointer and in a
+    // tooltip too.
+    void plainNames() {
+        openWindow();
+        auto rows = songs();
+        rows[2].title = "<font size=1></font>";
+        openPlaylist(rows);
+        take(2, "shared");
+        QCOMPARE(text("draggedLabel"), rows[2].title);
+        QVERIFY(item("draggedLabel")->property("contentWidth").toDouble() > 50);
+        let(lineSpot("shared"));
+        const auto *tip =
+            QQmlProperty::read(row(2), "ToolTip.toolTip", qmlContext(row(2))).value<QObject *>();
+        QVERIFY(tip);
+        QCOMPARE(tip->property("contentItem").value<QObject *>()->property("textFormat").toInt(),
+                 int(Qt::PlainText));
     }
 
     // Anywhere else, and on a playlist that refuses, the songs change nothing.
