@@ -2,17 +2,26 @@ import Sillage 1.0
 import QtQuick
 
 // The player: the song on the left, the progress above the transport in the middle, the volume and
-// the outputs on the right.
+// the outputs on the right. It floats over the page on a glass of its own, or lies on the frame of
+// the window, which the playing cover lights there.
 Rectangle {
     id: dock
     height: T.dock
     radius: T.fixed ? 0 : T.playerRadius
+    readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software
+        && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
     readonly property bool glass: !T.fixed && T.theme.blur && T.text.hslLightness > 0.8
-        && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
-        && GraphicsInfo.api !== GraphicsInfo.Null && pane.status !== ShaderEffect.Error
-    color: glass ? "transparent" : T.surface
+        && accelerated && pane.status !== ShaderEffect.Error
+    readonly property bool bare: glass || T.fixed
+    color: bare ? "transparent" : T.surface
     border.color: T.line
-    border.width: glass ? 0 : T.border
+    border.width: bare ? 0 : T.border
+    DockLight {
+        objectName: "dockLight"
+        anchors.fill: parent
+        visible: T.fixed && dock.accelerated && status !== ShaderEffect.Error
+        tones: columnArt.tones.player
+    }
     DockGlass {
         id: pane
         visible: dock.glass
@@ -32,10 +41,12 @@ Rectangle {
         anchors.fill: parent
         // With less room, the bar takes the whole width, above the three groups.
         readonly property bool roomy: width >= 1000
-        readonly property int inset: roomy ? T.gap + 4 : 2 * T.gap
+        readonly property int inset: T.gap + 4
+        // At both ends. A fixed player starts under the rows of navigation.
+        readonly property int side: T.fixed ? T.railInset : inset
         readonly property int button: Math.min(T.row, Math.max(T.heading + 4, Math.floor(width / 20)))
         // Around the group in the middle.
-        readonly property int air: roomy ? 2 * T.pad : T.pad
+        readonly property int air: roomy ? T.pad + T.gap : T.gap + 5
         readonly property int coverSize: roomy ? height - 2 * inset : T.row + T.gap
         // The middle of the line that holds the three groups.
         readonly property real line: roomy ? height / 2 : (progress.y + progress.height + height) / 2 - T.border
@@ -43,7 +54,7 @@ Rectangle {
         DockSong {
             id: song
             objectName: "dockSong"
-            x: controls.inset
+            x: controls.side
             y: Math.round(controls.line - height / 2)
             width: controls.roomy ? Math.min(400, progress.x - controls.air - x)
                 : tools.x - transport.width - 2 * controls.air - x
@@ -56,7 +67,7 @@ Rectangle {
             x: Math.round((controls.width - width) / 2)
             y: controls.roomy ? Math.round((controls.height - height - transport.height - T.gap / 2) / 2) : T.gap
             width: controls.roomy ? Math.min(640, Math.round(controls.width * 0.38), controls.width - 652)
-                : controls.width - 2 * controls.inset
+                : controls.width - 2 * controls.side
             spread: !controls.roomy
         }
         Transport {
@@ -69,7 +80,7 @@ Rectangle {
         Row {
             id: tools
             anchors.right: parent.right
-            anchors.rightMargin: controls.inset - T.gap / 2
+            anchors.rightMargin: controls.side - Math.round(T.gap / 2)
             y: Math.round(controls.line - height / 2)
             VolumeControl {
                 sliderWidth: controls.roomy ? T.dock + T.gap : Math.max(T.row, controls.width * 0.14 - T.margin)

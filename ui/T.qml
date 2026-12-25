@@ -139,6 +139,8 @@ QtObject {
     readonly property int cardTitleHeight: Math.ceil(cardTitle * 1.37)
     readonly property int cardCreditHeight: Math.ceil(cardCredit * 1.37)
     readonly property int railWidth: compact ? 196 : 214
+    // From the edge of the window to what navigation shows.
+    readonly property int railInset: tight ? 11 : 12
     readonly property bool sidebarRight: theme.sidebarPosition === "right"
     property bool showSidebar: true
     readonly property int dock: compact ? 80 : 94
@@ -151,6 +153,13 @@ QtObject {
     // The picture at the top of an album, a playlist or a song starts closer in a low window.
     readonly property int headTop: pageTop - (tight ? 12 : 0)
     readonly property int pageBottom: margin + (playerTop ? 0 : playerSpace)
+    // A row that an end of its list would cut fades, where nothing marks that end. While rows change
+    // places, it is drawn `shift` away from its own.
+    function whole(row, list, shift = 0) {
+        const top = row.y + shift - list.contentY;
+        const hidden = Math.max(0, -top, top + row.height - list.height) / row.height;
+        return Math.pow(1 - Math.min(1, hidden), 2);
+    }
     readonly property int icon: compact ? 16 : 18
     readonly property int border: 1
     readonly property real muted: 0.45

@@ -212,7 +212,8 @@ bool usableFont(const QString &name) {
 } // namespace
 
 // Three stops for each column, from top to bottom, and the window around the page, into which they
-// fade. Light falls from above. The two columns take the same two hues in opposite order.
+// fade. Light falls from above. The two columns take the same two hues in opposite order. So does
+// the light of a fixed player, from one end to the other.
 QVariantMap Theme::columnColors(const QVariantMap &theme, const QImage &sample) {
     const auto column = [](const QColor &top, const QColor &middle, const QColor &bottom,
                            double waist) {
@@ -221,7 +222,11 @@ QVariantMap Theme::columnColors(const QVariantMap &theme, const QImage &sample) 
     const QColor rail = theme["sidebar"].value<QColor>();
     if (theme["columnStyle"] == "solid") {
         const auto flat = column(rail, rail, rail, 0.5);
-        return {{"window", rail}, {"navigation", flat}, {"panel", flat}};
+        const QColor none(Qt::transparent);
+        return {{"window", rail},
+                {"navigation", flat},
+                {"panel", flat},
+                {"player", QVariantMap{{"left", none}, {"right", none}}}};
     }
 
     const bool duo = theme["columnStyle"] == "duo";
@@ -243,26 +248,47 @@ QVariantMap Theme::columnColors(const QVariantMap &theme, const QImage &sample) 
     };
     const QColor primary = hue("glassAccent", &CoverTones::primary);
     const QColor secondary = hue("reflection", &CoverTones::secondary);
-    // Tint a base that takes a share of the neutral surface.
-    const auto lit = [&](float share, const QColor &tint, float amount) {
-        const auto base = mix(rail, neutral, share);
+    // How much of a tint this base takes. Respect the same text and focus limits as the central
+    // pane, even with a white cover or a custom reflection at full strength.
+    const auto share = [&](const QColor &base, const QColor &tint, float amount) {
         float weight = amount * strength;
-        auto stop = mix(base, tint, weight);
-        // Respect the same text and focus limits as the central pane, even
-        // with a white cover or a custom reflection at full strength.
-        while (weight > 0 && (pale ? luminance(stop) < bound : luminance(stop) > -bound)) {
+        const auto beyond = [&] {
+            const double light = luminance(mix(base, tint, weight));
+            return pale ? light < bound : light > -bound;
+        };
+        while (weight > 0 && beyond())
             weight = std::max(0.f, weight - 0.01f);
-            stop = mix(base, tint, weight);
-        }
-        return stop;
+        return weight;
     };
-    return {{"window", mix(rail, neutral, 0.58f)},
-            {"navigation", column(lit(pale ? 0.3f : 1, primary, duo ? 0.5f : 0.11f),
-                                  mix(rail, neutral, pale ? 0.05f : 0.21f),
-                                  lit(pale ? 0.55f : 0, secondary, duo ? 0.3f : 0.05f), 0.61)},
-            {"panel", column(lit(pale ? 0.35f : 1, secondary, duo ? 0.42f : 0.09f),
-                             mix(rail, neutral, pale ? 0.25f : 0.7f),
-                             lit(pale ? 0 : 0.25f, primary, duo ? 0.4f : 0.07f), 0.5)}};
+    // Tint a base that takes a part of the neutral surface.
+    const auto lit = [&](float part, const QColor &tint, float amount) {
+        const auto base = mix(rail, neutral, part);
+        return mix(base, tint, share(base, tint, amount));
+    };
+    const auto window = mix(rail, neutral, 0.58f);
+    const auto navigation = column(lit(pale ? 0.3f : 1, primary, duo ? 0.5f : 0.11f),
+                                   mix(rail, neutral, pale ? 0.05f : 0.21f),
+                                   lit(pale ? 0.55f : 0, secondary, duo ? 0.3f : 0.05f), 0.61);
+    const auto panel = column(lit(pale ? 0.35f : 1, secondary, duo ? 0.42f : 0.09f),
+                              mix(rail, neutral, pale ? 0.25f : 0.7f),
+                              lit(pale ? 0 : 0.25f, primary, duo ? 0.4f : 0.07f), 0.5);
+    // A fixed player lies over the end of both columns and over the window between them. Its light
+    // suits the three of them.
+    const auto *end = theme["playerPosition"] == "top" ? "top" : "bottom";
+    const auto glowing = [&](QColor tint, float amount) {
+        float weight = 1;
+        for (const auto &ground :
+             {window, navigation[end].value<QColor>(), panel[end].value<QColor>()})
+            weight = std::min(weight, share(ground, tint, amount));
+        tint.setAlphaF(weight);
+        return tint;
+    };
+    // The cover of the song stands on the left. Its light loses strength on the way to the right.
+    return {{"window", window},
+            {"navigation", navigation},
+            {"panel", panel},
+            {"player",
+             QVariantMap{{"left", glowing(primary, 0.3f)}, {"right", glowing(secondary, 0.18f)}}}};
 }
 
 Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {

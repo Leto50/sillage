@@ -272,6 +272,60 @@ class ColumnsTest : public QObject {
             }
         }
     }
+    void readablePlayer_data() {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<QString>("style");
+        QTest::addColumn<QString>("position");
+        for (const auto mode : {"dark", "light"})
+            for (const auto style : {"satin", "duo"})
+                for (const auto position : {"bottom", "top"})
+                    QTest::addRow("%s, %s, %s", mode, style, position)
+                        << QString(mode) << QString(style) << QString(position);
+    }
+    // A fixed player lies over the end of both columns and over the window between them. Its light
+    // leaves text readable on each, at full strength and with any cover.
+    void readablePlayer() {
+        QFETCH(QString, mode);
+        QFETCH(QString, style);
+        QFETCH(QString, position);
+        const auto theme = Theme::read("", {{"mode", mode},
+                                            {"columnStyle", style},
+                                            {"playerPosition", position},
+                                            {"tintStrength", 100}})
+                               .values;
+        const auto over = [](const QColor &light, const QColor &ground) {
+            const auto part = [&](float a, float b) { return b + (a - b) * light.alphaF(); };
+            return QColor::fromRgbF(part(light.redF(), ground.redF()),
+                                    part(light.greenF(), ground.greenF()),
+                                    part(light.blueF(), ground.blueF()));
+        };
+        for (const auto &cover :
+             {tiles({Qt::white}), tiles({Qt::black}), tiles({Qt::yellow, Qt::cyan}),
+              tiles({Qt::blue, Qt::black, Qt::red}), tiles({violet, brown})}) {
+            const auto colors = Theme::columnColors(theme, cover);
+            const auto light = colors["player"].toMap();
+            for (const auto &ground : {colors["window"], colors["navigation"].toMap()[position],
+                                       colors["panel"].toMap()[position]})
+                for (const auto side : {"left", "right"})
+                    for (const auto ink : {"text", "secondary", "accent", "focus"}) {
+                        const auto tone = over(light[side].value<QColor>(), ground.value<QColor>());
+                        const auto ratio = contrast(theme[ink].value<QColor>(), tone);
+                        QVERIFY2(ratio >= (ink == QLatin1String("focus") ? 3 : 4.5),
+                                 qPrintable(QString("%1, %2 on %3: %4")
+                                                .arg(side, ink, tone.name())
+                                                .arg(ratio)));
+                    }
+        }
+        // The columns of the duo take most of what the text allows, so little light can remain.
+        if (style == "duo")
+            return;
+        // Two opposite colours show, one at each end, and the end with the cover shines more.
+        const auto light = Theme::columnColors(theme, tiles({brown, violet}))["player"].toMap();
+        const auto left = light["left"].value<QColor>(), right = light["right"].value<QColor>();
+        QVERIFY2(away(left, 18) <= 25, qPrintable(left.name(QColor::HexArgb)));
+        QVERIFY2(away(right, 262) <= 25, qPrintable(right.name(QColor::HexArgb)));
+        QVERIFY(left.alphaF() >= right.alphaF() && right.alphaF() > 0);
+    }
     // The selected row of the light theme is filled with the accent, whatever the user picks.
     void readableSelection() {
         for (const auto accent : {"#fea82f", "#823b26", "#932554", "#154487", "#674c00", "#777777",
@@ -355,6 +409,56 @@ class ColumnsTest : public QObject {
         QTRY_VERIFY(same(at(edge, above), window->color()));
         QTRY_VERIFY(same(at(right > 0 ? stage->x() + 1 : stage->x() + stage->width() - 2, top),
                          window->color()));
+    }
+    void fixedPlayer_data() {
+        QTest::addColumn<QString>("position");
+        QTest::addColumn<QString>("style");
+        for (const auto position : {"bottom", "top"})
+            for (const auto style : {"duo", "satin", "solid"})
+                QTest::addRow("%s, %s", position, style) << QString(position) << QString(style);
+    }
+    // A fixed player has no surface and no outline. The window has the same colours behind it as
+    // around a floating one, at every height, and the page ends where it starts.
+    void fixedPlayer() {
+        QFETCH(QString, position);
+        QFETCH(QString, style);
+        open({{"playerPosition", position}, {"columnStyle", style}, {"tintStrength", 100}});
+        resize(1320, 820);
+        auto *side = find("sidebar"), *panel = find("rightPanel"), *stage = find("stage");
+        auto *dock = find("playerDock");
+        QVERIFY(side && panel && stage && dock);
+        find<QObject>("navigation")->setProperty("panel", true);
+        QTRY_VERIFY(panel->isVisible());
+        // Only what lies behind them matters.
+        find("playerControls")->setVisible(false);
+        find("panelContent")->setOpacity(0);
+        QTest::qWait(80);
+        // Beside what each column shows, on its way to the window, and at the edge of the window.
+        const auto colours = [&] {
+            const auto shot = window->grabWindow();
+            QList<QColor> found;
+            for (const double x : {4., side->width() - 3, panel->x() + 6, window->width() - 4.})
+                for (int y = 2; y < window->height(); y += 40)
+                    found << shot.pixelColor(qRound(x), y);
+            return found;
+        };
+        const auto before = colours();
+        ui->system.setPreference("playerStyle", "fixed");
+        QTRY_COMPARE(dock->width(), window->width());
+        // Its light is another matter.
+        if (auto *light = find("dockLight"))
+            light->setOpacity(0);
+        const double start = position == "top" ? dock->height() : window->height() - dock->height();
+        QTRY_COMPARE(position == "top" ? bounds(stage).top() : bounds(stage).bottom(), start);
+        QVERIFY(position == "top" ? bounds(side).top() >= start : bounds(side).bottom() <= start);
+        QTest::qWait(80);
+        const auto after = colours();
+        for (int i = 0; i < before.size(); ++i)
+            QVERIFY2(same(before[i], after[i]),
+                     qPrintable(
+                         QString("%1: %2, not %3").arg(i).arg(after[i].name(), before[i].name())));
+        // What the queue shows stays clear of the player.
+        QVERIFY(!bounds(find("panelContent")).intersects(bounds(dock)));
     }
     void solidColumns() {
         open({{"columnStyle", "solid"}});
