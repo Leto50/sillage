@@ -40,6 +40,15 @@ ListView {
         return {offset: contentY - originY, header: headerItem?.height || 0, index: currentIndex, count: count};
     }
     function restorePosition(position) {
+        const row = position.playing ? catalog.locate(n.songKeys, n.originPlace) : -1;
+        if (row >= 0) {
+            show(row, !!position.near);
+            return;
+        }
+        // The song is not in the list, so a new page stays at its top.
+        if (position.offset === undefined)
+            return;
+        settle();
         headerItem?.forceLayout();
         forceLayout();
         cancelFlick();
@@ -49,9 +58,54 @@ ListView {
         contentY = originY + (rows > 0 ? (headerItem?.height || 0) + rows : position.offset);
         returnToBounds();
     }
+    // Brings a song to the middle of what the toolbar and the player leave free. The list of an open page
+    // moves there. From far away, only the end of the way shows.
+    function show(row, moves) {
+        settle();
+        cancelFlick();
+        headerItem?.forceLayout();
+        forceLayout();
+        if (activeFocus)
+            currentIndex = row;
+        const from = contentY;
+        positionViewAtIndex(row, ListView.Center);
+        contentY = itemAtIndex(row).y - (T.pageTop + height - T.pageBottom - T.song) / 2;
+        returnToBounds();
+        shown.restart();
+        if (!moves || T.slow === 0)
+            return;
+        landing.to = contentY;
+        contentY += Math.max(-height, Math.min(height, from - contentY));
+        landing.start();
+    }
+    // The list goes elsewhere now.
+    function settle() {
+        landing.stop();
+        shown.stop();
+    }
+    onMovingChanged: settle()
+    NumberAnimation {
+        id: landing
+        target: view
+        property: "contentY"
+        duration: T.slow * 1.4
+        easing.type: T.curve
+    }
+    // The window gets its size back a little after the fullscreen player has closed, and the song stays in
+    // the middle.
+    Timer {
+        id: shown
+        interval: 1000
+    }
+    onHeightChanged: Qt.callLater(hold)
+    function hold() {
+        if (shown.running)
+            restorePosition({playing: true});
+    }
     // The first song found goes under the toolbar, unless the top of the page is there already.
     readonly property real firstRow: (headerItem?.height ?? 0) - T.pageTop - (headerItem?.namesHeight ?? 0)
     function showResults() {
+        settle();
         cancelFlick();
         currentIndex = -1;
         headerItem?.forceLayout();
@@ -83,6 +137,7 @@ ListView {
     Connections {
         target: n
         function onNavigated() {
+            view.settle();
             Qt.callLater(view.positionViewAtBeginning);
         }
     }

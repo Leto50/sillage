@@ -81,12 +81,16 @@ Control {
         anchors.verticalCenter: parent.verticalCenter
     }
 
+    // From three digits on, a number is wider than its column. It goes over both edges, where there
+    // is room for it.
     LabelText {
+        objectName: "songNumber"
         visible: row.columns.number > 0 && !row.current
         x: row.columns.pad
         width: row.columns.number
         height: parent.height
         horizontalAlignment: Text.AlignHCenter
+        elide: Text.ElideNone
         text: row.number || ""
         color: row.quiet
     }

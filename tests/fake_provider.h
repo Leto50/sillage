@@ -32,6 +32,7 @@ class FakeProvider : public Provider {
     bool hasSeeking = false;
     bool hasVolume = false;
     bool hasShuffling = false;
+    bool hasRepeating = false;
     bool hasAnalysis = false;
     bool hasWaveform = false;
     bool hasRemoval = false;
@@ -71,6 +72,8 @@ class FakeProvider : public Provider {
             features.insert(Feature::VolumeControl);
         if (hasShuffling)
             features.insert(Feature::Shuffling);
+        if (hasRepeating)
+            features.insert(Feature::Repeating);
         if (hasAnalysis)
             features.insert(Feature::Analysis);
         if (hasWaveform)

@@ -125,6 +125,11 @@ Popup {
             if (!event.isAutoRepeat)
                 large.close();
         }
+        // The keys of the window do not reach it.
+        PlayerKeys {
+            free: large.visible
+            typing: false
+        }
         Loader {
             id: frame
             // Its size stays the same while it grows, so that nothing is drawn again.

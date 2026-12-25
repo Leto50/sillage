@@ -10,8 +10,8 @@ QtObject {
     property bool stops: false
     property var favorites: ({track2: true, track6: true})
     // Both change at once, so that nobody sees one without the other.
-    property var tape: ({at: 2, songs: line([10, 11].map(index => Demo.make("track", index))
-        .concat(Demo.list("tracks")).map((song, index) => Object.assign(song, {number: index + 1})), "demo-0-", true)})
+    property var tape: ({at: 2, songs: line(Demo.detail(Demo.list("playlists")[0])
+        .map((song, index) => Object.assign(song, {number: index + 1})), "demo-0-", true)})
     // The song that plays. It stays the same while the queue changes around it.
     property var song: Demo.make("track", 0)
     // The album or playlist that the songs come from, if any, and how many a playlist has.

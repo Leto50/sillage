@@ -22,6 +22,25 @@ bool plays(const QVariant &item) {
 }
 } // namespace
 
+int Catalog::locate(const QStringList &keys, int number) const {
+    int first = -1;
+    for (int row = 0; row < count(); ++row) {
+        const auto item = at(row);
+        if (!keys.contains(item.value("key").toString()))
+            continue;
+        if (number <= 0 || item.value("number").toInt() == number)
+            return row;
+        if (first < 0)
+            first = row;
+    }
+    return first;
+}
+
+bool Catalog::holds(const QStringList &keys) const {
+    const auto named = [&](const QVariant &item) { return keys.contains(keyOf(item)); };
+    return std::ranges::any_of(items, named) || std::ranges::any_of(whole, named);
+}
+
 void Catalog::clear() {
     const bool before = narrowed();
     given = false;

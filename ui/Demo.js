@@ -30,6 +30,9 @@ function detail(item){
  const start=place(item)
  if(item.kind==="artist")
   return discography(item)
+ // It plays when the demo starts, with two songs behind.
+ if(item.key==="playlist0")
+  return [10,11].map(n=>make("track",n)).concat(list("tracks"))
  return Array.from({length:9},(_,i)=>{
   const t=make("track",(start+i)%12)
   if(item.kind==="album"){

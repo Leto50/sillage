@@ -15,8 +15,9 @@ ApplicationWindow {
     readonly property bool keysTaken: activeFocusItem instanceof TextInput
         || !(activeFocusItem instanceof Scrub)
             && (activeFocusItem?.visualFocus ?? activeFocusItem?.mediaTarget ?? false)
-    readonly property bool windowShortcutsEnabled: !sourcePrompt.blocking && !playlistDialogs.active
-        && !coverZoom.visible && !immersive
+    // Neither a question nor the large cover is in front.
+    readonly property bool uncovered: !sourcePrompt.blocking && !playlistDialogs.active && !coverZoom.visible
+    readonly property bool windowShortcutsEnabled: uncovered && !immersive
     property bool immersive: false
     property int priorVisibility: Window.Windowed
     property Item priorFocus
@@ -214,6 +215,11 @@ ApplicationWindow {
                 n.panel = false;
             stage.forceActiveFocus();
         }
+    }
+    PlayerKeys {
+        free: win.uncovered && !win.menuOpen
+        typing: win.activeFocusItem instanceof TextInput
+        onUsed: (immersiveLoader.item as ImmersivePlayer)?.wake()
     }
     // Both columns use a single tiny sample of the playing cover. A late
     // result must never tint a different track or the idle window.

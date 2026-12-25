@@ -12,6 +12,12 @@ PlayerState {
     // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
     // the user chooses.
     signal outputWanted(var start)
+    property VolumeState volume: VolumeState {
+        usable: canPlay && player.supports(Source.VolumeControl) && reported >= 0
+        output: demo ? "" : player.state.id
+        reported: demo ? demoPlayer.volume : player.state.volume
+        onWanted: to => cmd(Source.Volume, to)
+    }
 
     function withMediaDetails(item) {
         if (item.kind !== "track" || !item.key)
@@ -138,6 +144,13 @@ PlayerState {
             : demoSongs(source.key ? source : item);
         const from = song ? Math.max(0, songs.findIndex(row => row.key === song.key)) : 0;
         demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? playlists.tracks(source).length : 0);
+    }
+    function shuffle() {
+        cmd(Source.Shuffle, player.state.shuffle ? 0 : 1);
+    }
+    // The whole queue again, then the same song again, then neither.
+    function repeat() {
+        cmd(Source.RepeatMode, (player.state.repeat + 1) % 3);
     }
     function cmd(name, value = 0) {
         if (!demo) {
