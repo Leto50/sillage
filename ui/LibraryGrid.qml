@@ -34,7 +34,8 @@ GridView {
     // All albums, shorter releases or compilations of one artist.
     readonly property bool releases: !!n.releases[n.part]
     readonly property real inner: width - 2 * T.margin
-    cellWidth: (inner + T.cardSpacing) / (kind === "playlist" ? T.bands(inner) : T.wall(inner))
+    // From the margins, so that the view counts its columns again when only those change.
+    cellWidth: (width - leftMargin - rightMargin - 1) / (kind === "playlist" ? T.bands(inner) : T.wall(inner))
     readonly property real side: cellWidth - T.cardSpacing
     cellHeight: kind === "playlist" ? T.bandHeight + T.cardSpacing
         : side + T.wallSpacing + (kind === "artist" ? (T.tight ? 28 : 35)

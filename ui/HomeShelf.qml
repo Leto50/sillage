@@ -233,7 +233,8 @@ Column {
             interactive: false
             // Room for the space that ends the last cell, and a pixel for rounding.
             rightMargin: -T.cardSpacing - 1
-            cellWidth: (width + T.cardSpacing) / shelf.columns
+            // From the margin, so that the view counts its columns again when only that changes.
+            cellWidth: (width - rightMargin - 1) / shelf.columns
             cellHeight: shelf.cardHeight + T.cardSpacing
             // Two rows at most. "See all" opens the rest when the source has a listing.
             implicitHeight: Math.min(2, Math.ceil(count / shelf.columns)) * cellHeight - T.cardSpacing
