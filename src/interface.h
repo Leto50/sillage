@@ -7,6 +7,7 @@
 #include "lyricsengine.h"
 #include "playback.h"
 #include "playlists.h"
+#include "selection.h"
 #include "system.h"
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -30,6 +31,7 @@ class Interface {
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
         context->setContextProperty("catalog", &catalog);
+        context->setContextProperty("selection", &selection);
         context->setContextProperty("home", &home);
         context->setContextProperty("sidebarPlaylists", &playlists);
         context->setContextProperty("albumRail", &rail);
@@ -58,6 +60,8 @@ class Interface {
     PlaylistEditor editor;
     // An artist page also shows albums, shorter releases, compilations and similar artists.
     Catalog catalog, playlists, rail, singles, compilations, peers;
+    // The songs of the open list that the user picked.
+    Selection selection{catalog};
     ProviderSession &session;
     // Source shelves come first. The library shelves keep the page usable without them.
     SourceShelves sourceShelves;
