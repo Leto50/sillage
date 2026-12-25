@@ -634,9 +634,10 @@ ApplicationWindow {
     ClickFocus {
         id: clicks
         rest: immersiveLoader.item as Item ?? stage
-        // The side buttons of a mouse.
+        // The side buttons of a mouse. A finger has none, and would go back with every tap.
         TapHandler {
             enabled: win.windowShortcutsEnabled && !win.menuOpen
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.BackButton | Qt.ForwardButton
             onTapped: (point, button) => n.back(button === Qt.ForwardButton)
         }

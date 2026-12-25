@@ -21,6 +21,8 @@ Item {
     }
 
     TapHandler {
+        // A finger has no buttons, and would open the menu of all that it touches.
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
         acceptedButtons: Qt.RightButton
         // Claim the click when media surfaces overlap, such as the compact queue.
         gesturePolicy: TapHandler.WithinBounds

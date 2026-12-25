@@ -289,6 +289,59 @@ class InputTest : public QObject, private Shell {
         QCOMPARE(page(), "albums");
     }
 
+    // A finger does what a click does. It has no buttons, so it opens no menu and leaves no page.
+    // The list follows it from anywhere in a row, whether it is slow or quick.
+    void fingers() {
+        open();
+        album(60);
+        std::unique_ptr<QPointingDevice> screen(QTest::createTouchDevice());
+        const auto touch = [&](QPointF place, int steps = 0, int step = 0) {
+            auto at = place.toPoint();
+            QTest::touchEvent(window, screen.get()).press(1, at);
+            drawn(window);
+            for (; steps > 0; --steps) {
+                at.ry() -= step;
+                QTest::touchEvent(window, screen.get()).move(1, at);
+                drawn(window);
+            }
+            QTest::touchEvent(window, screen.get()).release(1, at);
+            QCoreApplication::processEvents();
+        };
+        auto *songs =
+            window->findChild<QObject *>("pageContent")->property("item").value<QQuickItem *>();
+        QVERIFY(songs);
+        const auto top = [&] { return songs->property("contentY").toDouble(); };
+        // The song in the middle of the page, always the same one.
+        const auto middle = [&] {
+            QQuickItem *row = nullptr;
+            songs->setProperty("contentY", 0);
+            QMetaObject::invokeMethod(songs, "itemAt", Q_RETURN_ARG(QQuickItem *, row),
+                                      Q_ARG(double, songs->width() / 2),
+                                      Q_ARG(double, songs->height() / 2));
+            return settled(row);
+        };
+        for (const int down : {4, 28, 52})
+            for (const auto &[steps, step] : {std::pair{40, 2}, {4, 30}}) {
+                const auto place = middle();
+                touch({place.center().x(), place.top() + down}, steps, step);
+                QVERIFY2(top() > 40, qPrintable(QString("%1, %2").arg(down).arg(step)));
+                QMetaObject::invokeMethod(songs, "cancelFlick");
+            }
+        QCOMPARE(source->plays, 0);
+        QCOMPARE(nav->property("page").toString(), "detail");
+
+        touch(middle().center());
+        QCOMPARE(source->plays, 1);
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "record");
+        visit("albums");
+        source->answer(Section::Albums, {{"other", "Other", "Artist", "", "album"}});
+        QTRY_VERIFY(item("albumCard"));
+        touch(settled(item("albumCard")).center());
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "other");
+        QVERIFY(!menuOpen());
+        QCOMPARE(source->plays, 1);
+    }
+
     // The wheel changes the volume over its button and its slider. The source hears of it at a pace
     // that it can follow, and has the last word.
     void volumeWheel() {
