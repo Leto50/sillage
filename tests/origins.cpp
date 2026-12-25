@@ -384,15 +384,15 @@ class OriginsTest : public QObject, private SongPage {
         QueueItem next{songs()[251], 1, "next", "speaker", "q", true};
         emit source->queued({next});
         QTRY_VERIFY(item("mediaRow", item("queueList")));
-        const auto first = [&] { return settled(item("mediaRow", item("queueList"))); };
-        const auto alone = first();
+        const auto first = [&] { return settled(item("mediaRow", item("queueList"))).top(); };
+        const double alone = first();
         QCOMPARE(origin(), QStringList());
         now.originPlace = 251;
         now.originSize = 400;
         play(songs()[250], mix());
         QCOMPARE(origin(), QStringList({"Mix", "251 of 400"}));
         const auto name = settled(item("panelOrigin"));
-        QVERIFY(name.top() > settled(item("panelSong")).bottom() && name.bottom() <= first().top());
+        QVERIFY(name.top() > settled(item("panelSong")).bottom() && name.bottom() <= first());
         QVERIFY(name.width() < 60);
         click(item("panelOrigin"));
         QCOMPARE(subject("key"), "mix");

@@ -80,7 +80,14 @@ struct SongPage : Shell {
         answer(rows);
         QTRY_VERIFY(row(0));
     }
-    void toTheSong() { key(Qt::Key_J, Qt::ControlModifier); }
+    // Qt reports a page that goes away before all of it is there, and its parts start to come with
+    // the next frame.
+    void toTheSong() {
+        QTRY_VERIFY(page());
+        drawn(window);
+        QTRY_COMPARE(engine->incubationController()->incubatingObjectCount(), 0);
+        key(Qt::Key_J, Qt::ControlModifier);
+    }
     void find(const QString &text) {
         key(Qt::Key_F, Qt::ControlModifier);
         QTRY_VERIFY(item("listSearchField") && item("listSearchField")->hasActiveFocus());
