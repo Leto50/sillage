@@ -436,13 +436,15 @@ On 25 December 2026 the maintainer asked for a pointer feedback that suits the g
 | The heart and the menu of the player touched each other, and so did other pairs. | At least 4 px separate two surfaces, or 3 at the compact density. In a narrow player, 2 px separate the play button from its neighbours, which show nothing at rest. |
 | With navigation closed or on the right, the page touched the left edge of the window. | The page keeps the same distance to both edges. |
 
-A pause leaves the colours of the page as they are, like the glass of the player. The columns still go back to the theme. **Page background from the cover** turns the colours of covers off for every page.
+A pause leaves the colours of the page as they are, like the glass of the player. The columns still go back to the theme. **Page background from the cover** turns the colours of covers off for every page. The maintainer tried these changes the same day and accepted them, the pause included.
 
 ### Verification
 
 - Ran the CTest suites with Qt 6.12.1. All passed. The new `glass_ui` suite is described in the [validation guide](validation.md#automated-checks).
+- The first online run failed on Debian 13: no button lit up under the pointer. Buttons followed the theme of the desktop for that, and a build server has none. They now light up everywhere, and the suites ignore the theme of the desktop, which had hidden this on the development computer.
 - Ran `glass_ui`, `pageGlassRendering`, `stationContrast`, `bandContrast` and `glassContrast` on the RTX 4060 Laptop GPU, on native Wayland in a headless gamescope. All passed.
 - Listed every button of 17 screens at 1892 × 1004 and 939 × 1004 with its place, before and after, and compared the distance between neighbours.
 - Looked at the home page, the library, a detail page of each kind, search, the four tabs of the settings, both panels and fullscreen in both themes, with navigation on either side, open or closed, and with the four players, at 1892 × 1004 and 939 × 1004.
 - Compared the resource use with that of the previous interface on the same graphics card, side by side for 12 seconds at 1892 × 1004. With the animated glass on the home page during playback, both took 10% of one core and 222 MiB of proportional memory. With the pointer resting on a card, they took 11%, and 216 against 218 MiB. While the home page scrolled under the pointer at 60 fps, one frame took 0.4 to 0.5 ms to render in both.
-- Not checked: a Hyprland session with these changes, a physical HiDPI screen and other GPUs. The pictures of the sections above still show the previous colours of these pages.
+- Took the pictures and the recording of the sections above again.
+- Not checked: a physical HiDPI screen and other GPUs.
