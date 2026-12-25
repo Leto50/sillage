@@ -4,6 +4,7 @@
 // here has two outputs with a queue each.
 namespace {
 constexpr auto playMedia = "player_queues/play_media";
+constexpr auto activeQueue = "player_queues/get_active_queue", entries = "player_queues/items";
 const QString kitchen = "kitchen", garden = "garden";
 
 class House : public Server {
@@ -14,6 +15,8 @@ class House : public Server {
     bool busy = false;
     // It does not find this one.
     QString missing;
+    // The queue that an output plays, when it is not its own.
+    QHash<QString, QString> groups;
 
     House() {
         answers.insert("auth/scopes",
@@ -22,15 +25,15 @@ class House : public Server {
             return QJsonArray{QJsonObject{{"player_id", kitchen}, {"name", "Kitchen"}},
                               QJsonObject{{"player_id", garden}, {"name", "Garden"}}};
         });
-        answers.insert("player_queues/get_active_queue", [this](const QJsonObject &args) {
-            const auto id = args["player_id"].toString();
+        answers.insert(activeQueue, [this](const QJsonObject &args) {
+            const auto output = args["player_id"].toString(), id = groups.value(output, output);
             const auto size = queues[id].size();
             return QJsonObject{{"queue_id", id},
                                {"state", size ? "playing" : "idle"},
                                {"current_index", size ? QJsonValue(0) : QJsonValue()},
                                {"items", size}};
         });
-        answers.insert("player_queues/items", [this](const QJsonObject &args) {
+        answers.insert(entries, [this](const QJsonObject &args) {
             QJsonArray rows;
             const auto songs = queues[args["queue_id"].toString()];
             for (const auto &song : songs.mid(args["offset"].toInt(), args["limit"].toInt()))
@@ -276,6 +279,93 @@ class JoiningTest : public QObject {
         QTRY_COMPARE(house.queues[kitchen], QStringList{"k1"});
         settle(house);
         QCOMPARE(house.queues[kitchen], QStringList{"k1"});
+    }
+    // The server refuses to tell what the queue holds, so nothing leaves it. The next songs still
+    // join it.
+    void refusedReading() {
+        House house;
+        Client client(house);
+        client.start(house, kitchen, "a");
+        house.busy = true;
+        client.playback.enqueueSongs(songs('b', 5), false);
+        settle(house);
+        const auto answer = house.answers[activeQueue];
+        house.answers[activeQueue] = [](const QJsonObject &) { return std::nullopt; };
+        house.late = activeQueue;
+        client.source.clearUpcoming();
+        client.playback.enqueue(song("e"), false);
+        settle(house);
+        house.answers[activeQueue] = answer;
+        house.letIn();
+        QTRY_COMPARE(house.queues[kitchen], QStringList{"a"} + names('b', 5) + QStringList{"e"});
+    }
+    // An album takes the place of a queue that is still being emptied. It is emptied in turn.
+    void emptiedTwice() {
+        House house;
+        Client client(house);
+        client.start(house, kitchen, "a");
+        house.late = activeQueue;
+        client.source.clearUpcoming();
+        client.playback.play("library://playlist/p");
+        QTRY_COMPARE(house.queues[kitchen], QStringList{"p"});
+        house.queues[kitchen] << "p2" << "p3";
+        settle(house);
+        client.source.clearUpcoming();
+        client.playback.enqueue(song("e"), false);
+        settle(house);
+        house.letGo();
+        QTRY_COMPARE(house.queues[kitchen], QStringList({"p", "e"}));
+    }
+    // Another client starts something. What was still to come stays out, and so does a list that
+    // waited behind it. What the user adds to that music joins it.
+    void anotherClient() {
+        House house;
+        Client client(house);
+        client.start(house, kitchen, "a");
+        const auto answer = house.answers[entries];
+        // The part that follows the first look at the queue is on its way for a while.
+        house.answers[entries] = [&](const QJsonObject &args) {
+            house.busy = true;
+            return answer(args);
+        };
+        client.playback.enqueueSongs(songs('b', 25), false);
+        client.playback.enqueueSongs(songs('c', 12), false);
+        QTRY_COMPARE(house.sent().last(), "add kitchen b11-b20");
+        house.answers[entries] = answer;
+        house.queues[kitchen] = QStringList{"x"};
+        client.playback.enqueue(song("e"), false);
+        settle(house);
+        house.letIn();
+        const auto theirs = QStringList{"x"} + names('b', 20).sliced(10) + QStringList{"e"};
+        QTRY_COMPARE(house.queues[kitchen], theirs);
+        settle(house);
+        QCOMPARE(house.queues[kitchen], theirs);
+        // A choice made during such a look is not mistaken for the queue that it replaced.
+        house.late = entries;
+        client.playback.enqueueSongs(songs('f', 12), false);
+        QTRY_COMPARE(house.waiting.size(), 1);
+        client.playback.playSongs(songs('g', 12));
+        settle(house);
+        house.letGo();
+        QTRY_COMPARE(house.queues[kitchen], names('g', 12));
+    }
+    // An output plays the queue of its group. While the user chooses it again, the server has not
+    // named that queue yet.
+    void chosenAgain() {
+        House house;
+        house.groups[kitchen] = "house";
+        Client client(house);
+        client.start(house, "house", "a");
+        house.busy = true;
+        client.playback.enqueueSongs(songs('b', 5), false);
+        client.playback.enqueueSongs(songs('c', 2), false);
+        settle(house);
+        house.late = activeQueue;
+        client.playback.choose(kitchen);
+        settle(house);
+        house.letIn();
+        QTRY_COMPARE(house.queues["house"], QStringList{"a"} + names('b', 5) + names('c', 2));
+        QVERIFY(house.queues[kitchen].isEmpty());
     }
     // Each output has its own queue. What happens in one does not end the list of the other.
     void twoOutputs() {

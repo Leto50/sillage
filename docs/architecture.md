@@ -310,8 +310,8 @@ After a search, the songs found play first, from the chosen one on. The list the
 Music Assistant looks up every song before it answers, so its adapter sends them in parts of ten, the last ones first when they play next. `joining` holds what the user sent and that is not all there yet, in the order of the requests:
 
 - A queue has two places, right after the current entry and behind the others. Two lists for the same place come one after the other. A long list behind the others does not hold up a song that plays next.
-- Everything waits for a choice to start. A new choice, here or from another client, drops what was still to come.
-- Emptying the queue drops it too, and takes out the part that was on its way as soon as it is there. What the user adds afterwards waits until the server has told which entries leave, and stays.
+- Everything waits for a choice to start. A new choice, here or from another client, drops what was still to come, also the lists that wait behind another one. The first entry of the queue tells whether it is still the same one.
+- Emptying the queue drops it too, and takes out the part that was on its way as soon as it is there. What the user adds afterwards waits until the server has told which entries leave, and stays. If the server refuses to tell, nothing leaves the queue.
 - An output has a queue of its own, or the one of its group. What happens in a queue does not end a list of another one, and a list goes on when the user selects another output.
 
 A part that the server receives while another client starts something still joins it. Before the first song plays, the server does not tell whose choice it is, so the whole list can join what another client starts in that moment.

@@ -81,6 +81,8 @@ class MusicAssistant final : public Provider {
     QString imageAddress(const QJsonValue &image) const;
     Media profile(const QJsonObject &item) const;
     QString player, queue;
+    // The server has named the queue of the output. Until then, it goes by the name of the output.
+    bool routed = false;
     bool libraryWrite = false, queueControl = false, preferencePending = false;
     struct Resolution {
         QString key;
@@ -274,8 +276,10 @@ class MusicAssistant final : public Provider {
     QList<Joining> joining;
     bool isHere(const SongList &list) const { return list.shares({player, queue}); }
     void followOutput(SongList &list) const {
-        if (list.output == player)
-            list.queue = queue;
+        if (!routed || list.output != player || list.queue == queue)
+            return;
+        list.queue = queue;
+        list.first.clear();
     }
     Joining choose();
     void join(const SongList &list);

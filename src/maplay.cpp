@@ -140,27 +140,39 @@ void MusicAssistant::goOn() {
 
 void MusicAssistant::addSongs(const Joining &list) {
     list->sent = true;
-    if (!list->begun) {
+    if (!list->begun)
         followOutput(*list);
+    const auto add = [this, list] {
+        if (list->begun) {
+            addPart(list);
+            return;
+        }
         // An album may be somewhere else than where the library has it.
         findWhole(list->keys.first(), [this, list](const WholeAlbum &album) {
             if (!album.key.isEmpty())
                 list->keys.first() = album.key;
             addPart(list);
         });
+    };
+    if (!list->begun && list->first.isEmpty()) {
+        add();
         return;
     }
     session.request(
         "player_queues/items", {{"queue_id", list->queue}, {"offset", 0}, {"limit", 1}},
-        [this, list](QJsonValue entries) {
+        [this, list, add](QJsonValue entries) {
             const auto first = entries[0]["queue_item_id"].toString();
-            // Another client may have replaced or emptied the queue since.
-            if (first.isEmpty() || (!list->first.isEmpty() && list->first != first)) {
+            // The user wants something else since, or another client replaced or emptied the queue.
+            if (list->cleared || !joining.contains(list) || first.isEmpty() ||
+                (!list->first.isEmpty() && list->first != first)) {
                 leave(list);
                 return;
             }
-            list->first = first;
-            addPart(list);
+            // The lists that wait behind it are for this same queue.
+            for (const auto &other : std::as_const(joining))
+                if (other->queue == list->queue)
+                    other->first = first;
+            add();
         },
         [this, list] { leave(list); });
 }
