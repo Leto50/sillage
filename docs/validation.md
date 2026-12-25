@@ -11,13 +11,16 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing, reconnection and the states of a connection that is refused, accepted and lost. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
 - **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, the place of the closest result and of the songs beside it, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout. Its `glassContrast` case measures both text colours of each theme on the glass of the selector, over a window in one colour, for six colours. With the software renderer it measures the plain pane instead.
-- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` and `liveSongs` cases are opt-in and skip by default.
+- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder`, `liveSongs` and `liveJoin` cases are opt-in and skip by default.
 - **home_ui** drives the home composer and the production QML with scripted producers. It covers shelf identity, order and limits, item deduplication, the four-load limit, listing and load failures with retry, in-place refreshes without model resets, stale tickets, disconnection, a catalog-only source, a discovery source without catalog in the composer and in the application, the row, grid and list forms in both player styles, stations that play without a detail page, **See all**, position restoration after opening an item and after a background refresh, and the size of station cards in wide and small windows. Its `stationContrast` case measures the text of station cards over difficult artwork. It needs a shader backend and skips with the software renderer.
 - **columns_ui** covers the navigation and the panel. It reads the pixels around the page to check that the tint of a docked column surrounds its corners and fades, on either side and in both themes, and that a closed or overlaid column leaves none. It checks which two colours lead a cover with opposite, close, tied or single hues, that a grey cover stays grey, that both colours reach the columns at the strength of the theme's own, and that the columns follow the playing cover. It checks text and focus contrast for nine extreme covers at full tint, the alignment of playlists with the destinations, the room for five of them at 900 × 580, the fading of a cut row and the shortcut hint of the search field.
 - **pages_ui** opens the page of an artist with a scripted source. It checks the order of the releases, the parts behind **See all** and their history entries, the wide photo and the round picture, a photo that cannot be read, similar artists, the keyboard, songs that become top tracks when a slow service answers, and the picture of an album opened from a link. It also checks that the rows of the library pages end at the margins in three windows and both densities, that the light of a cover stays with it while the page scrolls, and that a playlist opens, plays and shows its menu. Other cases check that the playing song is marked under any of its addresses, that a page stays beside an open panel in small windows, and that the colours of a page fade into those of the next one, even when its cover is late. Its `bandContrast` case measures the text of playlists over difficult artwork and needs a shader backend.
 - **playing_ui** clicks through the production QML with a scripted source, and checks what starts, pauses or opens: a song of a list with those that follow it, a song of an album or a playlist, a search result, the main button of a page, the button of a card, the title in the player, the switch that ends the playback after the current track, **Try again**, and the queue of the demo. It also checks that each control has one place, that an album names its artist once, and that a second click where the button of the queue was changes nothing that plays, in three windows and both densities.
 - **arrangement** checks the lists that Sillage holds whole: the rules of each order, ties, songs without an artist or a time, the search by words, what plays after a song, the order that a source found by itself, and a list that changes meanwhile. Its `longList` case sorts and searches 5,000 songs without creating or removing a row.
 - **lists_ui** sorts and searches the open list with the pointer and the keyboard, with a source that does both for its library, or neither. It covers what each click asks for, a refused order, what plays next, the numbers up to four digits, the history, the place of the page after a search, the room for the field in three windows, playlists that are sorted twice, and the demo. Its `longPlaylist` case measures 5,000 songs on the page.
+- **selection** checks which songs of a list are picked: one by one, up to another one, a song that is there twice, a whole library with some left out, and a list that changes order, loses a song or shows only what a search finds.
+- **selection_ui** picks songs with the pointer and the keyboard, and takes each line of their menu. It covers links and buttons under a click with Ctrl, songs found by a search, the order in which they play, a library whose other pages load first, fail or are given up, playlists that accept songs, refuse them or change meanwhile, what ends a selection, and the demo. Its `longPlaylist` case measures 5,000 songs.
+- **drag_ui** drags one song and several to the playlists of the left column. It covers those that cannot take them or have not been described yet, a drop anywhere else, Escape, a column that scrolls under the pointer, a hand that is quick or shakes, a finger that scrolls, a page that changes meanwhile, the pages that offer the drag and those that do not, and the demo.
 - **library** runs the Music Assistant adapter against a scripted server that answers like 2.10.16 and 2.11.0. It checks the orders that it asks for, what a search of one or several words finds, playlists sorted by the server, and the songs found with the rest of a playlist after them. Its `liveLists` case is opt-in and skips by default.
 - **listings** runs the Music Assistant adapter against a scripted server that answers like 2.11.0. It checks that the page of an artist joins the library and the services, that an artist or an album known only by a name is found, that the whole album plays from the chosen song, that the rest of a list stops for another choice, an emptied queue or another client, and follows an output into the queue of its group, that a slow or failing service delays or removes only its own part, and that albums without a picture borrow one.
 - **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, rows that the account turned on or off, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
@@ -26,7 +29,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **panels_ui** opens the queue and the lyrics with a scripted source. It covers what the panel says when it has nothing to list, the song at its top, the output that stops after the current song, the timing controls and the keyboard cursor. Its `wraps` case sings more than 50 lines in Latin and Japanese script in three windows and checks that no word changes rows and no line moves. Its `following` case checks that the sung line stays in the middle, that nothing visible is cut, and that a pointed list is readable.
 - **menus_ui** opens the menus with a scripted source, from the pointer and the keyboard. It covers the place of the list of outputs beside each player, a long or an empty list, outputs that come and go, the song that waits for an output and starts with it, once even after a double click, the demo, and the menu under the picture of its subject.
 - **window_ui** checks what surrounds the pages: the width of the player whatever the columns, covers that stay while a column opens, the title in fullscreen and the length of a station. It also covers the single message of an empty or silent home page, an empty album or playlist, a page that stays at its top, the next rows of a long library, and the large picture with and without motion.
-- **input_ui** checks the keyboard, the mouse and the touchpad: what a click leaves behind it, also in the search field, Tab, Return, Space and Escape, keys that stay down, a suggestion chosen without an output, the outline after a menu, a dialog and fullscreen, the side buttons and the wheel over the volume.
+- **input_ui** checks the keyboard, the mouse and the touchpad: what a click leaves behind it, also in the search field, Tab, Return, Space and Escape, keys that stay down, a suggestion chosen without an output, the outline after a menu, a dialog and fullscreen, the side buttons, a finger that taps and scrolls, and the wheel over the volume.
 - **keys_ui** presses the keys of the player in the window, in fullscreen, beside a large cover, in a text field and behind a menu, with sources and outputs that can and cannot do what they ask. It checks the level that comes back after a silence for two outputs, a key that stays down, and that Ctrl+J finds the song from any page: far down a long playlist, out of a search, while the page loads, for a song that is there several times or known under another key, and after fullscreen. It also covers the album that stands in for an unknown origin, a song that leads nowhere, the lines of the menu and the demo.
 - **versions_ui** follows the version of a title, such as "Live", through lists, covers, both queues, the players, suggestions, the closest result, menus, and the pages of an artist, an album and a song. It checks that the title keeps its place, that a version is cut first and left out where it cannot be read, that a column that narrows and widens gives it back, and that the tooltip and the accessible name are complete.
 - **settings_ui** drives the settings with the keyboard and the pointer, and a scripted session in place of a server. It covers the four tabs and their history, the drawn choices, the switches, the values that replace those of the theme, a value that cannot be used, the first launch with a refused address and a refused token, a lost connection, the form that comes back when the server refuses the token, local listening and the pairing code. Its `readable` case checks that no text is cut and nothing leaves the page in three windows and both densities.
@@ -994,6 +997,63 @@ Not checked: a Hyprland session, other keyboard layouts than French and English,
 | Mute or restore volume (M) | Couper ou rétablir le son (M) |
 | Shuffle (Ctrl+S) / Repeat (Ctrl+R) | Aléatoire (Ctrl+S) / Répéter (Ctrl+R) |
 
+## Several songs at once (issue #72)
+
+See [several songs at once](architecture.md#several-songs-at-once) and [songs dragged to a playlist](architecture.md#songs-dragged-to-a-playlist) for the rules.
+
+### Behavior and limits
+
+- Songs that the playlist already holds are skipped by Music Assistant. The message then tells how many of them joined it.
+- Songs that cannot play stay out of the queue, and still join a playlist.
+- Picking everything in a library loads its other pages once an action is chosen. When one of them does not come, nothing is done.
+- **A song that the server has already loaded stays before those that play next.** When it loads one while a long selection still joins the queue, that song comes before the rest of the selection.
+- 2.10.16 does not keep several songs together in a shuffled queue. They join it one by one there.
+- The songs of the open playlist cannot be dropped on that same playlist.
+- A finger taps and scrolls. It neither picks nor drags a song, and a long press opens no menu.
+
+### Live check
+
+On 25 December 2026, disposable servers 2.10.16 and 2.11.0 ran on a closed network, each with 60 invented local songs and a silent sendspin-cli 1.0.1 output. `liveJoin` passed on both:
+
+- 25 songs joined the queue after 0.35 s, right behind the current one and in their order. 12 others then came behind all of them.
+- 8 songs stayed together in a shuffled queue, after 0.25 s on 2.11.0 and 0.36 s on 2.10.16.
+- 3 songs joined a queue that was over, and Play went on with the first of them.
+
+It replaces the queue of its output, and needs a library of 60 songs:
+
+```sh
+SILLAGE_TEST_QUEUE_OUTPUT='<disposable output ID>' SILLAGE_TEST_URL=http://127.0.0.1:8095 \
+  QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME=/tmp/sillage-queue \
+  ./build/queue_test liveJoin < token.txt
+```
+
+`liveReorder` and `liveSongs` passed again on both, and so did `livePlaylists`, which now [edits several rows at once](#playlist-editing-issue-35). `liveSongs` starts something from another client once the first song of a list plays. When that client was faster, the 59 other songs of the list sometimes joined its music on 2.10.16.
+
+The whole window then ran against both servers. Three picked songs were dragged to a playlist, two left another one, a whole library joined the queue after 0.3 to 0.4 s, and the songs found by a search played next. The only difference is that 2.10.16 does not name the playlist that plays.
+
+### Pointer, graphics card and cost
+
+- With Qt 6.12.1, a headless test compositor sent native Wayland pointer events: a drag of one song and of two, a drop elsewhere, plain clicks, and the wheel and the touchpad before and after a drag.
+- **selection_ui**, **drag_ui** and **input_ui** ran on an NVIDIA GeForce RTX 4060 Laptop GPU with driver 620.85.02, as a Wayland client of a headless gamescope 3.17.3. The last two passed 4 times out of 4. The first one passed 8 times out of 10. In the two others, the compositor did not show a window within 5 seconds.
+- These runs showed that a list did not always follow a finger, and that a tap went back a page. Both came from handlers of mouse buttons that also answered to fingers, and are now fixed. The fingers are those of Qt Test.
+- In a playlist of 5,000 songs, with the software renderer, Ctrl+A took 11 ms, another order with all of them picked 27 ms, their menu 18 ms, and sending them to the queue 12 ms.
+
+Not checked: a Hyprland session, a real touch screen, a screen reader, a music service, and grouped outputs.
+
+### Interface strings
+
+| English | Français |
+|---|---|
+| Clear selection | Effacer la sélection |
+| Remove from playlist… | Retirer de la playlist… |
+| %1 tracks / All tracks | %1 morceaux / Tous les morceaux |
+| Remove %1? | Retirer %1 ? |
+| They leave “%1”. Nothing else changes. | Ils quittent « %1 ». Rien d’autre ne change. |
+| Remove | Retirer |
+| %1 tracks added to “%2” / %1 of %2 tracks added to “%3” | %1 morceaux ajoutés à « %2 » / %1 morceaux sur %2 ajoutés à « %3 » |
+| %1 tracks removed from the playlist | %1 morceaux retirés de la playlist |
+| Some tracks could not be loaded. Nothing was changed. | Certains morceaux n’ont pas pu être chargés. Rien n’a changé. |
+
 ## Playlist editing (issue #35)
 
 | Chooser | Deletion, 900 × 580 | Read-only |
@@ -1024,7 +1084,7 @@ The reference is Music Assistant 2.11.0. Checked on 19 December 2026 against a d
 
 ### Live check
 
-`livePlaylists` ran against 2.11.0, and against 2.10.16 for compatibility. It created a playlist, added three tracks, tried to add one again, removed a track from another connection's point of view and confirmed that the outdated removal was refused, removed the right row, renamed the playlist, reconnected, read the result back and deleted the playlist. The server needs three tracks.
+`livePlaylists` ran against 2.11.0, and against 2.10.16 for compatibility. It created a playlist, added three tracks, tried to add one again, removed a track from another connection's point of view and confirmed that the outdated removal was refused, removed the right row, renamed the playlist, reconnected, read the result back and deleted the playlist. Since [issue #72](#several-songs-at-once-issue-72), it also adds two tracks at once, removes two rows in one edit, and checks that both stay when one of them is not where it was. The server needs three tracks.
 
 ```sh
 SILLAGE_TEST_PLAYLISTS=1 SILLAGE_TEST_URL=http://127.0.0.1:8095 \
