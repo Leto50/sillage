@@ -89,18 +89,36 @@ QtObject {
             .filter(item => !held.some(row => row.key === item.key));
         keep(playlist.key, held.concat(news));
         edited();
-        notice(news.length ? qsTr("Added to “%1”").arg(playlist.title) : qsTr("Already in “%1”").arg(playlist.title));
+        notice((!news.length ? qsTr("Already in “%1”") : items.length === 1 ? qsTr("Added to “%1”")
+            : news.length < items.length ? qsTr("%1 of %2 tracks added to “%3”").arg(news.length).arg(items.length)
+            : qsTr("%1 tracks added to “%2”").arg(news.length)).arg(playlist.title));
     }
-    function remove(item) {
-        if (!canRemove(item))
+    // The same with the songs picked in the list. A source only needs their keys.
+    function addPicked(playlist) {
+        if (demo)
+            add(playlist, selection.songs());
+        else
+            playlistEditor.add(playlist.key, playlist.title, selection.keys());
+    }
+    function createPicked(name) {
+        if (demo)
+            create(name, selection.songs());
+        else
+            playlistEditor.create(name, selection.keys());
+    }
+    // Rows of one playlist. All of them leave it, or none.
+    function remove(items) {
+        if (!items.length || !items.every(canRemove))
             return;
+        const key = items[0].playlist, entries = items.map(item => item.entry);
         if (!demo) {
-            playlistEditor.remove(item.playlist, [item.entry], [item.key]);
+            playlistEditor.remove(key, entries, items.map(item => item.key));
             return;
         }
-        keep(item.playlist, tracks({key: item.playlist, kind: "playlist"}).filter(row => row.entry !== item.entry));
+        keep(key, tracks({key, kind: "playlist"}).filter(row => !entries.includes(row.entry)));
         edited();
-        notice(qsTr("Removed from the playlist"));
+        notice(items.length === 1 ? qsTr("Removed from the playlist")
+            : qsTr("%1 tracks removed from the playlist").arg(items.length));
     }
     function erase(item) {
         if (!demo) {

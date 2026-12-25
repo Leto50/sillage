@@ -249,6 +249,7 @@ ListView {
         number: entry.number || (n.list.plain ? index + 1 : 0)
         banded: index % 2 === 0
         current: n.playsNow(entry.key)
+        pickable: true
         // An album or a playlist goes on after the song, and so does any other list. A result of the
         // general search is alone.
         place: view.searching ? null : view.album ? {page: true}

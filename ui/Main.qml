@@ -95,6 +95,10 @@ ApplicationWindow {
         id: mediaMenu
         windowContent: win.contentItem
     }
+    SelectionMenu {
+        id: selectionMenu
+        windowContent: win.contentItem
+    }
     OutputsMenu {
         id: outputsMenu
         windowContent: win.contentItem
@@ -161,6 +165,12 @@ ApplicationWindow {
         enabled: (n.list.searchable || n.canSearch) && win.windowShortcutsEnabled
         onActivated: n.list.searchable ? n.list.search() : win.openSearch()
     }
+    // Picks every song of the open list.
+    Shortcut {
+        sequence: "Ctrl+A"
+        enabled: n.picks.offered && win.windowShortcutsEnabled && !win.menuOpen
+        onActivated: selection.all(n.more)
+    }
     Shortcut {
         sequence: "Ctrl+L"
         enabled: n.canLyrics && win.windowShortcutsEnabled
@@ -205,7 +215,9 @@ ApplicationWindow {
                 search.dismiss();
                 return;
             }
-            if (n.list.searching)
+            if (n.picks.any)
+                selection.clear();
+            else if (n.list.searching)
                 n.list.close();
             else
                 n.panel = false;

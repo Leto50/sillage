@@ -1068,6 +1068,17 @@ class ProviderTest : public QObject {
                 QVERIFY2(ratio("text") > 6.5, accent);
                 QVERIFY2(ratio("dim") > 4.5, accent);
                 QVERIFY2(ratio("mark") > 4.5, accent);
+                // The fill of a picked song shows, and leaves its text as readable.
+                for (const auto *fill : {"picked", "pickedHot"}) {
+                    const auto over = ink[fill].value<QColor>();
+                    const auto row = [&](auto channel) {
+                        return std::lerp((hardest.*channel)(), (over.*channel)(), over.alphaF());
+                    };
+                    const auto below = QColor::fromRgbF(row(&QColor::redF), row(&QColor::greenF),
+                                                        row(&QColor::blueF));
+                    QVERIFY2(contrast(ink["text"].value<QColor>(), below) > 4.49, accent);
+                    QVERIFY2(over.alphaF() > 0.12, accent);
+                }
             }
         // Ink that lies straight on a picture does not depend on the theme.
         const auto light = Theme::read("", {{"mode", "light"}}).values;

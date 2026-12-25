@@ -136,10 +136,32 @@ QVariantMap glassInk(QColor accent, bool onDark) {
             {"pageLuminance", onDark ? -bound : bound}};
 }
 
+// The grey of this luminance.
+QColor grey(double light) {
+    const double channel =
+        light <= 0.0031308 ? 12.92 * light : 1.055 * std::pow(light, 1 / 2.4) - 0.055;
+    return QColor::fromRgbF(float(channel), float(channel), float(channel));
+}
+
+// Behind the songs that the user picked, at rest and under the pointer: this colour, as strong as
+// the text over it allows on the hardest page.
+QVariantMap pickedFill(const QColor &colour, const QColor &text, const QColor &page) {
+    const bool onDark = luminance(page) < luminance(text);
+    const auto fill = [&](float strength, double ratio) {
+        while (strength > 0.02f && contrast(text, mix(page, colour, strength)) < ratio)
+            strength -= 0.01f;
+        QColor result = colour;
+        result.setAlphaF(strength);
+        return result;
+    };
+    return {{"picked", fill(onDark ? 0.24f : 0.34f, 4.8)},
+            {"pickedHot", fill(onDark ? 0.32f : 0.46f, 4.5)}};
+}
+
 // A page tinted by a cover keeps the theme's side: white ink on a dark page, black ink on a pale
 // one. page.frag holds any cover within the extremes below, so the inks do not depend on it. The
-// accent keeps its hue and moves until it stands out on the hardest cover.
-QVariantMap pageInk(QColor accent, bool onDark) {
+// accent keeps its hue and moves until it stands out on the hardest cover. As a fill, it shines.
+QVariantMap pageInk(QColor accent, const QColor &shine, bool onDark) {
     const QColor text(onDark ? "#ffffff" : "#080602"), dim(onDark ? "#e8eaf0" : "#25272d");
     const QColor base(onDark ? "#000000" : "#fefdfb");
     // The page behind a white cover, or behind a black one.
@@ -150,12 +172,14 @@ QVariantMap pageInk(QColor accent, bool onDark) {
          contrast(accent, extreme) < ratio && lightness > 0 && lightness < 1;
          accent = QColor::fromHslF(hue, saturation, lightness))
         lightness = std::clamp(lightness + (onDark ? 0.01f : -0.01f), 0.0f, 1.0f);
-    return {{"text", text},
-            {"dim", dim},
-            {"background", base},
-            {"mark", accent},
-            // Glass on a dark page keeps the tones it has over any picture, see glassInk().
-            {"pageLuminance", onDark ? -0.096 : luminance(extreme)}};
+    QVariantMap ink{{"text", text},
+                    {"dim", dim},
+                    {"background", base},
+                    {"mark", accent},
+                    // Glass on a dark page keeps the tones it has over any picture, see glassInk().
+                    {"pageLuminance", onDark ? -0.096 : luminance(extreme)}};
+    ink.insert(pickedFill(shine, text, extreme));
+    return ink;
 }
 
 QJsonObject load(const QString &path, Theme::Result &result) {
@@ -371,7 +395,9 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     }
     values["pageLuminance"] = lightPage ? bound : -bound;
     values["litAccent"] = litAccent(colors["accent"]);
-    values["pageInk"] = pageInk(colors["accent"], !lightPage);
+    const QColor shine = lightPage ? glassAccent : litAccent(colors["accent"]);
+    values.insert(pickedFill(shine, colors["text"], grey(bound)));
+    values["pageInk"] = pageInk(colors["accent"], shine, !lightPage);
     values["darkGlass"] = glassInk(colors["accent"], true);
     values["lightGlass"] = glassInk(colors["accent"], false);
     return result;

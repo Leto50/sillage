@@ -148,6 +148,7 @@ Flickable {
                             entry: modelData
                             width: list.width
                             current: n.playsNow(entry.key)
+                            pickable: true
                             onClicked: n.open(entry)
                         }
                     }

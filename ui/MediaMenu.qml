@@ -43,37 +43,7 @@ GlassMenu {
         // The list behind the fullscreen player does not show, but what the music comes from has a name.
         lead = spot.here && !(win.immersive && spot.page) ? {kind: "list"} : spot.page ?? {};
         n.resolveMediaDetails(entry);
-        const tall = fullHeight(), wide = implicitWidth;
-        let point = anchor.mapToItem(windowContent, position ?? Qt.point(0, anchor.height));
-        if (!position) {
-            const button = anchor.mapToItem(windowContent, Qt.rect(0, 0, anchor.width, anchor.height));
-            // From the right half of the window, the right ends are aligned.
-            if (button.x + button.width / 2 > windowContent.width / 2)
-                point.x = button.right - wide;
-            if (windowContent.height - margins - point.y < tall) {
-                if (button.top - tall >= margins)
-                    point.y = button.top - tall;
-                else if (button.left - wide >= margins)
-                    // Never over the button: a second click there must only close the menu.
-                    point = Qt.point(button.left - wide, button.top);
-            }
-        }
-        // Open on the other side of the pointer near the right edge. Otherwise Qt shifts the menu
-        // under it, and releasing the right button triggers the entry found there.
-        if (position && point.x + wide > windowContent.width - margins && point.x - wide >= margins)
-            point.x -= wide;
-        openedBy(position ? {hovered: true} : anchor);
-        popup(point);
-
-        // Qt starts popup(position) with no current item. Select one so that
-        // immediate keyboard activation works from both opening gestures.
-        for (let index = 0; index < count; ++index) {
-            const choice = itemAt(index);
-            if (choice?.activeFocusOnTab) {
-                currentIndex = index;
-                break;
-            }
-        }
+        openNear(anchor, position);
     }
     implicitWidth: 268
 
@@ -145,7 +115,7 @@ GlassMenu {
         text: qsTr("Remove from playlist")
         offered: !!menu.item.entry && n.playlists.rights(menu.item.playlist).tracks
         ready: n.playlists.canRemove(menu.item)
-        onTriggered: n.playlists.remove(menu.item)
+        onTriggered: n.playlists.remove([menu.item])
     }
     MenuChoice {
         objectName: "favoriteChoice"
