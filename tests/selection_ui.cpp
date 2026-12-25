@@ -224,17 +224,20 @@ class SelectionUiTest : public QObject, private Picking {
         key(Qt::Key_Escape);
         QTRY_VERIFY(closed("playlistChooser"));
 
-        // Two requests wait for the same songs.
+        // Two requests wait for the same songs. The second one leaves a song out.
         visit("albums");
         openLibrary(songs(4), true);
         all();
         choose(0, "queuePickedChoice");
+        pick(2);
         choose(0, "playPickedChoice");
+        pick(1);
         answer(Section::Tracks, songs(1, 4));
         QTRY_COMPARE(source->plays, 1);
-        QCOMPARE(source->songs, names({0, 1, 2, 3, 4}));
+        QCOMPARE(source->songs, names({0, 1, 3, 4}));
         QCOMPARE(source->queuings.size(), 2);
-        QCOMPARE(source->queuings.last().second, source->songs);
+        QCOMPARE(source->queuings.last().second, names({0, 1, 2, 3, 4}));
+        QTRY_COMPARE(picked(), (QList{0, 3, 4}));
     }
 
     // A page that does not come: nothing is done with a part of the songs.

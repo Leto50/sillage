@@ -31,6 +31,9 @@ class Selection final : public QObject {
     // Takes the songs of the list, and with `more` those that it has not loaded yet.
     Q_INVOKABLE void all(bool more = false);
     Q_INVOKABLE void clear();
+    // The songs left out when everything is picked, and a way back to them.
+    Q_INVOKABLE QStringList leftOut() const;
+    Q_INVOKABLE void leaveOut(const QStringList &songs);
     // The picked songs that the list has, in its order. The first ones may be enough.
     Q_INVOKABLE QVariantList songs(int most = -1) const;
     // Only their keys, of all of them or of those that can play.

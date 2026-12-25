@@ -82,6 +82,18 @@ void Selection::clear() {
         touch();
 }
 
+QStringList Selection::leftOut() const {
+    return whole ? QStringList(marks.cbegin(), marks.cend()) : QStringList();
+}
+
+void Selection::leaveOut(const QStringList &songs) {
+    const QSet<QString> out(songs.cbegin(), songs.cend());
+    if (!whole || marks == out)
+        return;
+    marks = out;
+    touch();
+}
+
 QVariantList Selection::songs(int most) const {
     QVariantList found;
     for (int row = 0; row < list.count() && found.size() != most; ++row)

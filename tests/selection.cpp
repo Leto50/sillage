@@ -111,6 +111,12 @@ class SelectionTest : public QObject {
         selection.extend(list.at(1));
         QCOMPARE(picked(selection), "abcde");
         QCOMPARE(selection.marked(), 0);
+        // The songs left out at some point can be left out again.
+        selection.toggle(list.at(0));
+        const auto out = selection.leftOut();
+        selection.toggle(list.at(4));
+        selection.leaveOut(out);
+        QCOMPARE(picked(selection), "bcde");
         selection.clear();
         QVERIFY(!selection.everything() && picked(selection).isEmpty());
         // A list that is here whole has no other songs.

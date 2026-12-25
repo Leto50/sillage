@@ -17,7 +17,8 @@ QtObject {
     // They are the open album or playlist, which its source plays under its own name.
     readonly property bool whole: n.page === "detail" && ["album", "playlist"].includes(n.detail.kind)
         && !n.part && count > 0 && count === catalog.total
-    // What to do once the rest of a library is here, one after the other.
+    // What to do once the rest of a library is here, one after the other, and the songs that were
+    // left out of each.
     property var waiting: []
 
     function has(song) {
@@ -63,7 +64,7 @@ QtObject {
             then();
             return;
         }
-        waiting = waiting.concat([then]);
+        waiting = waiting.concat([{act: then, out: selection.leftOut()}]);
         if (n.failed)
             n.retry();
         else
@@ -76,12 +77,17 @@ QtObject {
             n.fetch();
             return;
         }
-        const wanted = waiting;
+        const wanted = waiting, now = selection.leftOut();
         waiting = [];
-        if (n.failed)
+        if (n.failed) {
             n.alert(qsTr("Some tracks could not be loaded. Nothing was changed."));
-        else
-            wanted.forEach(then => then());
+            return;
+        }
+        for (const choice of wanted) {
+            selection.leaveOut(choice.out);
+            choice.act();
+        }
+        selection.leaveOut(now);
     }
     property Connections pages: Connections {
         target: n
