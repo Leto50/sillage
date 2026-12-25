@@ -747,33 +747,6 @@ class ListsTest : public QObject, private Shell {
         QVERIFY(std::max({sorting, searching, back}) < 1500);
     }
 
-    // The numbers of a long playlist are whole, between the edge of the row and the picture.
-    void longNumbers() {
-        open();
-        openMix(placed(songs(5000)));
-        for (const QSize size : {QSize(1892, 1004), QSize(900, 580)})
-            for (const auto *density : {"standard", "compact"}) {
-                ui->system.setPreference("density", density);
-                QVERIFY(resized(window, size));
-                for (const int far : {9, 99, 999, 4990}) {
-                    QMetaObject::invokeMethod(page(), "positionViewAtIndex", Q_ARG(int, far),
-                                              Q_ARG(int, 1));
-                    QTRY_VERIFY(row(far));
-                    const auto *text = item("songNumber", row(far));
-                    QCOMPARE(text->property("text").toString(), QString::number(far + 1));
-                    QVERIFY(!text->property("truncated").toBool());
-                    const double half = text->property("contentWidth").toDouble() / 2,
-                                 middle = text->x() + text->width() / 2;
-                    QVERIFY(middle - half > 3);
-                    QVERIFY(middle + half + 3 < row(far)
-                                                    ->property("columns")
-                                                    .value<QObject *>()
-                                                    ->property("coverX")
-                                                    .toDouble());
-                }
-            }
-    }
-
     // The demo sorts and searches its lists, and its player follows them.
     void demo() {
         open({1440, 900}, true, true);

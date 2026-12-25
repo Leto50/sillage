@@ -299,7 +299,7 @@ Ctrl+J shows the song in the player among the others, in the middle of what the 
 
 Without any of them, as for a radio station or a file without an album, the key does nothing and the menu has no line for it.
 
-An open list goes there without loading anything. Only the last screen of the way moves, so 5,000 songs do not run past. A search stays when it shows the song, and ends otherwise. On a page that opens, the history entry carries `{playing: true}` instead of a place, and `TrackPage` finds the row once the list is there. `Catalog::locate` looks for every key of the song, and prefers the copy with the number of `Timeline::originPlace` when a playlist repeats a song. From fullscreen, the window gets its size back a little after the page shows, so the page keeps the song in its middle for one second, or until the user scrolls.
+An open list goes there without loading anything. Only the last screen of the way moves, so 5,000 songs do not run past. A search stays when it shows the song, and ends otherwise. On a page that opens, the history entry carries `{playing: true}` instead of a place, and `TrackPage` finds the row once the list is there. The same goes for a list that its source still has to give again. `Catalog::locate` looks for every key of the song, and prefers the copy with the number of `Timeline::originPlace` when a playlist repeats a song. From fullscreen, the window gets its size back a little after the page shows, so the page keeps the song in its middle for one second, or until the user scrolls.
 
 ### Versions of a title
 
