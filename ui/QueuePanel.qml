@@ -6,6 +6,8 @@ Item {
     // From the edge of the panel to the covers.
     required property int inset
     property bool floating: false
+    // Nothing marks the end of the list, where a fixed player starts.
+    property bool open: false
 
     SongColumns {
         id: places
@@ -81,7 +83,10 @@ Item {
                 index: row.index
             }
             transform: slide
-            opacity: modelData.id && reorder.held === modelData.id ? 0 : 1
+            opacity: modelData.id && reorder.held === modelData.id ? 0
+                : panel.open && !revealed ? T.whole(row, queueList, slide.y) : 1
+            onVisualFocusChanged: if (visualFocus)
+                queueList.positionViewAtIndex(index, ListView.Contain)
             width: ListView.view.width
             entry: modelData
             columns: places

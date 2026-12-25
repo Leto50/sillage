@@ -7,6 +7,11 @@ ColumnSurface {
     id: side
     // From 0 beside the page to 1 over it.
     property real lift: 0
+    // What it shows leaves this much of it free at both ends.
+    property int above: 0
+    property int below: 0
+    // Between that room and the page beside it.
+    property int pageGap: T.gap
     readonly property bool floating: lift > 0.5
     readonly property int inset: floating || T.tight ? 14 : T.pad + 4
     radius: 13 * lift
@@ -18,12 +23,15 @@ ColumnSurface {
         onWheel: wheel => wheel.accepted = true
     }
     Item {
+        objectName: "panelContent"
         anchors.fill: parent
+        anchors.topMargin: side.above
+        anchors.bottomMargin: side.below
         enabled: n.panel
         LabelText {
             id: heading
             // Beside the page, on the line of its toolbar.
-            height: side.floating ? 48 : 4 * T.gap + T.row + 4 * T.border
+            height: side.floating ? 48 : 2 * (side.pageGap + T.gap) + T.row + 4 * T.border
             x: side.inset
             width: Math.min(implicitWidth, close.x - x - (sleep.visible ? sleep.width : 0))
             text: n.lyricsPanel ? qsTr("Lyrics") : "File d’attente"
@@ -76,6 +84,7 @@ ColumnSurface {
             QueuePanel {
                 inset: side.inset
                 floating: side.floating
+                open: side.below > 0
             }
             LyricsPanel {
                 inset: side.inset
