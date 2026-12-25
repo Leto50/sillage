@@ -444,6 +444,31 @@ class KeysTest : public QObject, private Shell {
         QCOMPARE(top(), 0.);
     }
 
+    // The library changed behind a search that does not show the song. It comes back as it was,
+    // then the source lists it again. The song is in the middle both times.
+    void changedBehindASearch() {
+        open();
+        source->finds = {Section::Tracks};
+        const auto reply = [this](const QList<Media> &rows) {
+            QTRY_VERIFY(source->history.contains(Section::Tracks));
+            source->answer(Section::Tracks, rows);
+            drawn(window);
+        };
+        visit("tracks");
+        reply(songs());
+        play(songs()[250]);
+        find("3");
+        QTRY_COMPARE(source->lastQuery, "3");
+        reply(songs(8));
+        emit source->libraryChanged();
+        reply(songs(8));
+        toTheSong();
+        QVERIFY(row(250) && std::abs(offMiddle(250)) < 10);
+        QVERIFY(source->lastQuery.isEmpty());
+        reply(songs());
+        QVERIFY(row(250) && std::abs(offMiddle(250)) < 10);
+    }
+
     // The same song comes several times. The source may tell which copy plays.
     void repeatedSong() {
         open();
@@ -462,6 +487,33 @@ class KeysTest : public QObject, private Shell {
         report();
         toTheSong();
         QVERIFY(row(9) && std::abs(offMiddle(9)) < 10);
+    }
+
+    // The numbers of a long playlist are whole, between the edge of the row and the picture.
+    void longNumbers() {
+        open();
+        openMix(placed(songs(5000)));
+        for (const QSize size : {QSize(1892, 1004), QSize(900, 580)})
+            for (const auto *density : {"standard", "compact"}) {
+                ui->system.setPreference("density", density);
+                QVERIFY(resized(window, size));
+                for (const int far : {9, 99, 999, 4990}) {
+                    QMetaObject::invokeMethod(page(), "positionViewAtIndex", Q_ARG(int, far),
+                                              Q_ARG(int, 1));
+                    QTRY_VERIFY(row(far));
+                    const auto *text = item("songNumber", row(far));
+                    QCOMPARE(text->property("text").toString(), QString::number(far + 1));
+                    QVERIFY(!text->property("truncated").toBool());
+                    const double half = text->property("contentWidth").toDouble() / 2,
+                                 middle = text->x() + text->width() / 2;
+                    QVERIFY(middle - half > 3);
+                    QVERIFY(middle + half + 3 < row(far)
+                                                    ->property("columns")
+                                                    .value<QObject *>()
+                                                    ->property("coverX")
+                                                    .toDouble());
+                }
+            }
     }
 
     // The page and the row know the playlist and the song by other keys than the queue does.

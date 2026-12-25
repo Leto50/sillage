@@ -193,6 +193,12 @@ class LibraryTest : public QObject {
         QTRY_COMPARE(client.results.size(), 3);
         QCOMPARE(server.of(tracks).size(), 9);
         QCOMPARE(server.of(tracks).last()["search"].toString(), "loin");
+        // A sign inside a word parts it for Sillage only. The server has looked for it already.
+        client.source.browse(4, Section::Tracks, " loin´riviere ", "", 0);
+        QTRY_COMPARE(client.results.size(), 4);
+        QCOMPARE(titles(client.rows()), QStringList({"Loin", "Loin des villes", "Rivière loin"}));
+        QCOMPARE(server.of(tracks).size(), 10);
+        QCOMPARE(server.of(tracks).last()["search"].toString(), "loin´riviere");
         QVERIFY(client.failed.isEmpty());
     }
 

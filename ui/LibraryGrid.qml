@@ -10,7 +10,7 @@ GridView {
         return {offset: contentY - originY, index: currentIndex, count: count};
     }
     function focusSearchResults() {
-        if (!count)
+        if (!count || n.list.query && !n.list.found)
             return;
         currentIndex = Math.max(0, currentIndex);
         positionViewAtIndex(currentIndex, GridView.Contain);

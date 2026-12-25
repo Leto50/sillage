@@ -152,11 +152,11 @@ PlayerState {
             player.play(item.key, "", shuffle);
         }
     }
-    // The song of the list to start with, if any.
+    // The song of the list to start with, if any. A radio in a playlist plays alone.
     function startOf(item, place) {
         if (item.kind === "track")
             return place ? item : null;
-        return place?.list?.count && !list.plain ? place.list.at(place.row) : null;
+        return item.key === detail.key && place?.list?.count && !list.plain ? place.list.at(place.row) : null;
     }
     function demoSongs(item) {
         return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)

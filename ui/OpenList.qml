@@ -42,6 +42,8 @@ QtObject {
     property string text: ""
     // What the list was searched for. Without it, the list is whole.
     property string query: ""
+    // The page shows what the search found. Until then, a library still shows what it had before.
+    readonly property bool found: !!query && (!library || listed.query === query)
     // How the whole list was before the search.
     property var behind: null
     // Every row is there, at its own place.
@@ -175,6 +177,8 @@ QtObject {
             rows.find([]);
         order = listed.order ?? order;
         reversed = listed.reversed ?? reversed;
+        // The list opens with this order the next time too.
+        orders = Object.assign({}, orders, {[name]: {order, reversed}});
     }
 
     function state() {

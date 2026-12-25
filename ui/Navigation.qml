@@ -528,10 +528,12 @@ PlayerCommands {
         if (!shown())
             list.close();
         stayed();
-        if (shown())
-            restoreView({playing: true, near: true});
-        else
+        const here = shown();
+        // The page also goes to the song when what it still waits for has come.
+        if (!here || resumeView)
             resumeView = Object.assign({}, resumeView, {playing: true});
+        if (here)
+            restoreView({playing: true, near: true});
     }
     function share(link) {
         systemApp.copyText(link);

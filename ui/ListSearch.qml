@@ -58,15 +58,30 @@ Item {
         placeholderText: qsTr("Search in this list")
         placeholderTextColor: finder.colors.dim
         Accessible.name: placeholderText
-        onTextEdited: n.list.find(text)
+        // The keyboard goes to the songs once they are there.
+        property bool leaving: false
+        onTextEdited: {
+            leaving = false;
+            n.list.find(text);
+        }
         onAccepted: leave()
         Keys.onDownPressed: leave()
-        // An empty field has nothing to tell once the user is somewhere else.
-        onActiveFocusChanged: if (!activeFocus && !text && Window.active)
-            n.list.close()
+        onActiveFocusChanged: {
+            leaving = false;
+            // An empty field has nothing to tell once the user is somewhere else.
+            if (!activeFocus && !text && Window.active)
+                n.list.close();
+        }
         function leave() {
             n.list.apply();
-            finder.resultsRequested();
+            leaving = !!n.list.query && !n.list.found;
+            if (!leaving)
+                finder.resultsRequested();
+        }
+        function arrive() {
+            if (leaving)
+                finder.resultsRequested();
+            leaving = false;
         }
     }
     PanelButton {
@@ -85,6 +100,10 @@ Item {
         function onFieldWanted() {
             field.forceActiveFocus(Qt.ShortcutFocusReason);
             field.selectAll();
+        }
+        // The page goes back to its first song on the same signal.
+        function onNarrowed() {
+            Qt.callLater(field.arrive);
         }
         function onTextChanged() {
             if (field.text !== n.list.text)
