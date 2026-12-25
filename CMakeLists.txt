@@ -258,4 +258,7 @@ if(BUILD_TESTING)
   set_tests_properties(ui provider_ui search_ui analysis_ui home_ui columns_ui pages_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config" TIMEOUT 15 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
   # These drive a live window through many layouts.
   set_tests_properties(provider_ui search_ui columns_ui pages_ui PROPERTIES TIMEOUT 60)
+  # The theme of this desktop changes no result: a build server has none.
+  get_property(suites DIRECTORY PROPERTY TESTS)
+  set_property(TEST ${suites} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORMTHEME=")
 endif()

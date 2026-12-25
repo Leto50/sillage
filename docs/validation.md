@@ -6,7 +6,7 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 
 ## Automated checks
 
-Run `ctest --test-dir build --output-on-failure` after building.
+Run `ctest --test-dir build --output-on-failure` after building. The suites ignore the theme of the desktop, so they give the same result there and on a build server.
 
 - **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing, reconnection and the states of a connection that is refused, accepted and lost. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.

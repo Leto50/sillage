@@ -16,6 +16,8 @@ Button {
     property int cursor: Qt.PointingHandCursor
     // Tab reaches a button. A click does not leave the focus on it.
     focusPolicy: Qt.TabFocus
+    // The pointer lights it, even when the theme of the desktop asks for no such effect.
+    hoverEnabled: true
     readonly property color fill: danger ? T.danger : T.fill
     readonly property color onFill: danger ? T.onDanger : T.onFill
     property color tint: primary ? onFill : active ? b.colors.mark : b.colors.text
