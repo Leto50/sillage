@@ -25,16 +25,16 @@ RowLayout {
         objectName: "queueOrigin"
         Layout.maximumWidth: implicitWidth
         Layout.fillWidth: true
-        visible: !!n.origin.title && head.details > 0
+        visible: !!n.originName && head.details > 0
         opacity: head.details
-        enabled: n.browsable(n.origin)
-        text: n.origin.title
+        enabled: !!n.originPage
+        text: n.originName
         label: qsTr("From %1").arg(text)
         font.pixelSize: T.body
-        onClicked: n.open(n.origin)
+        onClicked: n.showPlaying()
     }
     LabelText {
-        visible: !!n.origin.title && head.details > 0
+        visible: !!n.originName && head.details > 0
         opacity: head.details
         text: "·"
         color: T.dim

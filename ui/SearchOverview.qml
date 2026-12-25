@@ -24,7 +24,8 @@ Flickable {
     function restorePosition(position) {
         body.forceLayout();
         cancelFlick();
-        contentY = position.offset;
+        // The songs are at the top.
+        contentY = position.offset ?? 0;
         returnToBounds();
     }
     function focusSearchResults() {
