@@ -45,7 +45,7 @@ Item {
     Behavior on roaming { NumberAnimation { duration: T.fast; easing.type: T.curve } }
     readonly property real naming: roaming * Math.max(0, Math.min(1, lift / (headHeight + earlierHeight)))
     // The origin is said once: with the current entry, or below it while its line is hidden.
-    readonly property bool sourced: !!n.origin.title || n.originPlace > 0
+    readonly property bool sourced: !!n.originName || n.originPlace > 0
     // Text and covers share the left edge of the lyrics.
     readonly property int indent: T.margin * 0.75
     // Entries further from the current one fade, until the user looks through the list.

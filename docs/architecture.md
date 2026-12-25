@@ -82,7 +82,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/QueueMover.qml` and `ui/QueueSlide.qml` | Queue reordering for both queue views: the drag, its gap, edge scrolling and cancellation, and the offset of each row. See [queue reordering](#queue-reordering). |
 | `ui/SidePanel.qml`, `ui/PanelSong.qml` and `ui/PanelRest.qml` | The panel on the right: the song that plays, then the queue or the lyrics, or why there is nothing to list. See [side panel](#side-panel). |
 | `ui/SleepButton.qml` | Stops the playback after the current track, in the queue panel and in fullscreen. |
-| `ui/QueuePanel.qml` and `ui/QueueRow.qml` | The upcoming songs in the panel. |
+| `ui/QueuePanel.qml` and `ui/QueueRow.qml` | The upcoming songs in the panel, below the name of what the music comes from. |
 | `ui/LyricsList.qml` and `ui/LyricLine.qml` | The lines of the lyrics, how they follow the song and how they answer. `LyricsPanel` with `PanelLine` shows them in the panel, and `ImmersiveLyrics` with `ImmersiveLine` on the fullscreen scene. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
@@ -326,13 +326,17 @@ The demo has no source, so `DemoPlayer` keeps its queue and answers like one.
 
 Ctrl+J shows the song in the player among the others, in the middle of what the toolbar and the player leave free. `placeOfPlaying` in `Navigation` chooses where:
 
-1. What the music comes from, which `Timeline::origin` names: a playlist, an album, or all tracks of an artist, because the page of an artist only shows a few.
-2. When the source does not tell, the open list if it holds the song. A result of the search of everything does not count, since nothing follows it.
-3. Else the album of the song. It also stands in for a playlist that the song has left, once that playlist is open.
+1. The page that the music comes from, `originPage`. `Timeline::origin` names a playlist, an album or an artist. An origin of another kind only has a name. When the source does not tell, it is the page where the user started the song.
+2. Else the open list if it holds the song. A result of the search of everything does not count, since nothing follows it.
+3. Else the album of the song. It also stands in for a list that the song has left, once that list is open.
 
 Without any of them, as for a radio station or a file without an album, the key does nothing and the menu has no line for it.
 
-An open list goes there without loading anything. Only the last screen of the way moves, so 5,000 songs do not run past. A search stays when it shows the song, and ends otherwise. On a page that opens, the history entry carries `{playing: true}` instead of a place, and `TrackPage` finds the row once the list is there. The same goes for a list that its source still has to give again. `Catalog::locate` looks for every key of the song, and prefers the copy with the number of `Timeline::originPlace` when a playlist repeats a song. From fullscreen, the window gets its size back a little after the page shows, so the page keeps the song in its middle for one second, or until the user scrolls.
+A source does not know what songs come from when it gets them one by one: those of the library, of the page of an artist, of a selection, or of a playlist in an order that only Sillage knows. `PlayerCommands.started` tells which ones the user starts, and `launches` keeps them with the page that listed them until the user starts something else, the window closes or the connection ends. The song in the player keeps its own page until the new ones play, so the name of that page does not go away meanwhile. A song started from a shelf of the home page or from a suggestion has no such page, even if the open page lists it too. An artist always opens on all of their tracks, because their page only shows a few.
+
+`originName` names the page above the queue, in the side panel and in fullscreen, and a click there does what the key does.
+
+An open list goes there without loading anything. A library that is not loaded as far as the song loads again up to it, in the order and with the search that it had when the song started. Only the last screen of the way moves, so 5,000 songs do not run past. A search stays when it shows the song, and ends otherwise. On a page that opens, the history entry carries `{playing: true}` instead of a place, and `TrackPage` finds the row once the list is there. The same goes for a list that its source still has to give again. `Catalog::locate` looks for every key of the song, and prefers the copy with the number of `Timeline::originPlace` when a playlist repeats a song. From fullscreen, the window gets its size back a little after the page shows, so the page keeps the song in its middle for one second, or until the user scrolls.
 
 ### Versions of a title
 
@@ -390,7 +394,7 @@ The source brings the rows of its own tab with `Identity::settings`. With `Ident
 
 The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. In a smaller one it floats inside the page, within its rim and clear of the player. The page gives it the room, so lists, covers and headers end before it. A click on the cover of the song pauses it, and its title opens its page. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song. The switch that ends the playback after the current track stands beside the title of the queue. It keeps clear of the place that the button of the queue leaves when the column opens, so a second click there changes nothing.
 
-The upcoming songs are rows of `SongRow` without their album. Under the pointer the handle takes the place of the time, and a badge on the cover removes the song.
+The name of what the music comes from stands above the upcoming songs, with the place of the song in its playlist, and leads [back to the song](#back-to-the-song-that-plays). Without a name, the songs take its place. They are rows of `SongRow` without their album. Under the pointer the handle takes the place of the time, and a badge on the cover removes the song.
 
 The sung line is a fifth larger than the others, which stay where they are: at rest a line already breaks at the words where it breaks once sung, so its height never changes. While the list follows the song, the sung line stays in the middle and the lines near both ends fade out before the edge cuts them. As soon as the pointer is over the list, or after a scroll, every whole line is readable. Lyrics without timings use the full width and never fade. The timing of the lyrics is moved below the list, by a quarter of a second at a time.
 

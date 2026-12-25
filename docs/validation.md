@@ -32,6 +32,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **window_ui** checks what surrounds the pages: the width of the player whatever the columns, the room of its title in half a screen and its icons on whole pixels, the names of playlists and the facts of a song, which stay whole in small windows, covers that stay while a column opens, the title in fullscreen and the length of a station. It also covers the single message of an empty or silent home page, an empty album or playlist, a page that stays at its top, the next rows of a long library, and the large picture with and without motion.
 - **input_ui** checks the keyboard, the mouse and the touchpad: what a click leaves behind it, also in the search field, Tab, Return, Space and Escape, keys that stay down, a suggestion chosen without an output, a search of the library that the user leaves before the answer, the outline after a menu, a dialog and fullscreen, the side buttons, a finger that taps and scrolls, and the wheel over the volume.
 - **keys_ui** presses the keys of the player in the window, in fullscreen, beside a large cover, in a text field and behind a menu, with sources and outputs that can and cannot do what they ask. It checks the level that comes back after a silence for two outputs, a key that stays down, and that Ctrl+J finds the song from any page: far down a long playlist, with its number whole up to four digits, out of a search, while the page loads or comes again, for a song that is there several times or known under another key, and after fullscreen. It also covers the album that stands in for an unknown origin, a song that leads nowhere, the lines of the menu and the demo.
+- **origins_ui** starts songs from the library, from a search of it, from an artist, a selection, a sorted playlist and the search of everything, then checks that Ctrl+J comes back there from another page. It covers a library that is not loaded as far as the song, was sorted since or has lost it, a song started elsewhere or before an output was chosen, the page that keeps its name until the new songs play, a playlist renamed or deleted meanwhile, another connection, the names above both queues, and the demo.
 - **versions_ui** follows the version of a title, such as "Live", through lists, covers, both queues, the players, suggestions, the closest result, menus, and the pages of an artist, an album and a song. It checks that the title keeps its place, that a version is cut first and left out where it cannot be read, that a column that narrows and widens gives it back, and that the tooltip and the accessible name are complete.
 - **settings_ui** drives the settings with the keyboard and the pointer, and a scripted session in place of a server. It covers the four tabs and their history, the drawn choices, the switches, the values that replace those of the theme, a value that cannot be used, the first launch with a refused address and a refused token, a lost connection, the form that comes back when the server refuses the token, local listening and the pairing code. Its `readable` case checks that no text is cut and nothing leaves the page in three windows and both densities.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
@@ -970,6 +971,7 @@ Not checked: a playlist of a music service in another order, a group of outputs,
 | Search in this list / Search in this list (Ctrl+F) | Rechercher dans cette liste / Rechercher dans cette liste (Ctrl+F) |
 | Close the search | Fermer la recherche |
 | No results | Aucun résultat |
+| Playlist order | Ordre de la playlist |
 
 ## Playing song and playback keys (issue #71)
 
@@ -977,7 +979,8 @@ See [back to the song that plays](architecture.md#back-to-the-song-that-plays) a
 
 ### Behavior and limits
 
-- Ctrl+J leads where the source says that the music comes from. **Music Assistant tells it since 2.11.0.** With 2.10.16, it is the open list if the song is there, else the album of the song.
+- Ctrl+J leads where the source says that the music comes from. **Music Assistant tells it since 2.11.0**, for a playlist, an album or an artist. For songs that it got one by one, it is the page where they were started in this window. Without one, as for a playlist with 2.10.16, it is the open list if the song is there, else the album of the song.
+- That page is forgotten when something else starts, when the window closes or when the connection ends. Songs started from the home page, from a suggestion or from another client have none.
 - A radio station, and a song without an origin nor an album, lead nowhere. The menu has no line for them.
 - When a playlist repeats a song, Ctrl+J finds the copy that plays only if the source tells which one it is. Else it is the first one.
 - An artist opens on all of their tracks, not on their page, which only shows a few.
@@ -993,6 +996,8 @@ Not checked: a Hyprland session, other keyboard layouts than French and English,
 | Show in list | Afficher dans la liste |
 | Go to playlist | Voir la playlist |
 | Go to tracks by %1 | Voir les morceaux de %1 |
+| Go to search results | Voir les résultats de la recherche |
+| From %1 | Depuis %1 |
 | Mute or restore volume (M) | Couper ou rétablir le son (M) |
 | Shuffle (Ctrl+S) / Repeat (Ctrl+R) | Aléatoire (Ctrl+S) / Répéter (Ctrl+R) |
 

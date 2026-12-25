@@ -7,8 +7,9 @@ ListView {
     objectName: "trackPage"
     readonly property bool searching: n.page === "search"
     // The view does not report a list that is emptied and filled again with as many rows. A search
-    // that finds nothing in it leaves it as full as before.
-    readonly property bool filled: catalog.total > 0
+    // that finds nothing in it leaves it as full as before. A library that opens with its search only
+    // has what the search found.
+    readonly property bool filled: catalog.total > 0 || catalog.count > 0
     readonly property bool narrowed: !!n.list.query
     readonly property bool searchReady: catalog.count > 0
         && (searching ? !n.loading && !n.searchFailed : n.list.found)
@@ -114,9 +115,10 @@ ListView {
     }
     leftMargin: T.margin
     rightMargin: T.margin
-    // A few songs leave the page as high as before, so that nothing moves from one letter to the next.
+    // A few songs leave the page as high as before, so that nothing moves from one letter to the next. The
+    // count of the view follows its layout, which this margin takes part in.
     bottomMargin: !narrowed ? T.pageBottom
-        : Math.max(T.pageBottom, height - T.pageTop - count * (T.song + spacing) - T.track)
+        : Math.max(T.pageBottom, height - T.pageTop - catalog.count * (T.song + spacing) - T.track)
     property real inner: width - 2 * T.margin
     model: catalog
     clip: true

@@ -182,8 +182,9 @@ QtObject {
         orders = Object.assign({}, orders, {[name]: {order, reversed}});
     }
 
-    function state() {
-        return {order, reversed, text: query, behind};
+    // What brings the list back as the user asked for it, or as its rows are until the source answers.
+    function state(as = {order, reversed, query}) {
+        return {order: as.order, reversed: as.reversed, text: as.query, behind};
     }
     // An artist and the page of all their songs share a list, so it is left whole.
     function leave() {

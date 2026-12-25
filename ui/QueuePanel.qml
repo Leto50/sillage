@@ -14,10 +14,42 @@ Item {
         width: queueList.width
         form: SongColumns.Queue
     }
+    // Where the music comes from, and the place of the song there. The name leads back to the song.
+    Item {
+        id: from
+        x: panel.inset
+        width: queueList.x + places.timeX + places.time - x
+        height: visible ? T.row : 0
+        visible: !!n.originName
+        MediaLink {
+            id: origin
+            objectName: "panelOrigin"
+            anchors.verticalCenter: parent.verticalCenter
+            // It is closer to the songs than to the line above them.
+            anchors.verticalCenterOffset: 4
+            width: Math.min(implicitWidth, parent.width - (place.visible ? place.width + T.gap : 0))
+            enabled: !!n.originPage
+            text: n.originName
+            label: qsTr("From %1").arg(text)
+            font.pixelSize: 13
+            onClicked: n.showPlaying()
+        }
+        LabelText {
+            id: place
+            objectName: "panelPlace"
+            anchors.right: parent.right
+            anchors.verticalCenter: origin.verticalCenter
+            visible: n.originPlace > 0
+            text: qsTr("%1 of %2").arg(n.originPlace).arg(n.originSize)
+            color: T.dim
+            font.pixelSize: 13
+        }
+    }
     Row {
         id: halt
         visible: n.stopsAfterCurrent === true
         x: panel.inset
+        y: from.height
         height: visible ? T.row + T.gap : 0
         spacing: T.gap
         Glyph {
@@ -38,8 +70,8 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: panel.inset - places.pad
         anchors.rightMargin: panel.inset - places.pad
-        anchors.topMargin: halt.height
-        topMargin: halt.visible ? 0 : T.gap + 2
+        anchors.topMargin: from.height + halt.height
+        topMargin: from.visible || halt.visible ? 0 : T.gap + 2
         bottomMargin: T.gap + 2
         clip: true
         model: n.next

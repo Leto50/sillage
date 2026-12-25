@@ -115,9 +115,13 @@ PlayerCommands {
     function visit(p, item = {}, q = "") {
         navigate({page: p, detail: Object.assign({}, item), query: q});
     }
+    // The page is open. Its subject may have other keys than this one.
+    function isAt(s, keys = [s.detail.key]) {
+        return s.page === page && keys.includes(detail.key) && (s.detail.part || "") === part && s.query === query
+            && (page !== "search" || (s.category || "all") === category);
+    }
     function navigate(s) {
-        if (s.page === page && s.detail.key === detail.key && (s.detail.part || "") === part && s.query === query
-                && (page !== "search" || (s.category || "all") === category)) {
+        if (isAt(s)) {
             list.close();
             stayed();
             return;
@@ -400,6 +404,9 @@ PlayerCommands {
         loading = false;
         if (page === "detail")
             list.compare();
+        // The library has lost the song since it started there.
+        if (paginated && !failed && resumeView?.playing && !catalog.holds(songKeys))
+            launches = launches.map(({songs, view}) => ({songs: songs.filter(key => !songKeys.includes(key)), view}));
         restorePosition();
         if (dirty)
             Qt.callLater(updateLibrary);
@@ -410,14 +417,17 @@ PlayerCommands {
     }
     function retitle(key, title) {
         const patch = item => item.key === key ? Object.assign({}, item, {title}) : item;
-        history = history.map(view => Object.assign({}, view, {detail: patch(view.detail)}));
-        future = future.map(view => Object.assign({}, view, {detail: patch(view.detail)}));
+        const inView = view => view && Object.assign({}, view, {detail: patch(view.detail)});
+        history = history.map(inView);
+        future = future.map(inView);
+        launches = launches.map(({songs, view}) => ({songs, view: inView(view)}));
         detail = patch(detail);
     }
     // Leaves a deleted playlist, and never comes back to it.
     function forget(key) {
         history = history.filter(view => view.detail.key !== key);
         future = future.filter(view => view.detail.key !== key);
+        launches = launches.filter(({view}) => view?.detail.key !== key);
         if (detail.key !== key || page !== "detail")
             return;
         if (history.length) {
@@ -486,45 +496,77 @@ PlayerCommands {
             delete media[field];
         visit("track", media);
     }
-    // The page of what the music comes from, with its songs: a playlist, an album, or all tracks of an
-    // artist. Nothing when the source does not tell.
-    readonly property var originPage: !origin.key || !browsable(origin) ? null
-        : origin.kind === "artist" ? Object.assign({}, origin, {part: "tracks"}) : origin
+    // The songs that the user started last and the page that listed them, which their source does not know
+    // when it gets them one by one. The song in the player keeps its own page until they play.
+    property var launches: []
+    onStarted: (songs, placed) => {
+        // A shelf of the home page is no list to come back to, and neither is a suggestion. The results of a
+        // search are one, although nothing follows them.
+        const listed = (placed || page === "search") && catalog.holds(songs.slice(0, 1));
+        launches = [{songs, view: listed ? pageOfSongs(songs) : null}, {songs: songKeys, view: originPage}];
+    }
+    // The open page. A library comes back in the same order, with the same search and as far as these songs.
+    function pageOfSongs(songs) {
+        return {page, query, category, detail: view === "artist" ? allTracks(detail) : detail,
+            list: list.library ? list.state(list.listed) : null,
+            position: {playing: true, count: catalog.locate(songs.slice(-1), 0) + 100}};
+    }
+    // The page of an artist only shows a few of their songs.
+    function allTracks(artist) {
+        return Object.assign({}, artist, {part: "tracks"});
+    }
+    // A page that opens with the song in the player in its middle.
+    function around(media) {
+        return {page: "detail", detail: media, query: "", position: {playing: true}};
+    }
+    // The page that the music comes from: a playlist, an album or all tracks of an artist. When the source
+    // does not tell, it is the page where the user started the song.
+    readonly property var originPage: {
+        if (origin.key)
+            return browsable(origin) ? around(origin.kind === "artist" ? allTracks(origin) : origin) : null;
+        return launches.find(({songs}) => songs.some(key => songKeys.includes(key)))?.view ?? null;
+    }
+    readonly property string originName: origin.title
+        || (originPage?.page === "detail" ? originPage.detail.title : labels[originPage?.page]) || ""
     readonly property var albumPage: {
         const song = withMediaDetails(now);
-        return song.album?.key ? pictured(song.album, song) : null;
+        return canBrowse && song.album?.key ? around(pictured(song.album, song)) : null;
     }
-    readonly property bool canShowPlaying: canBrowse && !!now.key && now.kind === "track"
-        && !!(originPage || albumPage)
-    function isOpen(place, keys) {
-        return page === "detail" && part === (place.part || "") && keys.includes(detail.key);
-    }
+    readonly property bool canShowPlaying: !!now.key && now.kind === "track" && !!(originPage || albumPage)
     // Where the song in the player is among others: `here` when the open list has it, else the page to
-    // open. The album of the song stands in for a source that does not tell, and for a list that the
-    // song has left.
+    // open. The album of the song stands in for a page that nobody knows, and for a list that the song has
+    // left.
     function placeOfPlaying() {
         const listed = catalog.holds(songKeys);
-        if (originPage && !isOpen(originPage, originKeys))
-            return {page: originPage};
-        if (originPage ? listed || loading : listed && view === "tracks" && page !== "search")
-            return {here: true, page: originPage};
-        // The page of an artist only shows a few of their songs.
+        if (originPage && !isAt(originPage) && !isAt(originPage, originKeys))
+            return {view: originPage};
+        // A library comes in pages, so it may have the song further down.
+        if (originPage ? listed || loading || paginated : listed && view === "tracks" && page !== "search")
+            return {here: true, view: originPage};
         if (listed && view === "artist")
-            return {page: Object.assign({}, detail, {part: "tracks"})};
-        return albumPage && !isOpen(albumPage, [albumPage.key]) ? {page: albumPage} : {};
+            return {view: around(allTracks(detail))};
+        return albumPage && !isAt(albumPage) ? {view: albumPage} : {};
     }
     function showPlaying() {
         const place = placeOfPlaying();
         if (place.here)
             reveal();
-        else if (place.page)
-            navigate({page: "detail", detail: place.page, query: "", position: {playing: true}});
+        else if (place.view)
+            navigate(place.view);
         else
             stayed();
     }
     // The open list brings the song to the middle of the page, out of a search that does not show it.
     function reveal() {
         const shown = () => catalog.locate(songKeys, originPlace) >= 0;
+        // A library that does not have the song behind its search either comes again as far as the song.
+        if (paginated && originPage && !shown() && !(list.behind?.whole && catalog.holds(songKeys))) {
+            if (loading && resumeView?.playing)
+                stayed();
+            else
+                load(originPage);
+            return;
+        }
         if (!shown())
             list.close();
         stayed();
@@ -641,6 +683,7 @@ PlayerCommands {
                 sidebarPlaylists.clear();
                 n.history = [];
                 n.future = [];
+                n.launches = [];
                 n.searches.invalidate();
                 n.load({page: "settings", detail: {}, query: ""});
             } else {

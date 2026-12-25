@@ -70,7 +70,7 @@ The owner approved the artwork that pours into the background and asked for more
 | --- | --- |
 | Glass | The time left, the exit button and the view buttons use the same glass as the playback card, in the same shader pass. Buttons that are on change the colour of their icon, not their fill. |
 | Lyrics over the artwork | The centred view keeps its artwork behind the lyrics, blurred and darkened by the same share for every colour. |
-| Queue | It opens on the current track. A short scroll up shows the previous tracks with room for two of them, and a scroll down or their line folds them away. The wheel moves smoothly and always by the same distance. A playlist numbers its tracks in the margin, and its name links to its page. |
+| Queue | It opens on the current track. A short scroll up shows the previous tracks with room for two of them, and a scroll down or their line folds them away. The wheel moves smoothly and always by the same distance. A playlist numbers its tracks in the margin, and its name leads back to the song in it. |
 | Time left | The remaining time of the queue and the time it ends. Without the duration of every track, it shows a minimum and no end. |
 | Stop after this track | The moon beside the time left. It needs an output that can stop by itself. |
 | Clear queue | A small icon at the end of the **Up next** line, above the menus of the rows. The first click asks and the second one clears. |

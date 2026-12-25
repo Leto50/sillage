@@ -12,6 +12,9 @@ PlayerState {
     // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
     // the user chooses.
     signal outputWanted(var start)
+    // The songs that the user starts, in their order, and whether they have a place in a list. There
+    // are none for an album, an artist or a playlist as a whole.
+    signal started(var songs, bool placed)
     readonly property bool homeless: canOutput && !player.state.id && !player.state.waiting
     property VolumeState volume: VolumeState {
         usable: canPlay && player.supports(Source.VolumeControl) && reported >= 0
@@ -92,12 +95,19 @@ PlayerState {
         const keys = selection.keys(true);
         if (!canPlay || !keys.length)
             return;
-        if (demo)
+        if (demo) {
+            started(keys, true);
             demoPlayer.start(playablePicks(), {}, 0);
-        else if (homeless)
-            outputWanted(() => player.playSongs(keys));
-        else
-            player.playSongs(keys);
+        } else if (homeless) {
+            outputWanted(() => send(keys));
+        } else {
+            send(keys);
+        }
+    }
+    // The songs play one by one, so their source does not know what they come from.
+    function send(keys) {
+        started(keys, true);
+        player.playSongs(keys);
     }
     function enqueuePicked(next) {
         if (!canEnqueue)
@@ -142,13 +152,16 @@ PlayerState {
         const most = 100;
         if (song && place.page && list.sourced()) {
             const course = place.list.course(song, place.row, most);
-            player.playSongs(course.songs.map(row => row.key), course.start ? detail.key : "", course.start,
-                             list.order, list.reversed);
+            const keys = course.songs.map(row => row.key);
+            started(keys.concat(course.start || []), true);
+            player.playSongs(keys, course.start ? detail.key : "", course.start, list.order, list.reversed);
         } else if (song && place.list) {
-            player.playSongs(place.list.following(song, place.row, most).map(row => row.key));
+            send(place.list.following(song, place.row, most).map(row => row.key));
         } else if (song) {
+            started([song.key], true);
             player.play(detail.key, song.key, false);
         } else {
+            started(item.kind === "track" ? [item.key] : [], false);
             player.play(item.key, "", shuffle);
         }
     }
@@ -167,7 +180,9 @@ PlayerState {
         const songs = song && place.list ? place.list.following(song, place.row, 1000)
             : demoSongs(source.key ? source : item);
         const from = song ? Math.max(0, songs.findIndex(row => row.key === song.key)) : 0;
-        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? playlists.tracks(source).length : 0);
+        const rest = songs.slice(from);
+        started(song || item.kind === "track" ? rest.map(row => row.key) : [], !!song);
+        demoPlayer.start(rest, source, source.kind === "playlist" ? playlists.tracks(source).length : 0);
     }
     function shuffle() {
         cmd(Source.Shuffle, player.state.shuffle ? 0 : 1);

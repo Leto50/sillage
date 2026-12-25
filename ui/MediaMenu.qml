@@ -11,7 +11,7 @@ GlassMenu {
     property var shown: ({})
     // The song plays already. Playing it again here would only drop the songs that follow it.
     property bool underway: false
-    // For that song, where Ctrl+J leads: the open list, or a playlist, an album or an artist.
+    // For that song, where Ctrl+J leads: the open list, a playlist, an album or an artist, or another page.
     property var lead: ({})
     readonly property bool onItsAlbum: shown.kind === "album"
         && (place?.page === true || details.album?.key === shown.key)
@@ -41,7 +41,8 @@ GlassMenu {
         shown = win.immersive || n.part || !["detail", "track"].includes(n.page) ? {} : n.detail;
         const spot = underway && n.canShowPlaying ? n.placeOfPlaying() : {};
         // The list behind the fullscreen player does not show, but what the music comes from has a name.
-        lead = spot.here && !(win.immersive && spot.page) ? {kind: "list"} : spot.page ?? {};
+        lead = spot.here && !(win.immersive && spot.view) ? {kind: "list"}
+            : spot.view?.page === "detail" ? spot.view.detail : {kind: spot.view?.page};
         n.resolveMediaDetails(entry);
         openNear(anchor, position);
     }
@@ -190,9 +191,11 @@ GlassMenu {
         objectName: "showPlayingChoice"
         glyph: menu.lead.kind === "list" ? "locate-fixed" : "list-music"
         text: menu.lead.kind === "list" ? qsTr("Show in list")
-            : menu.lead.kind === "playlist" ? qsTr("Go to playlist") : qsTr("Go to tracks by %1").arg(menu.lead.title)
+            : menu.lead.kind === "playlist" ? qsTr("Go to playlist")
+            : menu.lead.kind === "artist" ? qsTr("Go to tracks by %1").arg(menu.lead.title)
+            : menu.lead.kind === "search" ? qsTr("Go to search results") : qsTr("Go to %1").arg(n.labels.tracks)
         note: "Ctrl+J"
-        offered: ["list", "playlist", "artist"].includes(menu.lead.kind)
+        offered: !!menu.lead.kind && menu.lead.kind !== "album"
         onTriggered: n.showPlaying()
     }
     MenuChoice {
