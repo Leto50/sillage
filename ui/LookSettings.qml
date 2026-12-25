@@ -14,6 +14,7 @@ SettingsTab {
         property alias choices: segments.choices
         Segments {
             id: segments
+            colors: pick.colors
             prefix: pick.key + "-"
             label: pick.text
             low: true
@@ -40,6 +41,7 @@ SettingsTab {
         Scrub {
             id: slider
             objectName: "slider-" + adjustment.key
+            colors: adjustment.colors
             Accessible.name: adjustment.text
             width: Math.min(226, adjustment.width * 0.45)
             height: 37
@@ -60,7 +62,7 @@ SettingsTab {
             anchors.verticalCenter: parent.verticalCenter
             width: 44
             horizontalAlignment: Text.AlignRight
-            color: T.dim
+            color: adjustment.colors.dim
             text: adjustment.moment ? T.clock(slider.value / 1000) : qsTr("%1%").arg(Math.round(slider.value))
         }
     }
@@ -117,6 +119,7 @@ SettingsTab {
             Row {
                 spacing: 26
                 TextAction {
+                    colors: page.colors
                     objectName: "shuffleGlass"
                     visible: T.theme.glassMode === "random"
                     glyph: "shuffle"
@@ -124,6 +127,7 @@ SettingsTab {
                     onClicked: page.glass.shuffle()
                 }
                 TextAction {
+                    colors: page.colors
                     objectName: "keepGlass"
                     glyph: "check"
                     text: qsTr("Keep this pattern")
@@ -145,7 +149,7 @@ SettingsTab {
         note: qsTr("Buttons, selection and playback.")
         Flow {
             width: parent.width
-            spacing: 2
+            spacing: T.apart
             Repeater {
                 model: T.swatches
                 AbstractButton {
@@ -182,11 +186,13 @@ SettingsTab {
                         radius: width / 2
                         color: "transparent"
                         border.width: 2
-                        border.color: swatch.visualFocus ? T.focusRing : swatch.active ? T.text : T.hair
+                        border.color: swatch.visualFocus ? page.colors.focusRing
+                            : swatch.active ? page.colors.text : page.colors.hair
                     }
                 }
             }
             TextAction {
+                colors: page.colors
                 objectName: "themeAccent"
                 leftPadding: 14
                 height: 39
@@ -244,7 +250,7 @@ SettingsTab {
             text: [systemApp.themePath].concat(systemApp.themeDiagnostics).join("\n")
             textFormat: Text.PlainText
             wrapMode: Text.WrapAnywhere
-            color: T.dim
+            color: page.colors.dim
             font.pixelSize: 13
         }
     }
@@ -253,17 +259,20 @@ SettingsTab {
             width: parent.width
             spacing: 26
             TextAction {
+                colors: page.colors
                 objectName: "reloadTheme"
                 glyph: "refresh-cw"
                 text: qsTr("Reload the theme file")
                 onClicked: systemApp.reload()
             }
             TextAction {
+                colors: page.colors
                 objectName: "useThemeFile"
                 text: qsTr("Use the file values")
                 onClicked: systemApp.resetAppearance(true)
             }
             TextAction {
+                colors: page.colors
                 objectName: "resetAppearance"
                 text: qsTr("Restore defaults")
                 onClicked: {

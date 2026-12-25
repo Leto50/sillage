@@ -5,7 +5,6 @@ RowLayout {
     id: actions
     property QtObject colors: T
     required property var entry
-    property bool overArt: false
     property var place: null
     property bool reveal: false
     property bool showEnqueue: false
@@ -46,7 +45,6 @@ RowLayout {
         ActionButton {
             id: overflow
             colors: actions.colors
-            overArt: actions.overArt
             objectName: "mediaOverflow"
             property bool mediaTarget: true
             anchors.fill: parent

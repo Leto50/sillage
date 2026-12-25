@@ -16,7 +16,7 @@ Rectangle {
     property int pixels: T.pixels(width)
     height: width
     radius: round ? width / 2 : Math.min(corner, width / 6)
-    color: T.hover
+    color: T.blank
     Glyph {
         anchors.centerIn: parent
         visible: im.status !== Image.Ready

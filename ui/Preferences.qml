@@ -6,6 +6,7 @@ Flickable {
     id: preferences
     objectName: "preferencesPage"
     required property PageGlass glass
+    readonly property QtObject colors: glass.colors
     readonly property var tabs: [
         {value: "look", text: qsTr("Appearance")},
         {value: "layout", text: qsTr("Layout")},
@@ -37,6 +38,7 @@ Flickable {
     contentHeight: body.y + body.height + T.pageBottom
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ThemeScrollBar {
+        colors: preferences.colors
         topPadding: T.pageTop
     }
 
@@ -47,10 +49,12 @@ Flickable {
         width: preferences.width - 2 * T.margin
         PageHead {
             width: parent.width
+            colors: preferences.colors
             text: n.labels.settings
         }
         Segments {
             objectName: "settingsTabs"
+            colors: preferences.colors
             room: body.width
             prefix: "settings-"
             choices: preferences.tabs
@@ -63,6 +67,7 @@ Flickable {
         }
         Loader {
             objectName: "settingsTab"
+            readonly property QtObject colors: preferences.colors
             width: parent.width
             sourceComponent: ({look, layout, source, services})[setup.tab]
         }

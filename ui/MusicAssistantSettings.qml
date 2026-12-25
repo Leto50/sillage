@@ -17,12 +17,13 @@ SettingsTab {
                 width: 46
                 height: width
                 radius: 13
-                color: T.lit
+                color: page.colors.lit
                 border.width: T.border
-                border.color: T.hair
+                border.color: page.colors.hair
                 Glyph {
                     anchors.centerIn: parent
                     glyph: "server"
+                    color: page.colors.text
                     size: 22
                 }
             }
@@ -33,6 +34,7 @@ SettingsTab {
                     objectName: "sourceStatus"
                     width: parent.width
                     text: sourceSession.connected ? qsTr("Connected") : sourceSession.status
+                    color: page.colors.text
                     wrapMode: Text.Wrap
                     font.pixelSize: 16
                     font.weight: T.semibold
@@ -41,7 +43,7 @@ SettingsTab {
                     width: parent.width
                     text: sourceSession.address
                     textFormat: Text.PlainText
-                    color: T.dim
+                    color: page.colors.dim
                     font.pixelSize: 13
                 }
             }
@@ -51,6 +53,7 @@ SettingsTab {
             height: page.asked ? 20 : 18
         }
         Loader {
+            readonly property QtObject colors: page.colors
             active: page.asked
             visible: active
             width: Math.min(parent.width, 560)
@@ -67,6 +70,7 @@ SettingsTab {
             topPadding: page.asked ? 18 : 0
             spacing: 26
             TextAction {
+                colors: page.colors
                 objectName: "editConnection"
                 visible: !page.asked
                 glyph: "pencil"
@@ -74,6 +78,7 @@ SettingsTab {
                 onClicked: page.editing = true
             }
             TextAction {
+                colors: page.colors
                 objectName: "forgetServer"
                 glyph: "log-out"
                 text: qsTr("Forget this server")
@@ -86,6 +91,7 @@ SettingsTab {
         name: qsTr("Certificate")
         note: qsTr("Its authority is unknown, and you accepted it.")
         TextAction {
+            colors: page.colors
             objectName: "forgetCertificate"
             glyph: "shield-check"
             text: qsTr("Stop trusting it and disconnect")
@@ -114,6 +120,7 @@ SettingsTab {
             text: qsTr("Sendspin address")
             Field {
                 id: endpoint
+                colors: page.colors
                 objectName: "sendspinAddress"
                 width: Math.min(322, address.width * 0.6)
                 font.pixelSize: 13
@@ -140,7 +147,7 @@ SettingsTab {
             objectName: "pairingCode"
             readonly property string code: sourceSession.pairingCode
             text: code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code || qsTr("Waiting for the code…")
-            color: code ? T.text : T.dim
+            color: code ? page.colors.text : page.colors.dim
             font.pixelSize: code ? 30 : T.body
             font.weight: code ? T.semibold : Font.Normal
             font.letterSpacing: code ? 1.5 : 0

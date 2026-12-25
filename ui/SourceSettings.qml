@@ -15,6 +15,7 @@ SettingsTab {
     Loader {
         id: provided
         objectName: "sourceSettings"
+        readonly property QtObject colors: page.colors
         visible: status === Loader.Ready
         width: parent.width
         source: n.demo ? "" : systemApp.settingsPage

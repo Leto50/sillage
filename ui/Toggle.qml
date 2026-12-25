@@ -4,6 +4,7 @@ import QtQuick.Controls
 // Something that is on or off. It shows what is stored, so a click only asks for the change.
 AbstractButton {
     id: toggle
+    property QtObject colors: parent?.colors ?? T
     property bool on: false
     required property string label
     implicitWidth: 42
@@ -29,7 +30,7 @@ AbstractButton {
             width: parent.width
             height: 25
             radius: height / 2
-            color: toggle.on ? T.fill : T.groove
+            color: toggle.on ? T.fill : toggle.colors.groove
             Behavior on color {
                 enabled: T.fast > 0
                 ColorAnimation {
@@ -63,7 +64,7 @@ AbstractButton {
             radius: height / 2
             color: "transparent"
             border.width: T.focusWidth
-            border.color: T.focusRing
+            border.color: toggle.colors.focusRing
         }
     }
 }

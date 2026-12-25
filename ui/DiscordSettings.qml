@@ -4,6 +4,7 @@ import QtQuick.Controls
 // Sharing with Discord: whether it is on, what it says, and how that will look.
 Column {
     id: page
+    property QtObject colors: parent?.colors ?? T
     readonly property var values: discord.settings
     readonly property bool sharing: values.enabled
     readonly property var statusTexts: ({
@@ -40,6 +41,7 @@ Column {
         property alias choices: segments.choices
         Segments {
             id: segments
+            colors: pick.colors
             prefix: "discord-" + pick.key + "-"
             label: pick.text
             low: true
@@ -67,6 +69,7 @@ Column {
         note: refused ? qsTr("Only {title}, {artist} and {album} can be replaced.") : ""
         Field {
             id: entry
+            colors: line.colors
             objectName: "discord-input-" + line.key
             width: Math.min(258, line.width * 0.55)
             height: 36
@@ -80,6 +83,7 @@ Column {
             onAccepted: apply.clicked()
             ActionButton {
                 id: apply
+                colors: line.colors
                 objectName: "discord-apply-" + line.key
                 anchors.right: parent.right
                 anchors.rightMargin: 3
@@ -89,7 +93,7 @@ Column {
                 implicitHeight: 30
                 glyph: "check"
                 size: 15
-                tint: T.mark
+                tint: colors.mark
                 hint: qsTr("Apply")
                 onClicked: line.refused = !discord.set(line.key, entry.text)
             }
@@ -118,6 +122,7 @@ Column {
                     ["progress", qsTr("Playing time")], ["link", qsTr("Public link")]]
             ActionButton {
                 id: chip
+                colors: page.colors
                 required property var modelData
                 readonly property string key: modelData[0]
                 objectName: "discord-" + key
@@ -128,17 +133,17 @@ Column {
                 glyph: active ? "check" : ""
                 size: 15
                 text: modelData[1]
-                tint: active || hovered ? T.text : T.dim
-                icon.color: T.mark
+                tint: active || hovered ? colors.text : colors.dim
+                icon.color: colors.mark
                 Accessible.role: Accessible.CheckBox
                 Accessible.checkable: true
                 Accessible.checked: active
                 onClicked: discord.set(key, !active)
                 background: Rectangle {
                     radius: height / 2
-                    color: chip.active ? T.lit : "transparent"
+                    color: chip.active ? chip.colors.lit : "transparent"
                     border.width: chip.visualFocus ? T.focusWidth : T.border
-                    border.color: chip.visualFocus ? T.focusRing : T.hair
+                    border.color: chip.visualFocus ? chip.colors.focusRing : chip.colors.hair
                 }
             }
         }
@@ -162,6 +167,8 @@ Column {
         text: qsTr("Text")
         PaneButton {
             id: words
+            colors: page.colors
+            ground: T.well
             objectName: "discordWording"
             implicitHeight: 39
             implicitWidth: Math.ceil(implicitContentWidth) + leftPadding + rightPadding
@@ -175,11 +182,13 @@ Column {
                 LabelText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: words.text
+                    color: words.colors.text
                     font.weight: Font.Medium
                 }
                 Glyph {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: "chevron-down"
+                    color: words.colors.text
                     size: 15
                 }
             }
@@ -234,6 +243,7 @@ Column {
         height: 20
     }
     TextAction {
+        colors: page.colors
         objectName: "discordReset"
         visible: page.sharing
         glyph: "refresh-cw"

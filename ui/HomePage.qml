@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ListView {
     id: view
     objectName: "homePage"
+    required property QtObject colors
     property var rails: ({})
     // Room for the toolbar, and for the player when it floats at the top.
     readonly property int inset: T.titleTop
@@ -44,7 +45,10 @@ ListView {
     cacheBuffer: Math.max(0, height)
     model: home
     clip: true
-    ScrollBar.vertical: ThemeScrollBar { topPadding: view.inset }
+    ScrollBar.vertical: ThemeScrollBar {
+        colors: view.colors
+        topPadding: view.inset
+    }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
         target: n
@@ -56,10 +60,12 @@ ListView {
         width: view.width - 2 * T.margin
         height: implicitHeight + (T.tight ? 8 : 21)
         topPadding: view.inset
+        colors: view.colors
         text: n.labels.home
     }
     delegate: HomeShelf {
         width: view.width - 2 * T.margin
+        colors: view.colors
         rails: view.rails
     }
     footer: ColumnLayout {
@@ -73,7 +79,7 @@ ListView {
             objectName: "homeStatus"
             Layout.fillWidth: true
             visible: !!text
-            color: T.dim
+            color: view.colors.dim
             wrapMode: Text.Wrap
             text: !n.online ? "Connectez une source dans les réglages."
                 : home.outcome === "retrying" || home.loading && !home.count ? qsTr("Loading…")
@@ -81,6 +87,7 @@ ListView {
         }
         Retry {
             objectName: "homeRetry"
+            colors: view.colors
             readonly property bool failed: home.outcome === "failed"
             Layout.fillWidth: true
             visible: n.online && (failed || home.outcome === "ready" && home.incomplete && !home.loading)

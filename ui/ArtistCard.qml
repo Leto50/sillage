@@ -45,6 +45,7 @@ MediaCard {
         anchors.bottomMargin: T.gap
         sourceComponent: PlayButton {
             entry: card.entry
+            below: picture
             revealed: card.revealed
         }
     }

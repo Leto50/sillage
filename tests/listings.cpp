@@ -90,12 +90,14 @@ class ListingsTest : public QObject {
             source.session.open(server.url(), "secret");
             QTRY_VERIFY(source.session.online);
         }
-        // With a player, so that the server tells what plays.
+        // With a player, so that the server tells what plays. The rights of the account come a
+        // little later, and nothing joins the queue before.
         void listen(const Server &server) {
             open(server);
             QTRY_COMPARE(playback.deviceModel()->count(), 1);
             playback.choose("speaker");
             QTRY_VERIFY(!server.of("player_queues/get_active_queue").isEmpty());
+            QTRY_VERIFY(playback.canEnqueue());
         }
         QStringList origins() const { return playback.state()["originKeys"].toStringList(); }
         QList<Media> rows(int at = 0) const { return results[at][1].value<QList<Media>>(); }
@@ -357,9 +359,7 @@ class ListingsTest : public QObject {
         server.answers.insert(playMedia, [](const QJsonObject &) { return QJsonValue(); });
         Client client;
         client.listen(server);
-        // The rights of the account come a little later, and the queue is read again then.
-        QTest::qWait(100);
-        QVERIFY(client.playback.state()["playing"].toBool());
+        QTRY_VERIFY(client.playback.state()["playing"].toBool());
         QStringList songs;
         for (int at = 0; at < count; ++at)
             songs << "library://track/" + QString::number(at);
@@ -410,17 +410,20 @@ class ListingsTest : public QObject {
         client.source.clearUpcoming();
         client.playback.enqueueSongs(songs, false);
         QTRY_COMPARE(server.of(playMedia).size(), 6);
-        // Another choice replaces the queue, so what was still to come does not join it.
+        // Another choice replaces the queue, so what was still to come does not join it. One part
+        // at most was on its way.
         client.playback.enqueueSongs(songs, false);
         client.playback.play("library://album/40");
         QTRY_VERIFY(server.of(playMedia).last()["option"] == "replace");
+        const auto sent = server.of(playMedia).size();
+        QVERIFY(sent <= 8);
         QTest::qWait(100);
-        QCOMPARE(server.of(playMedia).size(), 8);
+        QCOMPARE(server.of(playMedia).size(), sent);
         // Nothing to add asks for nothing.
         client.playback.enqueueSongs({}, true);
         client.playback.enqueueSongs({""}, true);
         QTest::qWait(50);
-        QCOMPARE(server.of(playMedia).size(), 8);
+        QCOMPARE(server.of(playMedia).size(), sent);
     }
     // A part of the list may be on its way when the user empties the queue. It leaves with the
     // rest.

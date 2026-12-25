@@ -29,14 +29,19 @@ class WindowTest : public QObject, private Shell {
     // in the middle of the page.
     void playerWidth_data() {
         QTest::addColumn<QSize>("size");
-        QTest::newRow("whole screen") << QSize(1892, 1004);
-        QTest::newRow("both columns beside the page") << QSize(1121, 720);
-        QTest::newRow("half a screen") << QSize(939, 1004);
-        QTest::newRow("smallest") << QSize(900, 580);
+        QTest::addColumn<QString>("place");
+        for (const auto *place : {"left", "right"})
+            for (const auto &[name, size] : {std::pair{"whole screen", QSize(1892, 1004)},
+                                             {"both columns beside the page", QSize(1121, 720)},
+                                             {"half a screen", QSize(939, 1004)},
+                                             {"smallest", QSize(900, 580)}})
+                QTest::addRow("%s, navigation on the %s", name, place) << size << QString(place);
     }
     void playerWidth() {
         QFETCH(QSize, size);
+        QFETCH(QString, place);
         open(size);
+        ui->system.setPreference("sidebarPosition", place);
         auto *dock = item("playerDock"), *stage = item("stage"), *side = item("sidebar");
         auto *panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(dock && stage && side && panel);
@@ -47,10 +52,12 @@ class WindowTest : public QObject, private Shell {
             return QTest::qWaitFor(
                 [&] { return (side->width() > 0) == left && (panel->width() > 0) == right; });
         };
-        for (const auto *density : {"standard", "compact"}) {
+        for (const auto &[density, margin] : {std::pair{"standard", 36}, {"compact", 24}}) {
             ui->system.setPreference("density", density);
             QVERIFY(open(true, true));
             const auto width = settled(dock).width();
+            // It is as wide as the covers of the page.
+            QCOMPARE(settled(stage).width() - width, 2 * margin);
             const auto centred = [&] {
                 const auto page = area(stage), player = settled(dock);
                 return page.contains(player) && qAbs(page.center().x() - player.center().x()) <= 1;
@@ -93,6 +100,7 @@ class WindowTest : public QObject, private Shell {
         auto *dock = item("playerDock");
         QTRY_VERIFY(dock && item("dockTitle"));
         QTRY_VERIFY(item("dockTitle")->parentItem()->width() >= 110);
+        const int gap = density == "compact" ? 6 : 9;
         for (const auto width : {939, 940, 1892, 1893}) {
             QVERIFY(resized(window, {width, 1004}));
             for (const auto *name :
@@ -104,6 +112,10 @@ class WindowTest : public QObject, private Shell {
                     place == QPointF(place.toPoint()),
                     qPrintable(QString("%1 at %2, %3").arg(name).arg(place.x()).arg(place.y())));
             }
+            // The slider ends within the last pixel of its group.
+            const double room =
+                area(item("dockOutputs", dock)).left() - area(item("volumeSlider", dock)).right();
+            QVERIFY2(room >= gap && room < gap + 1, qPrintable(QString::number(room)));
         }
     }
 

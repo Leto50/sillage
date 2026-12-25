@@ -33,7 +33,7 @@ ColumnSurface {
             // Beside the page, on the line of its toolbar.
             height: side.floating ? 48 : 2 * (side.pageGap + T.gap) + T.row + 4 * T.border
             x: side.inset
-            width: Math.min(implicitWidth, close.x - x - (sleep.visible ? sleep.width : 0))
+            width: Math.min(implicitWidth, close.x - x - (sleep.visible ? sleep.width + T.apart : 0))
             text: n.lyricsPanel ? qsTr("Lyrics") : "File d’attente"
             font.pixelSize: 19
             font.weight: T.semibold
@@ -45,6 +45,7 @@ ColumnSurface {
             id: sleep
             objectName: "panelStopAfterCurrent"
             anchors.left: heading.right
+            anchors.leftMargin: T.apart
             anchors.verticalCenter: heading.verticalCenter
             visible: offered && !n.lyricsPanel && !!n.now.key
         }

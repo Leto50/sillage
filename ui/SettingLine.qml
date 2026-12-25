@@ -3,6 +3,7 @@ import QtQuick
 // One option on a line: its words, a note under them when there is something to add, its control.
 Item {
     id: line
+    property QtObject colors: parent?.colors ?? T
     property string text: ""
     property string note: ""
     default property alias control: side.data
@@ -17,6 +18,7 @@ Item {
             width: parent.width
             visible: !!text
             text: line.text
+            color: line.colors.text
             wrapMode: Text.Wrap
         }
         LabelText {
@@ -25,12 +27,13 @@ Item {
             text: line.note
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            color: T.dim
+            color: line.colors.dim
             font.pixelSize: 13
         }
     }
     Row {
         id: side
+        readonly property QtObject colors: line.colors
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         spacing: 18

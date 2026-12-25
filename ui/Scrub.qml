@@ -32,11 +32,11 @@ Slider {
             height: s.hovered || s.pressed ? T.sliderWidth * 1.5 : T.sliderWidth
             y: (parent.height - height) / 2
             radius: height
-            color: T.groove
+            color: s.colors.groove
             Rectangle {
                 height: parent.height
                 width: parent.width * s.visualPosition
-                color: s.hovered ? T.accent : T.text
+                color: s.hovered ? s.colors.accent : s.colors.text
                 radius: height
             }
         }
@@ -49,8 +49,8 @@ Slider {
             rounded: s.large
             values: s.envelope
             progress: s.visualPosition
-            base: s.large ? Qt.alpha(s.colors.text, 0.36) : T.groove
-            fill: s.hovered || s.pressed ? s.large ? s.colors.mark : T.accent : s.colors.text
+            base: s.large ? Qt.alpha(s.colors.text, 0.36) : s.colors.groove
+            fill: s.hovered || s.pressed ? s.large ? s.colors.mark : s.colors.accent : s.colors.text
         }
     }
     handle: Rectangle {
@@ -61,7 +61,7 @@ Slider {
         x: (s.width - width) * s.visualPosition
         y: (s.height - height) / 2
         opacity: s.anchored && !s.waveform || s.hovered || s.pressed || s.visualFocus ? 1 : 0
-        border.color: T.focusRing
+        border.color: s.colors.focusRing
         border.width: s.visualFocus ? 2 : 0
         Behavior on opacity {
             enabled: T.fast > 0

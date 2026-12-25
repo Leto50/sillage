@@ -10,7 +10,9 @@ The **Appearance** tab offers Dark, Light and Custom. Choose an accent, or unfol
 
 **Columns** applies to navigation and the open side panel. **Satin glass** adds a subtle gradient to each column, which fades out around the page. **Solid** uses the **Columns** color of **Font and colors** alone. **Amber and blue** makes the two colours more prominent. The built-in glass uses amber `#fea82f` and blue `#2f85fe`. Change **Accent** and **Reflection** under **Font and colors** to give the glass your own palette. **Tint** controls the columns, the page and the light of a fixed player. **Reflection**, among the options of the glass, controls the second colour on the page.
 
-With **Page background from the cover** on, **Columns in the colors of what plays** tints the gradients with the two colours that lead the playing track's cover. They take the place of the accent and the reflection colour. Pausing playback or losing the cover restores the theme colours. Turn it off to keep those colours during playback. A detail page can still use its own artwork.
+**Page background from the cover** gives a page the colours of its own cover. A page without one, such as the home page, has those of the song in the player, also during a pause. With an empty player, it has the colours of the theme.
+
+With this switch on, **Columns in the colors of what plays** tints the gradients with the two colours that lead the playing track's cover. They take the place of the accent and the reflection colour. Pausing playback or losing the cover restores the theme colours. Turn it off to keep those colours during playback. The pages still follow the covers.
 
 **Pattern** controls the folds in the central pane independently of the columns.
 
@@ -51,7 +53,7 @@ Use a flat JSON object of at most 64 KiB. Keys are optional and case-sensitive. 
 | `progressStyle` | `bar`, `waveform`. The waveform needs an envelope from the source and falls back to the bar |
 | `blur`, `showBackdrop` | JSON booleans, both default to true |
 | `font` | Installed family with usable metrics, up to 80 characters. Defaults to Noto Sans or the system font |
-| `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Opaque Qt colors, inherited from the base palette |
+| `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Opaque Qt colors, inherited from the base palette. `hover` fills the covers without a picture and, in a light theme, the columns |
 
 Sillage checks text and accent contrast against surfaces and the artwork overlay (4.5:1), focus contrast (3:1) and text on the accent (4.5:1). It can replace incompatible surfaces together or repair individual colors. Appearance and stderr report rejected values. Invalid documents and unsupported versions fall back to built-in values. A theme cannot load code, QML, fonts or remote resources. Only trusted application code supplies the shared player component.
 

@@ -5,6 +5,7 @@ import QtQuick.Controls
 // rows of a page line up.
 Grid {
     id: choices
+    property QtObject colors: parent?.colors ?? T
     // Each one has a `value`, a `text` and the `look` that its drawing takes.
     property var options: []
     property string current: ""
@@ -61,7 +62,7 @@ Grid {
                 radius: 17
                 color: "transparent"
                 border.width: 5
-                border.color: Qt.alpha(choice.visualFocus ? T.focusRing : T.fill, 0.2)
+                border.color: Qt.alpha(choice.visualFocus ? choices.colors.focusRing : T.fill, 0.2)
             }
             Rectangle {
                 readonly property int reach: choice.active || choice.visualFocus ? 2 : 1
@@ -70,7 +71,7 @@ Grid {
                 radius: 12 + reach
                 color: "transparent"
                 border.width: reach
-                border.color: choice.visualFocus ? T.focusRing : choice.active ? T.fill : choice.hovered ? T.dim : T.hair
+                border.color: choice.visualFocus ? choices.colors.focusRing : choice.active ? T.fill : choice.hovered ? choices.colors.dim : choices.colors.hair
             }
             LabelText {
                 id: caption
@@ -80,7 +81,7 @@ Grid {
                 text: choice.text
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
-                color: choice.active ? T.text : T.dim
+                color: choice.active ? choices.colors.text : choices.colors.dim
                 font.weight: choice.active ? T.semibold : Font.Medium
                 ToolTip.visible: choice.hovered && truncated
                 ToolTip.text: text

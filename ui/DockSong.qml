@@ -67,6 +67,7 @@ Item {
         id: actions
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
+        spacing: T.apart
         ActionButton {
             objectName: "dockFavorite"
             readonly property var preference: n.preference(n.now, false)
