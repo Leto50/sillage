@@ -1,98 +1,80 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
-Control {
+// A cover with the name and the artist of what it opens. An artist has a round one, and a name only.
+MediaCard {
     id: card
-    required property var entry
-    readonly property bool mediaTarget: true
-    signal clicked
-    signal play
-    padding: 0
-    focusPolicy: n.canBrowse || context.enabled ? Qt.TabFocus : Qt.NoFocus
-    Accessible.role: Accessible.Link
-    Accessible.name: entry.title
-    Accessible.onPressAction: card.clicked()
-    Keys.onReturnPressed: card.clicked()
-    Keys.onEnterPressed: card.clicked()
-    Keys.onSpacePressed: card.clicked()
-    Keys.forwardTo: [context]
-    MouseArea {
-        anchors.fill: parent
-        enabled: n.canOpen(card.entry)
-        cursorShape: Qt.PointingHandCursor
-        onClicked: card.clicked()
-    }
-    MediaContext {
-        id: context
-        entry: card.entry
-    }
-    Cover {
-        id: cover
+    objectName: "albumCard"
+    // How many lines a long title and long credits may take.
+    property int lines: 2
+    // Instead of the credits, where every card has the same ones.
+    property string note: ""
+    // On a library page, the year ends the line of the credits, and the light of the cover lies
+    // behind both.
+    property bool shelved: false
+    readonly property alias cover: face.cover
+    readonly property color soft: shelved && pointed ? colors.text : colors.dim
+    readonly property bool person: entry.kind === "artist"
+    readonly property string version: T.version(entry)
+    CardCover {
+        id: face
         width: parent.width
-        art: entry.art || ""
-        round: entry.kind === "artist"
-        scale: hover.hovered ? T.coverScale : 1
-        Behavior on scale {
-            enabled: T.fast > 0
-            NumberAnimation {
-                duration: T.fast
-                easing.type: T.curve
-            }
-        }
-    }
-    Rectangle {
-        anchors.fill: cover
-        visible: card.visualFocus
-        color: "transparent"
-        radius: T.radius
-        border.width: T.border
-        border.color: T.focusRing
+        card: card
+        round: card.person
+        radiant: card.shelved
     }
     LabelText {
         id: title
-        anchors.top: cover.bottom
-        anchors.topMargin: T.gap
+        color: card.colors.text
+        anchors.top: face.bottom
+        anchors.topMargin: T.cardMargin
         width: parent.width
-        text: entry.title
+        text: card.entry.title
         textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
-        font.weight: Font.DemiBold
+        horizontalAlignment: card.person ? Text.AlignHCenter : Text.AlignLeft
+        wrapMode: card.lines > 1 ? Text.Wrap : Text.NoWrap
+        maximumLineCount: card.lines
+        font.pixelSize: T.cardTitle
+        font.weight: T.semibold
+        font.letterSpacing: -0.25
         ToolTip.visible: truncated && titleHover.hovered
         ToolTip.text: text
         ToolTip.delay: T.tooltipDelay
         HoverHandler { id: titleHover }
     }
     MediaCredits {
+        visible: !card.person && !card.note
+        colors: card.colors
+        tint: card.soft
+        anchors.top: title.bottom
+        width: parent.width - (year.visible ? year.width + 8 : 0)
+        entry: card.entry
+        lines: card.lines
+        fontSize: T.cardCredit
+        fallback: T.kind(card.entry.kind)
+        version: card.version
+    }
+    LabelText {
+        id: year
+        visible: card.shelved && !card.note && !!text
+        anchors.top: title.bottom
+        anchors.right: parent.right
+        text: card.entry.year ? String(card.entry.year) : ""
+        color: card.soft
+        font.pixelSize: T.cardCredit
+    }
+    LabelText {
+        objectName: "cardNote"
+        visible: !!card.note
         anchors.top: title.bottom
         width: parent.width
-        entry: card.entry
-        lines: 2
-        fallback: T.kind(card.entry.kind)
-    }
-    HoverHandler {
-        id: hover
-        cursorShape: n.canOpen(card.entry) ? Qt.PointingHandCursor : undefined
-    }
-    RowLayout {
-        anchors.right: cover.right
-        anchors.bottom: cover.bottom
-        anchors.margins: T.gap
-        spacing: T.gap
-        ActionButton {
-            property bool mediaTarget: true
-            visible: n.canPlay && card.entry.playable !== false
-                && (hover.hovered || context.focusWithin || activeFocus)
-            focusPolicy: Qt.TabFocus
-            pill: true
-            glyph: "play"
-            hint: qsTr("Play now")
-            onClicked: card.play()
-        }
-        MediaActions {
-            entry: card.entry
-            reveal: hover.hovered || context.focusWithin
-        }
+        text: [card.note, card.version].filter(Boolean).join("  ·  ")
+        textFormat: Text.PlainText
+        color: card.soft
+        font.pixelSize: T.cardCredit
+        ToolTip.visible: truncated && noteHover.hovered
+        ToolTip.text: text
+        ToolTip.delay: T.tooltipDelay
+        HoverHandler { id: noteHover }
     }
 }

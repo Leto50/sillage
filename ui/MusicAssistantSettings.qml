@@ -1,113 +1,149 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
-ColumnLayout {
-    spacing: T.pad
-    LabelText {
-        visible: !sourceSession.address && !n.demo
-        text: "Connectez votre bibliothèque avec l’adresse du serveur et un jeton créé dans votre profil Music Assistant."
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-    }
-    LabelText {
-        text: systemApp.sourceName
-        font.pixelSize: T.heading
-        font.bold: true
-    }
-    Field {
-        id: server
-        Layout.fillWidth: true
-        text: sourceSession.address
-        placeholderText: "http://musicassistant.local:8095"
-        enabled: !n.demo
-    }
-    Field {
-        id: password
-        Layout.fillWidth: true
-        placeholderText: "Jeton d’accès personnel"
-        echoMode: TextInput.Password
-        enabled: !n.demo
-        onAccepted: connectButton.clicked()
-    }
-    LabelText {
-        visible: server.text.startsWith("http://")
-        text: "HTTP transmet le jeton en clair. Utilisez HTTPS ou un réseau local de confiance."
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-    }
-    Flow {
-        Layout.fillWidth: true
-        spacing: T.gap
-        ActionButton {
-            id: connectButton
-            pill: true
-            primary: true
-            text: "Se connecter"
-            enabled: !n.demo
-            onClicked: {
-                sourceSession.login(server.text, password.text, remember.active);
-                password.clear();
+// The connection to Music Assistant, and this computer as one of its players.
+SettingsTab {
+    id: page
+    property bool editing: false
+    readonly property bool asked: editing || sourceSession.stuck
+
+    SettingRow {
+        name: "Music Assistant"
+        note: qsTr("Your library and your players.")
+        Row {
+            width: parent.width
+            spacing: 14
+            Rectangle {
+                id: tile
+                width: 46
+                height: width
+                radius: 13
+                color: T.lit
+                border.width: T.border
+                border.color: T.hair
+                Glyph {
+                    anchors.centerIn: parent
+                    glyph: "server"
+                    size: 22
+                }
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - tile.width - parent.spacing
+                LabelText {
+                    objectName: "sourceStatus"
+                    width: parent.width
+                    text: sourceSession.connected ? qsTr("Connected") : sourceSession.status
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 16
+                    font.weight: T.semibold
+                }
+                LabelText {
+                    width: parent.width
+                    text: sourceSession.address
+                    textFormat: Text.PlainText
+                    color: T.dim
+                    font.pixelSize: 13
+                }
             }
         }
-        ActionButton {
-            id: remember
-            active: true
-            glyph: active ? "check" : "plus"
-            text: "Mémoriser dans le trousseau"
-            onClicked: active = !active
+        Item {
+            width: 1
+            height: page.asked ? 20 : 18
         }
-        ActionButton {
-            text: "Oublier"
-            visible: !!sourceSession.address && !n.demo
-            onClicked: {
-                sourceSession.logout();
-                server.clear();
+        Loader {
+            active: page.asked
+            visible: active
+            width: Math.min(parent.width, 560)
+            sourceComponent: MusicAssistantLogin {
+                welcome: false
+                optional: !sourceSession.stuck
+                onDone: page.editing = false
+            }
+        }
+        Flow {
+            // Editing a connection that works needs the form alone.
+            visible: !page.asked || sourceSession.stuck
+            width: parent.width
+            topPadding: page.asked ? 18 : 0
+            spacing: 26
+            TextAction {
+                objectName: "editConnection"
+                visible: !page.asked
+                glyph: "pencil"
+                text: qsTr("Edit the connection")
+                onClicked: page.editing = true
+            }
+            TextAction {
+                objectName: "forgetServer"
+                glyph: "log-out"
+                text: qsTr("Forget this server")
+                onClicked: sourceSession.logout()
             }
         }
     }
-    LabelText {
-        text: sourceSession.status
-        color: T.dim
-        Layout.fillWidth: true
-    }
-    ActionButton {
-        visible: sourceSession.trusted && !n.demo
-        text: "Retirer la confiance et déconnecter"
-        onClicked: sourceSession.forgetCertificate()
-    }
-    LabelText {
-        text: "Sortie audio"
-        font.pixelSize: T.heading
-        font.bold: true
-    }
-    RowLayout {
-        Field {
-            id: spin
-            Layout.fillWidth: true
-            placeholderText: "ws://serveur:8927/sendspin ou wss://proxy/sendspin"
-            text: sourceSession.audioUrl
-        }
-        ActionButton {
-            pill: true
-            enabled: !n.demo && (sourceSession.connected || sourceSession.local)
-            text: sourceSession.local ? "Arrêter Sendspin" : "Écouter sur ce PC"
-            onClicked: sourceSession.toggleLocal(spin.text)
+    SettingRow {
+        visible: sourceSession.trusted
+        name: qsTr("Certificate")
+        note: qsTr("Its authority is unknown, and you accepted it.")
+        TextAction {
+            objectName: "forgetCertificate"
+            glyph: "shield-check"
+            text: qsTr("Stop trusting it and disconnect")
+            onClicked: sourceSession.forgetCertificate()
         }
     }
-    LabelText {
-        visible: sourceSession.local
-        text: {
-            if (sourceSession.pairingCode)
-                return "Code à saisir dans Music Assistant · " + sourceSession.pairingCode;
-            if (sourceSession.pairing)
-                return "Dans Music Assistant, ouvrez les réglages du lecteur Sillage et lancez l’appairage. Le code apparaîtra ici.";
-            if (player.state.local)
-                return "Ce PC est la sortie active.";
-            return player.state.waiting ? "Connexion du lecteur local à Music Assistant…" : "Vérifiez le port Sendspin et retirez Sillage de tout groupe, puis relancez le lecteur.";
+    SettingRow {
+        name: qsTr("Listening")
+        note: qsTr("This computer becomes a player of Music Assistant.")
+        SettingLine {
+            text: qsTr("Listen on this computer")
+            note: !sourceSession.local || sourceSession.pairing ? ""
+                : player.state.local ? qsTr("This computer is the active output.")
+                : player.state.waiting ? qsTr("The player is connecting to Music Assistant…")
+                : qsTr("Check the Sendspin port and take Sillage out of any group, then switch this off and on.")
+            Toggle {
+                objectName: "listenHere"
+                label: qsTr("Listen on this computer")
+                enabled: sourceSession.connected || sourceSession.local
+                on: sourceSession.local
+                onClicked: sourceSession.toggleLocal(endpoint.text)
+            }
         }
-        color: T.dim
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
+        SettingLine {
+            id: address
+            text: qsTr("Sendspin address")
+            Field {
+                id: endpoint
+                objectName: "sendspinAddress"
+                width: Math.min(322, address.width * 0.6)
+                font.pixelSize: 13
+                placeholderText: "ws://server:8927/sendspin"
+                // The player reads it when it starts.
+                readOnly: sourceSession.local
+                text: sourceSession.audioUrl
+                Accessible.name: qsTr("Sendspin address")
+                Connections {
+                    target: sourceSession
+                    function onChanged() {
+                        if (!endpoint.activeFocus)
+                            endpoint.text = sourceSession.audioUrl;
+                    }
+                }
+            }
+        }
+    }
+    SettingRow {
+        visible: sourceSession.pairing
+        name: qsTr("Pairing")
+        note: qsTr("In Music Assistant, open the settings of the Sillage player, start pairing and type this code.")
+        LabelText {
+            objectName: "pairingCode"
+            readonly property string code: sourceSession.pairingCode
+            text: code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code || qsTr("Waiting for the code…")
+            color: code ? T.text : T.dim
+            font.pixelSize: code ? 30 : T.body
+            font.weight: code ? T.semibold : Font.Normal
+            font.letterSpacing: code ? 1.5 : 0
+        }
     }
 }

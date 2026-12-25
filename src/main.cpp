@@ -11,6 +11,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QSurfaceFormat>
 #include <QTimer>
 
 class Cache : public QQmlNetworkAccessManagerFactory {
@@ -37,6 +38,12 @@ int main(int argc, char **argv) {
     app.setDesktopFileName("sillage");
     app.setWindowIcon(QIcon(":/assets/icon.svg"));
     QQuickStyle::setStyle("Basic");
+    // Without a request, a Wayland window can get 16-bit colours, which turn gradients into bands.
+    QSurfaceFormat format;
+    format.setRedBufferSize(8);
+    format.setGreenBufferSize(8);
+    format.setBlueBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(format);
     qmlRegisterUncreatableType<Provider>("Sillage", 1, 0, "Source", "Énumérations");
     auto source = defaultSource();
     Interface ui(*source);
@@ -81,5 +88,9 @@ int main(int argc, char **argv) {
             QCoreApplication::exit(ok ? 0 : 1);
         });
     }
-    return app.exec();
+    int code = app.exec();
+    // A page or a row may still be under creation. Qt needs the engine to give it up.
+    delete window;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    return code;
 }

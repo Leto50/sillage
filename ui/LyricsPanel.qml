@@ -2,20 +2,14 @@ import Sillage 1.0
 import QtQuick
 import QtQuick.Layouts
 
-// Lyrics for the right panel. Loading and timing come from the shared `lyrics` engine.
-ColumnLayout {
+// Lyrics in the right panel, with their source and their timing below them. Loading and timing come
+// from the shared `lyrics` engine.
+Item {
     id: panel
-    property bool immersive: false
-    property int typeSize: T.title
-    // False once the pointer has rested long enough to hide.
-    property bool pointing: true
-    objectName: immersive ? "immersiveLyrics" : "lyricsPanel"
-    spacing: T.gap
-    readonly property bool synced: lyrics.status === Lyrics.Synced
-    readonly property bool readable: synced || lyrics.status === Lyrics.Plain
-    // Follow the sung line until the reader scrolls or moves the keyboard cursor.
-    property bool follow: true
-    property int cursor: -1
+    objectName: "lyricsPanel"
+    // From the edge of the panel to the text.
+    required property int inset
+    property bool floating: false
     readonly property int step: 250
 
     function message() {
@@ -29,7 +23,7 @@ ColumnLayout {
         case Lyrics.Failed:
             return qsTr("Lyrics could not be loaded.");
         default:
-            return qsTr("Lyrics appear here when a track is playing.");
+            return "";
         }
     }
     function offsetText() {
@@ -37,226 +31,114 @@ ColumnLayout {
         return lyrics.offset === 0 ? qsTr("On time")
             : lyrics.offset > 0 ? qsTr("%1 s later").arg(seconds) : qsTr("%1 s earlier").arg(seconds);
     }
-    function reveal(index, animate) {
-        if (immersive && synced)
-            index = Math.max(0, index);
-        if (index < 0 || index >= list.count || !list.visible)
-            return;
-        scroller.stop();
-        const from = list.contentY;
-        list.positionViewAtIndex(index, ListView.Center);
-        if (!animate || T.slow === 0 || Math.abs(from - list.contentY) > list.height)
-            return;
-        const to = list.contentY;
-        list.contentY = from;
-        scroller.to = to;
-        scroller.restart();
-    }
-    function recenter() {
-        if (follow && synced)
-            reveal(lyrics.current, false);
-    }
-    function resume() {
-        follow = true;
-        cursor = -1;
-        reveal(lyrics.current, true);
-    }
-    function moveCursor(delta) {
-        if (!list.count)
-            return;
-        const start = cursor >= 0 ? cursor : Math.max(lyrics.current, 0) - (delta > 0 ? 1 : -1);
-        cursor = Math.max(0, Math.min(list.count - 1, start + delta));
-        follow = false;
-        if (immersive) {
-            reveal(cursor, true);
-            return;
-        }
-        scroller.stop();
-        list.positionViewAtIndex(cursor, ListView.Contain);
-    }
 
-    onVisibleChanged: if (visible && follow && synced)
-        Qt.callLater(panel.recenter)
-    Connections {
-        target: lyrics
-        function onProgressed() {
-            if (panel.visible && panel.follow && panel.synced)
-                panel.reveal(lyrics.current, true);
-        }
-        function onChanged() {
-            panel.follow = true;
-            panel.cursor = -1;
-            scroller.stop();
-            list.positionViewAtBeginning();
-            Qt.callLater(panel.recenter);
-        }
-    }
-
-    LabelText {
-        Layout.fillWidth: true
-        visible: !panel.immersive && !!n.now.title
-        text: [n.now.title, n.now.artist].filter(Boolean).join(" · ")
-        textFormat: Text.PlainText
-        color: T.dim
-        font.pixelSize: T.small
-    }
-    RowLayout {
-        objectName: "lyricsTiming"
-        visible: !panel.immersive && panel.synced && !n.demo
-        Layout.fillWidth: true
-        spacing: 0
-        LabelText {
-            Layout.fillWidth: true
-            text: panel.offsetText()
-            color: lyrics.offset === 0 ? T.dim : T.text
-            font.pixelSize: T.small
-        }
-        ActionButton {
-            objectName: "lyricsEarlier"
-            glyph: "minus"
-            hint: qsTr("Show lyrics earlier")
-            enabled: lyrics.offset > -10000
-            onClicked: lyrics.offset -= panel.step
-        }
-        ActionButton {
-            objectName: "lyricsLater"
-            glyph: "plus"
-            hint: qsTr("Show lyrics later")
-            enabled: lyrics.offset < 10000
-            onClicked: lyrics.offset += panel.step
-        }
-        ActionButton {
-            objectName: "lyricsResetTiming"
-            glyph: "rotate-ccw"
-            hint: qsTr("Reset lyrics timing")
-            enabled: lyrics.offset !== 0
-            onClicked: lyrics.offset = 0
-        }
-    }
-    LabelText {
-        Layout.fillWidth: true
-        visible: lyrics.status === Lyrics.Plain
-        leftPadding: panel.immersive ? T.margin * 0.75 : 0
-        text: lyrics.timingRejected
-            ? qsTr("The source timing does not match this recording, so these lyrics are not synchronized.")
-            : qsTr("These lyrics are not synchronized.")
-        wrapMode: Text.Wrap
-        color: panel.immersive ? "white" : T.dim
-        font.pixelSize: T.small
-    }
-    ColumnLayout {
+    PanelRest {
         objectName: "lyricsState"
-        visible: !panel.immersive && !panel.readable
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: T.gap
-        Item { Layout.fillHeight: true }
-        LabelText {
-            Layout.fillWidth: true
-            text: panel.message()
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            color: T.dim
-        }
-        ActionButton {
+        anchors.fill: parent
+        anchors.leftMargin: panel.inset
+        anchors.rightMargin: panel.inset
+        visible: !list.readable
+        small: panel.floating
+        glyph: n.now.title ? "mic-vocal" : ""
+        title: n.now.title ? "" : qsTr("Nothing is playing")
+        text: n.now.title ? panel.message() : qsTr("Lyrics will appear here.")
+        PaneButton {
             objectName: "lyricsRetry"
-            Layout.alignment: Qt.AlignHCenter
             visible: lyrics.status === Lyrics.Failed || lyrics.status === Lyrics.Unavailable
-            pill: true
             text: qsTr("Try again")
             onClicked: lyrics.retry()
         }
-        Item { Layout.fillHeight: true }
     }
-    ListView {
+    LyricsList {
         id: list
-        objectName: panel.immersive ? "immersiveLines" : "lyricsList"
-        visible: panel.readable
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        // Panel lines keep the panel width. The sung one grows into this margin instead of being cut.
-        readonly property int growthMargin: panel.immersive ? 0 : T.gap
-        Layout.rightMargin: -growthMargin
-        clip: true
-        // Native glyphs snap to whole pixels, so rows must sit on them to scroll together.
-        spacing: Math.round(panel.immersive ? panel.typeSize * 0.46 : T.gap / 2)
-        topMargin: panel.immersive && panel.synced ? Math.round(height / 2) : 0
-        bottomMargin: topMargin
-        onHeightChanged: if (panel.immersive && panel.follow && panel.synced)
-            Qt.callLater(panel.recenter)
-        model: lyrics.lines
-        activeFocusOnTab: true
-        boundsBehavior: Flickable.StopAtBounds
-        Accessible.role: Accessible.List
-        Accessible.name: qsTr("Lyrics")
-        onMovementStarted: {
-            scroller.stop();
-            panel.follow = false;
-        }
-        onWidthChanged: if (panel.follow && panel.synced)
-            Qt.callLater(panel.recenter)
-        HoverHandler { id: overLines }
-        Keys.onUpPressed: panel.moveCursor(-1)
-        Keys.onDownPressed: panel.moveCursor(1)
-        function seekCursor() {
-            if (panel.cursor < 0 || !lyrics.canSeek)
-                return;
-            lyrics.seekTo(panel.cursor);
-            panel.resume();
-        }
-        Keys.onReturnPressed: seekCursor()
-        Keys.onEnterPressed: seekCursor()
-        NumberAnimation {
-            id: scroller
-            target: list
-            property: "contentY"
-            duration: T.slow * 2
-            easing.type: T.curve
-        }
-        delegate: LyricLine {
-            width: ListView.view.width - list.growthMargin
-            immersive: panel.immersive
-            typeSize: panel.typeSize
-            distance: panel.follow && panel.synced ? Math.abs(index - Math.max(0, lyrics.current)) : 0
-            // Fade lines that would otherwise be cut through the middle of a word.
-            // Keep the full viewport readable when scrolling by hand.
-            opacity: {
-                if (!immersive || !panel.follow || !panel.synced || sung)
-                    return 1;
-                const top = y - list.contentY;
-                const clearance = Math.min(top, list.height - top - height);
-                return Math.max(0, Math.min(1, 0.6 + clearance / panel.typeSize));
-            }
-            sung: panel.synced && lyrics.current >= 0 && index >= lyrics.current && index <= lyrics.currentLast
-            past: panel.synced && lyrics.current >= 0 && index < lyrics.current
-            dimmed: panel.synced
-            seekable: lyrics.canSeek
-            pointing: panel.pointing
-            browsing: overLines.hovered && panel.pointing
-            focused: list.activeFocus && panel.cursor === index
-            onSeek: {
-                panel.cursor = -1;
-                panel.follow = true;
-                lyrics.seekTo(index);
-            }
-        }
+        objectName: "lyricsList"
+        // The sung line may enter the margin on its right.
+        indent: 10
+        anchors.fill: parent
+        anchors.leftMargin: panel.inset - indent
+        anchors.rightMargin: 10
+        anchors.bottomMargin: foot.height
     }
-    ActionButton {
-        objectName: panel.immersive ? "immersiveFollow" : "lyricsFollow"
-        visible: panel.synced && !panel.follow && lyrics.current >= 0
-        Layout.alignment: Qt.AlignHCenter
-        pill: true
+    PaneButton {
+        objectName: "lyricsFollow"
+        visible: list.away
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: list.bottom
+        anchors.bottomMargin: T.gap
         glyph: "locate-fixed"
         text: qsTr("Back to current line")
-        onClicked: panel.resume()
+        onClicked: list.resume()
     }
-    LabelText {
-        Layout.fillWidth: true
-        visible: !panel.immersive && panel.readable && !!lyrics.source
-        text: lyrics.language ? qsTr("Source: %1 · %2").arg(lyrics.source).arg(lyrics.language)
-            : qsTr("Source: %1").arg(lyrics.source)
-        textFormat: Text.PlainText
-        color: T.dim
-        font.pixelSize: T.small
+    Column {
+        id: foot
+        visible: list.readable
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: panel.inset
+        anchors.rightMargin: panel.inset - 6
+        topPadding: panel.floating ? 0 : 4
+        bottomPadding: panel.floating ? 4 : T.gap + 4
+        LabelText {
+            width: parent.width - 6
+            visible: !!text
+            text: list.notice
+            wrapMode: Text.Wrap
+            color: T.dim
+            font.pixelSize: T.small
+        }
+        RowLayout {
+            width: parent.width
+            height: 28
+            spacing: 0
+            LabelText {
+                id: origin
+                Layout.fillWidth: true
+                text: !lyrics.source ? "" : lyrics.language
+                    ? qsTr("Source: %1 · %2").arg(lyrics.source).arg(lyrics.language)
+                    : qsTr("Source: %1").arg(lyrics.source)
+                textFormat: Text.PlainText
+                color: T.dim
+                font.pixelSize: T.small
+            }
+            // Between the two buttons that move the lines, how far they already are.
+            component Nudge: ActionButton {
+                implicitWidth: 28
+                implicitHeight: 28
+                size: 14
+                tint: hovered || visualFocus ? T.text : T.dim
+            }
+            Nudge {
+                objectName: "lyricsResetTiming"
+                visible: list.synced && lyrics.offset !== 0
+                glyph: "rotate-ccw"
+                hint: qsTr("Reset lyrics timing")
+                onClicked: lyrics.offset = 0
+            }
+            Nudge {
+                objectName: "lyricsEarlier"
+                visible: timing.visible
+                glyph: "minus"
+                hint: qsTr("Show lyrics earlier")
+                enabled: lyrics.offset > -10000
+                onClicked: lyrics.offset -= panel.step
+            }
+            LabelText {
+                id: timing
+                objectName: "lyricsTiming"
+                visible: list.synced && !n.demo
+                text: panel.offsetText()
+                color: lyrics.offset === 0 ? T.dim : T.text
+                font.pixelSize: T.small
+            }
+            Nudge {
+                objectName: "lyricsLater"
+                visible: timing.visible
+                glyph: "plus"
+                hint: qsTr("Show lyrics later")
+                enabled: lyrics.offset < 10000
+                onClicked: lyrics.offset += panel.step
+            }
+        }
     }
 }

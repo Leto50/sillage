@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 
+// A page of albums, artists or playlists. The covers light the page around them.
 GridView {
     id: grid
     objectName: "libraryGrid"
+    property QtObject colors: T
     function capturePosition() {
         return {offset: contentY - originY, index: currentIndex, count: count};
     }
@@ -12,6 +14,7 @@ GridView {
             return;
         currentIndex = Math.max(0, currentIndex);
         positionViewAtIndex(currentIndex, GridView.Contain);
+        contentY = Math.min(contentY, (currentItem?.y ?? 0) - T.pageTop);
         currentItem?.card.forceActiveFocus(Qt.TabFocusReason);
     }
     function restorePosition(position) {
@@ -22,54 +25,82 @@ GridView {
         returnToBounds();
     }
     leftMargin: T.margin
-    rightMargin: T.margin
+    // Each cell ends with the space before the next one. The last one needs room for it too, and a
+    // pixel for rounding, or the view shows one column less.
+    rightMargin: T.margin - T.cardSpacing - 1
     bottomMargin: T.pageBottom
-    cellWidth: (width - 2 * T.margin) / Math.max(3, Math.floor((width - 2 * T.margin) / T.cardMinWidth))
-    cellHeight: cellWidth - T.pad + T.cardCaptionHeight
-    model: catalog
+    readonly property string kind: n.page === "search" ? n.category
+        : n.page === "artists" ? "artist" : n.page === "playlists" ? "playlist" : "album"
+    // All albums, shorter releases or compilations of one artist.
+    readonly property bool releases: !!n.releases[n.part]
+    readonly property real inner: width - 2 * T.margin
+    // From the margins, so that the view counts its columns again when only those change.
+    cellWidth: (width - leftMargin - rightMargin - 1) / (kind === "playlist" ? T.bands(inner) : T.wall(inner))
+    readonly property real side: cellWidth - T.cardSpacing
+    cellHeight: kind === "playlist" ? T.bandHeight + T.cardSpacing
+        : side + T.wallSpacing + (kind === "artist" ? (T.tight ? 28 : 35)
+                                                    : T.cardMargin + T.cardTitleHeight + T.cardCreditHeight)
+    model: n.releases[n.part] || catalog
+    // The count of the view follows its layout, which the header and the footer take part in.
+    readonly property int held: model.count
     clip: true
-    reuseItems: true
-    ScrollBar.vertical: ThemeScrollBar {}
+    // The light of a cell lies outside it, so the cell has to know when it is out of use.
+    reuseItems: systemApp.gridPools
+    ScrollBar.vertical: ThemeScrollBar {
+        colors: grid.colors
+        topPadding: T.pageTop
+    }
     ThemeScrollAnchor {
         view: grid
         grid: true
         cellHeight: grid.cellHeight
+        inset: T.pageTop
     }
+    HeaderAnchor { target: grid }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
-    onAtYEndChanged: if (atYEnd && n.more && !n.loading)
-        n.fetch()
+    // More covers come before the user reaches the last ones.
+    function extend() {
+        forceLayout();
+        const left = originY + contentHeight - contentY - height;
+        if (atYEnd || contentY > originY && left < 2 * height)
+            n.fetch();
+    }
+    onContentYChanged: Qt.callLater(extend)
+    onCountChanged: Qt.callLater(extend)
     Connections {
         target: n
         function onNavigated() {
             Qt.callLater(grid.positionViewAtBeginning);
         }
     }
-    header: Loader {
-        width: grid.width - 2 * T.margin
-        sourceComponent: n.page === "search" ? searchHeading : heading
+    header: Column {
+        width: grid.inner
+        topPadding: T.titleTop
+        Loader {
+            width: parent.width
+            sourceComponent: n.page === "search" ? searchHeading : heading
+        }
     }
     Component {
         id: searchHeading
         SearchHeader {
-            bottomPadding: T.pad
+            colors: grid.colors
+            bottomPadding: T.tight ? 20 : T.shelfSpacing
         }
     }
     Component {
         id: heading
-        Item {
-            height: T.dock
-            LabelText {
-                text: n.labels[n.page] || ""
-                font.pixelSize: T.title
-                font.bold: true
-                height: parent.height
-            }
+        PageHead {
+            colors: grid.colors
+            text: n.labels[n.part || n.page] || ""
+            tally: grid.releases ? [n.detail.title, n.part === "albums" ? T.albums(grid.held) : T.releases(grid.held)]
+                                   .filter(Boolean).join("  ·  ")
+                : grid.kind === "artist" ? T.artists(n.total)
+                : grid.kind === "playlist" ? T.playlists(n.total) : T.albums(n.total)
             ActionButton {
                 objectName: "createPlaylist"
-                anchors.right: parent.right
-                anchors.rightMargin: T.pad
-                anchors.verticalCenter: parent.verticalCenter
-                visible: n.page === "playlists" && n.playlists.canCreate
+                // The sidebar has the same button beside its playlists.
+                visible: n.page === "playlists" && n.playlists.canCreate && !T.showSidebar
                 pill: true
                 glyph: "plus"
                 text: qsTr("New playlist")
@@ -77,22 +108,111 @@ GridView {
             }
         }
     }
-    delegate: Item {
+    // The light of a cover would fall on its neighbours if it lay in its own cell.
+    Item {
+        id: lights
+        parent: grid.contentItem
+        z: -1
+    }
+    component Cell: Item {
+        id: cell
         required property var modelData
-        readonly property alias card: media
+        property Item card
+        property Cover cover
+        property bool pooled: false
         width: grid.cellWidth
         height: grid.cellHeight
-        AlbumCard {
-            id: media
-            width: parent.width - T.pad
-            height: parent.height
-            entry: modelData
-            onClicked: n.open(entry)
-            onPlay: n.play(entry)
+        GridView.onPooled: pooled = true
+        GridView.onReused: pooled = false
+        Halo {
+            objectName: "coverLight"
+            readonly property bool pale: T.pageLuminance > 0
+            parent: lights
+            // A cell that the view gives up loses its parent at once, and is deleted later.
+            visible: !!cell.cover && !!cell.parent && !cell.pooled
+            cover: cell.cover
+            x: cell.x - width * 0.0614
+            y: cell.y
+            width: grid.side * 1.14
+            height: width
+            radius: width * (grid.kind === "artist" ? 0.5 : 0.26)
+            vivid: pale ? 1.3 : 1.35
+            light: pale ? 1 : 0.8
+            opacity: pale ? cell.card?.pointed ? 0.42 : 0.3 : cell.card?.pointed ? 0.57 : 0.46
+            Behavior on opacity {
+                enabled: T.slow > 0
+                NumberAnimation {
+                    duration: T.slow
+                    easing.type: T.curve
+                }
+            }
         }
     }
-    footer: LabelText {
-        text: n.page === "search" ? "" : n.loading ? "Chargement…" : grid.count ? "" : "Aucun élément"
-        color: T.dim
+    delegate: kind === "artist" ? artist : kind === "playlist" ? playlist : album
+    Component {
+        id: album
+        Cell {
+            id: slot
+            card: record
+            cover: record.cover
+            AlbumCard {
+                id: record
+                colors: grid.colors
+                shelved: true
+                lines: 1
+                note: grid.releases ? slot.modelData.year ? String(slot.modelData.year)
+                                                          : T.release(slot.modelData.albumType) : ""
+                width: grid.side
+                height: parent.height - T.wallSpacing
+                entry: slot.modelData
+                onClicked: n.open(entry)
+            }
+        }
+    }
+    Component {
+        id: artist
+        Cell {
+            id: slot
+            card: person
+            cover: person.cover
+            ArtistCard {
+                id: person
+                colors: grid.colors
+                shelved: true
+                width: grid.side
+                entry: slot.modelData
+                onClicked: n.open(entry)
+            }
+        }
+    }
+    Component {
+        id: playlist
+        Cell {
+            id: slot
+            card: band
+            PlaylistCard {
+                id: band
+                colors: grid.colors
+                width: grid.side
+                entry: slot.modelData
+                onClicked: n.open(entry)
+            }
+        }
+    }
+    footer: Loader {
+        width: grid.inner
+        sourceComponent: n.page === "search" ? ending : waiting
+    }
+    Component {
+        id: ending
+        SearchLimit { colors: grid.colors }
+    }
+    Component {
+        id: waiting
+        ListEnd {
+            colors: grid.colors
+            filled: grid.held > 0
+            nothing: "Aucun élément"
+        }
     }
 }

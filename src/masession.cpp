@@ -38,10 +38,11 @@ MaSession::MaSession() {
         }
     });
     connect(&transport, &Session::commandRejected, this, [this](QString command, QString message) {
-        // Search, lyrics and waveforms report failures through their own tickets.
+        // Search, lyrics and waveforms report failures through their own tickets. A library shows
+        // no total and an artist no neighbours when the server does not tell them.
         if (command == "music/search" || command == "metadata/get_track_lyrics" ||
-            command == "music/tracks/track_albums" ||
-            command == "audio_analysis/wave_form")
+            command == "music/tracks/track_albums" || command == "audio_analysis/wave_form" ||
+            command == "music/artists/similar_artists" || command.endsWith("/count"))
             return;
         emit failure(
             {command.startsWith("music/") ? ErrorKind::Catalog : ErrorKind::Playback, message});
@@ -98,13 +99,17 @@ void MaSession::restore() {
     if (!address().isEmpty())
         vault("lookup");
 }
-void MaSession::login(QString server, QString token, bool save) {
+bool MaSession::stuck() const {
+    return connection == Connection::Attention ||
+           (connection == Connection::Failed && !transport.persists());
+}
+bool MaSession::login(QString server, QString token, bool save) {
     QUrl url(server.trimmed(), QUrl::StrictMode);
     if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty() || url.hasQuery() ||
         url.hasFragment() || !QStringList{"http", "https"}.contains(url.scheme()) ||
         token.trimmed().isEmpty()) {
         emit failure({ErrorKind::Configuration, "Indiquez une URL HTTP(S) et un jeton"});
-        return;
+        return false;
     }
     url = url.adjusted(QUrl::StripTrailingSlash);
     ++generation;
@@ -122,6 +127,7 @@ void MaSession::login(QString server, QString token, bool save) {
     connection = Connection::Connecting;
     status = "Connexion…";
     emit changed();
+    return true;
 }
 bool MaSession::trusted() const {
     return Trust::hasDecision(QUrl(address()));

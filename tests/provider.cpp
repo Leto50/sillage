@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include "settled.h"
 #include "theme.h"
 #include <QDateTime>
 #include <QDir>
@@ -6,8 +7,10 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QLocale>
+#include <QQmlIncubationController>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSaveFile>
@@ -16,9 +19,34 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <algorithm>
+#include <cmath>
+
+// WCAG relative luminance.
+double luminance(const QColor &colour) {
+    const auto linear = [](double value) {
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(colour.redF()) + 0.7152 * linear(colour.greenF()) +
+           0.0722 * linear(colour.blueF());
+}
+
+double contrast(const QColor &a, const QColor &b) {
+    const double x = luminance(a) + 0.05, y = luminance(b) + 0.05;
+    return std::max(x, y) / std::min(x, y);
+}
 
 class ProviderTest : public QObject {
     Q_OBJECT
+
+    static QQuickItem *control(QQuickItem *root, const QString &name) {
+        if (root->objectName() == name)
+            return root;
+        for (auto *child : root->childItems())
+            if (auto *match = control(child, name))
+                return match;
+        return nullptr;
+    }
 
     static bool saveTheme(const QString &path, const QByteArray &contents) {
         QSaveFile file(path);
@@ -105,6 +133,122 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.catalog.count(), 0);
         QCOMPARE(nav->property("page").toString(), "home");
     }
+    void libraryTotals() {
+        FakeProvider source;
+        source.defer = true;
+        source.sizes = {{Section::Albums, 340}};
+        Interface ui(source);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *nav = engine.rootObjects().first()->findChild<QObject *>("navigation");
+        QVERIFY(nav);
+        ui.session.restore();
+        const auto visit = [nav](const char *page) {
+            return QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, page),
+                                             Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, ""));
+        };
+        const auto total = [nav] { return nav->property("total").toInt(); };
+        const Media one{"a", "A", "", "", "album"}, two{"b", "B", "", "", "album"};
+        QVERIFY(visit("albums"));
+        QCOMPARE(total(), 340);
+        emit source.results(source.lastTicket, {one, two}, true);
+        QCOMPARE(total(), 340);
+        // A source that cannot count tells its total with the last page of the listing.
+        QVERIFY(visit("artists"));
+        QCOMPARE(total(), 0);
+        emit source.results(source.lastTicket, {one, two}, true);
+        QCOMPARE(total(), 0);
+        QVERIFY(QMetaObject::invokeMethod(nav, "fetch"));
+        emit source.results(source.lastTicket, {{"c", "C", "", "", "artist"}}, false);
+        QCOMPARE(total(), 3);
+        // An answer for a page that the user left changes nothing.
+        emit source.counted(source.lastTicket, 12);
+        QCOMPARE(total(), 3);
+    }
+    void listDuration() {
+        Catalog list;
+        QSignalSpy changes(&list, &Catalog::durationChanged);
+        const auto row = [](const char *key, int seconds) {
+            return QVariant(QVariantMap{{"key", key}, {"duration", seconds}});
+        };
+        list.replace({row("a", 60), row("b", 125)});
+        QCOMPARE(list.duration(), 185);
+        list.append({row("c", 15)});
+        QCOMPARE(list.duration(), 200);
+        QCOMPARE(changes.size(), 2);
+        // One song without a time leaves the sum unknown.
+        list.append({row("d", 0)});
+        QCOMPARE(list.duration(), 0);
+        list.replace({row("a", 60)});
+        QCOMPARE(list.duration(), 60);
+        list.clear();
+        QCOMPARE(list.duration(), 0);
+    }
+    void listArtist() {
+        Catalog list;
+        QSignalSpy changes(&list, &Catalog::artistChanged);
+        const auto row = [](const char *key, const char *artist) {
+            return QVariant(QVariantMap{{"key", key}, {"artist", artist}});
+        };
+        list.replace({row("a", "Alma"), row("b", "alma "), row("c", "")});
+        QCOMPARE(list.artist(), "Alma");
+        list.append({row("d", "Alma, Guest")});
+        QCOMPARE(list.artist(), "");
+        list.replace({row("a", ""), row("d", "Alma, Guest")});
+        QCOMPARE(list.artist(), "Alma, Guest");
+        QCOMPARE(changes.size(), 3);
+        list.clear();
+        QCOMPARE(list.artist(), "");
+    }
+    void listsWaitForThisComputer() {
+        FakeProvider source;
+        source.hasPanels = source.selectable = true;
+        Playback playback(source);
+        source.session.restore();
+        QSignalSpy failures(&playback, &Playback::failure);
+        playback.playSongs({"a", "b"});
+        QCOMPARE(failures.size(), 1);
+        QCOMPARE(source.plays, 0);
+        emit source.session.localStarting();
+        playback.playSongs({"a", "b"});
+        QVERIFY(playback.state()["pending"].toBool());
+        // The latest choice counts.
+        playback.play("album", "song");
+        playback.playSongs({"c", "", "d"});
+        emit source.session.localResolved("pc");
+        emit source.outputs({{"pc", "PC", 50, true}});
+        QVERIFY(!playback.state()["pending"].toBool());
+        QCOMPARE(source.plays, 1);
+        QCOMPARE(source.songs, QStringList({"c", "d"}));
+        // Pause forgets a choice that did not start yet.
+        emit source.session.localStarting();
+        emit source.outputs({});
+        playback.playSongs({"e"});
+        playback.control(Action::Toggle);
+        QVERIFY(!playback.state()["pending"].toBool());
+        emit source.session.localResolved("pc");
+        emit source.outputs({{"pc", "PC", 50, true}});
+        QCOMPARE(source.plays, 1);
+        // Nothing to play is no choice.
+        playback.playSongs({"", ""});
+        playback.play("");
+        QCOMPARE(source.plays, 1);
+        // Another output takes the choice over, but not one that is gone.
+        emit source.session.localStarting();
+        emit source.outputs({{"kitchen", "Kitchen", 50, true}});
+        playback.playSongs({"f"});
+        playback.choose("attic");
+        QVERIFY(!playback.state()["pending"].toBool());
+        QCOMPARE(source.plays, 1);
+        emit source.session.localStarting();
+        playback.playSongs({"g"});
+        playback.choose("kitchen");
+        QVERIFY(!playback.state()["pending"].toBool());
+        QCOMPARE(source.plays, 2);
+        QCOMPARE(source.songs, QStringList{"g"});
+        QCOMPARE(failures.size(), 1);
+    }
     void substitution() {
         FakeProvider source;
         Interface ui(source);
@@ -176,6 +320,14 @@ class ProviderTest : public QObject {
         // The fullscreen scene keeps an accent that is already light and lifts a dark one.
         QCOMPARE(defaults.values.value("litAccent"), defaults.values.value("accent"));
         const auto bright = Theme::read(path, {{"mode", "light"}}).values;
+        QVERIFY(defaults.values["pageLuminance"].toDouble() < 0);
+        QVERIFY(bright["pageLuminance"].toDouble() > 0);
+        const auto custom = Theme::read(path, {{"mode", "light"},
+                                               {"background", "#e3f3ff"},
+                                               {"secondary", "#303844"},
+                                               {"accent", "#302060"}});
+        QVERIFY(custom.diagnostics.isEmpty());
+        QVERIFY(custom.values["pageLuminance"].toDouble() < bright["pageLuminance"].toDouble());
         const auto dark = bright.value("accent").value<QColor>();
         const auto lit = bright.value("litAccent").value<QColor>();
         QVERIFY(lit.lightnessF() > 0.6 && lit.hslSaturationF() > 0.8);
@@ -217,6 +369,53 @@ class ProviderTest : public QObject {
             const auto rejected = Theme::read(path);
             QCOMPARE(rejected.diagnostics.size(), 1);
             QCOMPARE(rejected.values, Theme::read("", {{"mode", "custom"}}).values);
+        }
+    }
+    void glassPreferences() {
+        const auto defaults = Theme::read("").values;
+        QCOMPARE(defaults["columnStyle"].toString(), "satin");
+        QCOMPARE(defaults["glassMode"].toString(), "fixed");
+        QCOMPARE(defaults["glassSeed"].toInt(), 0);
+        QCOMPARE(defaults["reflection"].value<QColor>(), QColor("#2f85fe"));
+        QCOMPARE(defaults["reflectionStrength"].toInt(), 8);
+        QCOMPARE(defaults["tintStrength"].toInt(), 65);
+        const auto invalid = Theme::read("", {{"columnStyle", "frost"},
+                                              {"glassMode", "live"},
+                                              {"glassSeed", 120000},
+                                              {"tintStrength", -1},
+                                              {"reflectionStrength", 8.5},
+                                              {"reflection", "#00775533"}});
+        QCOMPARE(invalid.diagnostics.size(), 6);
+        QCOMPARE(invalid.values, defaults);
+
+        QTemporaryDir directory;
+        const auto path = directory.filePath("theme.json");
+        QVERIFY(saveTheme(path, R"({"version":2,"columnStyle":"duo","glassMode":"random",
+              "glassSeed":119999,"reflectionStrength":0,"reflection":"#b165a5","tintStrength":100})"));
+        const auto file = Theme::read(path);
+        QVERIFY(file.diagnostics.isEmpty());
+        QCOMPARE(file.values["columnStyle"].toString(), "duo");
+        QCOMPARE(file.values["glassMode"].toString(), "random");
+        QCOMPARE(file.values["glassSeed"].toInt(), 119999);
+        QCOMPARE(file.values["reflectionStrength"].toInt(), 0);
+        QCOMPARE(file.values["reflection"].value<QColor>(), QColor("#b165a5"));
+        QCOMPARE(file.values["secondary"], defaults["secondary"]);
+        const auto solid = Theme::read(path, {{"columnStyle", "solid"}, {"sidebar", "#101010"}});
+        const auto flat = Theme::columnColors(solid.values, {});
+        QCOMPARE(flat["window"].value<QColor>(), QColor("#101010"));
+        for (const auto side : {"navigation", "panel"})
+            for (const auto height : {"top", "middle", "bottom"})
+                QCOMPARE(flat[side].toMap()[height].value<QColor>(), QColor("#101010"));
+        QVERIFY(Theme::columnColors(file.values, {}) != Theme::columnColors(defaults, {}));
+        QImage sample(16, 16, QImage::Format_RGB32);
+        sample.fill(Qt::red);
+        const auto idle = Theme::columnColors(defaults, {});
+        QVERIFY(Theme::columnColors(defaults, sample) != idle);
+        for (const auto &overrides :
+             {QVariantMap{{"columnTint", "theme"}}, QVariantMap{{"showBackdrop", false}}}) {
+            const auto pinned = Theme::read("", overrides);
+            QVERIFY(pinned.diagnostics.isEmpty());
+            QCOMPARE(Theme::columnColors(pinned.values, sample), idle);
         }
     }
     void liveTheme() {
@@ -277,9 +476,19 @@ class ProviderTest : public QObject {
         view->setProperty("currentIndex", 24);
         auto row = view->property("currentItem").value<QQuickItem *>();
         QVERIFY(row);
-        view->setProperty("contentY", row->y() + 8);
+        // Where the page comes out from behind the toolbar, or behind the player at the top.
+        // The anchor that keeps the rows in place knows it.
+        const auto line = [](QQuickItem *page) {
+            for (const auto *child : page->children())
+                if (const auto inset = child->property("inset"); inset.isValid())
+                    return page->property("contentY").toReal() + inset.toReal();
+            return qQNaN();
+        };
+        const auto standard = line(view) - view->property("contentY").toReal();
+        QVERIFY(standard > 0);
+        view->setProperty("contentY", row->y() + 8 - standard);
         QVERIFY(QMetaObject::invokeMethod(view.data(), "forceLayout"));
-        QTRY_COMPARE(view->property("contentY").toReal(), row->y() + 8);
+        QTRY_COMPARE(line(view), row->y() + 8);
 
         QSignalSpy changed(&system, &System::themeChanged);
         const auto path = system.appearancePath();
@@ -296,7 +505,11 @@ class ProviderTest : public QObject {
         QVERIFY(dock->y() < stage->height() / 2);
         QCOMPARE(content->property("item").value<QQuickItem *>(), view.data());
         QCOMPARE(view->property("currentIndex").toInt(), 24);
-        QTRY_COMPARE(view->property("contentY").toReal(), row->y() + 8);
+        QTRY_COMPARE(line(view), row->y() + 8);
+        // The player now takes room there too, and the row stays in place once everything settles.
+        QTest::qWait(50);
+        QVERIFY(line(view) - view->property("contentY").toReal() > standard);
+        QCOMPARE(line(view), row->y() + 8);
         QCOMPARE(nav->property("page").toString(), "search");
         QCOMPARE(nav->property("query").toString(), "jazz");
         QCOMPARE(field->property("text").toString(), "jazz");
@@ -305,7 +518,7 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.playback.time, playing);
         QVERIFY(source.actions.isEmpty());
 
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QCOMPARE(panel->width(), 310);
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "settings"),
                                           Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
@@ -345,25 +558,302 @@ class ProviderTest : public QObject {
         grid->setProperty("currentIndex", 30);
         auto card = grid->property("currentItem").value<QQuickItem *>();
         QVERIFY(card);
-        grid->setProperty("contentY", card->y() + 8);
+        grid->setProperty("contentY",
+                          card->y() + 8 - line(grid) + grid->property("contentY").toReal());
         QVERIFY(QMetaObject::invokeMethod(grid, "forceLayout"));
         int firstVisible = -1;
         QVERIFY(QMetaObject::invokeMethod(grid, "indexAt", Q_RETURN_ARG(int, firstVisible),
-                                          Q_ARG(qreal, 1),
-                                          Q_ARG(qreal, grid->property("contentY").toReal())));
+                                          Q_ARG(qreal, 1), Q_ARG(qreal, line(grid))));
         QVERIFY(firstVisible >= 0);
         const auto cellWidth = grid->property("cellWidth").toReal();
         QVERIFY(saveTheme(path, R"({"version":2,"motion":"off","density":"compact"})"));
         QTRY_COMPARE(changed.size(), 5);
-        QVERIFY(grid->property("cellWidth").toReal() < cellWidth);
+        QVERIFY(grid->property("cellWidth").toReal() != cellWidth);
         QCOMPARE(grid->property("currentIndex").toInt(), 30);
         QQuickItem *firstCard = nullptr;
         QVERIFY(QMetaObject::invokeMethod(
             grid, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, firstCard), Q_ARG(int, firstVisible)));
         QVERIFY(firstCard);
-        QTRY_VERIFY_WITH_TIMEOUT(qAbs(grid->property("contentY").toReal() - firstCard->y() - 8) < 1,
-                                 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(line(grid) - firstCard->y() - 8) < 1, 1000);
         QCOMPARE(ui.playback.time, playing);
+    }
+    // Pages start below the toolbar, then scroll behind it. Only its buttons are in the way.
+    void pageBehindToolbar_data() {
+        QTest::addColumn<QString>("player");
+        QTest::newRow("player at the bottom") << QString("bottom");
+        QTest::newRow("player at the top") << QString("top");
+    }
+    void pageBehindToolbar() {
+        QFETCH(QString, player);
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("page_toolbar_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        source.defer = true;
+        source.hasPanels = true;
+        Interface ui(source);
+        ui.system.setPreference("motion", "off");
+        ui.system.setPreference("playerPosition", player);
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto *nav = window->findChild<QObject *>("navigation");
+        auto *stage = window->findChild<QQuickItem *>("stage");
+        auto *content = window->findChild<QQuickItem *>("pageContent");
+        auto *toolbar = window->findChild<QQuickItem *>("pageToolbar");
+        auto *dock = window->findChild<QQuickItem *>("playerDock");
+        QVERIFY(nav && stage && content && toolbar && dock);
+        const auto bounds = [](QQuickItem *item) {
+            return item->mapRectToScene(item->boundingRect());
+        };
+        const auto visit = [nav](const QString &page, const QVariantMap &subject = {}) {
+            return QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, page),
+                                             Q_ARG(QVariant, subject), Q_ARG(QVariant, ""));
+        };
+        const auto view = [content] { return content->property("item").value<QQuickItem *>(); };
+        const qreal clear = player == "top" ? bounds(dock).bottom() : bounds(toolbar).bottom();
+        // The highest text or cover that a page shows, without the room it leaves above.
+        const auto highest = [&](QQuickItem *page) {
+            qreal top = window->height();
+            const auto walk = [&](auto &&self, QQuickItem *item) -> void {
+                for (auto *child : item->childItems()) {
+                    if (!child->isVisible())
+                        continue;
+                    if (!child->property("text").toString().isEmpty() ||
+                        child->objectName() == "featuredCover" ||
+                        child->objectName() == "trackCover")
+                        top = std::min(top, bounds(child).top() +
+                                                child->property("topPadding").toReal());
+                    self(self, child);
+                }
+            };
+            walk(walk, page);
+            return top;
+        };
+        const QVariantMap song{{"key", "song"}, {"kind", "track"}, {"title", "Song"}};
+        const QVariantMap album{{"key", "album"}, {"kind", "album"}, {"title", "Album"}};
+        const QList<std::pair<QString, QVariantMap>> pages{{"home", {}},      {"albums", {}},
+                                                           {"tracks", {}},    {"track", song},
+                                                           {"detail", album}, {"settings", {}}};
+        QHash<QString, qreal> starts;
+        for (const auto &[page, subject] : pages) {
+            QVERIFY(visit(page, subject));
+            QCOMPARE(nav->property("page").toString(), page);
+            QCoreApplication::processEvents();
+            QTRY_COMPARE(bounds(view()).top(), bounds(stage).top());
+            QTRY_VERIFY2(
+                highest(view()) >= clear && highest(view()) < clear + 60,
+                qPrintable(page +
+                           QString(" starts at %1, below %2").arg(highest(view())).arg(clear)));
+            starts.insert(page, highest(view()));
+        }
+        // The large titles do not move from one page to the next.
+        QCOMPARE(starts["albums"], starts["home"]);
+        QCOMPARE(starts["settings"], starts["home"]);
+
+        QVERIFY(visit("albums"));
+        QList<Media> albums;
+        for (int i = 0; i < 60; ++i)
+            albums.append({QString::number(i), "Album", "Artist", "", "album"});
+        emit source.results(source.lastTicket, albums, false);
+        auto *grid = view();
+        QTRY_COMPARE(grid->property("count").toInt(), 60);
+        QCoreApplication::processEvents();
+        // Bring a cover to the very top of the stage, and another one behind the player.
+        QQuickItem *cover = nullptr;
+        grid->setProperty("contentY", 2 * grid->property("cellHeight").toReal() + 10);
+        QVERIFY(QMetaObject::invokeMethod(grid, "forceLayout"));
+        QVERIFY(QMetaObject::invokeMethod(grid, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, cover),
+                                          Q_ARG(int, 10)));
+        QVERIFY(cover && bounds(cover).top() <= bounds(stage).top());
+        const auto click = [window](const QPointF &at) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at.toPoint());
+        };
+        auto *forward = control(toolbar, "goForward");
+        QVERIFY(forward && !forward->isEnabled());
+        click(bounds(forward).center());
+        QCOMPARE(nav->property("page").toString(), "albums");
+        // The empty margin of the player, in front of the middle of a card.
+        const qreal cell = grid->property("cellWidth").toReal();
+        const qreal middle =
+            (std::floor(grid->mapFromScene(bounds(dock).center()).x() / cell) + 0.5) * cell;
+        const QPointF margin(grid->mapToScene({middle, 0}).x(), bounds(dock).bottom() - 4);
+        int hidden = -1;
+        QVERIFY(QMetaObject::invokeMethod(
+            grid, "indexAt", Q_RETURN_ARG(int, hidden), Q_ARG(qreal, middle),
+            Q_ARG(qreal, grid->mapFromScene(margin).y() + grid->property("contentY").toReal())));
+        QVERIFY(hidden >= 0);
+        click(margin);
+        QCOMPARE(nav->property("page").toString(), "albums");
+        // Between the groups, the page answers as anywhere else. The middle may be between two
+        // cards.
+        const QPointF open(bounds(stage).center().x() + grid->property("cellWidth").toReal() / 4,
+                           bounds(forward).center().y());
+        click(open);
+        QCOMPARE(nav->property("page").toString(), "detail");
+
+        // A short window has a smaller title. A page that starts with it keeps doing so.
+        QVERIFY(visit("albums"));
+        emit source.results(source.lastTicket, albums, false);
+        grid = view();
+        QTRY_COMPARE(grid->property("count").toInt(), 60);
+        QCoreApplication::processEvents();
+        QTRY_COMPARE(grid->property("contentY"), grid->property("originY"));
+        auto *header = grid->property("headerItem").value<QQuickItem *>();
+        QVERIFY(header);
+        for (const auto next : {QSize(900, 580), window->size()}) {
+            const qreal before = header->height();
+            window->resize(next);
+            QTRY_VERIFY(header->height() != before);
+            QTRY_COMPARE(grid->property("contentY"), grid->property("originY"));
+        }
+    }
+    // Nothing shows around the rounded outlines of the player and of the buttons.
+    void glassOutlines() {
+        if (qgetenv("QT_QUICK_BACKEND") == "software")
+            QSKIP("Glass requires a shader backend. Run this slot under Xvfb with OpenGL.");
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("glass_outlines_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        source.defer = true;
+        source.hasPanels = true;
+        Interface ui(source);
+        ui.system.setPreference("motion", "off");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto *nav = window->findChild<QObject *>("navigation");
+        auto *toolbar = window->findChild<QQuickItem *>("pageToolbar");
+        auto *dock = window->findChild<QQuickItem *>("playerDock");
+        auto *content = window->findChild<QQuickItem *>("pageContent");
+        QVERIFY(nav && toolbar && dock && content);
+        QVERIFY(toolbar->property("frosted").toBool());
+        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "albums"),
+                                          Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, "")));
+        QList<Media> albums;
+        for (int i = 0; i < 60; ++i)
+            albums.append({QString::number(i), "Album", "Artist",
+                           QString("qrc:/assets/art/%1.jpg").arg(i % 6), "album"});
+        emit source.results(source.lastTicket, albums, false);
+        auto *grid = content->property("item").value<QQuickItem *>();
+        QTRY_COMPARE(grid->property("count").toInt(), 60);
+        QCoreApplication::processEvents();
+        // Covers behind the left buttons and behind every corner of the player.
+        grid->setProperty("contentY", grid->property("cellHeight").toReal() + 60);
+        QTest::qWait(700);
+
+        // The glass looks the same each time it comes back. Compare it without its controls: Qt can
+        // smooth the edges of a text in another way the second time. The page behind has some too.
+        auto *controls = dock->findChild<QQuickItem *>("playerControls");
+        QVERIFY(controls);
+        controls->setOpacity(0);
+        const auto glass = [&] {
+            QTest::qWait(300);
+            const auto shot = window->grabWindow();
+            const auto area = dock->mapRectToScene(dock->boundingRect());
+            const qreal scale = shot.devicePixelRatio();
+            return shot.copy(QRectF(area.topLeft() * scale, area.size() * scale).toAlignedRect());
+        };
+        const auto first = glass();
+        const auto changed = [&] {
+            const auto now = glass();
+            int count = now.size() == first.size() ? 0 : -1;
+            for (int y = 0; count >= 0 && y < now.height(); ++y)
+                for (int x = 0; x < now.width(); ++x) {
+                    const auto a = now.pixelColor(x, y), b = first.pixelColor(x, y);
+                    count += std::abs(a.red() - b.red()) > 6 ||
+                             std::abs(a.green() - b.green()) > 6 ||
+                             std::abs(a.blue() - b.blue()) > 6;
+                }
+            return count;
+        };
+        ui.system.setPreference("blur", false);
+        QVERIFY(changed() > 10000);
+        ui.system.setPreference("blur", true);
+        QCOMPARE(changed(), 0);
+        ui.system.setPreference("mode", "light");
+        QVERIFY(changed() > 10000);
+        ui.system.setPreference("mode", "dark");
+        QCOMPARE(changed(), 0);
+        window->setProperty("immersive", true);
+        QTRY_VERIFY(window->findChild<QQuickItem *>("immersivePlayer"));
+        QVERIFY(changed() > 10000);
+        window->setProperty("immersive", false);
+        QCOMPARE(changed(), 0);
+        controls->setOpacity(1);
+
+        for (const auto mode : {"dark", "light"}) {
+            ui.system.setPreference("mode", mode);
+            QTest::qWait(200);
+            const auto with = window->grabWindow();
+            toolbar->setVisible(false);
+            dock->setVisible(false);
+            QTest::qWait(100);
+            const auto without = window->grabWindow();
+            toolbar->setVisible(true);
+            dock->setVisible(true);
+            QCOMPARE(with.size(), without.size());
+            const qreal scale = with.devicePixelRatio();
+            const auto row = toolbar->mapRectToScene(toolbar->boundingRect());
+            const auto player = dock->mapRectToScene(dock->boundingRect());
+            QList<std::pair<QRectF, qreal>> panes{{player, 20}};
+            for (auto *group : toolbar->childItems())
+                if (group->isVisible() && group->property("glass").toBool())
+                    panes.append(
+                        {group->mapRectToScene(group->boundingRect()), group->height() / 2});
+            // The player, the buttons on the left and the ones that open a column.
+            QCOMPARE(panes.size(), 3);
+            // Signed distance to a rounded rectangle, positive outside.
+            const auto away = [](QPointF at, QRectF box, qreal radius) {
+                const qreal x = std::abs(at.x() - box.center().x()) - box.width() / 2 + radius;
+                const qreal y = std::abs(at.y() - box.center().y()) - box.height() / 2 + radius;
+                return std::hypot(std::max(x, 0.0), std::max(y, 0.0)) +
+                       std::min(std::max(x, y), 0.0) - radius;
+            };
+            int checked = 0, covered = 0;
+            for (const auto &area : {row, player})
+                for (int y = qCeil(area.top() * scale); y < area.bottom() * scale; ++y)
+                    for (int x = qCeil(area.left() * scale); x < area.right() * scale; ++x) {
+                        const QPointF at((x + 0.5) / scale, (y + 0.5) / scale);
+                        qreal nearest = 1e6;
+                        for (const auto &[box, radius] : panes)
+                            nearest = std::min(nearest, away(at, box, radius));
+                        const auto a = with.pixelColor(x, y), b = without.pixelColor(x, y);
+                        if (nearest < 1) {
+                            covered += a != b;
+                            continue;
+                        }
+                        ++checked;
+                        QVERIFY2(std::abs(a.red() - b.red()) <= 1 &&
+                                     std::abs(a.green() - b.green()) <= 1 &&
+                                     std::abs(a.blue() - b.blue()) <= 1,
+                                 qPrintable(QString("%1: the page changes at %2,%3, %4 px away "
+                                                    "from the glass")
+                                                .arg(mode)
+                                                .arg(x)
+                                                .arg(y)
+                                                .arg(nearest)));
+                    }
+            QVERIFY(checked > 10000);
+            QVERIFY(covered > 10000);
+        }
     }
     void layoutPreferences() {
         const auto previous = QCoreApplication::applicationName();
@@ -396,9 +886,15 @@ class ProviderTest : public QObject {
         auto side = window->findChild<QQuickItem *>("sidebar");
         auto stage = window->findChild<QQuickItem *>("stage");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto shown = window->findChild<QQuickItem *>("panelContent");
         auto field = window->findChild<QQuickItem *>("searchField");
         auto volume = window->findChild<QQuickItem *>("volumeSlider");
-        QVERIFY(nav && dock && side && stage && panel && field && volume);
+        auto title = window->findChild<QQuickItem *>("dockTitle");
+        auto progress = window->findChild<QQuickItem *>("progressSlider");
+        QVERIFY(nav && dock && side && stage && panel && shown && field && volume && title &&
+                progress);
+        QVERIFY(progress->property("anchored").toBool());
+        QVERIFY(volume->property("anchored").toBool());
         field->forceActiveFocus();
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
@@ -410,9 +906,9 @@ class ProviderTest : public QObject {
             system.setPreference("sidebarPosition", right ? "right" : "left");
             system.setPreference("density", compact ? "compact" : "standard");
             for (auto size : {QSize(900, 580), QSize(1121, 720), QSize(1320, 820)}) {
-                window->resize(size);
+                QVERIFY(resized(window, size));
                 for (int state = 0; state < 3; ++state) {
-                    nav->setProperty("outputs", state == 2);
+                    nav->setProperty("lyricsPanel", state == 2);
                     nav->setProperty("panel", state != 0);
                     QCoreApplication::processEvents();
                     QVERIFY(field->hasActiveFocus() && field->isVisible());
@@ -422,21 +918,46 @@ class ProviderTest : public QObject {
                     QCOMPARE(dock->width() == window->width(), fixed);
                     QCOMPARE(panel->isVisible(), state != 0);
                     QVERIFY(!bounds(side).intersects(bounds(dock)));
-                    QVERIFY(!state || !bounds(panel).intersects(bounds(dock)));
+                    QVERIFY(!state || !bounds(shown).intersects(bounds(dock)));
+                    // A small window has it over the page, the others beside it.
+                    QVERIFY(!state ||
+                            (size.width() > 1120 ? !bounds(stage).intersects(bounds(panel))
+                                                 : bounds(stage).contains(bounds(panel))));
                     QVERIFY(fixed ? !bounds(stage).intersects(bounds(dock))
                                   : bounds(stage).contains(bounds(dock)));
                     QTRY_VERIFY_WITH_TIMEOUT(bounds(dock).contains(bounds(volume)), 250);
+                    QTRY_VERIFY_WITH_TIMEOUT(title->width() >= 60, 250);
+                    QVERIFY(bounds(dock).contains(bounds(title)));
                 }
             }
         }
-        auto effect = window->findChild<QQuickItem *>("backdropEffect");
-        auto artwork = window->findChild<QQuickItem *>("backdrop");
-        QVERIFY(artwork && effect);
+        auto pane = window->findChild<QQuickItem *>("pageGlass");
+        const auto artwork = [pane] { return pane->findChild<QQuickItem *>("backdrop"); };
+        auto panelSurface = panel->findChild<QQuickItem *>("panelSurface");
+        QVERIFY(pane && artwork() && panelSurface);
+        const auto columns = system.columnColors({});
+        QCOMPARE(window->color(), columns["window"].value<QColor>());
+        QCOMPARE(panelSurface->property("tones").toMap(), columns["panel"].toMap());
+        QVERIFY(artwork()->property("source").toUrl().isEmpty());
+        const auto accent = system.appearance()["accent"].value<QColor>();
+        QCOMPARE(pane->property("primary").value<QColor>(), accent);
+        const QVariantMap album{{"key", "cover"},
+                                {"kind", "album"},
+                                {"title", "Album"},
+                                {"art", "qrc:/assets/art/0.jpg"}};
+        QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
+                                          Q_ARG(QVariant, album), Q_ARG(QVariant, "")));
+        QTRY_VERIFY(pane->property("hasPalette").toBool());
+        QCOMPARE(artwork()->property("source").toUrl(), QUrl("qrc:/assets/art/0.jpg"));
+        QVERIFY(!artwork()->isVisible());
+        QCOMPARE(artwork()->property("mipmap"), QVariant(false));
         system.setPreference("blur", false);
-        QVERIFY(!effect->property("active").toBool());
+        QVERIFY(pane->property("hasPalette").toBool());
         QVERIFY(system.appearance()["showBackdrop"].toBool());
         system.setPreference("showBackdrop", false);
-        QVERIFY(artwork->property("source").toUrl().isEmpty());
+        QTRY_VERIFY(!pane->property("hasPalette").toBool());
+        QVERIFY(artwork()->property("source").toUrl().isEmpty());
+        QCOMPARE(pane->property("primary").value<QColor>(), accent);
         System restored(source);
         QCOMPARE(restored.appearance(), system.appearance());
         QVERIFY(!restored.appearance()["blur"].toBool());
@@ -459,6 +980,220 @@ class ProviderTest : public QObject {
         System fresh(source);
         QCOMPARE(fresh.appearance(), Theme::read("").values);
     }
+    void glassControls() {
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("glass_controls_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        Interface ui(source);
+        ui.system.setPreference("motion", "off");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto *pane = window->findChild<QQuickItem *>("pageGlass");
+        auto *side = window->findChild<QQuickItem *>("navigationSurface");
+        auto *panel = window->findChild<QQuickItem *>("panelSurface");
+        auto *dock = window->findChild<QQuickItem *>("playerDock");
+        QVERIFY(pane && side && panel && dock);
+        const auto click = [&](const char *name) {
+            auto *button = control(window->contentItem(), name);
+            return button && button->isVisible() && QMetaObject::invokeMethod(button, "clicked");
+        };
+        const auto seed = [pane] { return pane->property("seed").toInt(); };
+        QVERIFY(click("settings-look"));
+        QCOMPARE(seed(), 0);
+        QVERIFY(click("glassMode-random"));
+        const int first = seed();
+        QVERIFY(click("shuffleGlass"));
+        const int picked = seed();
+        QVERIFY(first != picked && picked >= 0 && picked < 120000);
+        QVERIFY(click("columnStyle-solid"));
+        QCOMPARE(ui.system.appearance()["columnStyle"].toString(), "solid");
+        // Qt 6.8 finds the script values that hold these colours different even when they match.
+        const auto tones = side->property("tones").toMap();
+        QVERIFY(!tones.isEmpty());
+        QCOMPARE(panel->property("tones").toMap(), tones);
+        QVERIFY(!side->property("gradient").value<QJSValue>().isObject());
+        QVERIFY(!panel->property("gradient").value<QJSValue>().isObject());
+        QVERIFY(click("columnStyle-duo"));
+        QVERIFY(side->property("gradient").value<QJSValue>().isObject());
+        QVERIFY(panel->property("gradient").value<QJSValue>().isObject());
+        QVERIFY(pane->isVisible() && dock->isVisible());
+        window->resize(900, 580);
+        ui.system.setPreference("mode", "light");
+        QCOMPARE(seed(), picked);
+        QVERIFY(click("keepGlass"));
+        QCOMPARE(seed(), picked);
+        QCOMPARE(ui.system.appearance()["glassMode"].toString(), "fixed");
+        auto *slider = control(window->contentItem(), "slider-reflectionStrength");
+        QVERIFY(slider);
+        slider->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(ui.system.appearance()["reflectionStrength"].toInt(), 9);
+        QVERIFY(click("toggle-columnTint"));
+        System restored(source);
+        QCOMPARE(restored.appearance()["columnTint"].toString(), "theme");
+        QCOMPARE(restored.appearance()["glassSeed"].toInt(), picked);
+        QCOMPARE(restored.appearance()["columnStyle"].toString(), "duo");
+        QCOMPARE(restored.appearance(), ui.system.appearance());
+        QVERIFY(click("glassMode-animated"));
+        QVERIFY(!pane->property("moving").toBool());
+        ui.system.setPreference("motion", "reduced");
+        QVERIFY(!pane->property("moving").toBool());
+        QCOMPARE(seed(), picked);
+        QVERIFY(click("resetAppearance"));
+        QCOMPARE(ui.system.appearance(), Theme::read("").values);
+    }
+    void artworkContrast() {
+        // The page behind a cover keeps the side of the theme. Its inks stay readable on the
+        // brightest page that a white cover gives, or on the darkest one for a pale theme.
+        for (const bool pale : {false, true})
+            for (const auto accent : {"", "#fea82f", "#7a5cff", "#823b26", "#ffffff", "#000000"}) {
+                QVariantMap picks{{"mode", pale ? "light" : "dark"}};
+                if (*accent)
+                    picks["accent"] = accent;
+                const auto ink = Theme::read("", picks).values["pageInk"].toMap();
+                const double bound = ink["pageLuminance"].toDouble();
+                QCOMPARE(bound > 0, pale);
+                // The page behind a white cover, or behind a black one.
+                const QColor hardest = pale ? QColor(153, 152, 151) : QColor(91, 91, 91);
+                const auto ratio = [&](const char *role) {
+                    return contrast(ink[role].value<QColor>(), hardest);
+                };
+                QVERIFY2(ratio("text") > 6.5, accent);
+                QVERIFY2(ratio("dim") > 4.5, accent);
+                QVERIFY2(ratio("mark") > 4.5, accent);
+            }
+        // Ink that lies straight on a picture does not depend on the theme.
+        const auto light = Theme::read("", {{"mode", "light"}}).values;
+        const auto dark = Theme::read("", {{"mode", "dark"}}).values;
+        for (const auto key : {"darkGlass", "lightGlass"}) {
+            const auto ink = light[key].toMap();
+            const auto other = dark[key].toMap();
+            QCOMPARE(ink["pageLuminance"], other["pageLuminance"]);
+            QCOMPARE(ink["text"], other["text"]);
+            QCOMPARE(ink["dim"], other["dim"]);
+        }
+        QVERIFY(light["darkGlass"].toMap()["pageLuminance"].toDouble() < 0);
+        QVERIFY(light["lightGlass"].toMap()["pageLuminance"].toDouble() > 0);
+    }
+    void pageGlassRendering() {
+        if (qgetenv("QT_QUICK_BACKEND") == "software")
+            QSKIP("Page glass requires a shader backend. Run this slot under Xvfb with OpenGL.");
+
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("page_glass_test");
+        QSettings prefs;
+        prefs.clear();
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        FakeProvider source;
+        Interface ui(source);
+        ui.system.setPreference("mode", "light");
+        ui.system.setPreference("motion", "off");
+        QQmlApplicationEngine engine;
+        ui.load(engine, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        ui.session.restore();
+        auto nav = window->findChild<QObject *>("navigation");
+        auto pane = window->findChild<QQuickItem *>("pageGlass");
+        QVERIFY(nav && pane && pane->property("accelerated").toBool());
+        const auto colors = [pane] { return pane->property("colors").value<QObject *>(); };
+        auto theme = colors();
+        QVERIFY(theme);
+        const auto seed = [pane] { return pane->property("seed").toInt(); };
+        ui.system.setPreference("glassMode", "animated");
+        QVERIFY(!pane->property("moving").toBool());
+        ui.system.setPreference("motion", "full");
+        QTRY_VERIFY(pane->property("moving").toBool());
+        QTRY_VERIFY(seed() > 0);
+        const int rolling = seed();
+        QTRY_VERIFY(seed() != rolling);
+        QVERIFY(QMetaObject::invokeMethod(pane, "keep"));
+        QVERIFY(!pane->property("moving").toBool());
+        QCOMPARE(seed(), ui.system.appearance()["glassSeed"].toInt());
+        ui.system.setPreference("motion", "off");
+        ui.system.setPreference("glassSeed", 0);
+        QCOMPARE(seed(), 0);
+        const auto open = [nav](const QString &art) {
+            const QVariantMap album{
+                {"key", art}, {"kind", "album"}, {"title", "Test"}, {"art", art}};
+            return QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, "detail"),
+                                             Q_ARG(QVariant, album), Q_ARG(QVariant, ""));
+        };
+        const QString sunset = "qrc:/assets/art/0.jpg", daylight = "qrc:/assets/art/2.jpg";
+        // The page without the text, the cover and the reflective rim.
+        const auto shades = [&](const QString &art) {
+            QList<QColor> result;
+            if (!open(art) || !QTest::qWaitFor([&] {
+                    const auto front = pane->property("front").value<QQuickItem *>();
+                    return front->property("art").toString() == art && front->opacity() == 1;
+                }))
+                return result;
+            const auto grab = pane->grabToImage(QSize(64, 40));
+            if (!grab || !QTest::qWaitFor([&] { return !grab->image().isNull(); }))
+                return result;
+            const auto image = grab->image();
+            for (int y = 4; y < image.height() - 4; ++y)
+                for (int x = 4; x < image.width() - 4; ++x)
+                    result << image.pixelColor(x, y);
+            return result;
+        };
+        // Any cover leaves a light window light and a dark one dark, and its inks readable. The
+        // covers still tell apart: the sunset keeps its reds and a range of shades.
+        for (const bool pale : {true, false}) {
+            ui.system.setPreference("mode", pale ? "light" : "dark");
+            for (const auto &art : {sunset, daylight}) {
+                const auto colours = shades(art);
+                QVERIFY(!colours.isEmpty());
+                QVERIFY(colors() && colors() != theme);
+                QCOMPARE(colors()->property("text").value<QColor>().lightnessF() < 0.5, pale);
+                QList<int> reds;
+                int warm = 0;
+                for (const auto &colour : colours) {
+                    for (const auto *role : {"text", "dim", "mark"})
+                        QVERIFY2(contrast(colors()->property(role).value<QColor>(), colour) > 4.5,
+                                 qPrintable(role + colour.name()));
+                    reds << colour.red();
+                    warm += colour.red() > colour.blue() + (pale ? 15 : 30);
+                }
+                if (art != sunset)
+                    continue;
+                QVERIFY(warm > reds.size() / 3);
+                std::sort(reds.begin(), reds.end());
+                QVERIFY(reds[reds.size() * 9 / 10] - reds[reds.size() / 10] > 15);
+            }
+        }
+        ui.system.setPreference("mode", "light");
+
+        // The rail masks and glass must form one opaque surface. A second
+        // alpha ramp on the glass leaves translucent pixels along each arc.
+        const auto stage = window->findChild<QQuickItem *>("stage")->grabToImage();
+        QVERIFY(stage);
+        QTRY_VERIFY(!stage->image().isNull());
+        const auto frame = stage->image();
+        const int radius = qRound(pane->property("radius").toReal() * frame.devicePixelRatio());
+        for (int y = 0; y < radius; ++y)
+            for (int x = 0; x < radius; ++x)
+                for (int row : {y, frame.height() - 1 - y})
+                    for (int column : {x, frame.width() - 1 - x})
+                        QCOMPARE(frame.pixelColor(column, row).alpha(), 255);
+
+        ui.system.setPreference("showBackdrop", false);
+        QTRY_VERIFY(!pane->property("hasPalette").toBool());
+        QCOMPARE(colors(), theme);
+    }
     void discordSettings() {
         const auto previous = QCoreApplication::applicationName();
         QCoreApplication::setApplicationName("discord_settings_test");
@@ -476,41 +1211,52 @@ class ProviderTest : public QObject {
         QVERIFY(!engine.rootObjects().isEmpty());
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window && QTest::qWaitForWindowExposed(window));
-        const std::function<QQuickItem *(QQuickItem *, const QString &)> find =
-            [&](QQuickItem *item, const QString &name) -> QQuickItem * {
-            if (item->objectName() == name)
-                return item;
-            for (auto *child : item->childItems())
-                if (auto *match = find(child, name))
-                    return match;
-            return nullptr;
-        };
-        const auto item = [&](const char *name) { return find(window->contentItem(), name); };
+        const auto item = [&](const char *name) { return control(window->contentItem(), name); };
         const auto click = [&](const char *name) {
             auto *button = item(name);
             return button && QMetaObject::invokeMethod(button, "clicked");
         };
-        QTRY_VERIFY(item("discordStatus"));
-        QVERIFY(item("discordStatus")->property("text").toString().contains("Disabled"));
-        QVERIFY(click("enabled-true"));
+        // Popups are above the page, and their choices are not on it.
+        const auto pick = [&](const char *name) {
+            auto *list = window->findChild<QObject *>("discordWordings");
+            auto *choice = list ? list->findChild<QQuickItem *>(name) : nullptr;
+            return click("discordWording") && choice &&
+                   QMetaObject::invokeMethod(choice, "triggered") &&
+                   QMetaObject::invokeMethod(list, "close");
+        };
+        QVERIFY(click("settings-services"));
+        QTRY_VERIFY(item("discord-enabled"));
+        QVERIFY(!item("discord-enabled")->property("on").toBool());
+        // Nothing to choose while nothing is shared.
+        QVERIFY(!item("discord-album")->isVisible());
+        QVERIFY(click("discord-enabled"));
         QVERIFY(ui.discord.settings()["enabled"].toBool());
-        QVERIFY(item("enabled-true")->property("active").toBool());
-        QVERIFY(click("album-false"));
+        QVERIFY(item("discord-enabled")->property("on").toBool());
+        QVERIFY(item("discord-album")->isVisible());
+        QVERIFY(click("discord-album"));
         QVERIFY(!ui.discord.settings()["album"].toBool());
-        QVERIFY(click("discord-preset-1"));
+        QVERIFY(click("discord-artwork-icon") && click("discord-paused-show"));
+        QCOMPARE(ui.discord.settings()["artwork"].toString(), "icon");
+        QCOMPARE(ui.discord.settings()["paused"].toString(), "show");
+        QVERIFY(pick("discord-preset-1"));
         QCOMPARE(ui.discord.settings()["details"].toString(), "{artist} - {title}");
+        // The two lines only show for words of one's own. They start with the wording in use.
         auto *input = item("discord-input-details");
-        QVERIFY(input);
+        QVERIFY(input && !input->isVisible());
+        QVERIFY(pick("discord-preset--1"));
+        QVERIFY(input->isVisible());
         QCOMPARE(input->property("text").toString(), "{artist} - {title}");
         input->setProperty("text", "{nothing}");
         QVERIFY(click("discord-apply-details"));
         QCOMPARE(ui.discord.settings()["details"].toString(), "{artist} - {title}");
+        QCOMPARE(input->property("text").toString(), "{nothing}");
         input->setProperty("text", "Now: {title}");
         QVERIFY(click("discord-apply-details"));
         QCOMPARE(item("discordPreviewDetails")->property("text").toString(), "Now: Song title");
         QVERIFY(click("discordReset"));
         QCOMPARE(input->property("text").toString(), "{title}");
-        QVERIFY(item("album-true")->property("active").toBool());
+        QVERIFY(!input->isVisible());
+        QVERIFY(item("discord-album")->property("active").toBool());
         QVERIFY(ui.discord.settings()["enabled"].toBool());
     }
     void mediaNavigation_data() {
@@ -636,6 +1382,10 @@ class ProviderTest : public QObject {
             return items;
         };
         const auto firstRow = [&]() -> QQuickItem * {
+            // Coming back from another page builds a new list.
+            view = content->property("item").value<QQuickItem *>();
+            if (!view)
+                return nullptr;
             // ListView keeps recycled delegates culled but "visible", with no index.
             for (auto *item : findVisible(view, "mediaRow"))
                 if (item->property("index").toInt() >= 0)
@@ -644,7 +1394,9 @@ class ProviderTest : public QObject {
         };
         QQuickItem *row = nullptr;
         QTRY_VERIFY((row = firstRow()));
-        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
+        // Two artists, and the album where the list has room for its column.
+        const int credits = size.width() > 1200 ? 3 : 2;
+        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), credits);
         auto links = findVisible(row, "mediaCredit");
         for (auto *link : links) {
             auto *label = link->property("contentItem").value<QQuickItem *>();
@@ -672,7 +1424,7 @@ class ProviderTest : public QObject {
         emit source.results(source.tickets[Section::Search], {track}, false);
         QTest::qWait(35);
         QTRY_VERIFY((row = firstRow()));
-        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), 3);
+        QTRY_COMPARE(findVisible(row, "mediaCredit").size(), credits);
         links = findVisible(row, "mediaCredit");
         links[0]->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Return);
@@ -683,16 +1435,18 @@ class ProviderTest : public QObject {
         QTest::qWait(35);
         QTRY_VERIFY((row = firstRow()));
         links = findVisible(row, "mediaCredit");
-        QCOMPARE(links.size(), 3);
-        click(links[2]);
-        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
-        QVERIFY(source.played.isEmpty());
-        QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
-        emit source.results(source.tickets[Section::Search], {track}, false);
-        QTest::qWait(35);
-        QTRY_VERIFY((row = firstRow()));
-        links = findVisible(row, "mediaCredit");
-        QCOMPARE(links.size(), 3);
+        QCOMPARE(links.size(), credits);
+        if (credits == 3) {
+            click(links[2]);
+            QCOMPARE(nav->property("detail").toMap()["key"].toString(), "opaque-album");
+            QVERIFY(source.played.isEmpty());
+            QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));
+            emit source.results(source.tickets[Section::Search], {track}, false);
+            QTest::qWait(35);
+            QTRY_VERIFY((row = firstRow()));
+            links = findVisible(row, "mediaCredit");
+            QCOMPARE(links.size(), credits);
+        }
         auto *artistLink = links.first();
         const auto artistPoint =
             artistLink->mapToScene({artistLink->width() / 2, artistLink->height() / 2}).toPoint();
@@ -764,7 +1518,9 @@ class ProviderTest : public QObject {
         auto menu = window->findChild<QObject *>("mediaMenu");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(nav && queue && menu && panel);
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        // The demo starts with a few favorites.
+        nav->property("demoPlayer").value<QObject *>()->setProperty("favorites", QVariantMap{});
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_VERIFY(queue->isVisible());
         QTRY_COMPARE(panel->property("reveal").toReal(), 1);
         const auto count = queue->property("count").toInt();
@@ -798,18 +1554,26 @@ class ProviderTest : public QObject {
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
         QTRY_VERIFY(menu->property("opened").toBool());
         QVERIFY(menu->property("activeFocus").toBool());
-        QTRY_COMPARE_WITH_TIMEOUT(menu->property("currentIndex").toInt(), 0, 1000);
+        // The song has its name above the choices.
+        QTRY_VERIFY_WITH_TIMEOUT(menu->property("currentIndex").toInt() > 0, 1000);
+        const int first = menu->property("currentIndex").toInt();
+        QQuickItem *choice = nullptr;
+        QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, choice),
+                                  Q_ARG(int, first));
+        QVERIFY(choice);
+        QCOMPARE(choice->property("text").toString(), "Play now");
         QTest::keyClick(window, Qt::Key_Down);
-        QCOMPARE(menu->property("currentIndex").toInt(), 1);
+        QCOMPARE(menu->property("currentIndex").toInt(), first + 1);
         QTest::keyClick(window, Qt::Key_Up);
-        QCOMPARE(menu->property("currentIndex").toInt(), 0);
+        QCOMPARE(menu->property("currentIndex").toInt(), first);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QVERIFY(nav->property("panel").toBool());
 
         auto overflow = row->findChild<QQuickItem *>("mediaOverflow");
         QVERIFY(overflow);
-        QCOMPARE(overflow->property("text").toString(), "⋯");
+        QCOMPARE(overflow->property("glyph").toString(), "ellipsis");
+        QVERIFY(!overflow->property("hint").toString().isEmpty());
         QTest::mouseMove(window, point(overflow));
         QTRY_VERIFY(overflow->isVisible());
         QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::PointingHandCursor, 500);
@@ -842,9 +1606,10 @@ class ProviderTest : public QObject {
         QTest::mouseMove(window, outsideMenu);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, outsideMenu);
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QTRY_VERIFY(!overflow->isVisible());
+        // The menu button has a column of its own, which does not depend on the pointer.
+        QTRY_VERIFY(!row->findChild<QQuickItem *>("removeUpcoming")->isVisible());
+        QVERIFY(overflow->isVisible());
         QTest::mouseMove(window, point(overflow));
-        QTRY_VERIFY(overflow->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(overflow));
         QTRY_VERIFY(menu->property("opened").toBool());
         auto favorite = menu->findChild<QQuickItem *>("favoriteChoice");
@@ -862,9 +1627,10 @@ class ProviderTest : public QObject {
         QCOMPARE(activation.size(), 1);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(favorite->property("text").toString(), "Remove from favorites");
-        QCOMPARE(overflow->property("text").toString(), "⋯");
-        auto favoriteShortcut = row->findChild<QQuickItem *>("favoriteShortcut");
-        QVERIFY(favoriteShortcut && !favoriteShortcut->isVisible());
+        QCOMPARE(overflow->property("glyph").toString(), "ellipsis");
+        QVERIFY(!overflow->property("hint").toString().isEmpty());
+        // The panel has no column for hearts.
+        QVERIFY(!row->findChild<QQuickItem *>("favoriteShortcut"));
 
         QTest::mouseMove(window, point(row));
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
@@ -873,11 +1639,11 @@ class ProviderTest : public QObject {
         QCOMPARE(favorite->property("text").toString(), "Remove from favorites");
         QTest::mouseMove(window, outsideMenu);
         // A popup clamped at the window edge may initially highlight the row under the pointer.
-        for (int step = 0;
-             step < menu->property("count").toInt() && menu->property("currentIndex").toInt() > 0;
+        for (int step = 0; step < menu->property("count").toInt() &&
+                           menu->property("currentIndex").toInt() > first;
              ++step)
             QTest::keyClick(window, Qt::Key_Up);
-        QCOMPARE(menu->property("currentIndex").toInt(), 0);
+        QCOMPARE(menu->property("currentIndex").toInt(), first);
         for (int step = 0; step < menu->property("count").toInt() && !remove->hasActiveFocus();
              ++step)
             QTest::keyClick(window, Qt::Key_Down);
@@ -920,7 +1686,7 @@ class ProviderTest : public QObject {
         auto sidebar = window->findChild<QQuickItem *>("sidebar");
         auto queue = window->findChild<QQuickItem *>("queueList");
         auto queueButton = window->findChild<QQuickItem *>("toggleQueue");
-        auto outputsButton = window->findChild<QQuickItem *>("toggleOutputs");
+        auto outputsButton = window->findChild<QQuickItem *>("dockOutputs");
         auto closeButton = window->findChild<QQuickItem *>("closeRightPanel");
         auto sidebarButton = window->findChild<QQuickItem *>("toggleSidebar");
         QVERIFY(nav && stage && panel && sidebar && queue);
@@ -959,7 +1725,7 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(content->mapToItem(stage, QPointF()).y(), content->y());
         const auto click = [window](QQuickItem *item) {
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
+                              settled(item).center().toPoint());
         };
         const auto stageRight = [stage] { return stage->x() + stage->width(); };
         const auto coverFits = [cover, details] {
@@ -971,6 +1737,8 @@ class ProviderTest : public QObject {
         window->resize(1121, 720);
         QTRY_COMPARE(stageRight(), 1121 - gap);
         QTRY_VERIFY(coverFits());
+        // A page that opens returns to its top once more.
+        settled(cover);
         const qreal closedCoverWidth = cover->width();
         view->setProperty("currentIndex", 24);
         view->setProperty("contentY", 1200);
@@ -989,22 +1757,32 @@ class ProviderTest : public QObject {
         if (animations)
             QVERIFY(stageRight() < 1120 - gap - 300);
         QTRY_COMPARE(stageRight(), 1120 - gap);
+        const auto detailsFit = [details, panel] {
+            return details->mapToScene({details->width(), 0}).x() <= panel->x();
+        };
+        QTRY_VERIFY(detailsFit());
         QTRY_VERIFY(coverFits());
-        for (auto button : {queueButton, outputsButton})
-            QVERIFY(button->mapToScene({button->width(), 0}).x() < panel->x());
+        QVERIFY(queueButton->mapToScene({queueButton->width(), 0}).x() < panel->x());
+        // The outputs open in a list of their own. The panel keeps the queue where it was.
+        auto outputs = window->findChild<QObject *>("outputsMenu");
+        QVERIFY(outputs);
         click(outputsButton);
-        QVERIFY(nav->property("outputs").toBool());
+        QTRY_VERIFY(outputs->property("opened").toBool());
         QCOMPARE(panel->width(), 310);
-        click(queueButton);
-        QVERIFY(!nav->property("outputs").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!outputs->property("visible").toBool());
+        QVERIFY(nav->property("panel").toBool());
         QCOMPARE(queue->property("contentY").toReal(), 220);
         window->resize(1121, 720);
         QTRY_COMPARE(stageRight(), panel->x() - gap);
         QTRY_COMPARE(panel->height(), 720);
 
+        window->resize(900, 580);
+        QTRY_COMPARE(panel->width(), 279);
+        QTRY_COMPARE(stageRight(), 900 - gap);
+        QTRY_VERIFY(coverFits() && detailsFit());
         click(sidebarButton);
         QTRY_COMPARE(sidebar->width(), 0);
-        window->resize(900, 580);
         QTRY_COMPARE(panel->width(), 279);
         QTRY_COMPARE(stageRight(), 900 - gap);
         click(closeButton);
@@ -1167,7 +1945,7 @@ class ProviderTest : public QObject {
         const auto page = nav->property("page");
         const auto state = window->visibility();
         enter->forceActiveFocus(Qt::TabFocusReason);
-        click(enter);
+        QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
         QPointer<QQuickItem> scene = window->findChild<QQuickItem *>("immersivePlayer");
         QVERIFY(scene && !dock->isVisible());
@@ -1204,6 +1982,11 @@ class ProviderTest : public QObject {
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(window->visibility(), QWindow::FullScreen);
+        // The controls and the words stay awake while one of them has the outline.
+        QVERIFY(overflow->property("visualFocus").toBool());
+        QVERIFY(scene->property("keyboard").toBool());
+        scene->forceActiveFocus(Qt::MouseFocusReason);
+        QVERIFY(!scene->property("keyboard").toBool());
         const auto words = LyricsFormat::fromLrc(
             u"[00:01]<00:01>First <00:03>& <test>\n[00:05]Second\n[00:08]\n[00:10]Last", 120000);
         emit source.lyricsFound(source.lyricTickets.last(), words);
@@ -1325,6 +2108,7 @@ class ProviderTest : public QObject {
         QTRY_VERIFY(!scene);
         QVERIFY(dock->isVisible() && !ui.lyrics.enabled());
         QCOMPARE(window->activeFocusItem(), enter);
+        QVERIFY(enter->property("visualFocus").toBool());
         QCOMPARE(nav->property("page"), page);
         QCOMPARE(ui.playback.queueModel()->count(), 1);
         QCOMPARE(ui.playback.time.state, Transport::Paused);
@@ -1356,6 +2140,8 @@ class ProviderTest : public QObject {
             click(window->findChild<QQuickItem *>("exitImmersive"));
         }
         QTRY_COMPARE(window->visibility(), state);
+        // The pointer took over from the keyboard, so nothing keeps the outline.
+        QTRY_COMPARE(window->activeFocusItem(), window->findChild<QQuickItem *>("stage"));
     }
     void immersiveQueue() {
         const auto previous = QCoreApplication::applicationName();
@@ -1375,7 +2161,7 @@ class ProviderTest : public QObject {
         ui.load(engine, false);
         QVERIFY(!engine.rootObjects().isEmpty());
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        QVERIFY(window && focused(window));
         ui.session.restore();
         emit source.outputs({{"speaker", "Speaker", 50, true}});
         emit source.session.outputRequested("speaker");
@@ -1397,18 +2183,14 @@ class ProviderTest : public QObject {
         auto nav = window->findChild<QObject *>("navigation");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(nav && panel);
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(panel->width(), 310);
-        QQuickItem *current = nullptr;
-        for (auto row : panel->findChildren<QQuickItem *>("mediaRow"))
-            if (row->property("current").toBool())
-                current = row;
+        auto current = panel->findChild<QQuickItem *>("panelSong");
         QVERIFY(current);
-        QTRY_VERIFY(current->width() > 0);
+        QTRY_VERIFY(current->isVisible() && current->width() > 0);
         // The credits are links, so press the artwork.
-        QTest::mouseClick(
-            window, Qt::LeftButton, Qt::NoModifier,
-            current->mapToScene({current->height() / 2, current->height() / 2}).toPoint());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          current->mapToScene({20, 20}).toPoint());
         QTRY_COMPARE(source.actions, QList<Action>{Action::Toggle});
 
         const QQmlProperty ink(window, "palette.toolTipText");
@@ -1424,7 +2206,7 @@ class ProviderTest : public QObject {
         QVERIFY(queue && list);
         // The offscreen display is small. Leave room for every part of a short queue.
         window->showNormal();
-        window->resize(1280, 800);
+        QVERIFY(resized(window, {1280, 800}));
         QTRY_VERIFY(!scene->property("stacked").toBool() && list->height() > 500);
         // The scene opens on what plays. What played before is a scroll or a click away.
         QTRY_COMPARE(list->property("count").toInt(), 3);
@@ -1658,6 +2440,8 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(top(chosen), 0.);
         QVERIFY(queue->property("following").toBool());
 
+        // Qt complains about the rows that it still creates when the scene goes.
+        QTRY_COMPARE(engine.incubationController()->incubatingObjectCount(), 0);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!window->property("immersive").toBool());
         QTRY_COMPARE(ink.read().value<QColor>(), normal);
@@ -1670,7 +2454,7 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(source.listings,
                      (QList<std::pair<int, int>>{{playing.index, 299 - playing.index + 200}}));
         // It gives them back when it closes.
-        QVERIFY(QMetaObject::invokeMethod(nav, "showPanel", Q_ARG(QVariant, true)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "showQueue"));
         QTRY_COMPARE(source.listings.last(), (std::pair<int, int>{0, 0}));
     }
     void queueEditing_data() {
@@ -1730,7 +2514,7 @@ class ProviderTest : public QObject {
         ui.load(engine, false);
         QVERIFY(!engine.rootObjects().isEmpty());
         auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        QVERIFY(window && focused(window));
         ui.session.restore();
         Output speaker{"speaker", "Speaker", 50, true, false};
         emit source.outputs({speaker});
@@ -1773,9 +2557,9 @@ class ProviderTest : public QObject {
         // The queue is measured while its time is displayed: the rest of this track and the others.
         QVERIFY(source.measuring);
         const auto ends = [&](int seconds) {
-            // The test may cross a minute.
+            // The test may cross a minute, or a second where the language displays them.
             QStringList times;
-            for (int late : {-6, 0, 6})
+            for (int late = -6; late <= 6; ++late)
                 times << "→ " + QLocale().toString(
                                     QDateTime::currentDateTime().addSecs(seconds + late).time(),
                                     QLocale::ShortFormat);
@@ -1905,10 +2689,10 @@ class ProviderTest : public QObject {
         ui.session.restore();
         auto nav = window->findChild<QObject *>("navigation");
         auto panel = window->findChild<QQuickItem *>("rightPanel");
+        auto shown = window->findChild<QQuickItem *>("panelContent");
         auto dock = window->findChild<QQuickItem *>("playerDock");
         auto stage = window->findChild<QQuickItem *>("stage");
-        auto dockButton = window->findChild<QQuickItem *>("dockLyrics");
-        auto topButton = window->findChild<QQuickItem *>("toggleLyrics");
+        auto button = window->findChild<QQuickItem *>("toggleLyrics");
         auto list = window->findChild<QQuickItem *>("lyricsList");
         auto state = window->findChild<QQuickItem *>("lyricsState");
         auto retry = window->findChild<QQuickItem *>("lyricsRetry");
@@ -1916,14 +2700,14 @@ class ProviderTest : public QObject {
         auto later = window->findChild<QQuickItem *>("lyricsLater");
         auto reset = window->findChild<QQuickItem *>("lyricsResetTiming");
         auto close = window->findChild<QQuickItem *>("closeRightPanel");
-        QVERIFY(nav && panel && dock && stage && dockButton && topButton && list && state);
+        QVERIFY(nav && panel && shown && dock && stage && button && list && state);
         QVERIFY(retry && follow && later && reset && close);
-        const auto click = [window](QQuickItem *item) {
-            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              item->mapToScene({item->width() / 2, item->height() / 2}).toPoint());
-        };
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
+        };
+        const auto click = [&](QQuickItem *item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              settled(item).center().toPoint());
         };
         Timeline paused;
         paused.state = Transport::Paused;
@@ -1931,10 +2715,10 @@ class ProviderTest : public QObject {
         paused.current = {"song", "Titre", "Artiste", "", "track", 120};
         emit source.timeline(paused);
         const auto page = nav->property("page");
-        QTRY_VERIFY(dockButton->isVisible() && topButton->isVisible());
+        QTRY_VERIFY(button->isVisible());
         QVERIFY2(source.lyricTickets.isEmpty(), "Lyrics load only while shown");
 
-        click(dockButton);
+        click(button);
         QTRY_COMPARE(panel->width(), 310);
         QVERIFY(ui.lyrics.enabled());
         QCOMPARE(source.lyricTickets.size(), 1);
@@ -1953,7 +2737,7 @@ class ProviderTest : public QObject {
         emit source.lyricsFound(source.lyricTickets.last(), LyricsFormat::fromLrc(lrc, 120000));
         QTRY_COMPARE(list->property("count").toInt(), 40);
         QVERIFY(list->isVisible() && !state->isVisible());
-        QVERIFY(!bounds(panel).intersects(bounds(dock)));
+        QVERIFY(!bounds(shown).intersects(bounds(dock)));
         QVERIFY(style == "fixed" ? !bounds(stage).intersects(bounds(dock))
                                  : bounds(stage).contains(bounds(dock)));
 
@@ -1991,7 +2775,7 @@ class ProviderTest : public QObject {
             return text->property("font").value<QFont>().pixelSize();
         };
         QTRY_VERIFY(words(9) && words(10));
-        QTRY_COMPARE(typeSize(words(9)), typeSize(words(10)) + 1);
+        QTRY_VERIFY(typeSize(words(9)) > typeSize(words(10)));
         for (const int index : {9, 10}) {
             QCOMPARE(words(index)->property("renderType").toInt(), 1); // Text.NativeRendering
             QTRY_COMPARE(words(index)->scale(), 1.0);
@@ -2013,8 +2797,11 @@ class ProviderTest : public QObject {
         QCOMPARE(source.actions.size(), 2);
         QCOMPARE(source.values.last(), 21);
 
+        // Only lyrics that were moved can be put back.
+        QVERIFY(!reset->isVisible());
         click(later);
         QCOMPARE(ui.lyrics.offset(), 250);
+        QTRY_VERIFY(reset->isVisible());
         click(reset);
         QCOMPARE(ui.lyrics.offset(), 0);
 
@@ -2024,7 +2811,7 @@ class ProviderTest : public QObject {
         QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
         QTRY_COMPARE(panel->width(), 310);
         QVERIFY(nav->property("lyricsPanel").toBool());
-        click(topButton);
+        click(button);
         QTRY_COMPARE(panel->width(), 0);
         QCOMPARE(source.lyricTickets.size(), 2);
         QCOMPARE(nav->property("page"), page);

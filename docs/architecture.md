@@ -4,7 +4,7 @@
 
 ## V1 implementation
 
-Music Assistant is the only production adapter in V1. The application starts on the settings page when the source is offline. Appearance preferences and demo mode work without a server.
+Music Assistant is the only production adapter in V1. Without a saved server, the application starts on a welcome page that shows the login form of the source. With one, it starts on the settings until the server answers. Appearance preferences and demo mode work without a server.
 
 Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle provider communication and desktop media controls. QML consumes QObject and QAbstractListModel directly. The window uses Qt platform plugins, which allows the same application to run under Hyprland on Wayland or through XCB under XWayland.
 
@@ -16,6 +16,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/session.*` | Implements the Music Assistant WebSocket session, authentication, request correlation, partial results, timeouts, and reconnects. |
 | `src/tls.*` | Handles certificate trust for the session and artwork requests. |
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
+| `src/maartist.cpp`, `src/maalbum.cpp` and `src/malisting.*` | Build the whole page of an artist or an album from the library and the music services. See [complete artists and albums](#complete-artists-and-albums). |
 | `src/playback.*` | Manages the selected output, commands, queue, and position estimates using a monotonic clock. |
 | `src/shelves.*` | Defines the `ShelfProducer` contract and its two producers: the active source's own shelves and the library shelves built by Sillage. See [home page](#home-page). |
 | `src/home.*` | Composes producers into the `home` model, keeps shelf identity across refreshes and loads shelf items with bounded concurrency. |
@@ -29,21 +30,52 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and local routing. |
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
 | `src/mpris.*` | Exposes MPRIS 2.2 metadata, capabilities, changed properties, `Seeked`, and commands on D-Bus. Checks commands before they reach `Playback`. |
+| `src/covertones.*` | Finds the two colours that lead a cover, for the columns. |
 | `src/artwork.*` | Copies the current artwork into a private, bounded cache so that desktop clients read a local file without provider credentials or certificate decisions. |
 | `src/discordipc.*` | Finds the local Discord socket, checks that its owner is the current user, frames messages and reconnects with a backoff from 1 to 60 seconds. |
 | `src/presence.*` | Builds the activity from the timeline and the user's choices: templates, field limits and the public address filter. |
 | `src/discord.*` | Persists the settings, follows `Playback`, groups updates and applies the rate limit of five per 20 seconds. |
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
+| `ui/PlayerState.qml` and `ui/DemoPlayer.qml` | What plays, what the source allows and the queue around it, which `Navigation` extends. The demo has a queue of its own. See [playing](#playing). |
+| `ui/Dock.qml`, `ui/DockSong.qml`, `ui/DockLight.qml` and `ui/VolumeControl.qml` | The player: the song on the left, the progress above the transport in the middle, the volume and the outputs on the right. In a narrow window the progress takes the whole width above the three groups. `DockLight` is the light behind a fixed player. |
+| `ui/PageToolbar.qml` | The sidebar and the history on the left, the queue and the lyrics on the right above the column that they open, in glass groups over the scrolling page. The home page adds a refresh, because the other pages follow the library by themselves. |
+| `ui/PopupGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, and the small blurred picture that it shares with the toolbar. |
+| `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
+| `ui/GlassDialog.qml` | A question in the middle of the window, on glass, with its buttons. The playlist dialogs and the certificate prompt are made of it. |
+| `ui/ClickFocus.qml` | Takes the focus of the keyboard away from what was clicked. See [keyboard and mouse](#keyboard-and-mouse). |
+| `ui/Segments.qml` and `ui/KeyCap.qml` | A choice between a few values side by side, and the drawing of a key. |
+| `ui/Preferences.qml`, `ui/SettingsState.qml` and `ui/*Settings.qml` | The settings in four tabs, the tab that shows, and the content of each. See [settings and first launch](#settings-and-first-launch). |
+| `ui/SettingsTab.qml`, `ui/SettingRow.qml` and `ui/SettingLine.qml` | A tab, one subject with its name on the left, and one option on a line. `Toggle`, `Segments`, `TextAction` and `PictureChoices` are the controls that go there. |
+| `ui/PictureChoices.qml` and `ui/WindowSketch.qml` | Choices shown by a small drawing of the window, in the colours of the theme. |
+| `ui/WelcomePage.qml` | The window of a first launch, around the login form of the source. |
+| `ui/SidebarContent.qml` | Search, destinations, playlists, settings and connection status, inside the resizable navigation column. |
+| `ui/ColumnSurface.qml` and `ui/ColumnEdge.qml` | Background of the navigation and the open panel, and its continuation around the page. |
 | `ui/HomePage.qml` and `ui/HomeShelf.qml` | Home page and shelf renderer: row, grid and list layouts, per-shelf loading and failure, **See all**, and restoration of the page and rail positions. |
-| `ui/PlaylistStore.qml`, `ui/PlaylistDialogs.qml` and `ui/PlaylistDialog.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
-| `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page, reply store and best-match policy. See [search](#search). |
+| `ui/StationCard.qml` and `ui/StationArt.qml` | A station on the home page, as a wide card, a tile or a low strip, and its artwork, drawn by `station.frag`. The same artwork makes the band of a playlist. |
+| `ui/PageTitle.qml` and `ui/HeaderAnchor.qml` | The title of the home, library and settings pages, and the rule that keeps a page at its beginning when its header changes height. |
+| `ui/SongRow.qml`, `ui/SongColumns.qml` and `ui/SongNames.qml` | A song on one line, the place of each of its columns, and their names above the list. See [lists of songs](#lists-of-songs). |
+| `ui/TitleText.qml` | A title and its version, such as "Live", on one line. See [versions of a title](#versions-of-a-title). |
+| `ui/PlayButton.qml` | The round play button of a card, which pauses what it started. |
+| `ui/ListEnd.qml` and `ui/Retry.qml` | The end of a list: more is coming, it did not come, or there is nothing. **Try again** asks the source once more. |
+| `ui/EntityHeader.qml`, `ui/EntityActions.qml`, `ui/FactLine.qml` and `ui/Portrait.qml` | The top of an album, an artist, a playlist or a song: picture, name, facts that may lead to another page, and buttons. An artist without a picture shows initials. |
+| `ui/CoverZoom.qml` | The picture at the top of a page, as large as the window allows. See [menus and dialogs](#menus-and-dialogs). |
+| `ui/PageHead.qml` | The title of a library page, with the size of the library and the actions of the page. |
+| `ui/MediaCard.qml`, `ui/CardCover.qml`, `ui/AlbumCard.qml` and `ui/ArtistCard.qml` | What every card shares: the click, the keyboard and the menu. Then a cover with its play button, and the cards made of them. |
+| `ui/LibraryGrid.qml`, `ui/PlaylistCard.qml` and `ui/Halo.qml` | The pages of albums, artists and playlists, a playlist as a wide band, and the light or the shadow of a cover. See [library pages](#library-pages). |
+| `ui/CardShelf.qml` and `ui/ShelfHead.qml` | One row of cards that fills the width of a page, and the title of a section with **See all**. |
+| `ui/ArtistPage.qml`, `ui/Artist.js`, `ui/ArtistPhoto.qml`, `ui/ArtistBanner.qml`, `ui/LatestRelease.qml` and `ui/Story.qml` | Page of an artist: order of the releases, wide photo, name on the photo, latest release and biography. See [artist page](#artist-page). |
+| `ui/PlaylistStore.qml` and `ui/PlaylistDialogs.qml` | Playlist rights and edits for the interface, including demo playlists kept in memory, and the dialogs that choose, name and delete a playlist. |
+| `ui/Search*.qml`, `ui/TopMatch.qml` and `ui/Search.js` | Suggestion selector, results page with its closest result, reply store and best-match policy. See [search](#search). |
 | `ui/Scrub.qml`, `ui/WaveformBars.qml` and `ui/MusicalFacts.qml` | Progress bar with the optional waveform, its generic bar renderer, and tempo and key under the current track in the queue panel. |
-| `ui/TrackDetail.qml` | Song page: header, credits, artists and albums, then tempo, key and Camelot tiles, the waveform, seekable while the track plays, and the editions the source can play. Opened from **Go to song** in the media menu or with Ctrl+I for the current track. |
+| `ui/TrackDetail.qml`, `ui/SongSpecs.qml` and `ui/SongWave.qml` | Song page: the header with each value under its name, then the waveform, seekable while the song plays, with tempo, key and Camelot code. Opened from **Go to song** in the media menu or with Ctrl+I for the current song. See [song page](#song-page). |
 | `src/credits.*` and `src/creditsengine.*` | MusicBrainz documents and matching rules, and the engine that asks for the credits of the song on the page. They depend on no provider. |
-| `ui/SongCredits.qml`, `ui/PersonRow.qml` and `ui/SectionCard.qml` | Credits by group, a person with their roles, and the card around each section of the page. |
+| `ui/SongCredits.qml` and `ui/SongEditions.qml` | Credits, one row for each role with everyone who had it, and the editions that the source can play. |
 | `ui/ImmersivePlayer.qml`, `ui/ImmersiveArtwork.qml`, `ui/ImmersiveCard.qml` and `ui/ImmersiveQueue.qml` | Fullscreen player: layout, artwork scene, playback card, and the whole queue around the current track. `QueueHead`, `QueueFold`, `ClearQueue`, `TimeLeft`, `GlassButton` and `WheelScroll` are its parts. See [fullscreen player](#fullscreen-player). |
 | `ui/QueueMover.qml` and `ui/QueueSlide.qml` | Queue reordering for both queue views: the drag, its gap, edge scrolling and cancellation, and the offset of each row. See [queue reordering](#queue-reordering). |
-| `ui/LyricsPanel.qml` and `ui/LyricLine.qml` | Lyrics panel beside the queue and outputs panels, with timing controls, follow mode and line delegates. |
+| `ui/SidePanel.qml`, `ui/PanelSong.qml` and `ui/PanelRest.qml` | The panel on the right: the song that plays, then the queue or the lyrics, or why there is nothing to list. See [side panel](#side-panel). |
+| `ui/SleepButton.qml` | Stops the playback after the current track, in the queue panel and in fullscreen. |
+| `ui/QueuePanel.qml` and `ui/QueueRow.qml` | The upcoming songs in the panel. |
+| `ui/LyricsList.qml` and `ui/LyricLine.qml` | The lines of the lyrics, how they follow the song and how they answer. `LyricsPanel` with `PanelLine` shows them in the panel, and `ImmersiveLyrics` with `ImmersiveLine` on the fullscreen scene. |
 | `ui/T.qml` | Maps validated theme values and local preferences to shared palette, metrics, typography, and motion. |
 
 ### Queue reordering
@@ -53,6 +85,12 @@ A source with `Feature::QueueReordering` marks the entries that can change place
 `Playback` shows a move at once over the last reported entries and sends one request at a time. Further steps of the same entry join into one request while the first one waits. A refusal restores the reported order and discards the waiting moves, as does a lost connection or another output. While the source still has unlisted upcoming entries, nothing goes behind the last listed one, because the entry that follows is unknown.
 
 The list model does not change during a drag. `QueueSlide` offsets the rows to open a gap, and a copy of the row follows the pointer, so a cancelled drag leaves nothing to undo and nothing is sent before the drop. The drag area lies behind the rows, whose clicks and links keep working. Fingers on a touch screen still scroll the list.
+
+### Song page
+
+The page has no frames. The header is the one of an album, with the artists, the album, the year and the length under their names. The day of the release is in the tooltip of the year. `SongWave` keeps the place of the waveform with a flat line while the answer is on its way, and takes no room when the source has none. The credits stand beside the editions, or above them when the page is narrower than 760 px. The albums of the song take as many rows as they need.
+
+A source that knows less gets a shorter page: no waveform, facts, editions or albums, and no empty section in their place.
 
 ### Song credits
 
@@ -70,7 +108,7 @@ Albums come from the provider: `Section::Detail` with a track key returns the al
 
 The home page separates three roles. Producers decide which shelves exist and what they contain. `Home` composes them into one ordered model. `HomePage.qml` and `HomeShelf.qml` render that model and know nothing about the producers.
 
-A `Shelf` (`src/provider.h`) carries an ID that is stable within its producer, a title, an optional subtitle, an optional origin naming the service that supplied the content, a layout hint and an optional `Section` for **See all**. The hint is `Automatic`, `Row`, `Grid` or `List`. The renderer shows rows as a horizontal rail, grids as at most two rows and lists as at most five track rows. `Automatic` is rendered as a row. **See all** appears only when the shelf names a library section, which shows the complete content. A shelf without one never pretends to have more.
+A `Shelf` (`src/provider.h`) carries an ID that is stable within its producer, a title, an optional subtitle, an optional origin naming the service that supplied the content, a layout hint and an optional `Section` for **See all**. The hint is `Automatic`, `Row`, `Grid` or `List`. The renderer shows rows as a horizontal rail, grids as at most two rows and lists as at most five track rows. `Automatic` is rendered as a row. **See all** appears only when the shelf names a library section, which shows the complete content, and has more items than it shows at once. A shelf without a section never pretends to have more.
 
 Items are ordinary `Media` values, so a shelf can mix kinds. `Media::playable` and `Media::browsable` record actions the source confirmed. When unset, an item keeps the behavior of its kind. An item with `browsable == false` has no detail page: it plays when clicked and its menu offers no **Open details**. An item with `playable == false` shows no play button and cannot be queued. A `station` is a continuous stream: it plays but is never queued and offers no favorite or dislike. This leaves room for non-playable informational items without changing the contract.
 
@@ -85,7 +123,18 @@ Items are ordinary `Media` values, so a shelf can mix kinds. `Media::playable` a
 
 A shelf loads its items when its delegate is created. The view keeps delegates for one screen beyond the visible area, so shelves further down wait until the user scrolls toward them. At most four shelves load at once and the rest wait in a queue. Items are deduplicated by key within a shelf, items without a key are dropped and each shelf keeps at most 24. A shelf that returns nothing is hidden. A failed load shows **This section could not be loaded.** with **Try again**, or keeps the previous items and marks the page incomplete. Late answers carry an unknown ticket and are ignored. Losing the session clears the page.
 
-`Navigation` keeps the page position when the user opens an item and comes back, including the horizontal offset of each rail. A library update refreshes the shelves in place without moving the page. Playback is independent of the home model, so neither a refresh nor a failure interrupts it. Demo mode calls `home.preview()` with fixed shelves from `ui/Demo.js` instead of listing producers.
+`Home::outcome` sums the shelves up. It is `ready` as soon as one of them has items, `loading` until then, and `empty` when all of them answered with nothing. When nothing came at all and nothing is still expected it is `failed`, then `retrying` while the page asks again. In these last two states the page hides its shelves and says it once, with one **Try again**. An empty library gets one sentence too.
+
+For each populated shelf, `Home` exposes the kind that all items share, or nothing when they differ. Radios count as stations. `HomeShelf` uses that role on horizontal rows, at any position in the producer's order. Mixed rows, grids and lists keep their normal cards.
+
+- In a row of stations, the first card is wide. Its artwork stands on the right and dissolves into a tint of its own colours, under the name and a **Listen** button. The next cards are tiles with the name at the bottom. When the row is narrower than 700 px, all of them become low strips.
+- In a row of artists, each portrait has only a name. The library, search and artist pages use the same cards and allow two lines for each text.
+
+A window under 700 px in height uses the small titles, cards and gaps of compact density (`T.tight`), and strips for stations. This leaves room for two rows above the player.
+
+`station.frag` draws a station card in one pass, with its rounded outline. The tint is the average of the artwork, read from a 32 × 32 layer that is drawn once per image, with a bounded luminance. On a tile, a veil darkens the bottom. It gets denser where the artwork is light behind the text, and what still shines through is dimmed around the label. The text is white in both themes. Software rendering uses plain gradients.
+
+`Navigation` keeps the page position when the user opens an item and comes back, including the horizontal offset of each rail. A library update refreshes the shelves in place without moving the page. Playback is independent of the home model, so neither a refresh nor a failure interrupts it. Demo mode calls `home.preview()` with fixed shelves from `ui/Demo.js`. Preview updates reuse the item models when the shelf IDs and order are unchanged.
 
 ### Search
 
@@ -93,9 +142,11 @@ The text in the search field is a draft. `Navigation.query` and `Navigation.cate
 
 `SearchStore` keeps the eight most recent replies, keyed by query, for the selector and the results page. A draft waits 300 ms. Submitting it reuses the pending or answered request. A reply can only fill the entry of its own ticket, so a late reply never replaces newer results. A library change or disconnection drops the cache. The committed results then refresh in place.
 
-`Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters and says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
+`Provider::searchScope()` declares the result kinds and the per-kind cap. The page offers only those filters, and its last line says when a category reached the cap. Search has no pagination: a provider that returns `more` gets a note that results are missing.
 
-Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Nothing is highlighted when no title qualifies. Suggestions list that match first, then take up to six results in turn from each kind.
+Sources rank results within a kind, not across kinds. The closest title match ignores case, accents and repeated spaces. A title equal to the query wins over a title that starts with it, which requires at least three characters. Ties go to artist, album, track, then playlist, then source order. Suggestions list that match first, then take up to six results in turn from each kind.
+
+The **All** page starts with the closest result beside four songs, and does not repeat it under its own kind. When no title qualifies, the songs take the whole width, with the columns of a library page. Artists, albums and playlists follow in one row each, and **See all** opens the filter of that kind.
 
 ### Playlist editing
 
@@ -143,13 +194,125 @@ Providers set `Media::publicArt` and `Media::publicLink` only for addresses anyo
 
 ### Rendering and themes
 
-[Cider](https://cider.sh/) influenced the sidebar, artwork-led detail views, floating playback controls, and queue. At 1120 px and below, the queue overlays the content. A single player host either floats inside the stage or reserves a full-width strip outside the sidebar, page and panels. The backdrop requests a 128 × 128 artwork sample for blur or up to 768 × 768 for clear artwork. Only the accelerated blur path loads Qt Quick Effects. Disabling the backdrop clears its image source and unloads the effect. For #9, compare idle and scrolling CPU, GPU time and memory at the same window size and scale with both player styles, blur on and off, and artwork disabled. Include panel transitions and changes of artwork. Blur adds rendering passes and intermediate textures, while the clear path requests a larger decode. Rounded covers use a compiled shader and an intermediate texture for each visible cover. The software renderer omits this mask.
+In a window of 1120 px or less, the right panel floats inside the page. See [side panel](#side-panel). A single player host either floats inside the stage or lies on the frame of the window. See [player](#player).
+
+PageGlass uses the fullscreen softening shader to derive a 32 × 32 palette from a 128 px sample of the detail page's own artwork. The atmosphere shader stretches colours from the perimeter through the fullscreen folds. A 256 × 256 half-float layer caches the field. The page shader refracts it at the rim and diffuses neighbouring colours when blur is enabled. The central pane has no grain.
+
+`PageGlass` stacks three of these backgrounds: one in the colours of the theme and two that take turns to hold a cover. The next cover loads behind the current colours, then fades in over them within `T.slow`. The current colours stay for 400 ms at most, so a slow or missing picture leads to the theme. A page whose cover is not known yet counts as `awaiting` and keeps them too. Only the backgrounds that show are drawn, and one that has faded out releases its picture.
+
+`glassSeed` selects a position in the 120-second cycle. Fixed and Random hold that position across navigation. Random draws once per window or on demand. Keeping a pattern saves its position as Fixed. The motion timer runs only for Animated with full motion, a nonzero tint and a visible, non-minimized accelerated pane. Its 34 ms interval limits updates on high-refresh screens. The fullscreen clock remains independent.
+
+A page tinted by a cover stays dark in a dark window and light in a light one, whatever the cover. `page.frag` holds the colours of the cover between two extremes, the page behind a white cover and the page behind a black one, and `Theme::pageInk` picks inks that stay readable on both. A dark page dims bright colours along one curve instead of clipping them. A pale page lets a share of them through its paper. The inks therefore never wait for the picture and never change between two covers. The accent keeps its hue and moves until it stands out on the harder extreme.
+
+Home, search, settings, collections and missing covers use the theme background, accent and reflection. Turning off artwork clears the source. Software rendering uses a static theme gradient.
+
+Pages fill the stage and scroll behind the toolbar and the floating player. Each page keeps the room for them inside its own content, `T.pageTop` above and `T.pageBottom` below. The large page titles start a little higher, at `T.titleTop`, and so do not move from one page to the next. Keyboard focus, restored positions and `ThemeScrollAnchor` take these two strips into account.
+
+`PageToolbar` draws nothing between its groups. One texture holds the strip of the page under them, `frost.frag` blurs it at a sixth of its size and `glass.frag` draws each group from the result. The glass follows the theme: dark under light icons, light under dark ones. The textures update only when the page changes. With blur off or software rendering, the groups use a solid fill. The buttons and the player stop clicks from reaching the page and let the wheel through.
+
+`PopupGlass` is the background of what opens over the window. `Frost` keeps a picture of what lies under it at a ninth of its size, blurs it with `frost.frag`, and `popup.frag` draws the pane and its shadow in one pass. The pane dims what shows through, or lightens it in a light theme, until both text colours of the theme keep a contrast of 4.5:1. Colours that respect this bound stay as they are. With blur off, nothing shows through. The software renderer draws a plain pane with a line around it. Behind a dialog the window is dimmed, and the glass takes the same veil so that it looks as if it lay above it.
+
+`Theme::columnColors` returns three colours for each column, from top to bottom, and the colour of the window around the page. The navigation and the open panel take the same two hues in opposite order. The function limits the tint for text and focus contrast. Solid columns use the sidebar colour everywhere. `ColumnEdge` continues a docked column under the page. The tint stays whole around the corners of the page, then fades to the window colour. The page is opaque, so only the strips around it show this light. The four masks that round its corners take their colour from the edges. The function also returns the light of a fixed player, whose strength suits the ends of both columns and the window between them. When playback tint is enabled, the window samples a single 32 × 32 cover for the columns and that light. An asynchronous result is valid only for the current cover. With playback paused, artwork disabled or no usable sample, the columns use the accent and the reflection colour of the theme.
+
+`coverTones` picks the two colours that take their place during playback. It weighs the hues of the sample, vivid pixels more than dull ones. The heaviest hue comes first. The second is the next one that differs enough, which may be a neighbour such as orange beside red. A cover with a single hue gets a deeper shade of it. Scaling a cover changes the weights a little, so between two close ones the warmer hue leads. `glow` then turns each colour into light at full value. On a dark column it brings yellow to amber, which would otherwise look olive, and limits the luminance so that cyan or white does not outshine violet. The less colour a cover has, the closer its tint stays to its own grey. A satin column uses these two colours at the strength of the theme's own, so a cover changes the hue of a column but not how much it shows. The two-colour style mixes 32% of them into the colours of the theme.
+
+For #9, compare idle and scrolling CPU, GPU time and memory at the same window size and scale with both player styles, blur on and off, and artwork disabled. Include panel transitions and changes of artwork. The floating player adds rendering passes and intermediate textures when blur is enabled. Rounded covers use a compiled shader and an intermediate texture for each visible cover. The software renderer omits this mask.
 
 A preliminary #25 check used the Release demo at 1320 × 820 under Xvfb with Mesa llvmpipe and Qt 6.12.1. Each configuration ran in a fresh process for two seconds before one three-second idle sample with `python tests/measure.py PID --seconds 3`. Floating RSS was 250.5 MiB with blur and 245.5 MiB without it. Fixed RSS was 248.8 and 243.3 MiB respectively. All four samples recorded zero extra CPU ticks. These short software OpenGL runs cannot establish GPU cost, interactive performance or a desktop baseline.
 
-Library lists and grids reuse delegates and request async artwork decoding at the display size. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
+Library lists and grids reuse delegates and request async artwork decoding at the display size. A card or the header of a page keeps one decoding size, such as `T.cardPixels`, when its width changes. Otherwise a column that opens would load every cover again and leave gaps meanwhile. Networking and child processes are event-driven. JSON conversion runs on the main thread. Very large playlists are assembled before display and remain a profiling case.
 
 The [theme guide](themes.md) defines the version 2 contract, precedence, live reload, and the extension boundary for trusted components.
+
+### Player
+
+The floating player keeps the width that both columns leave it, whether they are open or not, and stays in the middle of the page. Only the width of a column or of the window changes it. The fullscreen glass shader paints a whole rectangle, so `trim.frag` cuts the player along its rounded outline and the page shows around the corners.
+
+A fixed player has no surface and no outline. It lies on the frame of the window, above or below the page, which ends against it. Both columns go on behind it to the edge of the window, and what they show ends before it. Nothing marks that end, so `T.whole` fades a row that does not fit, unless the pointer or the keyboard is on it. `DockLight` draws the light of the playing cover with `wash.frag`. The light starts at the edge of the window and is gone before the page. The first colour of the cover is on the left, beside the cover, and the second one is on the right, weaker. With navigation on the right and the queue open, the two columns touch, and a second `DockLight` fades the line between them inside the player. Solid columns and software rendering show no light.
+
+### Library pages
+
+Albums, artists and playlists share one `GridView`, and so do the parts of an artist. `T.wall` and `T.bands` choose how many cards fit in a row, and the cards share the whole width. The density changes the gaps, not the covers. Once the user scrolls, the next covers are requested as soon as less than two screens are left below.
+
+Each cover lights the page around it. `Halo` draws that light from the layer that already rounds the cover, whose small mipmaps are the blurred picture, so it needs no blur pass. The lights lie in one item behind all the cells, or they would cover the neighbours. A cell kept for reuse hides its light. Before Qt 6.9, a grid does not tell its cells that it keeps them, so `systemApp.gridPools` turns their reuse off. Those versions only reuse the cells of removed rows anyway. Initials and a missing picture have none, and neither does the software renderer. The same item, with a plain colour, is the shadow under the picture at the top of an album, an artist, a playlist or a song.
+
+A playlist is a band in the tint of its cover, which stands on the right. `station.frag` keeps the part of the artwork behind the text dark enough for a contrast of 4.5:1 with any picture.
+
+### Lists of songs
+
+One `SongColumns` object measures the list and gives the place of every column to the rows and to the names above them. The library form has a cover, title, artist, album, favorite, time and menu. The album form has a number, title and artist. The brief form puts the album or the artist under the title, for the few songs of an artist or a search. Under 760 px, the library form drops the album, and the album form moves the artist under the title. Under 520 px, beside an open panel, the library form does the same and leaves the favorite to the menu. Every second row carries a light band. Brief rows have none.
+
+In an album, a song names its artists only when they are not those of the album.
+
+`Provider::requestCount` asks how many items a library section holds, and the source answers with `counted(ticket, total)` if it can. A library page asks for it with its first rows and never waits for it. Without an answer, the page shows its total once the whole section is loaded.
+
+### Playing
+
+`Navigation.play(item, shuffle, place)` starts something from its beginning, and `place` says what follows a song:
+
+- `{page: true}` is the rest of the open album or playlist, through `Playback::play` with the song to start from.
+- `{list, row}` is the rest of a list, such as the songs of the library or the top tracks of an artist, through `Playback::playSongs`. A queue gets at most 100 songs of a list.
+- Without a place, the song plays alone, as from a search result. The source decides what comes after it. By default, Music Assistant 2.11 goes on with songs of its own choice, and always plays what Sillage adds before them.
+
+`Provider::playSongs` starts the first song at once. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, and stops when the user plays something else or clears the queue, here or from another client. The parts follow the output into the queue of its group. A part that the server receives while another client starts something still joins it.
+
+Whatever plays can also be paused where it was started. `PlayerState.isCurrent` recognizes the current song, and the album, artist or playlist that it comes from, which `Timeline::origin` names. The main button of a page, the button of a card and a row then pause and resume instead of starting again. A source may know one thing under several keys, so `Media::aliases` carries the other keys of the current song and of its origin. `Timeline::ended` tells that the queue reached its end: its last song stays in the player, but the next click starts something again.
+
+The demo has no source, so `DemoPlayer` keeps its queue and answers like one.
+
+### Versions of a title
+
+A source may give apart from a title what tells two recordings or two releases of one name apart, such as "Live" or "Deluxe Edition". `Media::version` carries it, and the interface writes it in a quieter ink:
+
+- `TitleText` puts it after the title in lists, both queues, the players, suggestions and menus. The title comes first. Its version takes the room that is left, and shows only if it can be read there.
+- Under a cover, it follows the year or the artists.
+- The page of an album or a song gives it a line of its own below the name.
+
+Tooltips and accessible names have both in full. `T.version` prepares the text: some sources write there that an album is a single or an EP, and these words are left out. Nothing is read from the title itself, so a source that writes "Live" in the title shows it as a part of the title.
+
+`TitleText` places the version from widths only. While a text looks for its width, Qt changes `truncated` without a signal, and a binding that reads it at that moment keeps the wrong value.
+
+### Artist page
+
+The page takes the shape of what its source knows. With `Media::wideArt`, the photo fills the top of the page, runs under the toolbar and dissolves into colours that `PageGlass` takes from it. `hero.frag` lays a veil behind the name, in the colour of the page, so that the text keeps a contrast of 5:1 on a white photo in the dark theme and on a black one in the light theme. Without a wide photo, the page starts like an album, with a round picture or with initials. A photo that cannot be read gives the same page.
+
+Below, the latest release stands beside the songs. Albums, singles and EPs, compilations, similar artists and the biography follow. `Artist.js` sorts the releases by date. The types `single` and `ep` have their own shelf, and so has `compilation`. The type is the one that the source gives: a source that calls an EP an album gets it among the albums. A section without content is not created. **See all** opens a part of the artist, which is a history entry of its own.
+
+The first answer to describe the artist decides between the photo and the round picture. The page waits up to 400 ms for it instead of changing under the reader. Songs marked `Media::popular` come first, and their section is then called **Top tracks**. Similar artists come from `Provider::requestSimilar`, which a source answers only when it can.
+
+### Menus and dialogs
+
+The window owns one menu for media and one for outputs, both made of `GlassMenu`. A page may add its own. The menu that is open tells the window, whose shortcuts then wait. Qt handles selection, activation, dismissal and the return of the focus. A choice that makes no sense for the media is not `offered` and leaves no line. One that is only unavailable for now is not `ready` and stays, dimmed. The media menu starts with the picture and the name of its subject. Its first enabled choice is current from the start, so Return works at once. It is highlighted only when the keyboard opened the menu.
+
+`OutputsMenu` opens beside the button that asks for it, on the side of the window with enough room, and scrolls when the outputs need more. It lists this computer when the source can play there, then the outputs of the source. Playing without an output opens it beside the button of the player in use, and the choice of an output then starts what was asked for. Closing the list gives that up. While this computer connects, the choice of another output starts it there instead. Choosing this computer again retries a connection that failed. The list follows `Playback::devices`, so outputs come and go while it is open.
+
+A dialog closes with Escape or a click outside. Only the certificate prompt needs an answer, and Escape refuses.
+
+A click on the picture at the top of a page opens `CoverZoom` over the blurred window. The copy that the page has already loaded grows from its place, and a copy of up to 1536 px replaces it when it is ready. A click anywhere, Escape or Return brings it back. Without full motion it fades.
+
+### Keyboard and mouse
+
+Tab outlines a control, and Return or Space presses it. A click leaves no focus behind it. Controls take the focus from Tab only (`Qt.TabFocus`), and `ClickFocus` lies over the page to see every press first and let it through. A text field gives the focus back when the click is somewhere else, and what Tab had outlined loses its outline. A menu, a dialog, the large picture and the fullscreen player return the focus to where it was, with its outline only when the keyboard closed them.
+
+Space plays or pauses unless a text field or an outlined control needs it, which `keysTaken` in `Main.qml` tells. A slider only takes the arrows. A key that stays down counts once. The side buttons of a mouse go back and forward. The wheel over the volume changes it by 5% per notch. Fingers on a touchpad scroll further, so each of their steps is 2%. A command leaves at most every 100 ms, and the control shows the level that was asked for until the source has had one second to answer, or until another output plays.
+
+### Settings and first launch
+
+The settings have four tabs: the look, the layout, the source and the services. `SettingsState` keeps the tab for the whole window, so any page can open one, and a history entry remembers its own. A tab is created when it opens. The first one is the look. When the connection is lost, the window goes to the tab of the source.
+
+Choices that change the window are drawn. `WindowSketch` paints the window from what a choice changes, with the accent and the reflection of the theme, and the covers of the demo. A player has a shape and a place, which one choice sets together.
+
+`System::overrides` names the values that the user replaced in the interface. A field of **Font and colors** shows the value in use, and offers to go back to the theme only when it is replaced. A value that cannot be used is kept, reported below the fields and ignored.
+
+The source brings the rows of its own tab with `Identity::settings`. With `Identity::login`, it also brings the form of its first connection. The welcome page shows that form when `ProviderSession::configured()` is false, which means that the source does not know where to connect. It stays until the first connection succeeds, so a refused token does not take the form away. Nothing can play before that, so a floating player is not shown.
+
+### Side panel
+
+The queue and the lyrics share one column on the right, below the song that plays. A window wider than 1120 px keeps it beside the page. In a smaller one it floats inside the page, within its rim and clear of the player. The page gives it the room, so lists, covers and headers end before it. A click on the cover of the song pauses it, and its title opens its page. Tempo and key follow the name in the queue, on one line that is absent when the source has not analysed the song. The switch that ends the playback after the current track stands beside the title of the queue. It keeps clear of the place that the button of the queue leaves when the column opens, so a second click there changes nothing.
+
+The upcoming songs are rows of `SongRow` without their album. Under the pointer the handle takes the place of the time, and a badge on the cover removes the song.
+
+The sung line is a fifth larger than the others, which stay where they are: at rest a line already breaks at the words where it breaks once sung, so its height never changes. While the list follows the song, the sung line stays in the middle and the lines near both ends fade out before the edge cuts them. As soon as the pointer is over the list, or after a scroll, every whole line is readable. Lyrics without timings use the full width and never fade. The timing of the lyrics is moved below the list, by a quarter of a second at a time.
 
 ### Fullscreen player
 
@@ -167,7 +330,15 @@ The WebSocket session connects to `/ws`, checks that the advertised schema range
 
 The adapter requests library pages of 60 items, uses album, artist, and playlist track endpoints for detail views, and aggregates four search categories. Artwork uses the server image proxy or a directly accessible URL. Playback resolves the active queue for the selected output. It asks for up to 30 earlier entries and 100 upcoming ones around the current track. Queue revisions discard stale responses. Timing events update the position estimate without fetching the queue again. The provider uses player commands for transport and queue commands for shuffle, repeat, and jumping to a queue occurrence.
 
-Media credits carry provider-scoped keys and labels. Shared QML components open these keys through Navigation and use one window-owned Qt Quick Controls menu. Qt handles menu selection, activation, dismissal and focus restoration. The menu chooses the first enabled action on opening so keyboard activation can start immediately. Hover actions reserve their layout space and leave hit testing and tab order while hidden.
+#### Complete artists and albums
+
+In Music Assistant 2.11, `music/artists/artist_albums` and `artist_tracks` list only what the library holds when they get a library artist. The page of an artist therefore also asks each music service that has the artist, four at most, and merges the answers. An item of the library stays itself, with its favorite, and takes from the service what it lacks. Songs are the same when they share an address or an ISRC. Releases are the same when they share an address, or a title that no version, year or type contradicts. Of two editions at a service, the one with explicit words stays. The order of the songs is the one of `music/artists/top_tracks`, followed by the other songs of the library. The server limits what it reads from a service: 100 releases and the first ten top songs at Apple Music, which has more.
+
+An album of the library keeps the order of the service and its own favorites. Some library items know their album or their artist only by a name, because the service left out the identifier. The server then has no picture, no year and only the songs of the library. `standsForName` recognizes these names, and `albumPlace` finds the album in the web addresses of its songs. The page then shows the whole album. Play, queue and playlist actions use the service's album too, starting from the same song. In lists, such an album borrows the picture of its first song.
+
+`assemble` shows a page after 1.5 s with the answers it has, and once more when the last one arrives. A failed service leaves the others in place. The page fails only when all of them do.
+
+Media credits carry provider-scoped keys and labels. Shared QML components open these keys through Navigation and use one window-owned Qt Quick Controls menu. Hover actions reserve their layout space and leave hit testing and tab order while hidden.
 
 The adapter uses identifiers from catalog and queue responses. It checks incomplete current-track details on track changes and other missing relationships on demand from the menu. A single queue serializes lookups, coalesces requests for the same key and clears pending work on disconnect. The playback layer caches resolved details by opaque key and retains the browse ticket for each catalog request.
 
@@ -179,7 +350,7 @@ Tempo and key come from the `audio_metadata` of `music/item_by_uri`, which Music
 
 The track page lists the editions behind a track from its `provider_mappings`, as `Media::sources`. Each one has a provider name, the `audio_format` content type and its availability. Sample rate and bit depth are kept for lossless formats only, because Music Assistant fills them with defaults for lossy ones, and the bit rate for lossy formats. Editions are ordered available first, then lossless, then by quality. Known provider domains get their product name and other domains a readable form of the domain.
 
-Home shelves come from `music/recommendations`, which lists recommendation folders from every provider with recommendation support. Sillage skips folders with `enabled_by_default` set to false, the same default as the official client, and uses `provider/item_id` as the shelf ID. A folder that already carries items is shown without another request. Otherwise its items come from `music/recommendations/items` with the provider instance and folder ID. `providers`, read once per session, supplies the provider name shown as the origin. Without the `providers.read` scope the origin stays empty. Tracks and radios are playable without a detail page. Dynamic playlists, such as personalized radio stations, become `station`. Albums, artists and playlists open their detail pages. Podcasts, audiobooks, genres, folders and unknown types are dropped until Sillage can render them. An item whose `is_playable` or `available` is false is kept only when it can still be opened. See the [validation notes](validation.md#home-page-sections-issue-28).
+Home shelves come from `music/recommendations`, which lists recommendation folders from every provider with recommendation support. Sillage skips folders with `enabled_by_default` set to false, the same default as the official client, unless the account turned them on there. These choices arrive with the sign-in answer, in `user.preferences["discover.rows"]`, as lists of folder URIs. Rows turned on by hand come first and rows turned off are skipped. Sillage does not follow the order kept by the official client. This is only the starting content of the page, which Sillage will let its users arrange. The shelf ID is `provider/item_id`. A folder that already carries items is shown without another request. Otherwise its items come from `music/recommendations/items` with the provider instance and folder ID. `providers`, read once per session, supplies the provider name shown as the origin. Without the `providers.read` scope the origin stays empty. Tracks and radios are playable without a detail page. Dynamic playlists and dynamic radios, the two forms of personalized stations, become `station`. Albums, artists and playlists open their detail pages. Podcasts, audiobooks, genres, folders and unknown types are dropped until Sillage can render them. An item whose `is_playable` or `available` is false is kept only when it can still be opened. See the [validation notes](validation.md#home-page-sections-issue-28).
 
 Lyrics come from `music/item_by_uri`, whose metadata carries `lyrics` and `lrc_lyrics`. Without either, the adapter sends `metadata/get_track_lyrics`, which asks the track's provider and the server's enabled lyrics providers. That command can wait for a rate-limited provider. Sillage gives up after 30 s, as for other commands, but keeps the session open. A rejection or timeout means no lyrics. `media_item_updated` emits `lyricsChanged`.
 
@@ -195,9 +366,9 @@ Playlist rights combine the account's scopes, `is_editable`, `is_dynamic`, the o
 
 The executable selects one source at startup in `defaultSource()`. Its stable ID and display name identify the integration. A media key identifies an item within that source. An output ID selects a playback destination. Switching destinations leaves the source and its catalog intact.
 
-1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`.
+1. Implement `Provider` and supply a `ProviderSession` with the same lifetime. The application owns the provider and destroys the QML engine before the interface and provider. The session publishes connection changes and typed failures. Call `restore()` after the UI subscribes. An offline source can still expose settings or a prompt through the optional URLs in `Identity`. If it needs an address or an account, override `configured()` and give a `login` page, which the first launch shows alone.
 2. Declare the supported features for the lifetime of the source. Catalog browsing covers the library sections and details. Search is independent. Basic playback includes transport controls. Queue, removal of one entry or of all upcoming ones, reordering, seeking, volume, shuffle, repeat and lyrics are optional. QML reads capabilities through `Playback.supports()`, and C++ checks commands from both QML and MPRIS.
-3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. Supply stable related-entity keys when available. `Media::art` is sized for lists. Override `artwork(art, edge)` if the source can serve the same picture for a larger display, and return other addresses unchanged. Emit `queued()` after `timeline()` with the entries around the current one. `Playback` compares their index with `Timeline::index` to tell earlier, current and upcoming entries apart. It advances through known entries at once, and waits for the next list when another queue replaces them. A source may list only upcoming entries. Report those that the list leaves out with `unlisted()`. `Timeline::origin` names the playlist or album that the current entry was played from, if the source knows it. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. The position may carry a fraction. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
+3. Translate `Section` and `Action` in the adapter. Override `searchScope()` if search returns fewer kinds or caps them. Return typed media with the original request ticket or emit `browseFailed(ticket)` on rejection. For `Section::Detail`, `more` announces a second answer to the same ticket with the whole list. For an artist, the rows are songs and albums, with `Media::albumType` and a date where the source knows them. Supply stable related-entity keys when available. `Media::art` is sized for lists. Override `artwork(art, edge)` if the source can serve the same picture for a larger display, and return other addresses unchanged. Emit `queued()` after `timeline()` with the entries around the current one. `Playback` compares their index with `Timeline::index` to tell earlier, current and upcoming entries apart. It advances through known entries at once, and waits for the next list when another queue replaces them. A source may list only upcoming entries. Report those that the list leaves out with `unlisted()`. `Timeline::origin` names the playlist, album or artist that the current entry was played from, if the source knows it, with its other keys in `Media::aliases`. `Timeline::ended` tells that nothing is left to play. Override `playSongs()` if the source can queue songs that no album or playlist holds together. Otherwise only the first one plays. Preserve the legacy queue jump index for adapters that need it. Provide stable output, queue, and entry IDs for removable queue occurrences. Report `Timeline` in seconds. The position may carry a fraction. Keep media keys opaque. `Playback` converts results to QML values and `Navigation` ignores stale tickets.
 4. With `Feature::Lyrics`, implement `requestLyrics(ticket, key)` and answer with `lyricsFound(ticket, lyrics)`, using empty lyrics when the track has none, or `lyricsFailed(ticket)` when the request fails. Build the value with `LyricsFormat`, set its source name and never invent word timings. Emit `lyricsChanged(key)` when the source learns new lyrics for a track.
 5. With `Feature::Analysis` or `Feature::Waveform`, implement `requestAnalysis(ticket, key)` or `requestWaveform(ticket, key)`. Answer with `analysisFound` or `waveformFound`, using an empty value when the item was not analyzed, or with the matching failure signal. Validate values with `AnalysisFormat`, set the source name, and never compute, estimate or invent analysis in the adapter.
 6. With `Feature::Discovery`, implement `requestShelves(ticket)` and answer with `shelves(ticket, list)`, then `requestShelf(ticket, id)` and answer with `shelfItems(ticket, items)`. Either may end with `shelvesFailed(ticket)`. Shelf IDs must stay stable while the content behind them is the same. Set `origin` when the content comes from a service other than the source itself, set `more` only for a library section with the same content, and mark items with `playable` or `browsable` when their kind alone would suggest the wrong action. Drop kinds that Sillage cannot render instead of mapping them to a different kind. Without this feature, the home page shows only the library shelves. A source with discovery but without catalog browsing opens on the home page with its own shelves, and its items have no detail pages.

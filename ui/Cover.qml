@@ -5,16 +5,24 @@ Rectangle {
     id: c
     property string art: ""
     property bool round: false
-    property int pixels: width > 200 ? 512 : width > 80 ? 320 : 100
+    property int corner: T.radius
+    property color outline: T.line
+    // The picture grows inside its outline.
+    property real zoom: 1
+    // A halo around the cover reads the picture at a much smaller size.
+    property bool radiant: false
+    readonly property alias picture: im
+    // The size to decode the picture at. A cover that changes its width needs one of its own.
+    property int pixels: T.pixels(width)
     height: width
-    radius: round ? width / 2 : Math.min(T.radius, width / 6)
+    radius: round ? width / 2 : Math.min(corner, width / 6)
     color: T.hover
-    ActionButton {
+    Glyph {
         anchors.centerIn: parent
         visible: im.status !== Image.Ready
-        enabled: false
         glyph: "disc-3"
         size: Math.min(c.width / 2, T.margin)
+        opacity: T.muted
     }
     Image {
         id: im
@@ -33,16 +41,20 @@ Rectangle {
             }
         }
         layer.enabled: status === Image.Ready && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.smooth: true
+        layer.mipmap: c.radiant
         layer.effect: ShaderEffect {
             fragmentShader: "qrc:/shaders/round.frag.qsb"
-            property real radius: c.radius / c.width
+            property real radius: c.radius
+            property real zoom: c.zoom
+            property vector2d extent: Qt.vector2d(c.width, c.height)
         }
     }
     Rectangle {
         anchors.fill: parent
         radius: parent.radius
         color: "transparent"
-        border.color: T.line
+        border.color: c.outline
         border.width: T.border
     }
 }

@@ -46,6 +46,8 @@ Session::Session() {
         role.clear();
         user.clear();
         playerFilter.clear();
+        shownRows.clear();
+        hiddenRows.clear();
         emit lost();
         if (!pendingCert.isNull()) {
             emit certificateRequested(
@@ -83,6 +85,8 @@ void Session::close() {
     role.clear();
     user.clear();
     playerFilter.clear();
+    shownRows.clear();
+    hiddenRows.clear();
     secret.clear();
 }
 void Session::open(QUrl url, QString token) {
@@ -150,6 +154,11 @@ void Session::receive(QString text) {
             user = auth["user"]["user_id"].toString();
             for (QJsonValue id : auth["user"]["player_filter"].toArray())
                 playerFilter.insert(id.toString());
+            const auto rows = auth["user"]["preferences"]["discover.rows"];
+            for (QJsonValue uri : rows["shown"].toArray())
+                shownRows.insert(uri.toString());
+            for (QJsonValue uri : rows["hidden"].toArray())
+                hiddenRows.insert(uri.toString());
             deadline.stop();
             online = true;
             delay = 1000;

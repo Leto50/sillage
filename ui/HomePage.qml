@@ -7,6 +7,16 @@ ListView {
     id: view
     objectName: "homePage"
     property var rails: ({})
+    // Room for the toolbar, and for the player when it floats at the top.
+    readonly property int inset: T.titleTop
+    property int placed: 0
+    // The header grows upwards. Follow it, so that the shelves keep their place below the player.
+    onInsetChanged: {
+        if (placed && contentY !== originY)
+            contentY -= inset - placed;
+        placed = inset;
+    }
+    HeaderAnchor { target: view }
     function shelves() {
         return Array.from(contentItem.children).filter(item => item.objectName === "homeShelf");
     }
@@ -28,13 +38,13 @@ ListView {
     }
     leftMargin: T.margin
     rightMargin: T.margin
-    bottomMargin: T.pageBottom
-    spacing: T.pad * 1.6
+    // The last shelf has its own space below it.
+    bottomMargin: T.pageBottom + T.pad - T.shelfSpacing
     // Shelves load their items when their delegate exists: what is visible, plus one screen.
     cacheBuffer: Math.max(0, height)
     model: home
     clip: true
-    ScrollBar.vertical: ThemeScrollBar {}
+    ScrollBar.vertical: ThemeScrollBar { topPadding: view.inset }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
         target: n
@@ -42,12 +52,11 @@ ListView {
             Qt.callLater(view.positionViewAtBeginning);
         }
     }
-    header: LabelText {
+    header: PageTitle {
         width: view.width - 2 * T.margin
-        height: T.dock
+        height: implicitHeight + (T.tight ? 8 : 21)
+        topPadding: view.inset
         text: n.labels.home
-        font.pixelSize: T.title
-        font.bold: true
     }
     delegate: HomeShelf {
         width: view.width - 2 * T.margin
@@ -57,6 +66,7 @@ ListView {
         width: view.width - 2 * T.margin
         spacing: T.gap
         Item {
+            visible: home.outcome !== "ready"
             Layout.preferredHeight: T.pad
         }
         LabelText {
@@ -65,16 +75,16 @@ ListView {
             visible: !!text
             color: T.dim
             wrapMode: Text.Wrap
-            text: home.loading && !home.count ? qsTr("Loading…")
-                : !sourceSession.connected && !n.demo ? "Connectez une source dans les réglages."
-                : home.incomplete ? qsTr("Some sections could not be updated.")
-                : !home.count ? qsTr("Nothing to show yet.") : ""
+            text: !n.online ? "Connectez une source dans les réglages."
+                : home.outcome === "retrying" || home.loading && !home.count ? qsTr("Loading…")
+                : home.outcome === "empty" ? qsTr("Nothing to show yet. Add music to your library and it will appear here.") : ""
         }
-        ActionButton {
+        Retry {
             objectName: "homeRetry"
-            visible: home.incomplete && !home.loading
-            text: qsTr("Try again")
-            tint: T.accent
+            readonly property bool failed: home.outcome === "failed"
+            Layout.fillWidth: true
+            visible: n.online && (failed || home.outcome === "ready" && home.incomplete && !home.loading)
+            text: failed ? qsTr("The source did not answer.") : qsTr("Some sections could not be updated.")
             onClicked: n.refresh()
         }
     }

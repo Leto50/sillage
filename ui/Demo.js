@@ -8,33 +8,73 @@ function make(kind,i){
  const title=({album:albums,artist:artists,track:songs,playlist:playlists})[kind][n]
  return {title,kind,key:kind+i,artist:kind==="artist"?"":kind==="playlist"?"Sillage":artists[n],
     artists:kind==="artist"||kind==="playlist"?[]:[{title:artists[n],key:"artist"+n,kind:"artist"}],
-    album:kind==="track"?{title:albums[n],key:"album"+n,kind:"album"}:null,art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5}
+    album:kind==="track"?make("album",n):null,art:"qrc:/assets/art/"+n+".jpg",duration:192+(i*29)%137,year:2026-n%5,
+    version:kind==="track"&&n===9?"Live":""}
 }
 function list(k){
  const kind=k.slice(0,-1)
  return Array.from({length:kind==="playlist"?5:12},(_,i)=>make(kind,i))
 }
+// Items by their title, then the work of the first artist among them.
 function search(query){
  const needle=query.toLowerCase()
- return list("albums").concat(list("tracks"),list("artists"),list("playlists"))
+ const found=list("albums").concat(list("tracks"),list("artists"),list("playlists"))
    .filter(item=>item.title.toLowerCase().includes(needle))
+ const artist=found.find(item=>item.kind==="artist")
+ return found.concat(artist?discography(artist).filter(item=>!found.some(other=>other.key===item.key)):[])
+}
+function place(item){
+ return parseInt(String(item.key||"").replace(/\D+/g,""))||0
 }
 function detail(item){
- const start=parseInt(item.key.replace(/\D+/g,""))||0
+ const start=place(item)
+ if(item.kind==="artist")
+  return discography(item)
  return Array.from({length:9},(_,i)=>{
- const t=make("track",(start+i)%12)
- if (item.kind === "album") {
-  t.album = make("album", start)
-  t.art = item.art || t.album.art
-  t.artist = t.album.artist
-  t.artists = t.album.artists
- } else if (item.kind === "artist") {
-  t.art = item.art || t.art
-  t.artist = item.title
-  t.artists = [{title: item.title, key: item.key, kind: "artist"}]
- }
- return t
+  const t=make("track",(start+i)%12)
+  if(item.kind==="album"){
+   t.album=make("album",start)
+   t.art=item.art||t.album.art
+   t.artist=item.artist||t.album.artist
+   t.artists=item.artists||t.album.artists
+  }
+  return t
  })
+}
+// The songs of an artist, then albums, shorter releases and compilations, from the newest to the oldest.
+function discography(artist){
+ const start=place(artist)
+ const own={artist:artist.title,artists:[{title:artist.title,key:artist.key,kind:"artist"}]}
+ const release=(shift,copy,rest)=>Object.assign(make("album",(start+shift)%12+12*copy),own,rest)
+ const long=[0,3,7,2,6,9].map((shift,i)=>release(shift,0,{albumType:"album",year:2025-2*i}))
+ Object.assign(long[3],{title:long[4].title,art:long[4].art,version:"Deluxe Edition"})
+ const brief=[8,4,1,10,5,11,2,9,3].map((shift,i)=>release(shift,1,{title:songs[(start+shift+5)%12],
+  albumType:i%4?"single":"ep",year:2026-Math.floor((i+1)/2)}))
+ brief[0].releaseDate="2026-11-12"
+ const gathered=["Rétrospective","Raretés et faces B"].map((title,i)=>release(6+5*i,2,{title,albumType:"compilation",year:2024-5*i}))
+ const from=[long[0],brief[0],long[1],long[0],long[2],long[1],long[0],long[3],long[1],brief[1],long[4],long[5]]
+ return from.map((album,i)=>Object.assign(make("track",(start+i)%12),own,{album,art:album.art,year:album.year,popular:i<10}))
+  .concat(long,brief,gathered)
+}
+const outputs=[{id:"living-room",name:"Salon"},{id:"kitchen",name:"Cuisine"},{id:"office",name:"Bureau"}]
+function similar(artist){
+ return [8,7,1,5,2,0,3,9,6,10,4,11].map(n=>make("artist",n)).filter(other=>other.key!==artist.key)
+}
+// What the page of an item adds to the row that opened it. One demo artist has a wide picture, as
+// some sources give one.
+function profile(item){
+ if(item.kind==="album"){
+  const album=make("album",place(item))
+  return {art:item.art||album.art,artist:item.artist||album.artist,artists:item.artists||album.artists,
+   year:item.year||album.year}
+ }
+ if(item.kind!=="artist")
+  return {}
+ return {art:item.art||make("artist",place(item)).art,genres:["Électronique","Synthpop"],formed:2016,
+  wideArt:place(item)===3?"qrc:/assets/art/3.jpg":"",
+  biography:"Duo formé à Nantes, "+item.title+" compose une musique électronique jouée en direct, entre nappes "
+   +"analogiques et batterie acoustique. Leur premier album a été enregistré en neuf nuits dans un ancien cinéma. "
+   +"Texte de démonstration."}
 }
 // Synthetic lyrics written for the demo. They exercise timing, a gap and background vocals.
 function lyrics(track){

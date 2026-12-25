@@ -84,6 +84,35 @@ struct Fixture {
         playback.moveUpcoming("speaker", "q", id, place);
     }
 };
+// Sillage and another client of an isolated server, on a disposable output whose queue they
+// replace. SILLAGE_TEST_QUEUE_OUTPUT, SILLAGE_TEST_URL and the token on standard input name them.
+class Live {
+  public:
+    const QString output = qEnvironmentVariable("SILLAGE_TEST_QUEUE_OUTPUT");
+    const QUrl url{qEnvironmentVariable("SILLAGE_TEST_URL")};
+    QString token, queue;
+    MusicAssistant ma, other;
+    Playback playback{ma};
+    void open() {
+        QFile input;
+        QVERIFY(input.open(stdin, QIODevice::ReadOnly));
+        token = QString::fromUtf8(input.readAll()).trimmed();
+        for (auto *client : {&other, &ma})
+            client->session.open(url, token);
+        QTRY_VERIFY(ma.session.online && other.session.online);
+        ma.settings.choose(output);
+        QTRY_COMPARE(playback.device.id, output);
+        queue =
+            ask("player_queues/get_active_queue", {{"player_id", output}})["queue_id"].toString();
+    }
+    // The other client reads what the server holds, and edits the queue behind our back.
+    QJsonValue ask(const QString &command, const QJsonObject &args) {
+        std::optional<QJsonValue> answer;
+        other.session.request(command, args, [&](QJsonValue data) { answer = data; });
+        [&] { QTRY_VERIFY_WITH_TIMEOUT(answer, 15000); }();
+        return answer.value_or(QJsonValue());
+    }
+};
 } // namespace
 
 class QueueTests : public QObject {
@@ -397,39 +426,24 @@ class QueueTests : public QObject {
         ma.session.close();
     }
 
-    // Reorders the queue of a disposable output on an isolated server, with
-    // SILLAGE_TEST_QUEUE_OUTPUT, SILLAGE_TEST_URL and the token on standard input. It replaces that
-    // queue and needs four tracks of a minute or more.
+    // Reorders the queue. It needs four tracks of a minute or more.
     void liveReorder() {
-        const auto output = qEnvironmentVariable("SILLAGE_TEST_QUEUE_OUTPUT");
-        if (output.isEmpty())
+        Live live;
+        if (live.output.isEmpty())
             QSKIP("Isolated Music Assistant server and disposable output required");
-        QFile input;
-        QVERIFY(input.open(stdin, QIODevice::ReadOnly));
-        const auto token = QString::fromUtf8(input.readAll()).trimmed();
-        const QUrl url(qEnvironmentVariable("SILLAGE_TEST_URL"));
-        MusicAssistant ma, other;
-        Playback playback(ma);
+        live.open();
+        auto &ma = live.ma;
+        auto &playback = live.playback;
+        const auto output = live.output, queue = live.queue;
         QSignalSpy warnings(&playback, &Playback::warning);
-        // The other connection reads what the server holds, and edits the queue behind our back.
-        for (auto *client : {&other, &ma})
-            client->session.open(url, token);
-        QTRY_VERIFY(ma.session.online && other.session.online);
         const auto ask = [&](const QString &command, const QJsonObject &args) {
-            std::optional<QJsonValue> answer;
-            other.session.request(command, args, [&](QJsonValue data) { answer = data; });
-            [&] { QTRY_VERIFY_WITH_TIMEOUT(answer, 15000); }();
-            return answer.value_or(QJsonValue());
+            return live.ask(command, args);
         };
-        ma.settings.choose(output);
-        QTRY_COMPARE(playback.device.id, output);
 
         QStringList tracks;
         for (const QJsonValue &track : ask("music/tracks/library_items", {}).toArray())
             tracks << track["uri"].toString();
         QVERIFY(tracks.size() >= 4);
-        const auto queue =
-            ask("player_queues/get_active_queue", {{"player_id", output}})["queue_id"].toString();
         ask("player_queues/shuffle", {{"queue_id", queue}, {"shuffle_enabled", false}});
         // The playing track, the same one three more times, and three others.
         const QJsonArray media{tracks[0], tracks[0], tracks[0], tracks[0],
@@ -502,7 +516,7 @@ class QueueTests : public QObject {
         QCOMPARE(warnings.size(), 1);
 
         // A new connection lists the same order.
-        ma.session.open(url, token);
+        ma.session.open(live.url, live.token);
         QTRY_VERIFY(!ma.session.online || shown().isEmpty());
         QTRY_VERIFY(ma.session.online);
         QTRY_COMPARE_WITH_TIMEOUT(shown(), ids, 15000);
@@ -545,6 +559,112 @@ class QueueTests : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(!free(0) && free(1), 10000);
         QVERIFY(move(2, 1));
         QCOMPARE(warnings.size(), 1);
+        playback.control(Action::Stop);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
+    }
+
+    // Plays lists of songs, which need a library of forty songs, then an album, an artist and a
+    // playlist.
+    void liveSongs() {
+        Live live;
+        if (live.output.isEmpty())
+            QSKIP("Isolated Music Assistant server and disposable output required");
+        live.open();
+        auto &playback = live.playback;
+        const auto queue = live.queue;
+        QSignalSpy warnings(&playback, &Playback::warning), failures(&playback, &Playback::failure);
+        const auto ask = [&](const QString &command, const QJsonObject &args) {
+            return live.ask(command, args);
+        };
+        QStringList songs;
+        for (const QJsonValue &song : ask("music/tracks/library_items", {{"limit", 100}}).toArray())
+            songs << song["uri"].toString();
+        QVERIFY(songs.size() >= 40);
+        const auto held = [&] {
+            QStringList keys;
+            for (const QJsonValue &item :
+                 ask("player_queues/items", {{"queue_id", queue}, {"limit", 200}, {"offset", 0}})
+                     .toArray())
+                keys << item["media_item"]["uri"].toString();
+            return keys;
+        };
+        const auto heard = [&] {
+            const auto &song = playback.time.current;
+            return playback.time.state == Transport::Playing ? QStringList{song.key} + song.aliases
+                                                             : QStringList();
+        };
+
+        // The chosen song starts, then all the others follow in the order of the list.
+        QElapsedTimer clock;
+        clock.start();
+        playback.playSongs(songs);
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[0]), 20000);
+        qInfo() << "First song heard after" << clock.elapsed() << "ms";
+        QTRY_COMPARE_WITH_TIMEOUT(held().size(), songs.size(), 60000);
+        qInfo() << songs.size() << "songs in the queue after" << clock.elapsed() << "ms";
+        QCOMPARE(held(), songs);
+        QVERIFY(heard().contains(songs[0]));
+        QVERIFY(playback.time.origin.key.isEmpty());
+        playback.control(Action::Next);
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[1]), 20000);
+
+        // Another choice, another client and an emptied queue all end the list, at any time.
+        for (const int wait : {0, 60, 300}) {
+            playback.playSongs(songs);
+            QTest::qWait(wait);
+            playback.playSongs({songs[7], songs[8]});
+            QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[7]), 20000);
+            QTest::qWait(1500);
+            QCOMPARE(held(), songs.sliced(7, 2));
+
+            playback.playSongs(songs);
+            QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[0]), 20000);
+            QTest::qWait(wait);
+            QTRY_VERIFY(playback.canClearUpcoming());
+            playback.clearUpcoming();
+            QTest::qWait(2500);
+            QCOMPARE(held(), songs.first(1));
+            QVERIFY(heard().contains(songs[0]));
+
+            playback.playSongs(songs);
+            QTest::qWait(wait);
+            ask("player_queues/play_media",
+                {{"queue_id", queue}, {"media", songs[9]}, {"option", "replace"}});
+            QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[9]), 20000);
+            QTest::qWait(1500);
+            // The part that was on its way may follow, but never the rest.
+            const auto theirs = held();
+            qInfo() << "Songs that joined those of another client" << theirs.size() - 1;
+            QCOMPARE(theirs.first(), songs[9]);
+            QVERIFY(theirs.size() <= 11);
+        }
+        QCOMPARE(warnings.size(), 0);
+        QCOMPARE(failures.size(), 0);
+
+        // Whatever plays names the page that it comes from.
+        const auto origin = [&] {
+            return QStringList{playback.time.origin.key} + playback.time.origin.aliases;
+        };
+        for (const QString kind : {"albums", "artists", "playlists"}) {
+            const auto page = ask("music/" + kind + "/library_items", {{"limit", 1}})[0]["uri"];
+            playback.play(page.toString());
+            QTRY_VERIFY_WITH_TIMEOUT(origin().contains(page.toString()) && !heard().isEmpty(),
+                                     20000);
+        }
+        // The queue tells when it is over, unless the server goes on with songs of its own.
+        ask("player_queues/autoplay", {{"queue_id", queue}, {"autoplay_enabled", false}});
+        playback.playSongs(songs.first(2));
+        QTRY_COMPARE(held(), songs.first(2));
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[0]), 20000);
+        playback.control(Action::Next);
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[1]), 20000);
+        QVERIFY(!playback.time.ended);
+        playback.control(Action::Seek, playback.time.current.duration - 6);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.ended, 30000);
+        playback.play(songs[0]);
+        QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[0]), 20000);
+        QVERIFY(!playback.time.ended);
+        ask("player_queues/autoplay", {{"queue_id", queue}, {"autoplay_enabled", true}});
         playback.control(Action::Stop);
         QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
     }

@@ -1,3 +1,4 @@
+#include "contrast.h"
 #include "fake_provider.h"
 #include <QJsonDocument>
 #include <QQmlComponent>
@@ -7,6 +8,7 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <memory>
 
 namespace {
@@ -237,7 +239,10 @@ class SearchTest : public QObject {
 
         app.key(Qt::Key_Up);
         QCOMPARE(app.highlighted(), -1);
+        // The hint tells what Enter does now, so it leaves once a suggestion is chosen.
+        QCOMPARE(app.items("enterKey").size(), 1);
         app.key(Qt::Key_Down);
+        QVERIFY(app.items("enterKey").isEmpty());
         app.key(Qt::Key_Down);
         QCOMPARE(app.highlighted(), 1);
         app.key(Qt::Key_Up);
@@ -379,21 +384,79 @@ class SearchTest : public QObject {
         QTRY_VERIFY(app.items("topMatch").first()->hasActiveFocus());
     }
 
+    // The closest result has a place of its own, and the few songs beside it do not repeat it.
+    void closestResultStandsApart() {
+        App app;
+        QVERIFY(app.start());
+        app.window->resize(1440, 900);
+        app.focusSearch();
+        app.type("silence");
+        app.key(Qt::Key_Return);
+        app.reply(catalogMatches() + manyTracks(6));
+        QTRY_COMPARE(app.items("topMatch").size(), 1);
+        QTRY_COMPARE(app.items("mediaRow").size(), 4);
+        // The only artist is the closest result, so there is no row of artists.
+        QVERIFY(app.items("section-artist").isEmpty());
+        QCOMPARE(app.items("section-album").size(), 1);
+        const auto place = [&](const QString &name) {
+            const auto found = app.items(name);
+            return found.isEmpty() ? QRectF()
+                                   : found.first()->mapRectToScene(found.first()->boundingRect());
+        };
+        const auto brief = [&] {
+            const auto rows = app.items("mediaRow");
+            return !rows.isEmpty() &&
+                   rows.first()->property("columns").value<QObject *>()->property("brief").toBool();
+        };
+        QTRY_VERIFY(place("section-track").left() > place("topMatch").right());
+        QVERIFY(place("section-track").top() < place("topMatch").top());
+        QVERIFY(brief());
+
+        // One above the other in a small window, and never one over the other.
+        app.window->resize(900, 580);
+        QTRY_VERIFY(place("section-track").top() >= place("topMatch").bottom());
+        QCOMPARE(place("section-track").left(), place("topMatch").left());
+
+        // A song may be the closest result. It leaves the list of songs.
+        app.focusSearch();
+        app.type("silence bleu");
+        app.key(Qt::Key_Return);
+        app.reply(catalogMatches());
+        QTRY_COMPARE(app.items("topMatchTitle").first()->property("text").toString(),
+                     "Silence bleu");
+        QTRY_COMPARE(app.items("mediaRow").size(), 1);
+        QVERIFY(app.closed());
+        app.click(app.items("playEntity").first());
+        QCOMPARE(app.source.played, "track-2");
+        QCOMPARE(app.page(), QString("search"));
+
+        // Without a close result, the songs have the named columns of a library page.
+        app.focusSearch();
+        app.type("bleu");
+        app.key(Qt::Key_Return);
+        app.reply(catalogMatches());
+        QTRY_COMPARE(app.items("mediaRow").size(), 2);
+        QVERIFY(app.items("topMatch").isEmpty());
+        QVERIFY(!brief());
+        QCOMPARE(app.items("section-artist").size(), 1);
+    }
+
     void categoriesAndHistory() {
         App app;
         QVERIFY(app.start(false, 25));
+        app.window->resize(900, 580);
         app.focusSearch();
         app.type("jazz");
         app.key(Qt::Key_Return);
         auto rows = manyTracks(25);
         rows << Media{"a", "Jazz", "Alma", "", "album"};
         app.reply(rows);
-        QTRY_COMPARE(app.items("mediaRow").size(), 5);
+        QTRY_COMPARE(app.items("mediaRow").size(), 4);
         const auto limit = app.items("searchLimit");
         QCOMPARE(limit.size(), 1);
         QVERIFY(limit.first()->property("text").toString().contains("25"));
-        const auto showAll = app.items("showAll-track");
-        QCOMPARE(showAll.size(), 1);
+        const auto more = visibleItems(app.items("section-track").value(0), "seeAll");
+        QCOMPARE(more.size(), 1);
         QTRY_COMPARE(app.content->opacity(), 1);
 
         QVERIFY(app.closed());
@@ -401,7 +464,7 @@ class SearchTest : public QObject {
         QCOMPARE(app.category(), QString("track"));
         app.key(Qt::Key_Left, Qt::AltModifier);
         QCOMPARE(app.category(), QString("all"));
-        QTRY_COMPARE(app.items("mediaRow").size(), 5);
+        QTRY_COMPARE(app.items("mediaRow").size(), 4);
         QCoreApplication::processEvents();
         app.view()->setProperty("contentY", 90);
         QVERIFY(QMetaObject::invokeMethod(app.nav, "showCategory", Q_ARG(QVariant, "track")));
@@ -480,6 +543,50 @@ class SearchTest : public QObject {
         const auto chips = app.items("category-track");
         QCOMPARE(chips.size(), 1);
         QTRY_VERIFY(chips.first()->hasActiveFocus());
+    }
+
+    // Pages scroll behind the toolbar and the player, but the keyboard cursor stops short of them.
+    void keyboardRowsStayInView() {
+        App app;
+        QVERIFY(app.start());
+        app.focusSearch();
+        app.type("jazz");
+        app.key(Qt::Key_Return);
+        app.reply(manyTracks(40));
+        QVERIFY(QMetaObject::invokeMethod(app.nav, "showCategory", Q_ARG(QVariant, "track")));
+        QTRY_COMPARE(app.view()->property("count").toInt(), 40);
+        QCoreApplication::processEvents();
+        QVERIFY(QMetaObject::invokeMethod(app.view(), "focusSearchResults"));
+        QTRY_VERIFY(app.view()->hasActiveFocus());
+        app.view()->setProperty("highlightMoveDuration", 1);
+        const auto bounds = [](QQuickItem *item) {
+            return item->mapRectToScene(item->boundingRect());
+        };
+        auto *toolbar = app.window->findChild<QQuickItem *>("pageToolbar");
+        auto *dock = app.window->findChild<QQuickItem *>("playerDock");
+        QVERIFY(toolbar && dock);
+        // How far the current row reaches past the toolbar or the player.
+        const auto hidden = [&] {
+            const auto row = bounds(app.view()->property("currentItem").value<QQuickItem *>());
+            return std::max(
+                {0.0, bounds(toolbar).bottom() - row.top(), row.bottom() - bounds(dock).top()});
+        };
+        const auto index = [&] { return app.view()->property("currentIndex").toInt(); };
+        const auto walk = [&](int key, int steps) {
+            const int start = index();
+            for (int i = 0; i < steps; ++i)
+                app.key(key);
+            return index() - start;
+        };
+        QCOMPARE(walk(Qt::Key_Down, 16), 16);
+        QTRY_COMPARE(hidden(), 0);
+        QCOMPARE(walk(Qt::Key_Up, 12), -12);
+        QTRY_COMPARE(hidden(), 0);
+        // The first row brings the filters back above it.
+        QCOMPARE(walk(Qt::Key_Up, 4), -4);
+        QTRY_COMPARE(hidden(), 0);
+        QTRY_COMPARE(app.view()->property("contentY").toReal(),
+                     app.view()->property("originY").toReal());
     }
 
     void newSearchStartsAtTheTop() {
@@ -567,7 +674,8 @@ class SearchTest : public QObject {
         app.click(app.items("retrySearch").first());
         QCOMPARE(app.source.searched.size(), 2);
         app.reply(manyTracks(3), true);
-        QTRY_COMPARE(app.items("mediaRow").size(), 3);
+        QTRY_COMPARE(app.items("topMatch").size(), 1);
+        QTRY_COMPARE(app.items("mediaRow").size(), 2);
         QCOMPARE(app.items("searchLimit").first()->property("text").toString(),
                  "The source has more results than shown.");
 
@@ -638,6 +746,42 @@ class SearchTest : public QObject {
             QCOMPARE(footer.size(), 1);
             QVERIFY(
                 bounds.contains(footer.first()->mapRectToScene(footer.first()->boundingRect())));
+        }
+    }
+
+    // The texts of a popup stay readable, whatever lies behind its glass.
+    void glassContrast() {
+        App app;
+        QVERIFY(app.start());
+        QQmlComponent plain(&app.engine);
+        plain.setData("import QtQuick\nRectangle { anchors.fill: parent; z: 100 }", QUrl());
+        auto *page = app.window->property("contentItem").value<QQuickItem *>();
+        const std::unique_ptr<QObject> sheet(
+            plain.createWithInitialProperties({{"parent", QVariant::fromValue(page)}}));
+        QVERIFY2(sheet, qPrintable(plain.errorString()));
+        app.focusSearch();
+        app.type("silence");
+        QTRY_VERIFY(app.popup->property("opened").toBool());
+        auto *body = app.popup->property("contentItem").value<QQuickItem *>();
+        auto *glass = app.popup->property("background").value<QQuickItem *>();
+        QVERIFY(body && glass);
+        body->setOpacity(0);
+        // Without the line around the glass.
+        const auto area = glass->mapRectToScene(glass->boundingRect()).adjusted(6, 6, -6, -6);
+        for (const auto mode : {"dark", "light"}) {
+            app.ui->system.setPreference("mode", mode);
+            const auto theme = app.ui->system.appearance();
+            for (const auto &behind : {"white", "black", "yellow", "red", "blue", "#808080"}) {
+                sheet->setProperty("color", QColor(behind));
+                QTest::qWait(120);
+                const auto image = app.window->grabWindow();
+                for (const auto ink : {"text", "secondary"}) {
+                    const auto found = contrast::lowest(image, area, theme[ink].value<QColor>());
+                    QVERIFY2(found >= 4.5, qPrintable(QString("%1 %2 over %3: %4:1")
+                                                          .arg(mode, ink, behind)
+                                                          .arg(found, 0, 'f', 2)));
+                }
+            }
         }
     }
 

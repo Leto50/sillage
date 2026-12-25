@@ -5,6 +5,7 @@ import QtQuick.Layouts
 // Choosing a playlist, naming one and deleting one. One of them is open at a time.
 Item {
     id: dialogs
+    objectName: "playlistDialogs"
     readonly property bool active: chooser.visible || naming.visible || erasing.visible
 
     function choose(items) {
@@ -45,7 +46,74 @@ Item {
         }
     }
 
-    PlaylistDialog {
+    // One line of the chooser: a picture and a name, then the sign that a click adds.
+    component Pick: ItemDelegate {
+        id: line
+        property string art: ""
+        property string glyph: ""
+        property bool lit: hovered
+        property bool ringed: visualFocus
+        implicitHeight: 54
+        padding: 0
+        Accessible.name: text
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
+        background: Rectangle {
+            radius: T.radius
+            color: line.lit || line.ringed ? T.lit : "transparent"
+            border.width: line.ringed ? (T.immersive ? T.border : T.focusWidth) : 0
+            border.color: T.focusRing
+        }
+        contentItem: Item {
+            Rectangle {
+                id: tile
+                x: 11
+                anchors.verticalCenter: parent.verticalCenter
+                width: 36
+                height: width
+                radius: 7
+                color: line.glyph ? T.lit : "transparent"
+                border.width: line.glyph ? T.border : 0
+                border.color: T.hair
+                Glyph {
+                    anchors.centerIn: parent
+                    visible: !!line.glyph
+                    glyph: line.glyph
+                    size: 17
+                }
+                Portrait {
+                    anchors.fill: parent
+                    visible: !line.glyph
+                    corner: tile.radius
+                    art: line.art
+                    name: line.text
+                }
+            }
+            LabelText {
+                anchors.left: tile.right
+                anchors.leftMargin: 12
+                anchors.right: sign.left
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: line.text
+                textFormat: Text.PlainText
+                font.weight: T.semibold
+            }
+            Glyph {
+                id: sign
+                anchors.right: parent.right
+                anchors.rightMargin: 11
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !line.glyph && (line.lit || line.ringed)
+                glyph: "plus"
+                size: 17
+                color: T.mark
+            }
+        }
+    }
+
+    GlassDialog {
         id: chooser
         objectName: "playlistChooser"
         property var items: []
@@ -55,14 +123,20 @@ Item {
             return !wanted || title.toLowerCase().includes(wanted);
         }
         title: qsTr("Add to playlist")
-        subtitle: items.length === 1 ? [items[0].title, items[0].artist].filter(Boolean).join("  ·  ") : ""
-        onOpened: choices.forceActiveFocus(Qt.TabFocusReason)
+        lead: items.length === 1 ? [T.named(items[0]), items[0].artist].filter(Boolean).join("  ·  ") : ""
+        breadth: 440
+        // The rows reach a little into the margin, so that their pictures line up with the title.
+        readonly property int bleed: 11
+        onOpened: {
+            choices.steered = false;
+            choices.forceActiveFocus(Qt.TabFocusReason);
+        }
 
         Field {
             id: filter
             objectName: "playlistFilter"
             Layout.fillWidth: true
-            Layout.topMargin: T.gap
+            Layout.topMargin: 18
             // A short list is faster to read than to filter.
             visible: choices.total > 8
             placeholderText: qsTr("Find a playlist")
@@ -70,14 +144,16 @@ Item {
             Keys.onDownPressed: choices.forceActiveFocus(Qt.TabFocusReason)
             onAccepted: choices.currentItem?.pick()
         }
-        ActionButton {
+        Pick {
             objectName: "chooseNewPlaylist"
             Layout.fillWidth: true
+            Layout.topMargin: 16
+            Layout.leftMargin: -chooser.bleed
+            Layout.rightMargin: -chooser.bleed
             visible: n.playlists.canCreate
-            alignLeft: true
             glyph: "plus"
             text: qsTr("New playlist")
-            focusPolicy: Qt.StrongFocus
+            focusPolicy: Qt.TabFocus
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             Keys.onDownPressed: choices.forceActiveFocus(Qt.TabFocusReason)
@@ -91,8 +167,13 @@ Item {
             id: choices
             objectName: "playlistChoices"
             readonly property int total: n.demo ? n.playlists.choices.length : n.playlists.choices.count
+            // The row that the arrow keys reached has a ring. Until they are used, it is only lit.
+            property bool steered: false
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.max(T.track, Math.min(contentHeight, 6.5 * T.track, dialogs.height * 0.5))
+            Layout.topMargin: n.playlists.canCreate ? 0 : 16
+            Layout.leftMargin: -chooser.bleed
+            Layout.rightMargin: -chooser.bleed
+            Layout.preferredHeight: Math.max(54, Math.min(contentHeight, 6.5 * 54, dialogs.height * 0.5))
             clip: true
             activeFocusOnTab: true
             keyNavigationEnabled: true
@@ -113,15 +194,17 @@ Item {
                 return -1;
             }
             function step(by) {
+                steered = true;
                 const at = next(currentIndex, by);
                 if (at >= 0)
                     currentIndex = at;
             }
-            delegate: ItemDelegate {
+            delegate: Pick {
                 id: choice
                 required property var modelData
                 required property int index
                 readonly property bool shown: chooser.matches(modelData.title)
+                readonly property bool aimed: ListView.isCurrentItem && choices.activeFocus
                 function pick() {
                     if (!shown)
                         return;
@@ -131,47 +214,14 @@ Item {
                 }
                 objectName: "playlistChoice"
                 width: ListView.view.width
-                height: shown ? T.track : 0
+                height: shown ? implicitHeight : 0
                 visible: shown
                 focusPolicy: Qt.NoFocus
-                Accessible.name: modelData.title
-                verticalPadding: 0
-                horizontalPadding: T.gap
-                HoverHandler {
-                    cursorShape: Qt.PointingHandCursor
-                }
-                background: Rectangle {
-                    radius: T.radius
-                    color: choice.hovered ? T.hover : "transparent"
-                    border.width: choice.ListView.isCurrentItem && choices.activeFocus ? T.border : 0
-                    border.color: T.focusRing
-                }
-                contentItem: RowLayout {
-                    spacing: T.pad
-                    Cover {
-                        Layout.preferredWidth: T.row
-                        Layout.preferredHeight: T.row
-                        art: choice.modelData.art
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        LabelText {
-                            Layout.fillWidth: true
-                            text: choice.modelData.title
-                            textFormat: Text.PlainText
-                            font.weight: Font.DemiBold
-                        }
-                        LabelText {
-                            Layout.fillWidth: true
-                            visible: !!text
-                            text: choice.modelData.artist || ""
-                            textFormat: Text.PlainText
-                            color: T.dim
-                            font.pixelSize: T.small
-                        }
-                    }
-                }
+                art: modelData.art || ""
+                text: modelData.title
+                Accessible.description: modelData.artist || ""
+                lit: hovered || aimed
+                ringed: aimed && choices.steered
                 onClicked: pick()
             }
             LabelText {
@@ -187,15 +237,14 @@ Item {
                     : qsTr("No playlist accepts tracks yet.")
             }
         }
-        ActionButton {
-            Layout.alignment: Qt.AlignRight
-            pill: true
+        answers: PaneButton {
+            objectName: "cancelPlaylistChoice"
             text: qsTr("Cancel")
             onClicked: chooser.close()
         }
     }
 
-    PlaylistDialog {
+    GlassDialog {
         id: naming
         objectName: "playlistNaming"
         property var target: null
@@ -203,7 +252,8 @@ Item {
         readonly property string entered: name.text.trim()
         readonly property bool valid: !!entered && entered !== target?.title
         title: target ? qsTr("Rename playlist") : qsTr("New playlist")
-        subtitle: !target && items.length === 1 ? qsTr("With %1").arg(items[0].title) : ""
+        lead: !target && items.length === 1 ? qsTr("With “%1”").arg(T.named(items[0])) : ""
+        breadth: 400
         onOpened: {
             name.forceActiveFocus(Qt.TabFocusReason);
             name.selectAll();
@@ -222,21 +272,18 @@ Item {
             id: name
             objectName: "playlistName"
             Layout.fillWidth: true
-            Layout.topMargin: T.gap
+            Layout.topMargin: 18
             maximumLength: 200
             placeholderText: qsTr("Name")
             Accessible.name: placeholderText
             onAccepted: naming.accept()
         }
-        RowLayout {
-            Layout.alignment: Qt.AlignRight
-            Layout.topMargin: T.gap
-            spacing: T.gap
-            ActionButton {
-                pill: true
+        answers: [
+            PaneButton {
+                objectName: "cancelPlaylistName"
                 text: qsTr("Cancel")
                 onClicked: naming.close()
-            }
+            },
             ActionButton {
                 objectName: "acceptPlaylistName"
                 pill: true
@@ -245,43 +292,36 @@ Item {
                 text: naming.target ? qsTr("Rename") : qsTr("Create")
                 onClicked: naming.accept()
             }
-        }
+        ]
     }
 
-    PlaylistDialog {
+    GlassDialog {
         id: erasing
         objectName: "playlistErasing"
         property var target: null
         title: qsTr("Delete “%1”?").arg(target?.title ?? "")
-        subtitle: qsTr("The playlist is deleted for good. Its tracks stay in your library.")
+        lead: qsTr("The playlist is deleted for good. Its tracks stay in your library.")
         // Enter must not delete by surprise.
         onOpened: keepPlaylist.forceActiveFocus(Qt.TabFocusReason)
-        RowLayout {
-            Layout.alignment: Qt.AlignRight
-            Layout.topMargin: T.gap
-            spacing: T.gap
-            ActionButton {
+        answers: [
+            PaneButton {
                 id: keepPlaylist
                 objectName: "keepPlaylist"
-                pill: true
                 text: qsTr("Cancel")
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
                 onClicked: erasing.close()
-            }
+            },
             ActionButton {
                 objectName: "erasePlaylist"
                 pill: true
-                text: qsTr("Delete playlist")
-                tint: T.danger
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
+                primary: true
+                danger: true
+                text: qsTr("Delete")
                 onClicked: {
                     const playlist = erasing.target;
                     erasing.close();
                     n.playlists.erase(playlist);
                 }
             }
-        }
+        ]
     }
 }

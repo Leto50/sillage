@@ -1,6 +1,7 @@
 #include "home.h"
 #include <QQmlEngine>
 #include <QSet>
+#include <algorithm>
 
 namespace {
 QString layoutName(Shelf::Layout layout) {
@@ -67,6 +68,21 @@ QVariantList usable(const QVariantList &rows) {
     }
     return items;
 }
+
+// The kind that all items of a shelf share, for shelves with a form of their own. Radios count as
+// stations.
+QString sharedKind(const QVariantList &items) {
+    QString shared;
+    for (const auto &item : items) {
+        auto kind = item.toMap().value("kind").toString();
+        if (kind == "radio")
+            kind = "station";
+        if (!shared.isEmpty() && kind != shared)
+            return {};
+        shared = kind;
+    }
+    return shared;
+}
 } // namespace
 
 Home::Home(Playback &playback, ProviderSession &session, QList<ShelfProducer *> producers,
@@ -98,7 +114,7 @@ Home::~Home() {
 QHash<int, QByteArray> Home::roleNames() const {
     return {{IdRole, "shelfId"},    {TitleRole, "title"},   {SubtitleRole, "subtitle"},
             {OriginRole, "origin"}, {LayoutRole, "layout"}, {MoreRole, "more"},
-            {StatusRole, "status"}, {ItemsRole, "items"}};
+            {StatusRole, "status"}, {ItemsRole, "items"},   {KindRole, "kind"}};
 }
 
 QVariant Home::data(const QModelIndex &index, int role) const {
@@ -134,6 +150,8 @@ QVariant Home::data(const QModelIndex &index, int role) const {
         return {};
     case ItemsRole:
         return QVariant::fromValue<QObject *>(entry.items.data());
+    case KindRole:
+        return entry.kind;
     default:
         return {};
     }
@@ -232,11 +250,12 @@ void Home::compose() {
         // Shelves already shown reload in the background and keep their items meanwhile.
         if (entry.status != Status::Idle)
             enqueue(entry.key);
+        if (entry.status == Status::Failed)
+            setStatus(i, Status::Loading);
     }
     if (previousCount != count())
         emit countChanged();
     setListing(false, roundFailed);
-    updateBackdrop();
 }
 
 void Home::remove(int row) {
@@ -301,13 +320,19 @@ void Home::loaded(int ticket, const QVariantList &rows) {
     if (key.isEmpty())
         return;
     schedulePump();
-    const int row = find(key);
-    if (row < 0)
-        return;
-    const auto items = usable(rows);
+    if (const int row = find(key); row >= 0)
+        updateItems(row, usable(rows));
+    review();
+}
+
+void Home::updateItems(int row, const QVariantList &items) {
     entries[row].items->replace(items);
+    const auto kind = sharedKind(items);
+    if (kind != entries[row].kind) {
+        entries[row].kind = kind;
+        emit dataChanged(index(row), index(row), {KindRole});
+    }
     setStatus(row, items.isEmpty() ? Status::Empty : Status::Ready);
-    updateBackdrop();
 }
 
 void Home::loadFailed(int ticket) {
@@ -316,13 +341,12 @@ void Home::loadFailed(int ticket) {
         return;
     schedulePump();
     const int row = find(key);
-    if (row < 0)
-        return;
     // A shelf that already shows items keeps them, and the page says that it is incomplete.
-    if (entries[row].items->count() > 0)
+    if (row >= 0 && entries[row].items->count() > 0)
         setListing(listing, true);
-    else
+    else if (row >= 0)
         setStatus(row, Status::Failed);
+    review();
 }
 
 int Home::find(const QString &key) const {
@@ -337,33 +361,41 @@ void Home::setStatus(int row, Status status) {
         return;
     entries[row].status = status;
     emit dataChanged(index(row), index(row), {StatusRole});
+    review();
 }
 
 void Home::setListing(bool active, bool failed) {
-    if (listing == active && partial == failed)
-        return;
+    const bool changed = listing != active || partial != failed;
     listing = active;
     partial = failed;
-    emit statusChanged();
+    review(changed);
 }
 
-void Home::updateBackdrop() {
-    QVariantMap next;
-    for (const auto &entry : std::as_const(entries)) {
-        if (entry.status != Status::Ready)
-            continue;
-        for (int i = 0; i < entry.items->count() && next.isEmpty(); ++i) {
-            const auto item = entry.items->data(entry.items->index(i), Qt::UserRole).toMap();
-            if (!item.value("art").toString().isEmpty())
-                next = item;
-        }
-        if (!next.isEmpty())
-            break;
-    }
-    if (next == cover)
+// Also tells what else changed in the status of the page, so that it changes once.
+void Home::review(bool changed) {
+    const auto any = [this](Status status) {
+        return std::ranges::any_of(entries,
+                                   [=](const auto &entry) { return entry.status == status; });
+    };
+    const bool idle = any(Status::Idle);
+    const bool failing = any(Status::Failed) || (partial && !idle);
+    // Others can still answer after the one that failed.
+    const bool waiting =
+        listing || any(Status::Loading) || (failing && !(loads.isEmpty() && queue.isEmpty()));
+    QString next = "empty";
+    if (any(Status::Ready))
+        next = "ready";
+    else if (waiting)
+        next = result == "failed" || result == "retrying" ? "retrying" : "loading";
+    else if (failing)
+        next = "failed";
+    // The view asks for the shelves that nobody requested yet once it shows them.
+    else if (idle)
+        next = "loading";
+    if (next == result && !changed)
         return;
-    cover = next;
-    emit backdropChanged();
+    result = next;
+    emit statusChanged();
 }
 
 QVariantMap Home::first(const QString &kind) const {
@@ -394,15 +426,22 @@ void Home::clear() {
         emit countChanged();
     }
     setListing(false, false);
-    updateBackdrop();
 }
 
 void Home::preview(const QVariantList &shelves) {
-    clear();
-    previewing = true;
-    if (shelves.isEmpty())
-        return;
-    beginResetModel();
+    // A demo playlist edit can immediately navigate away. Keep the existing
+    // shelf models alive while Qt finishes creating their offscreen delegates.
+    bool reuse = previewing && shelves.size() == count();
+    for (int i = 0; reuse && i < count(); ++i)
+        reuse = entries[i].shelf.id == shelves[i].toMap().value("id").toString();
+    if (!reuse) {
+        clear();
+        previewing = true;
+        if (shelves.isEmpty())
+            return;
+        beginResetModel();
+    }
+    int row = 0;
     for (const auto &value : shelves) {
         const auto map = value.toMap();
         Shelf shelf{map.value("id").toString(),
@@ -411,12 +450,25 @@ void Home::preview(const QVariantList &shelves) {
                     map.value("origin").toString(),
                     layoutFrom(map.value("layout").toString()),
                     sectionFrom(map.value("more").toString())};
-        auto *items = newCatalog();
-        items->replace(usable(map.value("items").toList()));
-        entries.append({"preview/" + shelf.id, -1, shelf,
-                        items->count() ? Status::Ready : Status::Empty, items});
+        const auto rows = usable(map.value("items").toList());
+        if (reuse) {
+            if (entries[row].shelf != shelf) {
+                entries[row].shelf = shelf;
+                emit dataChanged(index(row), index(row));
+            }
+            updateItems(row, rows);
+        } else {
+            auto *items = newCatalog();
+            items->replace(rows);
+            entries.append({"preview/" + shelf.id, -1, shelf,
+                            items->count() ? Status::Ready : Status::Empty, items,
+                            sharedKind(rows)});
+        }
+        ++row;
     }
-    endResetModel();
-    emit countChanged();
-    updateBackdrop();
+    if (!reuse) {
+        endResetModel();
+        emit countChanged();
+        review();
+    }
 }

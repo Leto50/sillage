@@ -1,37 +1,46 @@
-import Sillage 1.0
 import QtQuick
-import QtQuick.Layouts
 
-ColumnLayout {
-    spacing: T.gap
-    LabelText {
-        text: qsTr("Now playing")
-        font.bold: true
-        Layout.topMargin: T.pad
+// The upcoming songs in the right panel.
+Item {
+    id: panel
+    // From the edge of the panel to the covers.
+    required property int inset
+    property bool floating: false
+    // Nothing marks the end of the list, where a fixed player starts.
+    property bool open: false
+
+    SongColumns {
+        id: places
+        width: queueList.width
+        form: SongColumns.Queue
     }
-    Track {
-        visible: !!n.now.title
-        Layout.fillWidth: true
-        Layout.preferredHeight: T.track
-        entry: n.now
-        compact: true
-        current: true
-        onClicked: n.cmd(Source.Toggle)
-    }
-    MusicalFacts {
-        visible: !!n.now.title && (!!summary || !!note)
-        Layout.fillWidth: true
-    }
-    LabelText {
-        text: qsTr("Up next")
-        font.bold: true
-        Layout.topMargin: T.pad
+    Row {
+        id: halt
+        visible: n.stopsAfterCurrent === true
+        x: panel.inset
+        height: visible ? T.row + T.gap : 0
+        spacing: T.gap
+        Glyph {
+            anchors.verticalCenter: parent.verticalCenter
+            glyph: "moon-z"
+            size: 15
+        }
+        LabelText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: qsTr("Stops after this track")
+            font.weight: Font.Medium
+        }
     }
     ListView {
         id: queueList
         objectName: "queueList"
-        Layout.fillWidth: true
-        Layout.fillHeight: true
+        // The rows light up a little beyond their covers.
+        anchors.fill: parent
+        anchors.leftMargin: panel.inset - places.pad
+        anchors.rightMargin: panel.inset - places.pad
+        anchors.topMargin: halt.height
+        topMargin: halt.visible ? 0 : T.gap + 2
+        bottomMargin: T.gap + 2
         clip: true
         model: n.next
         // The source lists a part of a long queue. Ask for more before the user reaches its end.
@@ -50,21 +59,20 @@ ColumnLayout {
             n.listLess();
         ThemeScrollAnchor {
             view: queueList
-            cellHeight: T.track
+            cellHeight: places.height
         }
         QueueMover {
             id: reorder
             objectName: "queueMover"
             view: queueList
-            rowHeight: T.track
-            row: Track {
+            rowHeight: places.height
+            row: QueueRow {
                 entry: reorder.entry
-                number: 1 // Keeps the column where the handle stands.
-                compact: true
+                columns: places
                 lifted: true
             }
         }
-        delegate: Track {
+        delegate: QueueRow {
             id: row
             required property var modelData
             required property int index
@@ -75,19 +83,25 @@ ColumnLayout {
                 index: row.index
             }
             transform: slide
-            opacity: modelData.id && reorder.held === modelData.id ? 0 : 1
+            opacity: modelData.id && reorder.held === modelData.id ? 0
+                : panel.open && !revealed ? T.whole(row, queueList, slide.y) : 1
+            onVisualFocusChanged: if (visualFocus)
+                queueList.positionViewAtIndex(index, ListView.Contain)
             width: ListView.view.width
             entry: modelData
-            number: (entry.index >= 0 ? entry.index : index) + 1 + slide.steps
-            compact: true
-            upcoming: true
+            columns: places
             onClicked: n.playQueued(entry)
         }
-        LabelText {
-            visible: parent.count === 0
-            width: parent.width
-            text: qsTr("No upcoming tracks")
-            color: T.dim
-        }
+    }
+    PanelRest {
+        objectName: "queueRest"
+        anchors.fill: parent
+        anchors.leftMargin: panel.inset
+        anchors.rightMargin: panel.inset
+        visible: queueList.count === 0
+        small: panel.floating
+        glyph: n.now.title ? "audio-lines" : ""
+        title: n.now.title ? "" : qsTr("The queue is empty")
+        text: n.now.title ? qsTr("No upcoming tracks") : ""
     }
 }

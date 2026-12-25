@@ -24,6 +24,7 @@ System::System(Provider &source)
     sourceName = info.name;
     settingsPage = info.settings;
     promptPage = info.prompt;
+    loginPage = info.login;
     reloadTimer.setSingleShot(true);
     reloadTimer.setInterval(120);
     const auto scheduleReload = [this] { reloadTimer.start(); };
@@ -85,7 +86,9 @@ void System::reload() {
     }
 }
 
-void System::copyText(const QString &text) const { QGuiApplication::clipboard()->setText(text); }
+void System::copyText(const QString &text) const {
+    QGuiApplication::clipboard()->setText(text);
+}
 
 void System::setPreference(const QString &key, const QVariant &value) {
     if (!theme.contains(key))
@@ -101,6 +104,7 @@ void System::setPreference(const QString &key, const QVariant &value) {
     for (const auto legacy :
          {"animations", "compact", "showSidebar", "showPlayer", "showVolume", "accent"})
         settings.remove(legacy);
+    emit overridesChanged();
     reload();
 }
 
@@ -121,4 +125,8 @@ void System::resetAppearance(bool useFile) {
     setSidebarWidth(0);
     preferences.clear();
     setPreference("mode", useFile ? "custom" : "dark");
+}
+
+QVariantMap System::columnColors(const QVariant &sample) const {
+    return Theme::columnColors(theme, sample.value<QImage>());
 }

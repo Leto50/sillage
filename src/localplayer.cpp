@@ -60,7 +60,8 @@ LocalPlayer::LocalPlayer() {
     });
     connect(&poll, &QTimer::timeout, this, [this] {
         if (++attempts > 40) {
-            fail("Sendspin ne répond pas. Vérifiez la version et l’adresse puis relancez Ce PC.");
+            fail(tr("Sendspin does not answer. Check its version and address, then choose this "
+                    "computer again."));
             return;
         }
         if (probe.state() == QProcess::NotRunning)

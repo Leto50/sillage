@@ -48,9 +48,21 @@ struct Media {
     // Open identifiers of the recording: MusicBrainz ID and ISRCs.
     QString recordingId;
     QStringList isrcs;
+    // For the current item and its origin: their other keys at the source, where a list or a page
+    // may use one of them.
+    QStringList aliases;
     // For a row of a playlist: the playlist that lists it and the source's own identity of this
     // occurrence, which tells repeated tracks apart.
     QString playlist, entry;
+    // For an album: "album", "single", "ep", "live" or another word of the source.
+    QString albumType;
+    // For a song of an artist: it is among the most played ones, which the source lists first.
+    bool popular = false;
+    // For an artist: a wide picture that can fill the top of a page, a text about them, their
+    // genres, and the year in which a group was formed or a person was born.
+    QString wideArt, biography;
+    QStringList genres;
+    int formed = 0, born = 0;
     bool operator==(const Media &) const = default;
     QVariantMap view() const {
         QVariantList credits, editions;
@@ -73,6 +85,13 @@ struct Media {
                 {"isrcs", isrcs},
                 {"playlist", playlist},
                 {"entry", entry},
+                {"albumType", albumType},
+                {"popular", popular},
+                {"wideArt", wideArt},
+                {"biography", biography},
+                {"genres", genres},
+                {"formed", formed},
+                {"born", born},
                 {"link", publicLink},
                 {"album", album.view()},
                 {"favorite", favorite ? QVariant(*favorite) : QVariant()},
@@ -105,6 +124,8 @@ struct Timeline {
     // Place of the current item in the playlist that it was played from, from one, and the size of
     // that playlist. Zeros when they are unknown.
     int originPlace = 0, originSize = 0;
+    // The queue played to its end. The current item is only the last one that was heard.
+    bool ended = false;
     bool operator==(const Timeline &) const = default;
 };
 struct QueueOccurrence {
@@ -162,12 +183,15 @@ struct ProviderError {
 class ProviderSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool connected READ connected NOTIFY changed)
+    // Whether the source knows where to connect. Until then, the window shows its login form.
+    Q_PROPERTY(bool configured READ configured NOTIFY changed)
     Q_PROPERTY(QString status MEMBER status NOTIFY changed)
     Q_PROPERTY(bool local READ local NOTIFY changed)
   public:
     Connection connection = Connection::Offline;
     QString status = "Hors ligne";
     bool connected() const { return connection == Connection::Ready; }
+    virtual bool configured() const { return true; }
     virtual void restore() = 0;
     virtual bool local() const { return false; }
     virtual void useLocal() {}
@@ -249,7 +273,8 @@ class Provider : public QObject {
     };
     struct Identity {
         QString id, name;
-        QUrl settings, prompt;
+        // Interface files of the source: its settings, its questions and its first login.
+        QUrl settings, prompt, login = {};
     };
     virtual Identity identity() const = 0;
     virtual QSet<Feature> capabilities() const = 0;
@@ -258,8 +283,17 @@ class Provider : public QObject {
     virtual SearchScope searchScope() const { return {{"track", "artist", "album", "playlist"}}; }
     virtual void browse(int ticket, Section category, QString query, QString parent,
                         int offset) = 0;
+    // Artists close to this one, closest first. Answer with similarFound(ticket, ...), or not at
+    // all when the source knows none.
+    virtual void requestSimilar(int /*ticket*/, QString /*key*/) {}
+    // How many items a library section holds in all. Answer with counted(ticket, ...), or not at
+    // all when the source cannot tell.
+    virtual void requestCount(int /*ticket*/, Section) {}
     virtual void select(QString id) = 0;
     virtual void play(QString key, QString start, bool shuffle) = 0;
+    // Songs that no album or playlist holds together, in this order. The first one starts at once.
+    // A source that plays one thing at a time leaves the others out.
+    virtual void playSongs(QStringList keys) { play(keys.value(0), {}, false); }
     virtual void enqueue(QString key, bool next) = 0;
     virtual void control(Action action, int value) = 0;
     virtual bool canEnqueue() const { return true; }
@@ -320,7 +354,11 @@ class Provider : public QObject {
 
   signals:
     void browseFailed(int ticket);
+    // For Section::Detail, `more` means that these are the rows known so far. The same ticket then
+    // brings the whole list, once a slower service answered.
     void results(int ticket, QList<Media> rows, bool more);
+    void counted(int ticket, int total);
+    void similarFound(int ticket, QList<Media> artists);
     void outputs(QList<Output> devices);
     void timeline(Timeline state);
     void elapsed(double seconds);

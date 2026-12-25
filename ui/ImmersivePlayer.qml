@@ -11,11 +11,12 @@ Item {
     readonly property bool loading: win.showWords && n.canLyrics && lyrics.status === Lyrics.Loading
     readonly property bool split: (words || loading || queue) && !focused
     readonly property bool controls: awake || card.busy || overModes.hovered
-        || overCorner.hovered || mediaMenu.visible || keyboard || !!n.mover
+        || overCorner.hovered || win.menuOpen || keyboard || !!n.mover
     readonly property string trackKey: n.now.key || ""
     // Restarting a timer stops it for an instant, so its running state would flicker.
     property bool awake: true
-    property bool keyboard: false
+    // Tab has outlined one of the controls.
+    readonly property bool keyboard: !!win.activeFocusItem?.visualFocus
     property bool queue: false
     property bool lyricsFocus: false
     readonly property real inset: Math.min(width, height) * 0.035
@@ -51,25 +52,25 @@ Item {
     onVisibleChanged: if (visible) wake()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space && n.canPlay) {
-            n.cmd(Source.Toggle);
+            if (!event.isAutoRepeat)
+                n.cmd(Source.Toggle);
             event.accepted = true;
         }
         wake();
     }
     Shortcut {
         sequence: "Escape"
-        enabled: !sourcePrompt.blocking && !mediaMenu.visible && !playlistDialogs.active && !card.choosing && !n.mover
+        enabled: !sourcePrompt.blocking && !win.menuOpen && !playlistDialogs.active && !n.mover
         onActivated: win.exitImmersive()
     }
     Shortcut {
         sequence: "Ctrl+L"
-        enabled: n.canLyrics && !sourcePrompt.blocking && !card.choosing && !mediaMenu.visible && !playlistDialogs.active
+        enabled: n.canLyrics && !sourcePrompt.blocking && !win.menuOpen && !playlistDialogs.active
         onActivated: view.toggleLyrics()
     }
     Connections {
         target: win
         function onActiveFocusItemChanged() {
-            view.keyboard = !!win.activeFocusItem?.visualFocus;
             wake();
         }
     }
@@ -125,8 +126,9 @@ Item {
             maximumLineCount: 3
         }
         LabelText {
+            objectName: "immersiveCredit"
             width: parent.width
-            text: n.now.artist || ""
+            text: [n.now.artist, T.version(n.now)].filter(Boolean).join("  ·  ")
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignHCenter
             color: "white"
@@ -144,10 +146,9 @@ Item {
         y: view.stacked && !view.focused ? parent.height * 0.43 : view.inset + T.row
         height: parent.height - y - view.inset - T.row - T.pad
             - (centre ? card.fullHeight : 0)
-        LyricsPanel {
+        ImmersiveLyrics {
             anchors.fill: parent
             visible: view.words
-            immersive: true
             pointing: view.controls
             typeSize: Math.round(Math.max(T.heading, Math.min(view.height * 0.057, width / 13, 74)))
             NumberAnimation on opacity {

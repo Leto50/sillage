@@ -1,6 +1,5 @@
 import Sillage 1.0
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 // The current track and its controls over the fullscreen artwork. At rest only the title stays.
@@ -11,8 +10,7 @@ Rectangle {
     // dense enough to hide sharp artwork.
     required property bool glass
     required property bool overArtwork
-    readonly property bool choosing: outputs.visible
-    readonly property bool busy: pointer.hovered || choosing
+    readonly property bool busy: pointer.hovered
     readonly property int fullHeight: header.height + T.pad + buttons.implicitHeight + T.gap
     property real reveal: open ? 1 : 0
     Behavior on reveal { NumberAnimation { duration: T.slow; easing.type: T.curve } }
@@ -48,10 +46,11 @@ Rectangle {
                 to: 1
                 duration: T.slow || T.fast
             }
-            LabelText {
+            SongTitle {
+                objectName: "immersiveTitle"
                 Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 text: n.now.title || qsTr("Nothing playing")
-                textFormat: Text.PlainText
                 font.pixelSize: T.body + 4
                 font.weight: Font.DemiBold
             }
@@ -91,7 +90,7 @@ Rectangle {
         id: buttons
         objectName: "immersiveControls"
         x: T.pad
-        y: header.y + header.height + T.gap / 2
+        y: header.y + header.height + Math.round(T.gap / 2)
         width: parent.width - 2 * T.pad
         // The rows overlap where they are empty: the times are at the ends of the buttons, and the
         // buttons have room around their icons.
@@ -120,25 +119,17 @@ Rectangle {
             }
             ActionButton {
                 id: outputButton
+                objectName: "immersiveOutputs"
                 visible: n.canOutput
                 glyph: player.state.local ? "monitor" : "speaker"
+                active: outputsMenu.visible && outputsMenu.button === outputButton
                 hint: player.state.device || qsTr("Audio output")
-                onClicked: outputs.open()
-                Popup {
-                    id: outputs
-                    width: Math.min(320, card.width)
-                    height: Math.min(330, card.parent.height * 0.5)
-                    x: outputButton.width - width
-                    y: -height - T.gap
-                    modal: true
-                    focus: true
-                    padding: T.pad
-                    background: Rectangle {
-                        color: T.surface
-                        border.color: T.line
-                        radius: T.radius * 1.6
+                onClicked: outputsMenu.openFor(outputButton, outputButton)
+                Connections {
+                    target: n
+                    function onOutputWanted(start) {
+                        outputsMenu.openFor(outputButton, outputButton, start);
                     }
-                    contentItem: OutputList { onSelected: outputs.close() }
                 }
             }
         }

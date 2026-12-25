@@ -6,15 +6,17 @@ RowLayout {
     id: transport
     // Larger, evenly spaced buttons for the fullscreen player.
     property bool roomy: false
-    readonly property int skip: roomy ? T.heading + 4 : T.icon
+    property int buttonWidth: T.row
+    readonly property int skip: roomy ? T.heading + 4 : Math.min(buttonWidth - 6, T.heading + 4)
     spacing: roomy ? T.pad * 1.5 : 0
     component Step: ActionButton {
         size: transport.skip
-        implicitWidth: transport.roomy ? T.row + T.gap / 2 : T.row
+        implicitWidth: transport.roomy ? T.row + T.gap / 2 : transport.buttonWidth
         implicitHeight: implicitWidth
     }
     component Mode: ActionButton {
-        tint: active ? T.mark : transport.roomy ? T.dim : T.text
+        implicitWidth: transport.buttonWidth
+        tint: active ? T.mark : T.dim
     }
     Mode {
         visible: n.canShuffle
@@ -31,11 +33,9 @@ RowLayout {
     }
     Step {
         enabled: n.canPlay
-        readonly property bool canPause: n.demo || player.state.canPause
-        glyph: player.state.pending ? "pause" : !n.playing ? "play" : canPause ? "pause" : "stop"
-        size: transport.roomy ? T.title : T.heading + 4
-        hint: player.state.pending ? qsTr("Cancel pending playback")
-            : !n.playing ? qsTr("Play") : canPause ? qsTr("Pause") : qsTr("Stop playback")
+        glyph: player.state.pending ? "pause" : n.toggleGlyph
+        size: transport.roomy ? T.title : Math.min(T.title, implicitWidth)
+        hint: player.state.pending ? qsTr("Cancel pending playback") : n.toggleHint
         onClicked: n.cmd(Source.Toggle)
     }
     Step {

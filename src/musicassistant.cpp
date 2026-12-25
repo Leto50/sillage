@@ -9,12 +9,6 @@
 #include <tuple>
 #include <utility>
 namespace {
-QString itemUri(QJsonValue item, const QString &kind) {
-    const auto uri = item["uri"].toString();
-    if (const auto ref = parseMediaUri(uri); ref.valid() && ref.kind == kind)
-        return uri;
-    return mediaUri(item["provider"].toString(), kind, item["item_id"].toString());
-}
 bool favoriteKind(const QString &kind) {
     return kind == "album" || kind == "track" || kind == "artist" || kind == "playlist";
 }
@@ -37,9 +31,6 @@ QStringList addresses(QJsonValue track) {
     return found;
 }
 constexpr int searchLimit = 25;
-// Since 2.11, the server cuts the content of a playlist, an album or an artist after 500 entries.
-// Earlier versions ignore this argument and return everything.
-const std::pair<QString, QJsonValue> everything{"limit", 0};
 // Entries per request when the whole queue is needed, and removals sent before waiting for answers.
 constexpr int entriesPage = 500, removalsAtOnce = 8;
 // Whole seconds that an item or a queue entry lasts, or zero when it is unknown. Since 2.11, the
@@ -137,6 +128,20 @@ QString providerName(const QString &domain) {
     if (!words.isEmpty())
         words[0] = words[0].toUpper();
     return words;
+}
+QString librarySection(Section section) {
+    switch (section) {
+    case Section::Albums:
+        return "albums";
+    case Section::Artists:
+        return "artists";
+    case Section::Tracks:
+        return "tracks";
+    case Section::Playlists:
+        return "playlists";
+    default:
+        return {};
+    }
 }
 bool losslessFormat(const QString &format) {
     static const QStringList lossless{"flac", "alac",    "wav", "aiff",
@@ -236,6 +241,9 @@ MusicAssistant::MusicAssistant() {
         playlists.reset();
         providerNames.clear();
         listedItems.clear();
+        wholeAlbums.clear();
+        songCovers.clear();
+        names.clear();
         favoriteEvents.clear();
         resolutions.clear();
         currentLookup.clear();
@@ -265,6 +273,16 @@ QString MusicAssistant::artwork(const QString &art, int edge) const {
     url.setQuery(QString("size=%1").arg(enough(largeArtwork) ? largeArtwork : originalArtwork));
     return url.toString();
 }
+QString MusicAssistant::imageAddress(const QJsonValue &image) const {
+    if (const auto id = image["proxy_id"].toString(); !id.isEmpty()) {
+        QUrl url = session.base;
+        url.setPath(url.path() + "/imageproxy/" + id);
+        url.setQuery(QString("size=%1").arg(listArtwork));
+        return url.toString();
+    }
+    const auto path = image["path"].toString();
+    return image["remotely_accessible"].toBool() && path.startsWith("https://") ? path : QString();
+}
 Media MusicAssistant::media(QJsonObject item) const {
     auto obj = item["media_item"].isObject() ? item["media_item"].toObject() : item;
     QStringList names;
@@ -293,15 +311,7 @@ Media MusicAssistant::media(QJsonObject item) const {
     };
     findImage(obj);
     findImage(obj["album"]);
-    QString art;
-    if (auto id = image["proxy_id"].toString(); !id.isEmpty()) {
-        QUrl url = session.base;
-        url.setPath(url.path() + "/imageproxy/" + id);
-        url.setQuery(QString("size=%1").arg(listArtwork));
-        art = url.toString();
-    } else if (image["remotely_accessible"].toBool() &&
-               image["path"].toString().startsWith("https://"))
-        art = image["path"].toString();
+    const auto art = imageAddress(image);
     Media result{obj["uri"].toString(),
                  obj["name"].toString(item["name"].toString()),
                  names.join(", "),
@@ -330,10 +340,28 @@ Media MusicAssistant::media(QJsonObject item) const {
     result.isrcs.sort();
     const QJsonValue album = obj["album"];
     result.album = {itemUri(album, "album"), album["name"].toString(), "album"};
+    if (const auto ref = parseMediaUri(result.album.key); standsForName(ref.provider, ref.id))
+        if (const auto place = albumPlace({obj}); !place.isEmpty())
+            result.album.key = place;
+    if (const auto type = obj["album_type"].toString(); type != "unknown")
+        result.albumType = type;
     if (!item["queue_item_id"].isString() && obj["provider"] == "library" &&
         obj["favorite"].isBool())
         result.favorite = obj["favorite"].toBool();
     return result;
+}
+QList<Listed> MusicAssistant::listed(const QJsonArray &items) const {
+    QList<Listed> rows;
+    for (const QJsonValue item : items) {
+        Listed row{media(item.toObject()), {}, item["metadata"]["explicit"].toBool()};
+        row.addresses << row.media.key;
+        for (const QJsonValue copy : item["provider_mappings"].toArray())
+            if (const auto id = copy["item_id"].toString();
+                !standsForName(copy["provider_domain"].toString(), id))
+                row.addresses << mediaUri(copy["provider_instance"].toString(), row.media.kind, id);
+        rows << row;
+    }
+    return rows;
 }
 void MusicAssistant::browse(int ticket, Section category, QString query, QString parent,
                             int offset) {
@@ -356,6 +384,10 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
             browseArtist(ticket, parent);
             return;
         }
+        if (ref.kind == "album") {
+            browseAlbum(ticket, parent);
+            return;
+        }
         // A track leads to the albums it appears on, the others to their tracks.
         command = ref.kind == "track" ? "music/tracks/track_albums"
                                       : "music/" + ref.kind + "s/" + ref.kind + "_tracks";
@@ -363,23 +395,9 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         if (playlists.takeStale(parent))
             args["force_refresh"] = true;
     } else {
-        QString name;
-        switch (category) {
-        case Section::Albums:
-            name = "albums";
-            break;
-        case Section::Artists:
-            name = "artists";
-            break;
-        case Section::Tracks:
-            name = "tracks";
-            break;
-        case Section::Playlists:
-            name = "playlists";
-            break;
-        default:
+        const auto name = librarySection(category);
+        if (name.isEmpty())
             return;
-        }
         command = "music/" + name + "/library_items";
         args = {{"limit", page}, {"offset", offset}};
     }
@@ -409,74 +427,28 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
                 append(data.toArray());
             if (news)
                 emit mediaActionsChanged();
-            emit results(ticket, rows,
-                         parent.isEmpty() && category != Section::Search && rows.size() == page);
+            const bool more =
+                parent.isEmpty() && category != Section::Search && rows.size() == page;
+            coverAlbums(rows, [this, ticket, more](const QList<Media> &covered) {
+                emit results(ticket, covered, more);
+            });
         },
         [this, ticket] { emit browseFailed(ticket); },
         // The server searches every music service for a track's albums.
         command == "music/tracks/track_albums");
 }
-void MusicAssistant::browseArtist(int ticket, const QString &key) {
-    const auto requestCredits = [this, ticket, key](const QString &resolvedKey) {
-        const auto argsFor = [](const QString &uri) {
-            const auto ref = parseMediaUri(uri);
-            return QJsonObject{
-                {"item_id", ref.id}, {"provider_instance_id_or_domain", ref.provider}, everything};
-        };
-        struct ArtistResults {
-            QList<Media> items;
-            int remaining = 2;
-            int failures = 0;
-        };
-        const auto page = std::make_shared<ArtistResults>();
-        const auto complete = [this, ticket, page](QJsonArray items, bool failed) {
-            for (const auto &item : items)
-                page->items.append(media(item.toObject()));
-            page->failures += failed;
-            if (--page->remaining != 0)
-                return;
-            if (page->failures == 2)
-                emit browseFailed(ticket);
-            else
-                emit results(ticket, page->items, false);
-        };
-        const auto fallbackTracks = [this, key, argsFor, complete] {
-            session.request(
-                "music/artists/top_tracks", argsFor(key),
-                [complete](QJsonValue data) { complete(data.toArray(), false); },
-                [complete] { complete({}, true); });
-        };
-        const auto args = argsFor(resolvedKey);
-        session.request(
-            "music/artists/artist_tracks", args,
-            [complete, fallbackTracks](QJsonValue data) {
-                const auto tracks = data.toArray();
-                if (tracks.isEmpty())
-                    fallbackTracks();
-                else
-                    complete(tracks, false);
-            },
-            fallbackTracks);
-        session.request(
-            "music/artists/artist_albums", args,
-            [complete](QJsonValue data) { complete(data.toArray(), false); },
-            [complete] { complete({}, true); });
-    };
+void MusicAssistant::requestCount(int ticket, Section section) {
+    const auto name = librarySection(section);
+    if (name.isEmpty())
+        return;
     session.request(
-        "music/item_by_uri", {{"uri", key}},
-        [this, key, requestCredits](QJsonValue data) {
-            auto profile = media(data.toObject());
-            const auto ref = parseMediaUri(profile.key);
-            const auto resolvedKey = ref.valid() && ref.kind == "artist" ? profile.key : key;
-            if (!profile.key.isEmpty()) {
-                profile.key = key;
-                emit mediaResolved(profile);
-            }
-            requestCredits(resolvedKey);
+        "music/" + name + "/count", {},
+        [this, ticket](QJsonValue total) {
+            if (total.isDouble())
+                emit counted(ticket, total.toInt());
         },
-        [key, requestCredits] { requestCredits(key); });
+        {}, true);
 }
-
 QString MusicAssistant::sendspinPeer(const QJsonObject &p) {
     const auto id = p.value("player_id").toString();
     // A grouped or merged player may route the first track to another speaker.
@@ -538,6 +510,8 @@ void MusicAssistant::select(QString id) {
     queueRefresh.stop();
     player = id;
     queue = id;
+    origin.clear();
+    naming.clear();
     currentLookup.clear();
     ++revision;
     leaveQueue();
@@ -557,6 +531,7 @@ void MusicAssistant::sync() {
                 leaveQueue();
             queue = route;
             if (observedQueue.isEmpty()) {
+                origin.clear();
                 currentLookup.clear();
                 leaveQueue();
                 emit timeline({});
@@ -574,7 +549,10 @@ void MusicAssistant::sync() {
                     elapsed += delta * q["playback_speed"].toDouble(1);
             }
             auto repeat = q["repeat_mode"].toString();
-            const auto current = media(q["current_item"].toObject());
+            auto current = media(q["current_item"].toObject());
+            current.aliases = addresses(q["current_item"]["media_item"]);
+            current.aliases.removeIf(
+                [&](const QString &key) { return key.isEmpty() || key == current.key; });
             if (currentLookup != current.key) {
                 currentLookup = current.key;
                 if (!current.key.isEmpty() && current.kind == "track") {
@@ -589,9 +567,10 @@ void MusicAssistant::sync() {
                 }
             }
             // Servers before 2.11 do not tell where an entry comes from.
-            const auto origin = media(q["current_item"]["origin"]["container"].toObject());
-            if (numbersWanted && origin.kind == "playlist")
-                readNumbers(origin.key);
+            auto container = media(q["current_item"]["origin"]["container"].toObject());
+            nameOrigin(container);
+            if (numbersWanted && container.kind == "playlist")
+                readNumbers(container.key);
             const int place = numberOf(q["current_item"]);
             emit timeline({state == "playing"  ? Transport::Playing
                            : state == "paused" ? Transport::Paused
@@ -599,8 +578,8 @@ void MusicAssistant::sync() {
                            repeat == "one"   ? Repeat::One
                            : repeat == "all" ? Repeat::All
                                              : Repeat::Off,
-                           q["shuffle_enabled"].toBool(), index, elapsed, current, origin, place,
-                           place ? numbering.size : 0});
+                           q["shuffle_enabled"].toBool(), index, elapsed, current, container, place,
+                           place ? numbering.size : 0, q["ended"].toBool()});
             const int size = q["items"].toInt();
             if (size != standing.size)
                 forgetEntries();
@@ -753,6 +732,10 @@ void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
         name == "media_item_deleted") {
         if (!library.isActive())
             library.start(1200);
+        // Its songs keep their places until its page is read again.
+        if (const auto known = wholeAlbums.find(id); known != wholeAlbums.end())
+            known->checked = false;
+        songCovers.remove(id);
         auto item = data.toObject();
         if (name == "media_item_deleted")
             item["favorite"] = false;
@@ -764,13 +747,6 @@ void MusicAssistant::handle(QString name, QString id, QJsonValue data) {
     if (!player.isEmpty() && (id == player || id == queue) && !(clearing && clearing->waiting) &&
         (name.startsWith("queue_") || name == "player_updated") && !queueRefresh.isActive())
         queueRefresh.start(80);
-}
-void MusicAssistant::play(QString key, QString start, bool shuffle) {
-    QJsonObject args{
-        {"queue_id", queue}, {"media", key}, {"option", "replace"}, {"shuffle", shuffle}};
-    if (!start.isEmpty())
-        args["start_item"] = start;
-    session.request("player_queues/play_media", args);
 }
 void MusicAssistant::control(Action action, int value) {
     QJsonObject args{{"player_id", player}};
@@ -823,11 +799,6 @@ void MusicAssistant::control(Action action, int value) {
 bool MusicAssistant::canEnqueue() const {
     return !player.isEmpty() && !queue.isEmpty() && canEditQueue(queue);
 }
-void MusicAssistant::enqueue(QString key, bool next) {
-    session.request("player_queues/play_media",
-                    {{"queue_id", queue}, {"media", key}, {"option", next ? "next" : "add"}});
-}
-
 bool MusicAssistant::canSetPreference(Preference kind, const QString &key) const {
     const auto ref = parseMediaUri(key);
     return kind == Preference::Favorite && libraryWrite && !preferencePending && ref.valid() &&
@@ -953,7 +924,8 @@ void MusicAssistant::resolveNext() {
         [this, key, refreshFavorite](QJsonValue data) {
             if (playlists.learn(data.toObject(), key))
                 emit mediaActionsChanged();
-            auto result = media(data.toObject());
+            learnName(data["uri"].toString(), key);
+            auto result = profile(data.toObject());
             if (!result.key.isEmpty() && result.kind == parseMediaUri(key).kind) {
                 result.key = key;
                 emit mediaResolved(result);
@@ -1298,11 +1270,21 @@ std::shared_ptr<MusicAssistant::Removal> MusicAssistant::ongoingRemoval() const 
 void MusicAssistant::clearUpcoming() {
     if (!canEditQueue(queue) || ongoingRemoval())
         return;
-    // The server can only empty the whole queue, which stops the playback. Removing what follows
-    // keeps the current entry playing.
+    emptied = choices;
     auto entries = std::make_shared<Removal>();
     entries->queue = queue;
     removal = entries;
+    emptyQueue(entries);
+}
+void MusicAssistant::emptyAgain() {
+    if (const auto entries = ongoingRemoval())
+        entries->again = true;
+    else
+        clearUpcoming();
+}
+void MusicAssistant::emptyQueue(std::shared_ptr<Removal> entries) {
+    // The server can only empty the whole queue, which stops the playback. Removing what follows
+    // keeps the current entry playing.
     confirmQueue([this, entries](QJsonValue active) {
         if (active["is_dynamic"].toBool()) {
             emit settings.failure(
@@ -1334,7 +1316,11 @@ void MusicAssistant::removeEntries(std::shared_ptr<Removal> entries) {
                 next();
             });
     }
-    if (!entries->waiting && entries->queue == queue)
+    if (entries->waiting || entries->queue != queue)
+        return;
+    if (std::exchange(entries->again, false))
+        emptyQueue(entries);
+    else
         sync();
 }
 void MusicAssistant::stopAfterCurrent(bool stop) {
@@ -1404,12 +1390,13 @@ std::optional<Media> MusicAssistant::shelfMedia(const QJsonObject &item) const {
     auto result = media(item);
     if (result.key.isEmpty() || result.kind != kind)
         return {};
-    if (kind == "track" || kind == "radio") {
-        result.browsable = false;
-    } else if (kind == "playlist" && item["is_dynamic"].toBool()) {
-        // Streaming services expose stations as dynamic playlists. Their track list is generated
-        // while playing, so Sillage plays them and does not open them as a fixed track list.
+    if ((kind == "playlist" || kind == "radio") && item["is_dynamic"].toBool()) {
+        // Streaming services expose stations as dynamic playlists, or as dynamic radios since
+        // 2.11. Their track list is generated while playing, so Sillage plays them and does not
+        // open them as a fixed track list.
         result.kind = "station";
+        result.browsable = false;
+    } else if (kind == "track" || kind == "radio") {
         result.browsable = false;
     } else if (kind == "album" || kind == "artist" || kind == "playlist") {
         result.browsable = true;
@@ -1429,16 +1416,20 @@ void MusicAssistant::requestShelves(int ticket) {
         session.request(
             "music/recommendations", {},
             [this, ticket](QJsonValue data) {
-                QList<Shelf> rows;
+                // Rows that the listener turned on by hand come before the suggested ones.
+                QList<Shelf> chosen, rows;
                 listedItems.clear();
                 for (const auto &value : data.toArray()) {
                     const auto row = value.toObject();
-                    // The server hides noisier rows, such as random picks, until users opt in.
-                    if (!row["enabled_by_default"].toBool(true))
-                        continue;
                     const auto provider = row["provider"].toString();
                     const auto id = row["item_id"].toString();
                     if (provider.isEmpty() || id.isEmpty())
+                        continue;
+                    // The server hides noisier rows, such as random picks, until users opt in.
+                    const auto uri = row["uri"].toString(provider + "://folder/" + id);
+                    const bool shown = session.shownRows.contains(uri);
+                    if (session.hiddenRows.contains(uri) ||
+                        (!shown && !row["enabled_by_default"].toBool(true)))
                         continue;
                     Shelf shelf{provider + '/' + id, row["name"].toString(),
                                 row["subtitle"].toString(), providerNames.value(provider)};
@@ -1450,9 +1441,9 @@ void MusicAssistant::requestShelves(int ticket) {
                                 entries.append(*entry);
                         listedItems.insert(shelf.id, entries);
                     }
-                    rows.append(shelf);
+                    (shown ? chosen : rows).append(shelf);
                 }
-                emit shelves(ticket, rows);
+                emit shelves(ticket, chosen + rows);
             },
             [this, ticket] { emit shelvesFailed(ticket); });
     };
@@ -1496,7 +1487,9 @@ void MusicAssistant::requestShelf(int ticket, QString id) {
             for (const auto &item : data.toArray())
                 if (auto entry = shelfMedia(item.toObject()))
                     rows.append(*entry);
-            emit shelfItems(ticket, rows);
+            coverAlbums(rows, [this, ticket](const QList<Media> &covered) {
+                emit shelfItems(ticket, covered);
+            });
         },
         [this, ticket] { emit shelvesFailed(ticket); });
 }

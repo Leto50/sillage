@@ -4,12 +4,11 @@ import QtQuick.Layouts
 
 Control {
     id: r
+    property QtObject colors: T
     objectName: "mediaRow"
     required property var entry
-    property int number: 0
     property bool alternate: false
     property bool current: false
-    property bool compact: false
     property bool upcoming: false
     // An upcoming entry that can change places, and the copy of it under the pointer.
     readonly property bool movable: upcoming && entry.movable === true
@@ -18,15 +17,17 @@ Control {
     // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
     property bool immersive: false
     property bool pointing: true
+    // What follows the song when it plays. See `play` in Navigation.
+    property var place: null
     readonly property int coverSize: immersive ? T.track - T.gap : T.row
     readonly property bool mediaTarget: true
     readonly property bool isTrack: entry.kind === "track"
     readonly property bool actionable: n.canOpen(entry)
-    readonly property bool wide: !compact && isTrack && width >= 700
+    readonly property bool wide: !immersive && isTrack && width >= 700
     readonly property bool revealActions: !lifted && (hover.hovered && pointing || context.focusWithin)
     readonly property var details: n.withMediaDetails(entry)
-    readonly property var favorite: compact ? undefined : n.preference(entry, false)
-    readonly property bool favoriteAvailable: !compact && isTrack && n.hasFavorites && favorite !== undefined
+    readonly property var favorite: immersive ? undefined : n.preference(entry, false)
+    readonly property bool favoriteAvailable: !immersive && isTrack && n.hasFavorites && favorite !== undefined
     readonly property real textWidth: Math.max(0, width - T.gap * 7 - T.row
         - trailing.implicitWidth - (gutter.visible ? gutter.implicitWidth : 0))
     // From 0 to 1 as a fullscreen row becomes the current one. Its cover, its title and the room
@@ -47,12 +48,12 @@ Control {
     background: Rectangle {
         radius: T.radius
         color: r.immersive ? "transparent"
-            : r.lifted ? T.surface
-            : r.revealActions ? Qt.alpha(T.text, 0.10)
-            : r.current ? Qt.alpha(T.accent, 0.12)
-            : r.alternate && !r.compact ? Qt.alpha(T.text, 0.035) : "transparent"
+            : r.revealActions ? Qt.tint(Qt.alpha(r.colors.bg, 0.55), Qt.alpha(r.colors.text, 0.10))
+            : r.current ? Qt.tint(Qt.alpha(r.colors.bg, 0.55), r.colors.selection)
+            : r.alternate ? Qt.tint(Qt.alpha(r.colors.bg, 0.18), Qt.alpha(r.colors.text, 0.035))
+            : "transparent"
         border.width: r.visualFocus ? T.border : 0
-        border.color: T.focusRing
+        border.color: r.colors.focusRing
         Behavior on color {
             enabled: T.fast > 0
             ColorAnimation {
@@ -62,7 +63,7 @@ Control {
         }
     }
     Accessible.role: isTrack ? Accessible.Button : Accessible.Link
-    Accessible.name: entry.title || ""
+    Accessible.name: T.named(entry)
     Accessible.description: movable ? qsTr("Alt+Up and Alt+Down move this track in the queue") : ""
     Accessible.onPressAction: if (actionable) r.clicked()
     Keys.onReturnPressed: if (actionable) r.clicked()
@@ -85,42 +86,36 @@ Control {
         enabled: r.actionable
         cursorShape: r.pointing ? Qt.PointingHandCursor : Qt.BlankCursor
         onClicked: r.clicked()
+        // The second press of a double click would pause what the first one started.
+        onDoubleClicked: {}
     }
     MediaContext {
         id: context
         entry: r.entry
-        playInDetail: !r.compact
+        place: r.place
     }
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: r.immersive ? T.margin * 0.75 : T.gap
         anchors.rightMargin: T.gap
-        spacing: r.immersive ? T.pad : r.compact ? T.gap / 2 : T.gap
+        spacing: r.immersive ? T.pad : T.gap
 
         Item {
             id: gutter
-            visible: r.number > 0 || !r.compact && r.isTrack && n.hasFavorites
-            implicitWidth: r.compact ? T.row / 2 : T.row - T.gap
+            visible: !r.immersive && r.isTrack && n.hasFavorites
+            implicitWidth: T.row - T.gap
             implicitHeight: T.row
-            LabelText {
-                anchors.fill: parent
-                visible: !favoriteButton.visible && !r.gripped
-                text: r.number > 0 ? r.number : ""
-                color: T.dim
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: T.small
-            }
             ActionButton {
                 id: favoriteButton
+                colors: r.colors
                 objectName: "favoriteShortcut"
                 property bool mediaTarget: true
                 anchors.fill: parent
                 visible: r.favoriteAvailable && (r.revealActions || activeFocus)
                 enabled: n.canSetPreference(r.entry, false)
-                focusPolicy: Qt.TabFocus
-                text: r.favorite === true ? "♥" : "♡"
-                tint: r.favorite === true ? T.accent : T.dim
+                glyph: r.favorite === true ? "heart-filled" : "heart"
+                tint: r.favorite === true ? r.colors.mark : r.colors.dim
                 hint: r.favorite === true ? qsTr("Remove from favorites") : qsTr("Add to favorites")
                 onClicked: n.setPreference(r.entry, false, r.favorite !== true)
             }
@@ -141,17 +136,17 @@ Control {
                 anchors.fill: cover
                 size: T.icon
                 visible: r.actionable && r.isTrack && (r.revealActions || activeFocus)
-                focusPolicy: Qt.TabFocus
-                glyph: r.compact && r.current && n.playing ? "pause" : "play"
-                hint: glyph === "pause" ? qsTr("Pause") : qsTr("Play track")
+                glyph: r.current ? n.toggleGlyph : "play"
+                hint: r.current ? n.toggleHint : qsTr("Play track")
                 tint: "white"
                 background: Rectangle {
                     radius: Math.min(T.radius, width / 6)
                     color: Qt.rgba(0, 0, 0, 0.52)
                     border.width: parent.visualFocus ? T.border : 0
-                    border.color: T.focusRing
+                    border.color: r.colors.focusRing
                 }
                 onClicked: r.clicked()
+                onDoubleClicked: {}
             }
             ActionButton {
                 id: remove
@@ -162,7 +157,6 @@ Control {
                 x: T.border * 2 - width / 2
                 y: (parent.height - r.height) / 2
                 visible: r.upcoming && n.canRemove(r.entry) && (r.revealActions || activeFocus)
-                focusPolicy: Qt.TabFocus
                 hint: qsTr("Remove from queue")
                 background: Item {
                     Rectangle {
@@ -173,7 +167,7 @@ Control {
                         height: width
                         radius: width / 2
                         color: remove.hovered ? "#c92d28" : "#e43f38"
-                        border.color: remove.visualFocus ? T.focusRing : "white"
+                        border.color: remove.visualFocus ? r.colors.focusRing : "white"
                         border.width: T.border
                         Rectangle {
                             objectName: "removeGlyph"
@@ -196,32 +190,32 @@ Control {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: T.gap / 2
-                LabelText {
-                    id: trackTitle
+                TitleText {
                     objectName: "trackTitle"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    Layout.maximumWidth: natural
+                    entry: r.entry
                     text: r.entry.title || qsTr("Untitled")
-                    textFormat: Text.PlainText
-                    color: r.current ? T.accent : T.text
+                    color: r.current && !r.immersive ? r.colors.mark : r.colors.text
+                    quiet: r.colors.dim
                     font.weight: Font.DemiBold
-                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : r.compact ? T.small + 1 : T.body
+                    font.pixelSize: r.immersive ? T.body + (r.current ? 8 : 3) : T.body
                     // The text has its final size at once and only looks like it grows.
                     transformOrigin: Item.Left
                     scale: r.immersive ? (T.body + 3 + 5 * r.growth) / font.pixelSize : 1
                     wrapMode: r.wide ? Text.Wrap : Text.NoWrap
                     maximumLineCount: r.wide ? 2 : 1
                     HoverHandler { id: titleHover }
-                    ToolTip.visible: truncated && (titleHover.hovered || r.activeFocus)
-                    ToolTip.text: text
+                    ToolTip.visible: (titleHover.hovered || r.activeFocus) && cut()
+                    ToolTip.text: T.named(r.entry)
                     ToolTip.delay: T.tooltipDelay
                 }
                 LabelText {
-                    visible: !r.compact && r.favorite === true
+                    visible: !r.immersive && r.favorite === true
                     opacity: favoriteButton.visible ? 0 : 1
                     text: "♥"
-                    color: T.accent
+                    color: r.colors.accent
                     font.pixelSize: T.small
                 }
                 Item { Layout.fillWidth: true }
@@ -231,6 +225,7 @@ Control {
                 visible: !r.wide
                 active: visible
                 sourceComponent: MediaCredits {
+                    colors: r.colors
                     entry: r.details
                     fallback: T.kind(r.entry.kind)
                     showAlbum: r.immersive
@@ -242,6 +237,7 @@ Control {
                 visible: !r.wide && !r.immersive && !!r.details.album?.title
                 active: visible
                 sourceComponent: MediaCredits {
+                    colors: r.colors
                     entry: r.details
                     showArtists: false
                     showAlbum: true
@@ -257,6 +253,7 @@ Control {
                 readonly property var artistLinks: r.details.artists || []
                 spacing: 0
                 MediaCredits {
+                    colors: r.colors
                     Layout.fillWidth: true
                     entry: r.details
                     artistCredits: parent.artistLinks.slice(0, 1)
@@ -264,6 +261,7 @@ Control {
                     fontSize: T.body - 1
                 }
                 MediaCredits {
+                    colors: r.colors
                     Layout.fillWidth: true
                     visible: parent.artistLinks.length > 1
                     entry: r.details
@@ -278,6 +276,7 @@ Control {
             visible: r.wide
             active: visible
             sourceComponent: MediaCredits {
+                colors: r.colors
                 entry: r.details
                 showArtists: false
                 showAlbum: true
@@ -286,33 +285,33 @@ Control {
             }
         }
         LabelText {
-            visible: !r.compact && !r.isTrack
+            visible: !r.immersive && !r.isTrack
             text: T.kind(r.entry.kind)
             font.pixelSize: T.small
-            color: T.dim
+            color: r.colors.dim
         }
         MediaActions {
+            colors: r.colors
             id: trailing
             entry: r.entry
-            playInDetail: !r.compact
+            place: r.place
             reveal: r.revealActions
-            showEnqueue: !r.compact && r.isTrack
-            alwaysShowMenu: !r.compact
-            duration: r.isTrack && (!r.compact || r.immersive && r.entry.duration) ? T.clock(r.entry.duration) : ""
+            showEnqueue: !r.immersive && r.isTrack
+            alwaysShowMenu: !r.immersive
+            duration: r.isTrack && r.entry.duration ? T.clock(r.entry.duration) : ""
         }
     }
-    // In the place of the number. The whole row can be dragged, and this says so.
+    // Beside the cover. The whole row can be dragged, and this says so.
     ActionButton {
         objectName: "queueGrip"
         property bool mediaTarget: true
         visible: r.gripped
-        x: r.immersive ? 0 : T.gap
-        width: r.immersive ? T.margin * 0.75 : gutter.implicitWidth
+        width: T.margin * 0.75
         height: parent.height
         focusPolicy: Qt.NoFocus
         glyph: "grip-vertical"
         size: T.icon - 2
-        tint: T.dim
+        tint: r.colors.dim
         cursor: Qt.OpenHandCursor
         hint: qsTr("Drag to reorder · Alt+↑ or Alt+↓")
         Accessible.ignored: true

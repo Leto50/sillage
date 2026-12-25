@@ -15,7 +15,10 @@ class FakeSession final : public ProviderSession {
 class FakeProvider : public Provider {
   public:
     FakeSession session;
-    QString played;
+    // The latest request: what plays, the song it starts from, and the songs of a list.
+    QString played, startedAt;
+    QStringList songs;
+    int plays = 0;
     QList<Action> actions;
     QList<Section> requests;
     QStringList searched;
@@ -25,6 +28,8 @@ class FakeProvider : public Provider {
     bool hasSearch = false;
     bool hasLyrics = false;
     bool hasSeeking = false;
+    bool hasVolume = false;
+    bool hasShuffling = false;
     bool hasAnalysis = false;
     bool hasWaveform = false;
     bool hasRemoval = false;
@@ -60,6 +65,10 @@ class FakeProvider : public Provider {
             features.insert(Feature::Lyrics);
         if (hasSeeking)
             features.insert(Feature::Seeking);
+        if (hasVolume)
+            features.insert(Feature::VolumeControl);
+        if (hasShuffling)
+            features.insert(Feature::Shuffling);
         if (hasAnalysis)
             features.insert(Feature::Analysis);
         if (hasWaveform)
@@ -89,8 +98,28 @@ class FakeProvider : public Provider {
             items.append({"opaque", "Titre", "Artiste", "", "track", 45});
         emit results(ticket, items, false);
     }
-    void play(QString key, QString, bool) override {
+    // Sizes of the library sections. A section that is not listed has no answer.
+    QHash<Section, int> sizes;
+    void requestCount(int ticket, Section section) override {
+        if (sizes.contains(section))
+            emit counted(ticket, sizes.value(section));
+    }
+    // Artists whose neighbours were asked for. Tests answer with similarFound().
+    QStringList similarTo;
+    int similarTicket = 0;
+    void requestSimilar(int ticket, QString key) override {
+        similarTicket = ticket;
+        similarTo << key;
+    }
+    void playSongs(QStringList keys) override {
+        play(keys.value(0), {}, false);
+        songs = keys;
+    }
+    void play(QString key, QString start, bool) override {
+        ++plays;
         played = key;
+        startedAt = start;
+        songs.clear();
         Timeline t;
         t.state = Transport::Playing;
         t.current = {key, "Titre", "Artiste", "", "track", 45};
@@ -163,9 +192,9 @@ class FakeProvider : public Provider {
         note(ticket, {"remove", row.playlist, row.entry, row.key});
     }
     void deletePlaylist(int ticket, QString key) override { note(ticket, {"delete", key}); }
-    // Answers every request of this section that is still waiting.
-    void answer(Section section, const QList<Media> &rows) {
-        for (int ticket : history.take(section))
-            emit results(ticket, rows, false);
+    // Answers every request of this section that is still waiting. More may follow a part.
+    void answer(Section section, const QList<Media> &rows, bool part = false) {
+        for (int ticket : part ? history.value(section) : history.take(section))
+            emit results(ticket, rows, part);
     }
 };

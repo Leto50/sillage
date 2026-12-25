@@ -3,7 +3,8 @@ import QtQuick
 Item {
     id: context
     required property var entry
-    property bool playInDetail: false
+    // What follows the entry when it plays. See `play` in Navigation.
+    property var place: null
     anchors.fill: parent
     z: 1
     enabled: mediaMenu.available(entry)
@@ -21,12 +22,12 @@ Item {
         acceptedButtons: Qt.RightButton
         // Claim the click when media surfaces overlap, such as the compact queue.
         gesturePolicy: TapHandler.WithinBounds
-        onTapped: point => mediaMenu.showFor(context.entry, context, point.position, context.playInDetail)
+        onTapped: point => mediaMenu.showFor(context.entry, context, point.position, context.place)
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
             event.accepted = true;
-            mediaMenu.showFor(context.entry, context.parent, null, context.playInDetail);
+            mediaMenu.showFor(context.entry, context.parent, null, context.place);
         }
     }
 }

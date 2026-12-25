@@ -9,9 +9,10 @@ Popup {
     objectName: "searchSuggestions"
     property string query: ""
     property real selectorHeight: 0
-    // -1 keeps Enter submitting the query; rows.length is "Show all results".
+    // -1 keeps Enter submitting the query; rows.length is "All results".
     property int highlighted: -1
     readonly property int limit: 6
+    readonly property int rowHeight: 50
     readonly property var entry: n.searches.lookup(query)
     // Rows belong to this query, so they stay up while it is being refreshed.
     readonly property var rows: Search.suggestions(entry.rows, query, limit)
@@ -31,23 +32,26 @@ Popup {
     function showMenu() {
         const row = list.itemAtIndex(highlighted);
         if (row)
-            mediaMenu.showFor(row.modelData, row, null, false);
+            mediaMenu.showFor(row.modelData, row);
     }
 
-    width: Math.min(360, (parent?.Window.width ?? 360) - 2 * T.gap)
-    height: Math.min(limit * T.track + T.row + T.gap + 2 * padding, selectorHeight)
+    width: Math.min(T.tight ? 350 : 384, (parent?.Window.width ?? 384) - 2 * T.gap)
+    height: Math.min(limit * rowHeight + line.height + all.height + 2 * padding, selectorHeight)
     margins: T.gap
-    padding: T.gap
+    padding: 7
     focus: false
     closePolicy: Popup.CloseOnPressOutsideParent
-    background: Rectangle {
-        color: T.surface
+    background: PopupGlass {}
+    component Plate: Rectangle {
+        property bool lit
+        property bool focused
         radius: T.radius
-        border.color: T.line
-        border.width: T.border
+        color: lit || focused ? T.lit : "transparent"
+        border.width: focused ? T.focusWidth : 0
+        border.color: T.focusRing
     }
     contentItem: ColumnLayout {
-        spacing: T.gap
+        spacing: 0
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -64,49 +68,63 @@ Popup {
                     objectName: "suggestion"
                     required property var modelData
                     required property int index
-                    readonly property string details: [T.kind(modelData.kind), modelData.artist,
-                        modelData.kind === "album" ? modelData.year : ""].filter(Boolean).join(" · ")
+                    readonly property string kind: T.kind(modelData.kind)
+                    readonly property color quiet: hovered || highlighted ? T.text : T.dim
                     width: ListView.view.width
-                    height: T.track
-                    padding: T.gap
+                    height: popup.rowHeight
+                    padding: 0
                     focusPolicy: Qt.NoFocus
                     highlighted: popup.highlighted === index
-                    Accessible.name: modelData.title + ", " + details
+                    Accessible.name: [T.named(modelData), [kind, modelData.artist,
+                        modelData.kind === "album" ? modelData.year : ""].filter(Boolean).join(" · ")].join(", ")
                     onClicked: popup.chosen(modelData)
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     MediaContext { entry: row.modelData }
-                    background: Rectangle {
-                        radius: T.radius
-                        color: row.highlighted ? Qt.alpha(T.accent, 0.16)
-                            : row.hovered ? T.hover : "transparent"
-                        border.width: row.highlighted ? T.border : 0
-                        border.color: T.focusRing
+                    background: Plate {
+                        lit: row.hovered
+                        focused: row.highlighted
                     }
-                    contentItem: RowLayout {
-                        spacing: T.gap
-                        Cover {
-                            Layout.preferredWidth: T.row
-                            Layout.preferredHeight: T.row
-                            art: row.modelData.art || ""
+                    contentItem: Item {
+                        Portrait {
+                            id: face
+                            x: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 36
+                            height: width
+                            corner: 7
                             round: row.modelData.kind === "artist"
+                            name: row.modelData.title || ""
+                            art: row.modelData.art || ""
                         }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            LabelText {
+                        Column {
+                            anchors.left: face.right
+                            anchors.leftMargin: 12
+                            anchors.right: kindLabel.left
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            TitleText {
                                 objectName: "suggestionTitle"
-                                Layout.fillWidth: true
-                                text: row.modelData.title
-                                textFormat: Text.PlainText
-                                font.weight: Font.DemiBold
+                                width: parent.width
+                                entry: row.modelData
+                                quiet: row.quiet
                             }
                             LabelText {
-                                Layout.fillWidth: true
-                                text: row.details
+                                width: parent.width
+                                visible: !!text
+                                text: row.modelData.artist || ""
                                 textFormat: Text.PlainText
-                                color: T.dim
-                                font.pixelSize: T.small
+                                color: row.quiet
+                                font.pixelSize: T.cardCredit
                             }
+                        }
+                        LabelText {
+                            id: kindLabel
+                            anchors.right: parent.right
+                            anchors.rightMargin: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: row.kind
+                            color: row.quiet
+                            font.pixelSize: T.small
                         }
                     }
                 }
@@ -123,35 +141,65 @@ Popup {
                     : popup.entry.status === "ready" ? qsTr("No results") : qsTr("Searching…")
             }
         }
-        ActionButton {
-            objectName: "showAllResults"
+        Item {
+            id: line
             Layout.fillWidth: true
+            implicitHeight: 13
+            Rectangle {
+                x: 11
+                y: 6
+                width: parent.width - 2 * x
+                height: T.border
+                color: T.hair
+            }
+        }
+        ItemDelegate {
+            id: all
+            objectName: "showAllResults"
+            // Enter shows all results until the arrow keys choose one.
+            readonly property bool next: !popup.highlightedItem
+            Layout.fillWidth: true
+            implicitHeight: 36
+            padding: 0
             focusPolicy: Qt.NoFocus
-            text: qsTr("Show all results")
-            glyph: "search"
-            tint: T.accent
-            active: popup.highlighted === popup.rows.length
+            highlighted: popup.highlighted === popup.rows.length
+            text: qsTr("All results")
             onClicked: popup.submitted()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            background: Plate {
+                lit: all.hovered
+                focused: all.highlighted
+            }
+            contentItem: Item {
+                Glyph {
+                    id: lens
+                    x: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: "search"
+                    size: 17
+                    color: T.dim
+                }
+                LabelText {
+                    anchors.left: lens.right
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: all.text
+                    font.weight: Font.Medium
+                }
+                KeyCap {
+                    objectName: "enterKey"
+                    anchors.right: parent.right
+                    anchors.rightMargin: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: all.next
+                    text: qsTr("Enter")
+                }
+            }
         }
     }
-    enter: Transition {
-        enabled: T.fast > 0
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: T.fast
-            easing.type: T.curve
-        }
-    }
-    exit: Transition {
-        enabled: T.fast > 0
-        NumberAnimation {
-            property: "opacity"
-            from: 1
-            to: 0
-            duration: T.fast
-            easing.type: T.curve
-        }
+    enter: Fade {}
+    exit: Fade {
+        from: 1
+        to: 0
     }
 }

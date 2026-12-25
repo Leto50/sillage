@@ -8,14 +8,24 @@ The original V1 validation used Arch Linux, Hyprland, Qt 6.12.1, GCC 16.2, a Rel
 
 Run `ctest --test-dir build --output-on-failure` after building.
 
-- **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing and reconnection. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
+- **protocol** covers metadata, lyrics requests and their fallback, output URLs including IPv6, catalog inserts, a local WebSocket server, fragmented results, search, playback, queue routing, reconnection and the states of a connection that is refused, accepted and lost. A temporary CLI simulates missing installation, retry, unpaired and paired status, and switching to a remote output with the same name. Its TLS case uses the `openssl` executable to generate a temporary certificate and skips when the executable is unavailable.
 - **provider_ui** loads the production QML with a test-only source linked against the common core. It checks offline settings, catalog loading, implicit playback, rejection of unsupported commands and disconnection. Its `lyricsPanel` case opens the lyrics panel from the floating and fixed players and checks loading, synced and unavailable states, keyboard and pointer seeking, manual scrolling without seeking, the return to the current line and the timing controls.
-- **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout.
-- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` case is opt-in and skips by default.
-- **home_ui** drives the home composer and the production QML with scripted producers. It covers shelf identity, order and limits, item deduplication, the four-load limit, listing and load failures with retry, in-place refreshes without model resets, stale tickets, disconnection, a catalog-only source, a discovery source without catalog in the composer and in the application, the row, grid and list forms in both player styles, stations that play without a detail page, **See all**, and position restoration after opening an item and after a background refresh.
-- **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
+- **search_ui** loads the same QML with a scripted source and sends Qt key and mouse events. It covers the best-match policy, draft and committed queries, the 300 ms debounce, stale and failed replies, keyboard and pointer selection, dismissal, category filters, history and scroll restoration, demo mode, the place of the closest result and of the songs beside it, and selector bounds at 900 × 580 and 1600 × 900 in every player, sidebar and density layout. Its `glassContrast` case measures both text colours of each theme on the glass of the selector, over a window in one colour, for six colours. With the software renderer it measures the plain pane instead.
+- **queue** and **queue_ui** cover moves of upcoming queue entries. See [queue reordering](#queue-reordering-issue-36). The `liveReorder` and `liveSongs` cases are opt-in and skip by default.
+- **home_ui** drives the home composer and the production QML with scripted producers. It covers shelf identity, order and limits, item deduplication, the four-load limit, listing and load failures with retry, in-place refreshes without model resets, stale tickets, disconnection, a catalog-only source, a discovery source without catalog in the composer and in the application, the row, grid and list forms in both player styles, stations that play without a detail page, **See all**, position restoration after opening an item and after a background refresh, and the size of station cards in wide and small windows. Its `stationContrast` case measures the text of station cards over difficult artwork. It needs a shader backend and skips with the software renderer.
+- **columns_ui** covers the navigation and the panel. It reads the pixels around the page to check that the tint of a docked column surrounds its corners and fades, on either side and in both themes, and that a closed or overlaid column leaves none. It checks which two colours lead a cover with opposite, close, tied or single hues, that a grey cover stays grey, that both colours reach the columns at the strength of the theme's own, and that the columns follow the playing cover. It checks text and focus contrast for nine extreme covers at full tint, and on the light behind a fixed player for five of them, in both themes and both tinted styles. A fixed player shows the same colours of the window as a floating one, at every height and in each column style, and the page and the queue end before it. The suite also covers the alignment of playlists with the destinations, the room for five of them at 900 × 580, the fading of a cut row and the shortcut hint of the search field.
+- **pages_ui** opens the page of an artist with a scripted source. It checks the order of the releases, the parts behind **See all** and their history entries, the wide photo and the round picture, a photo that cannot be read, similar artists, the keyboard, songs that become top tracks when a slow service answers, and the picture of an album opened from a link. It also checks that the rows of the library pages end at the margins in three windows and both densities, that the light of a cover stays with it while the page scrolls, and that a playlist opens, plays and shows its menu. Other cases check that the playing song is marked under any of its addresses, that a page stays beside an open panel in small windows, and that the colours of a page fade into those of the next one, even when its cover is late. Its `bandContrast` case measures the text of playlists over difficult artwork and needs a shader backend.
+- **playing_ui** clicks through the production QML with a scripted source, and checks what starts, pauses or opens: a song of a list with those that follow it, a song of an album or a playlist, a search result, the main button of a page, the button of a card, the title in the player, the switch that ends the playback after the current track, **Try again**, and the queue of the demo. It also checks that each control has one place, that an album names its artist once, and that a second click where the button of the queue was changes nothing that plays, in three windows and both densities.
+- **listings** runs the Music Assistant adapter against a scripted server that answers like 2.11.0. It checks that the page of an artist joins the library and the services, that an artist or an album known only by a name is found, that the whole album plays from the chosen song, that the rest of a list stops for another choice, an emptied queue or another client, and follows an output into the queue of its group, that a slow or failing service delays or removes only its own part, and that albums without a picture borrow one.
+- **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, rows that the account turned on or off, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
+- **panels_ui** opens the queue and the lyrics with a scripted source. It covers what the panel says when it has nothing to list, the song at its top, the output that stops after the current song, the timing controls and the keyboard cursor. Its `wraps` case sings more than 50 lines in Latin and Japanese script in three windows and checks that no word changes rows and no line moves. Its `following` case checks that the sung line stays in the middle, that nothing visible is cut, and that a pointed list is readable. Its `ends` case checks that a queue row cut by a fixed player fades, unless the pointer or the keyboard is on it, also while another row is dragged. Its `level` case checks that the title of the panel is level with the buttons of the page.
+- **menus_ui** opens the menus with a scripted source, from the pointer and the keyboard. It covers the place of the list of outputs beside each player, a long or an empty list, outputs that come and go, the song that waits for an output and starts with it, once even after a double click, the demo, and the menu under the picture of its subject.
+- **window_ui** checks what surrounds the pages: the width of the player whatever the columns, the room of its title in half a screen and its icons on whole pixels, the names of playlists and the facts of a song, which stay whole in small windows, covers that stay while a column opens, the title in fullscreen and the length of a station. It also covers the single message of an empty or silent home page, an empty album or playlist, a page that stays at its top, the next rows of a long library, and the large picture with and without motion.
+- **input_ui** checks the keyboard, the mouse and the touchpad: what a click leaves behind it, also in the search field, Tab, Return, Space and Escape, keys that stay down, a suggestion chosen without an output, the outline after a menu, a dialog and fullscreen, the side buttons and the wheel over the volume.
+- **versions_ui** follows the version of a title, such as "Live", through lists, covers, both queues, the players, suggestions, the closest result, menus, and the pages of an artist, an album and a song. It checks that the title keeps its place, that a version is cut first and left out where it cannot be read, that a column that narrows and widens gives it back, and that the tooltip and the accessible name are complete.
+- **settings_ui** drives the settings with the keyboard and the pointer, and a scripted session in place of a server. It covers the four tabs and their history, the drawn choices, the switches, the values that replace those of the theme, a value that cannot be used, the first launch with a refused address and a refused token, a lost connection, the form that comes back when the server refuses the token, local listening and the pairing code. Its `readable` case checks that no text is cut and nothing leaves the page in three windows and both densities.
 - **ui** runs the home screen, detail view, panels, library categories, search, and settings under Qt Quick's offscreen software backend. CTest fails on QML source diagnostics. The scenario covers navigation and rendering. Individual mouse and keyboard interactions require separate verification.
 
 ## Linux build and install matrix (issue #12)
@@ -120,15 +130,15 @@ archive.
 
 4. Request a track while the local output is unpaired. Cancel it with Pause,
    request a different track and complete pairing before the 35-second
-   timeout. Verify that only the second request plays on **Ce PC** and that
+   timeout. Verify that only the second request plays on **This computer** and that
    the monitor capture contains its signal. Identify the Sendspin process as
    a child of the installed Sillage instance and check its executable via
    `/proc/PID/exe`. Quit and verify that the recorded child PID exits.
 5. Repeat with a trusted WSS audio endpoint as described below. Use the same
    test identity and check for audible PCM again. Try the endpoint with a
    mismatched certificate name, check for the TLS error and exit of the audio
-   child, then correct the address and retry from **Réglages → Sortie audio**.
-   Choose the remote output in **Lecteurs**, relaunch with the same test
+   child, then correct the address and retry from **Réglages → Source**.
+   Choose the remote output in the list of outputs, relaunch with the same test
    configuration, and verify that playback routes to that output.
 
 ### Recorded clean-install results
@@ -224,7 +234,7 @@ Pulse peaks reached 14,691 versus 12,014 native, without full-scale clipping. Sm
 
 ### Secure Sendspin audio
 
-Enter the full audio URL under **Réglages → Sortie audio**, for example `wss://music.example.org:8443/audio/sendspin`. Stop the local player before editing, then restart it. Configure that exact path on the reverse proxy to forward HTTP/1.1 WebSocket upgrades to the provider (typically `ws://127.0.0.1:8927/sendspin` on the proxy host). Preserve the Upgrade and Connection headers. Use a protected upstream network. TLS ends at the proxy. Use a DNS name on the certificate for SNI. Port 443 and path `/` apply when omitted. Redirects, credentials in the URL, query parameters, fragments and proxy login pages are unsupported. The LAN default is still explicit WS on port 8927, independent of the control URL.
+Enter the full audio URL under **Réglages → Source**, for example `wss://music.example.org:8443/audio/sendspin`. Stop the local player before editing, then restart it. Configure that exact path on the reverse proxy to forward HTTP/1.1 WebSocket upgrades to the provider (typically `ws://127.0.0.1:8927/sendspin` on the proxy host). Preserve the Upgrade and Connection headers. Use a protected upstream network. TLS ends at the proxy. Use a DNS name on the certificate for SNI. Port 443 and path `/` apply when omitted. Redirects, credentials in the URL, query parameters, fragments and proxy login pages are unsupported. The LAN default is still explicit WS on port 8927, independent of the control URL.
 
 The [host SDK disables TLS](https://github.com/Sendspin/sendspin-cpp/blob/v0.10.0/cmake/host.cmake), including on [the upstream revision checked](https://github.com/Sendspin/sendspin-cpp/blob/aaf82f90133f5b03efd4342299c740e92f0f0652/cmake/host.cmake). For WSS only, Sillage opens a loopback listener on an ephemeral port with a random route passed in the CLI's private temporary configuration. Qt Network verifies the remote peer before sending the upgrade with the configured host, port and path. Only an HTTP 101 upgrade reaches the CLI, which checks the handshake and handles frames, Noise, pairing and retries. The remote connection never retries over plaintext. This does not change the CLI's own inbound listener on 8928. Restrict inbound access to that port when deploying an outbound-only player.
 
@@ -455,7 +465,7 @@ See the [visual comparison, recordings, Linux checks and resource measurements](
 
 ## Synchronized lyrics (issue #32)
 
-![Lyrics panel synced to Music Assistant playback](screenshots/lyrics.png)
+![Lyrics panel with the demo data](screenshots/lyrics.png)
 
 ### Music Assistant 2.10.16
 
@@ -537,7 +547,7 @@ The new strings are English. French translations for #7:
 | This source does not provide lyrics. | Cette source ne fournit pas de paroles. |
 | No lyrics are available for this track. | Aucune parole n’est disponible pour ce morceau. |
 | Lyrics could not be loaded. | Impossible de charger les paroles. |
-| Lyrics appear here when a track is playing. | Les paroles s’affichent ici pendant la lecture d’un morceau. |
+| Nothing is playing / Lyrics will appear here. | Aucune lecture / Les paroles s’afficheront ici. |
 | Try again | Réessayer |
 | On time | À l’heure |
 | %1 s later / %1 s earlier | %1 s plus tard / %1 s plus tôt |
@@ -552,7 +562,7 @@ The new strings are English. French translations for #7:
 
 ## Audio analysis and waveform seeking (issue #40)
 
-![Tempo, key and waveform from Music Assistant analysis](screenshots/analysis.png)
+![Tempo, key and waveform with the demo data](screenshots/analysis.png)
 
 ### Music Assistant 2.10.16
 
@@ -588,16 +598,16 @@ The demo was also captured offscreen at scale factor 2 with the fixed player and
 
 ![Song page with credits, artists and albums in demo mode](screenshots/track.png)
 
-**Go to song** in the media menu of any track, or Ctrl+I for the current track, opens a page with the cover, artists, album, release date, playback, public link and lyrics actions, then credits with roles, artists, albums, the audio analysis with its waveform, and the editions the source can play. While the track plays, its waveform seeks like the progress bar.
+**Go to song** in the media menu of any track, or Ctrl+I for the current track, opens a page with the cover, the artists, album, year and length under their names, and buttons for playback, lyrics and the public link. Then come the waveform with tempo, key and Camelot code, the credits, the editions the source can play, and the albums. While the track plays, its waveform seeks like the progress bar.
 
 - `tests/credits.cpp` checks roles, matching rules, request order and spacing, retries, the cache, late identifiers and the preference against a local HTTP server.
-- `tests/analysis_ui.cpp` checks the page sections, that each song waits for its own identifiers, and that analysis requests are shared with the dock. `tests/analysis.cpp` checks the Music Assistant fields and the albums command against a scripted server.
+- `tests/analysis_ui.cpp` checks the page sections, one row for each role, a song that the source knows nothing about, that each song waits for its own identifiers, and that analysis requests are shared with the dock. `tests/analysis.cpp` checks the Music Assistant fields and the albums command against a scripted server.
 - `SILLAGE_TEST_MUSICBRAINZ=1 ./build/credits_test liveMusicBrainz` asks the public service. On 2026-12-18 it returned a vocalist, an arranger, composer and lyricist, and a producer and mixing engineer for `ルル` by Ado, by ISRC and by search. Coverage varies by song: other recordings had writers only, or nothing.
-- The layout was checked in demo mode at 1400 and 900 pixels wide. The page was not yet checked against a live Music Assistant server.
+- The layout was checked in demo mode at 1440 × 900 and 900 × 580 in both themes, and at 1892 × 1004 and 939 × 1004 at the compact density, with long names and many credits. On 2026-12-23 it was also viewed against the [disposable server](#checks) of the artist and album pages.
 
 ### Requests and resource impact
 
-With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. The song page reads its track once, its artists once and the albums once, and asks analysis and envelope for it once, shared with the dock when it shows the current track. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
+With the standard bar and the queue panel closed, Sillage sends no analysis request. Opening the queue panel reads the current track once. The waveform style reads it once and requests `audio_analysis/wave_form` once for the first usable mapping, up to three when earlier mappings return nothing. Lyrics, analysis and envelope share the read. A track change sends at most these requests again. The song page reads its track once and the albums once, and asks analysis and envelope for it once, shared with the dock when it shows the current track. There is no polling and no request for library rows. `tests/analysis.cpp` and `tests/analysis_ui.cpp` count these requests.
 
 In single 10-second samples with `tests/measure.py` during the live playback above, on the home page under Xvfb, Sillage used 3.1 % of one core and 298.8 MiB RSS with the waveform, and 3.2 % and 296.4 MiB with the standard bar. An earlier waveform sample before visiting Settings used 2.8 % and 281.1 MiB. The difference is within the noise of these short software-rendered runs. An envelope takes about 7 KiB, and at most 12 are cached.
 
@@ -605,9 +615,8 @@ In single 10-second samples with `tests/measure.py` during the live playback abo
 
 - Only tracks that the server has analyzed show data. Streaming items depend on the server's own analysis, which only scans local files in the background.
 - A track repeated by itself keeps the first answer until another track plays.
-- The song page was only checked in demo mode and offscreen tests, not against a live Music Assistant server.
-- MusicBrainz has no portraits. People whom the source does not list as artists of the song show a monogram.
-- Native Wayland under Hyprland, a real music library, screen readers and narrow windows with the queue overlay were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
+- MusicBrainz has no page of the source for the people it names. Only those whom the source lists as artists of the song are links.
+- Native Wayland under Hyprland, a real music library and screen readers were not checked on a live server. The provider UI suite covers both player styles and compact density offscreen.
 - The immersive view reuses the same progress bar and `analysis.peaks()`. The envelope is not suitable for beat-synchronized effects.
 
 ### Interface strings
@@ -616,51 +625,41 @@ The new strings are English. French translations for #7:
 
 | English | Français |
 |---|---|
-| Progress bar | Barre de progression |
 | Standard / Waveform | Standard / Forme d’onde |
-| The waveform shows the loudness envelope that the source has already analyzed. Other tracks keep the standard bar. | La forme d’onde montre l’enveloppe de volume déjà analysée par la source. Les autres morceaux gardent la barre standard. |
 | Playback position | Position de lecture |
 | Loudness waveform from %1 | Forme d’onde de volume fournie par %1 |
 | Volume | Volume |
 | %1 BPM | %1 BPM |
 | %1 major / %1 minor | %1 majeur / %1 mineur |
 | Analysis from %1 | Analyse fournie par %1 |
-| No tempo or key from the source for this track. | La source ne fournit ni tempo ni tonalité pour ce morceau. |
-| Tempo and key could not be loaded. | Impossible de charger le tempo et la tonalité. |
 | Tempo %1 beats per minute | Tempo de %1 battements par minute |
 | Key %1 / Camelot %1 | Tonalité %1 / Camelot %1 |
 | Synthetic demo analysis | Analyse de démonstration synthétique |
 | Go to song | Voir le morceau |
 | Go to album | Voir l’album |
 | Go to %1 | Voir %1 |
-| Credits / Artists / Albums | Crédits / Artistes / Albums |
-| Performing artists | Interprètes |
-| Composition & lyrics | Composition et paroles |
-| Production & engineering | Production et ingénierie |
+| Artist / Artists / Album / Albums | Artiste / Artistes / Album / Albums |
+| Year / Length | Année / Durée |
+| Credits / Invented demo credits | Crédits / Crédits de démonstration inventés |
 | Looking for credits on MusicBrainz… | Recherche des crédits sur MusicBrainz… |
 | MusicBrainz has no credits for this song yet. | MusicBrainz n’a pas encore de crédits pour ce morceau. |
 | Add credits on MusicBrainz | Ajouter des crédits sur MusicBrainz |
 | MusicBrainz did not recognize this song. | MusicBrainz n’a pas reconnu ce morceau. |
-| Add an ISRC or a MusicBrainz ID to its tags, for example with MusicBrainz Picard. | Ajoutez un ISRC ou un identifiant MusicBrainz à ses tags, par exemple avec MusicBrainz Picard. |
+| MusicBrainz did not recognize this song. Add an ISRC or a MusicBrainz ID to its tags, for example with MusicBrainz Picard. | MusicBrainz n’a pas reconnu ce morceau. Ajoutez un ISRC ou un identifiant MusicBrainz à ses tags, par exemple avec MusicBrainz Picard. |
 | MusicBrainz could not be reached. / Try again | Impossible de joindre MusicBrainz. / Réessayer |
-| Credits from MusicBrainz | Crédits fournis par MusicBrainz |
 | Copy link / Link copied | Copier le lien / Lien copié |
 | Song credits | Crédits des morceaux |
-| Audio analysis | Analyse audio |
 | Tempo / Key / Camelot | Tempo / Tonalité / Camelot |
 | Lyrics / Pause | Paroles / Pause |
-| Click the waveform to seek | Cliquez sur la forme d’onde pour vous déplacer |
 | Play the track to seek in its waveform | Lancez le morceau pour vous déplacer dans sa forme d’onde |
 | Loading the waveform… | Chargement de la forme d’onde… |
-| No waveform from the source for this track. | La source ne fournit pas de forme d’onde pour ce morceau. |
-| The waveform could not be loaded. | Impossible de charger la forme d’onde. |
-| Sources / Unavailable / unknown | Sources / Indisponible / inconnu |
+| Available on / Unavailable | Disponible sur / Indisponible |
 | %1 bit / %1 kHz / %1 kbps | %1 bits / %1 kHz / %1 kb/s |
 | Local files / Network share | Fichiers locaux / Partage réseau |
 
 ## Home page sections (issue #28)
 
-![Home page against a disposable Music Assistant 2.10.16 server](screenshots/home-music-assistant.png)
+![Home page against a disposable Music Assistant 2.10.16 server with an invented library](screenshots/home-music-assistant.png)
 
 ### Music Assistant 2.10.16
 
@@ -670,6 +669,16 @@ Checked in the server source at tag 2.10.16 and on two live servers with schema 
 - `music/recommendations/items` takes `provider` and `item_id` and returns the items of one folder. Items are media items, `ItemMapping` values without artists or artwork, or browse folders. The server catches provider errors and answers with an empty list, so Sillage cannot tell a failed folder from an empty one. Both are hidden.
 - `providers` requires the `providers.read` scope. Without it Sillage shows no origin.
 - Streaming stations arrive as playlists with `is_dynamic: true`.
+
+### Music Assistant 2.11.0
+
+Checked in the code of a 2.11.0 server and of its web client on 22 December 2026.
+
+- Apple Music stations arrive as radios. `is_dynamic` is false only for live broadcasts.
+- Apple Music enables only its first sections by default, so a section with personalized stations can start turned off.
+- The web client stores the rows chosen by an account in the user preference `discover.rows`, as the lists `shown`, `hidden` and `order` of folder URIs such as `instance://folder/id`. The answer to `auth` carries the user preferences. Sillage reads the first two when it connects, so a change made later appears after the next connection.
+
+The **recommendations** suite covers dynamic radios and chosen rows with a scripted server. The owner of a 2.11.0 server then found the rows of their account in Sillage, on 22 December 2026.
 
 ### Live validation
 
@@ -690,9 +699,9 @@ MusicBrainz returned no folder on either server.
 
 ### Behavior and limits
 
-- Stations play when clicked. They are not queued and offer no favorite or dislike, because Sillage has not verified these actions on dynamic playlists. **Playing a station was not exercised on the owner's server**, to avoid sound on their outputs. It remains to be checked on a desktop. On 18 December 2026, the owner ran the branch build on their desktop and reported that the home page worked, without reporting on station playback.
+- Stations play when clicked. They are not queued and offer no favorite or dislike, because Sillage has not verified these actions on dynamic playlists or radios. **Playing a station was not exercised on the owner's server**, to avoid sound on their outputs. It remains to be checked on a desktop. On 18 December 2026, the owner ran the branch build on their desktop and reported that the home page worked, without reporting on station playback.
 - Podcasts, audiobooks, genres, folders and unknown types are dropped until Sillage can render them. Recommendation rows containing only these kinds are hidden.
-- Folders that the server disables by default are not shown, and Sillage has no setting to show them yet.
+- Folders that the server disables by default are shown only when the account turned them on in the official client. Sillage has no setting of its own yet.
 - Folder titles and subtitles come from the server in its language. Sillage does not translate them.
 - Every shelf shows at most 24 items. Source shelves have no **See all**, because Music Assistant offers no complete listing for a folder. Library shelves open the matching library page.
 - Screenshots use the offscreen software renderer, which omits rounded covers.
@@ -709,7 +718,8 @@ The new strings are English. French translations for #7:
 | English | Français |
 |---|---|
 | Loading… | Chargement… |
-| Nothing to show yet. | Rien à afficher pour l’instant. |
+| Nothing to show yet. Add music to your library and it will appear here. | Rien à afficher pour l’instant. Ajoutez de la musique à votre bibliothèque et elle apparaîtra ici. |
+| The source did not answer. | La source n’a pas répondu. |
 | Some sections could not be updated. | Certaines sections n’ont pas pu être mises à jour. |
 | This section could not be loaded. | Cette section n’a pas pu être chargée. |
 | Try again | Réessayer |
@@ -719,13 +729,197 @@ The new strings are English. French translations for #7:
 | Albums / Artists / Playlists / Tracks | Albums / Artistes / Playlists / Morceaux |
 | Radio / Station | Radio / Station |
 
+## Artist and album pages (issue #10)
+
+See [complete artists and albums](architecture.md#complete-artists-and-albums) for the rules. They were written against the source code of Music Assistant 2.11.0 and the counters of a real library with the Apple Music provider, read without opening a session. The scripted server of the **listings** suite repeats the shapes found there.
+
+| Fact | Source |
+|---|---|
+| A library artist lists only what the library holds | `controllers/music/media/artists.py` |
+| The server keeps 100 releases of an artist at Apple Music, and reads only the first page of the top songs, which has ten. Apple has more | `providers/apple_music/media.py` |
+| The name takes the place of the ID when Apple Music leaves the relation out | `providers/apple_music/parsers.py` |
+| A release of Apple Music can be a single, a compilation, a live album or a soundtrack, never an EP, which therefore stands among the albums | `providers/apple_music/parsers.py` |
+| `player_queues/play_media` plays nothing when `start_item` is not in the album | `controllers/player_queues/media_resolver.py` |
+
+### Behavior and limits
+
+- **Play** on an artist sends the artist to the server, which chooses the songs. By default it plays those of the library first.
+- An artist with more than 100 releases at a service shows the newest ones and every release of the library.
+- An album known by its name stays without a picture when no song of it has one, and lists only the songs of the library when none of them has a web address.
+- A picture that arrives after 1.5 s appears at the next visit of the list.
+
+### Checks
+
+On 2026-12-22 the artist page was captured at 1440 × 900 and 900 × 580 in both themes, and at 1892 × 1004 and 939 × 1004 at the compact density, with public domain photos. Over a white, a black and a crowded test photo at 1440 × 900, the lowest contrast was 5.2:1 for the name and 6.9:1 for the facts. The library pages were captured the same day in the same windows and themes. Scrolling 120 demo albums at 1920 × 1080 stayed at 60 frames per second, with 24.0 % of one core instead of 21.5 % for the former grid without light.
+
+On 2026-12-23 the application ran under Xvfb with Mesa against a disposable 2.11.0 server, on a network without Internet access. It held 60 invented songs in 14 albums by 8 artists, and two silent outputs. The home page, the library pages, an album, an artist, a song, a playlist, both panels, the suggestions and the results of a search were viewed at 1892 × 1004 and 939 × 1004 at the compact density, and at 1440 × 900 in the light theme. The outputs, the tab of the source and the fullscreen player were viewed in one window each. A playlist was created, filled, renamed and deleted from the interface. This showed five defects that the demo hides, now fixed and covered by tests:
+
+- The playing song was not marked in playlists, which list the address of the service while the queue uses the one of the library.
+- An empty row of the home page left its space behind.
+- The name of a single artist was cut on the song page.
+- The page of the playing song offered **Pause** where the output can only stop.
+- With little room, every artist of a song was cut. The first names now stay whole.
+
+Beside an open panel, the pages also passed under it in small windows. They now stay beside it at 939 × 1004, 1100 × 760 and 900 × 580.
+
+The same day, each of the 140 interface cases ran alone on an NVIDIA GeForce RTX 4060 Laptop GPU with driver 620.85.02, in a headless gamescope 3.17.3, as a Wayland client with OpenGL ES 3.2 and as an XWayland client with OpenGL 4.6. Of these 280 runs, 279 passed. In the other one the window never appeared, after an error of the compositor, and the same case then passed 30 times out of 30. The cases are those of the suites named `*_ui`. The software renderer skips the ones that read a shader.
+
+One of them, on Wayland:
+
+```sh
+env -u WAYLAND_DISPLAY -u DISPLAY gamescope --backend headless --expose-wayland -W 1920 -H 1080 -- \
+  env QT_QPA_PLATFORM=wayland ./build/pages_test bandContrast
+```
+
+For XWayland, the inner command starts with `env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb`. This version of gamescope crashes when it closes, after the result of the test. Run `ulimit -c 0` first, or each run leaves a crash file of 4 MB on the disk.
+
+Later that day, `liveSongs` passed on another disposable 2.11.0 server, with 63 local songs and a silent sendspin-cli 1.0.1 output:
+
+- The chosen song was heard after 0.15 s. The 62 others were in the queue within 0.9 s, in the order of the list.
+- Another choice, an emptied queue and another client ended the list when they came 0, 60 and 300 ms after its start. Up to ten songs still joined what the other client had just started.
+- An album, an artist and a playlist were named as the page that plays, and the end of the queue was reported.
+
+By default, this server adds 25 songs of its own choice five seconds after the last song of a queue starts. They did not come back after the queue was emptied. The test replaces the queue of its output:
+
+```sh
+SILLAGE_TEST_QUEUE_OUTPUT='<disposable output ID>' SILLAGE_TEST_URL=http://127.0.0.1:8095 \
+  QT_QPA_PLATFORM=offscreen XDG_CONFIG_HOME=/tmp/sillage-queue \
+  ./build/queue_test liveSongs < token.txt
+```
+
+These disposable servers had no music service. The owner of a server with Apple Music opened artist pages on their own library on 22 and 23 December 2026. They found compilations among the albums, which have had their own row since.
+
+Not checked: services other than Apple Music, long lists of songs from a music service, the versions of titles with a live server, these screens in a Hyprland session, an Xorg session, other GPUs, a physical HiDPI screen, and a screen reader.
+
+### Cost of the new screens
+
+Measured at 1892 × 1004 on the same GPU with OpenGL ES 3.2, full motion, a scripted source and runs of 6 to 7 seconds. They give an order of magnitude.
+
+| Window | Frames per second | One core | RSS |
+|---|---:|---:|---:|
+| Paused, with or without the lyrics or a menu | 0 | 0.3–0.4 % | 283–342 MiB |
+| Playing, with or without the queue | 1 | 0.6 % | 283–300 MiB |
+| Playing with the lyrics | 32 | 7.2–7.7 % | 283–335 MiB |
+| Scrolling the queue panel | 60 | 20.5–20.6 % | 284 MiB |
+
+The former panels took 7.2 to 7.4 % with the lyrics and 20.8 to 22.1 % while scrolling. An album page with the animated glass takes 9.6 to 10.6 % of one core, against 9.7 to 9.9 % before its colours could fade.
+
+Scrolling 4,000 songs at 1,440 pixels per second stays at 60 frames per second. When half of the songs have a version, it takes 22.6 % of one core on average, against 21.3 % when Sillage did not show versions. Without any version, the difference is within the spread of the runs.
+
+### Interface strings
+
+The screens reviewed for #10 use the strings below, besides those listed in the other sections. They are English, beside older French ones, until the translation layer of #7. French translations for it:
+
+**Pages**
+
+| English | Français |
+|---|---|
+| Top tracks / Latest release / Similar artists | Meilleurs titres / Dernière sortie / Artistes similaires |
+| Singles and EPs / Compilations | Singles et EP / Compilations |
+| Single / EP / Compilation / Live album / Soundtrack | Single / EP / Compilation / Album live / Bande originale |
+| About / Read more / Show less | À propos / Lire la suite / Réduire |
+| Born / Formed / Genres | Naissance / Formation / Genres |
+| 1 album / %1 albums | 1 album / %1 albums |
+| 1 artist / %1 artists | 1 artiste / %1 artistes |
+| 1 playlist / %1 playlists | 1 playlist / %1 playlists |
+| 1 release / %1 releases | 1 sortie / %1 sorties |
+| %1 min / %1 h %2 min | %1 min / %1 h %2 min |
+| Title / Year / Length / Time | Titre / Année / Durée / Durée |
+| Available on | Disponible sur |
+| Play %1 / Stop | Lire %1 / Arrêter |
+| Listen | Écouter |
+
+**Search**
+
+| English | Français |
+|---|---|
+| Best result / All results / Enter | Meilleur résultat / Tous les résultats / Entrée |
+| Ctrl K | Ctrl K |
+
+**Outputs and panels**
+
+| English | Français |
+|---|---|
+| Audio output / This computer / Connecting… | Sortie audio / Cet ordinateur / Connexion… |
+| Choose an audio output / No audio output available | Choisissez une sortie audio / Aucune sortie audio disponible |
+| Connecting to this computer… / Starting the audio output | Connexion à cet ordinateur… / Démarrage de la sortie audio |
+| This audio output has no volume control. | Cette sortie audio n’a pas de réglage de volume. |
+| This computer could not be found. Check the audio settings. | Cet ordinateur reste introuvable. Vérifiez les réglages audio. |
+| Sendspin does not answer. Check its version and address, then choose this computer again. | Sendspin ne répond pas. Vérifiez sa version et son adresse, puis choisissez de nouveau cet ordinateur. |
+| Active output | Sortie active |
+| Nothing is playing / Lyrics will appear here. | Aucune lecture / Les paroles s’afficheront ici. |
+| The queue is empty | La file d’attente est vide |
+| Delete / Open | Supprimer / Ouvrir |
+| Demo / Demo without audio | Démo / Démo sans audio |
+
+**Appearance and layout**
+
+| English | Français |
+|---|---|
+| Theme color / Accent / Text / Reflection / Tint | Couleur du thème / Accent / Texte / Reflet / Teinte |
+| The colors of the whole window. | Les couleurs de toute la fenêtre. |
+| Buttons, selection and playback. | Les boutons, la sélection et la lecture. |
+| Columns / The background of navigation and of the panels. | Colonnes / Le fond de la navigation et des panneaux. |
+| Satin glass / Solid / Amber and blue | Verre satiné / Unies / Ambre et bleu |
+| Pattern / The pattern behind the pages. | Motif / Le motif derrière les pages. |
+| Random / Animated | Aléatoire / Animé |
+| A new one each time Sillage opens. / Moves only with full animations. | Un nouveau à chaque ouverture de Sillage. / Bouge seulement avec les animations complètes. |
+| New pattern / Keep this pattern | Nouveau motif / Garder ce motif |
+| This renderer uses a static gradient. | Ce moteur de rendu utilise un dégradé fixe. |
+| Covers / What the music changes in the window. | Pochettes / Ce que la musique change dans la fenêtre. |
+| Page background from the cover / Columns in the colors of what plays | Fond de page tiré de la pochette / Colonnes aux couleurs de ce qui joue |
+| Glass / Motion / Speed | Verre / Animations / Vitesse |
+| Font and colors / Font | Police et couleurs / Police |
+| Replaces a value of the theme. / Use the value of the theme | Remplace une valeur du thème. / Utiliser la valeur du thème |
+| Custom values / Use the file values / Reload the theme file | Valeurs personnalisées / Utiliser les valeurs du fichier / Recharger le fichier du thème |
+| Density / The space between items. | Densité / L’espace entre les éléments. |
+| Position / The side of the column. / On the left / On the right | Position / Le côté de la colonne. / À gauche / À droite |
+| Player / Its shape and its place. | Lecteur / Sa forme et sa place. |
+| Floating, bottom / Floating, top / Fixed, bottom / Fixed, top | Flottant, en bas / Flottant, en haut / Fixe, en bas / Fixe, en haut |
+| Progress / Bar | Progression / Barre |
+| The waveform comes from the source. Without one, the bar stays. | La forme d’onde vient de la source. Sans elle, la barre reste. |
+
+**Source and first launch**
+
+| English | Français |
+|---|---|
+| Source / Your library and your players. | Source / Votre bibliothèque et vos lecteurs. |
+| Connect your library with the address of the server and a token created in your Music Assistant profile. | Connectez votre bibliothèque avec l’adresse du serveur et un jeton créé dans votre profil Music Assistant. |
+| Server address / Personal access token / Remember in the keyring / Connect | Adresse du serveur / Jeton d’accès personnel / Mémoriser dans le trousseau / Se connecter |
+| HTTP sends the token in clear text. Use HTTPS or a local network that you trust. | HTTP envoie le jeton en clair. Utilisez HTTPS ou un réseau local de confiance. |
+| Edit the connection / Forget this server | Modifier la connexion / Oublier ce serveur |
+| Certificate / Its authority is unknown, and you accepted it. / Stop trusting it and disconnect | Certificat / Son autorité est inconnue, et vous l’avez accepté. / Ne plus lui faire confiance et se déconnecter |
+| Listening / Where the music plays. | Écoute / Où la musique est jouée. |
+| This computer becomes a player of Music Assistant. / This computer is the active output. | Cet ordinateur devient un lecteur de Music Assistant. / Cet ordinateur est la sortie active. |
+| The player is connecting to Music Assistant… | Le lecteur se connecte à Music Assistant… |
+| Check the Sendspin port and take Sillage out of any group, then switch this off and on. | Vérifiez le port Sendspin et retirez Sillage de tout groupe, puis désactivez et réactivez ceci. |
+| Sendspin address / Pairing / Waiting for the code… | Adresse Sendspin / Association / En attente du code… |
+| In Music Assistant, open the settings of the Sillage player, start pairing and type this code. | Dans Music Assistant, ouvrez les réglages du lecteur Sillage, lancez l’association et saisissez ce code. |
+| Restart Sillage without --demo to connect. | Relancez Sillage sans --demo pour vous connecter. |
+
+**Services**
+
+| English | Français |
+|---|---|
+| Services / Share what plays | Services / Partager ce qui joue |
+| Shows what you listen to in the Discord app of this computer. Your Discord settings decide who sees it. | Affiche ce que vous écoutez dans l’application Discord de cet ordinateur. Vos réglages Discord décident qui le voit. |
+| Nothing is sent to Discord. / Closed / Connected | Rien n’est envoyé à Discord. / Fermé / Connecté |
+| Show / With the playing time / With a link to the song / With “%1” | Afficher / Avec la durée de lecture / Avec un lien vers le morceau / Avec « %1 » |
+| Picture / Cover / Icon / Playing time / Public link | Image / Pochette / Icône / Durée de lecture / Lien public |
+| A cover without a public address is replaced by the Sillage icon. | Une pochette sans adresse publique est remplacée par l’icône de Sillage. |
+| Your own words / Only {title}, {artist} and {album} can be replaced. | Vos propres mots / Seuls {title}, {artist} et {album} peuvent être remplacés. |
+| Reset the Discord options | Réinitialiser les options Discord |
+| Show the credits | Afficher les crédits |
+| Opening the page of a song asks MusicBrainz, an open music database, who made it. No account is needed. | Ouvrir la page d’un morceau demande à MusicBrainz, une base de données musicale ouverte, qui l’a créé. Aucun compte n’est nécessaire. |
+| MusicBrainz receives the identifiers of the recording, or its title, artist and duration. | MusicBrainz reçoit les identifiants de l’enregistrement, ou son titre, son artiste et sa durée. |
+
 ## Playlist editing (issue #35)
 
 | Chooser | Deletion, 900 × 580 | Read-only |
 |---|---|---|
 | ![Add to playlist](screenshots/playlist-chooser.png) | ![Delete a playlist](screenshots/playlist-delete-compact.png) | ![Read-only playlist](screenshots/playlist-read-only.png) |
 
-The screenshots show demo data with the offscreen software renderer.
+The screenshots show demo data under Xvfb.
 
 ### Music Assistant API
 
@@ -741,10 +935,11 @@ The reference is Music Assistant 2.11.0. Checked on 19 December 2026 against a d
 
 - **Playlists of a music service cannot be renamed or deleted from Sillage.** The server would rename only its own copy, and remove the playlist from the library without deleting it on the service. Sillage does not offer either action there, rather than present something else as a rename or a deletion.
 - Dynamic and generated playlists, and those whose provider does not support edits, are read-only.
+- **A new name can be lost on the server.** When a playlist is first opened after it received tracks, 2.11.0 builds its cover and its genres, then saves the copy that it read before. A name given in between is lost. Sillage shows the one that the server kept.
 
 ### Automated coverage
 
-`playlists` covers the queue of edits, late answers, disconnection, rights by scope, owner and provider, repeated tracks, concurrent changes, failed and refused tasks, and reused IDs against a scripted server. `playlists_ui` covers the menus, chooser, filter, dialogs, keyboard and focus at 1280 × 800 and 900 × 580, read-only playlists, scroll position and selection, deletion and its cancellation, loss of the source, fullscreen and the demo.
+`playlists` covers the queue of edits, late answers, disconnection, rights by scope, owner and provider, repeated tracks, concurrent changes, failed and refused tasks, and reused IDs against a scripted server. `playlists_ui` covers the menus, chooser, filter, dialogs, keyboard and focus at 1280 × 800 and 900 × 580, read-only playlists, scroll position and selection, deletion and its cancellation, loss of the source, fullscreen and the demo. It also measures the text of a dialog over plain sheets of six colours in both themes, on the glass and in the name field. `menus_ui` covers the list of outputs beside each of its buttons, with more outputs than the window can hold, the choice of an output and of this computer, the keyboard, playing without an output in both players, the demo, and what is highlighted when the media menu opens.
 
 ### Live check
 
@@ -771,11 +966,11 @@ Not checked live: accounts without administrator rights, playlists of a music se
 | Your playlists could not be loaded. | Vos playlists n’ont pas pu être chargées. |
 | No playlist accepts tracks yet. | Aucune playlist n’accepte encore de morceaux. |
 | No playlist has this name. | Aucune playlist ne porte ce nom. |
-| With %1 | Avec %1 |
+| With “%1” | Avec « %1 » |
 | Name / Create / Rename / Cancel | Nom / Créer / Renommer / Annuler |
 | Delete “%1”? | Supprimer « %1 » ? |
 | The playlist is deleted for good. Its tracks stay in your library. | La playlist est supprimée définitivement. Ses morceaux restent dans votre bibliothèque. |
-| Delete playlist | Supprimer la playlist |
+| Delete | Supprimer |
 | Read-only | Lecture seule |
 | Added to “%1” / Already in “%1” | Ajouté à « %1 » / Déjà dans « %1 » |
 | Removed from the playlist / “%1” was deleted | Retiré de la playlist / « %1 » a été supprimée |

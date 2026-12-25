@@ -10,10 +10,27 @@ Field {
     // True while the selector accepts keyboard input, excluding its closing animation.
     property bool suggesting: false
     signal resultsRequested
-    signal entityOpened
+    // A suggestion was chosen, so the field needs the focus no more.
+    signal finished
 
+    readonly property bool light: T.bg.hslLightness > 0.5
+    implicitHeight: T.tight ? 31 : 36
     placeholderText: "Rechercher"
-    leftPadding: T.row + T.gap / 2
+    placeholderTextColor: Qt.alpha(T.text, 0.8)
+    font.pixelSize: T.body - 1
+    leftPadding: 35
+    rightPadding: shortcut.visible ? shortcut.width + 2 * T.gap : T.gap
+    background: Rectangle {
+        radius: T.radius
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: box.light ? Qt.rgba(1, 1, 1, 0.6) : Qt.alpha(T.text, 0.09) }
+            GradientStop { position: 0.6; color: box.light ? Qt.rgba(1, 1, 1, 0.5) : Qt.alpha(T.text, 0.06) }
+            GradientStop { position: 1; color: box.light ? Qt.rgba(1, 1, 1, 0.4) : Qt.alpha(T.text, 0.075) }
+        }
+        border.color: box.activeFocus ? T.focusRing : Qt.alpha(T.text, box.light ? 0.05 : 0.19)
+        border.width: box.activeFocus ? T.focusWidth : T.border
+    }
 
     function suggest() {
         const query = text.trim();
@@ -31,13 +48,13 @@ Field {
     }
     function choose(item) {
         dismiss();
+        // The list of outputs can open next, and takes the focus then.
+        finished();
         // A suggested track starts on its own, whatever page is open behind the selector.
-        if (item.kind === "track") {
-            n.play(item, false, false);
-            return;
-        }
-        n.open(item);
-        entityOpened();
+        if (item.kind === "track")
+            n.play(item);
+        else
+            n.open(item);
     }
     function submit() {
         const query = text.trim();
@@ -80,13 +97,44 @@ Field {
     }
 
     ActionButton {
+        id: button
+        width: 36
+        height: box.height
         glyph: "search"
-        size: T.icon - 2
-        tint: T.dim
+        size: 16
         hint: qsTr("Search")
+        background: Rectangle {
+            radius: T.radius
+            color: "transparent"
+            border.width: button.visualFocus ? T.focusWidth : 0
+            border.color: T.focusRing
+        }
         onClicked: {
             box.forceActiveFocus();
             box.suggest();
+        }
+    }
+    // The shortcut that Main.qml binds to this field.
+    Rectangle {
+        id: shortcut
+        objectName: "searchShortcut"
+        anchors.right: parent.right
+        anchors.rightMargin: T.gap
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !box.activeFocus && !box.text
+        width: keys.implicitWidth + T.gap
+        height: 19
+        radius: 5
+        color: "transparent"
+        border.width: T.border
+        border.color: Qt.alpha(T.text, 0.12)
+        LabelText {
+            id: keys
+            anchors.centerIn: parent
+            text: qsTr("Ctrl K")
+            color: box.placeholderTextColor
+            font.pixelSize: 11
+            font.weight: Font.Medium
         }
     }
     Connections {
@@ -115,7 +163,10 @@ Field {
         y: box.height + T.gap
         selectorHeight: box.selectorHeight
         onChosen: item => box.choose(item)
-        onSubmitted: box.submit()
+        onSubmitted: {
+            box.submit();
+            box.finished();
+        }
         onAboutToHide: {
             box.suggesting = false;
             n.searches.cancelDraft();

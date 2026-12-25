@@ -3,11 +3,12 @@ import QtQuick.Controls
 
 Button {
     id: link
-    property color tint: T.dim
+    property QtObject colors: T
+    property color tint: link.colors.dim
     property string label: text
     property int lines: 1
     readonly property bool mediaTarget: true
-    focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.TabFocus
     hoverEnabled: true
     padding: 0
     horizontalPadding: 0
@@ -16,19 +17,19 @@ Button {
     Accessible.role: Accessible.Link
     font.family: T.family
     font.pixelSize: T.small
-    font.underline: hovered || activeFocus
+    font.underline: hovered || visualFocus
     contentItem: LabelText {
         text: link.text
         textFormat: Text.PlainText
         font: link.font
         wrapMode: link.lines > 1 ? Text.Wrap : Text.NoWrap
         maximumLineCount: link.lines
-        color: link.hovered || link.activeFocus ? T.accent : link.tint
+        color: link.hovered || link.visualFocus ? link.colors.accent : link.tint
     }
     background: Rectangle {
         color: "transparent"
         border.width: link.visualFocus ? T.border : 0
-        border.color: T.focusRing
+        border.color: link.colors.focusRing
         radius: T.radius
     }
     HoverHandler {

@@ -2,16 +2,30 @@
 
 [English](themes.md)
 
-Ouvrez les réglages avec **Ctrl+,**. Les modifications sont immédiates. Dans **Layout**, placez le lecteur en haut ou en bas, flottant dans la page ou fixe sur toute la largeur de la fenêtre. Choisissez le côté de la navigation et la densité standard ou compacte. Faites glisser le bord intérieur de la navigation pour l’élargir, jusqu’à la largeur du panneau de droite. Sillage retient cette largeur. Un double-clic sur le bord ou **Restore defaults** rétablit la largeur par défaut. Le bouton de la barre latérale la replie pour la session. Si la recherche est disponible, **Ctrl+K** la rouvre.
+Ouvrez les réglages avec **Ctrl+,**. Les modifications sont immédiates. Dans l’onglet **Layout**, placez le lecteur en haut ou en bas, flottant dans la page ou fixe sur le cadre de la fenêtre, à la lumière de la pochette en lecture. Choisissez le côté de la navigation et la densité. **Compact** resserre l’espace entre les éléments sans changer leur taille. Faites glisser le bord intérieur de la navigation pour l’élargir, jusqu’à la largeur du panneau de droite. Sillage retient cette largeur. Un double-clic sur le bord ou **Restore defaults** rétablit la largeur par défaut. Le bouton de la barre latérale la replie pour la session. Si la recherche est disponible, **Ctrl+K** la rouvre.
 
-Dans **Appearance**, choisissez le thème sombre, clair ou personnalisé. Sélectionnez un accent ou saisissez une couleur opaque comme `#72e0ce`. Pour la police, saisissez le nom d’une famille installée. Validez avec Entrée ou **Apply**. Videz le champ et cliquez sur **Use theme** pour annuler cette préférence. **Reduced** conserve de courts fondus et supprime les déplacements et changements d’échelle animés. **Off** désactive les transitions. La vitesse s’applique aux transitions actives. Le fond illustré et le flou ont des commandes distinctes. Le flou concerne uniquement l’image dans Sillage. Sans Qt Quick Effects ou accélération graphique, l’image reste visible sans effet.
+Dans l’onglet **Appearance**, choisissez le thème sombre, clair ou personnalisé. Sélectionnez un accent, ou dépliez **Font and colors** pour remplacer la police ou une seule couleur. Saisissez une famille de police installée ou une couleur opaque comme `#72e0ce`, puis validez avec Entrée ou la coche. Dans un champ remplacé, la flèche rétablit la valeur du thème. **Reduced** conserve de courts fondus et supprime les déplacements et changements d’échelle animés. **Off** désactive les transitions. La vitesse s’applique aux transitions actives. Le fond illustré et le flou ont des commandes distinctes. Le flou concerne uniquement l’image dans Sillage. Sans Qt Quick Effects ou accélération graphique, l’image reste visible sans effet.
+
+### Colonnes et verre central
+
+**Columns** règle la navigation et le panneau latéral ouvert. Le verre satiné (**Satin glass**) ajoute un dégradé discret, qui s’estompe autour de la page. Les colonnes unies (**Solid**) reprennent la couleur **Columns** de **Font and colors**. Le style ambre et bleu (**Amber and blue**) fait davantage ressortir les deux couleurs. Par défaut, le verre associe l’ambre `#fea82f` au bleu `#2f85fe`. Modifiez **Accent** et **Reflection** dans **Font and colors** pour choisir votre palette. **Tint** dose la teinte des colonnes, de la page et de la lumière d’un lecteur fixe. **Reflection**, parmi les options du verre, règle la présence de la seconde couleur sur la page.
+
+Lorsque **Page background from the cover** est activé, **Columns in the colors of what plays** teinte les dégradés avec les deux couleurs dominantes de la pochette du morceau en lecture. Elles prennent la place de l’accent et du reflet. En pause ou sans pochette, les colonnes retrouvent les couleurs du thème. Pour conserver ces couleurs pendant la lecture, désactivez cette option. La page d’un album peut toujours reprendre sa propre illustration.
+
+**Pattern** règle le motif du verre central indépendamment des colonnes.
+
+- **Fixed** mémorise une position dans un cycle de deux minutes. Déplacez le curseur **Position** pour prévisualiser le motif.
+- **Random** tire un motif immobile à l’ouverture de la fenêtre. Il reste en place quand vous changez de page ou de morceau. **New pattern** en tire un autre.
+- **Animated** parcourt le cycle avec les animations sur **Full** et l’accélération graphique activée. **Reduced** et **Off** figent le motif. Le rendu logiciel utilise un dégradé statique.
+
+En mode aléatoire ou animé, **Keep this pattern** enregistre la position actuelle et active le mode fixe.
 
 ## Fichier facultatif et restauration
 
 Copiez [Lagune](../themes/lagune.json) ou [Papier](../themes/papier.json) dans `${XDG_CONFIG_HOME:-$HOME/.config}/Sillage/Sillage/theme.json`. Sans choix explicite, Sillage utilise **Custom** si le fichier existe, sinon **Dark**. Le mode personnalisé applique le fichier à la palette de base. Les modes sombre et clair ignorent le fichier. Les préférences individuelles enregistrées sont prioritaires dans les trois modes, sous réserve de validation.
 
-- **Reload theme** ou **Ctrl+Maj+R** relit le fichier. La création, le remplacement, la modification et la suppression du fichier provoquent aussi un rechargement.
-- **Use file defaults** efface les préférences locales d’apparence et active le mode personnalisé.
+- **Reload the theme file** ou **Ctrl+Maj+R** relit le fichier. La création, le remplacement, la modification et la suppression du fichier provoquent aussi un rechargement.
+- **Use the file values** efface les préférences locales d’apparence et active le mode personnalisé.
 - **Restore defaults** rétablit le thème sombre, le lecteur flottant en bas et la navigation à gauche. Le fichier, le compte et la lecture sont préservés.
 
 ## Schéma de la version 2
@@ -25,6 +39,12 @@ Le fichier contient un objet JSON plat de 64 Kio maximum. Les clés facultatives
 | `playerStyle` | `floating`, `fixed` |
 | `playerPosition` | `bottom`, `top` |
 | `sidebarPosition` | `left`, `right` |
+| `columnStyle` | `satin`, `solid`, `duo` |
+| `columnTint` | `playback`, `theme` |
+| `glassMode` | `fixed`, `random`, `animated` |
+| `glassSeed` | `0` par défaut, nombre entier de 0 à 119999 en millisecondes |
+| `tintStrength`, `reflectionStrength` | `65` et `8` par défaut, pourcentages entiers de 0 à 100 |
+| `reflection` | `#2f85fe` par défaut, couleur Qt opaque. `secondary` règle la couleur du texte secondaire |
 | `density` | `standard`, `compact` |
 | `motion` | `full`, `reduced`, `off` |
 | `speed` | `normal`, `fast`, `slow` |

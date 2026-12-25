@@ -5,61 +5,47 @@ import "Search.js" as Search
 Column {
     id: header
     objectName: "searchHeader"
-    readonly property var entry: n.searches.lookup(n.query)
+    property QtObject colors: T
     readonly property var categories: ["all"].concat(
         Search.kinds.filter(kind => player.searchKinds.includes(kind)))
     readonly property int shown: n.category === "all"
         ? n.committedRows.length : Search.ofKind(n.committedRows, n.category).length
-    readonly property bool capped: player.searchLimit > 0 && (n.category === "all"
-        ? categories.slice(1).some(kind =>
-            Search.ofKind(n.committedRows, kind).length >= player.searchLimit)
-        : shown >= player.searchLimit)
-    spacing: T.gap
+    spacing: T.tight ? 11 : 20
 
     function label(kind) {
         return ({all: qsTr("All"), track: qsTr("Tracks"), artist: qsTr("Artists"),
                  album: qsTr("Albums"), playlist: qsTr("Playlists")})[kind];
     }
+    // Only a header built by the choice of a filter takes over its focus.
+    Component.onCompleted: if (n.focusedCategory) {
+        filters.focusOn(n.focusedCategory);
+        n.focusedCategory = "";
+    }
 
-    LabelText {
+    PageTitle {
         objectName: "searchTitle"
         width: parent.width
+        colors: header.colors
         text: qsTr("Results for “%1”").arg(n.query)
         textFormat: Text.PlainText
-        font.pixelSize: T.heading
-        font.bold: true
     }
-    Flow {
-        width: parent.width
-        spacing: T.gap
-        Repeater {
-            model: header.categories
-            delegate: ActionButton {
-                required property string modelData
-                objectName: "category-" + modelData
-                pill: true
-                focusPolicy: Qt.StrongFocus
-                text: header.label(modelData)
-                active: n.category === modelData
-                Accessible.checked: active
-                Keys.onReturnPressed: clicked()
-                Keys.onEnterPressed: clicked()
-                onClicked: {
-                    n.focusedCategory = visualFocus ? modelData : "";
-                    n.showCategory(modelData);
-                }
-                Component.onCompleted: if (n.focusedCategory === modelData) {
-                    n.focusedCategory = "";
-                    forceActiveFocus(Qt.TabFocusReason);
-                }
-            }
+    Segments {
+        id: filters
+        colors: header.colors
+        room: header.width
+        prefix: "category-"
+        choices: header.categories.map(kind => ({value: kind, text: header.label(kind)}))
+        current: n.category
+        onChosen: (value, byKey) => {
+            n.focusedCategory = byKey ? value : "";
+            n.showCategory(value);
         }
     }
     LabelText {
         objectName: "searchStatus"
         width: parent.width
         wrapMode: Text.Wrap
-        color: T.dim
+        color: header.colors.dim
         visible: !!text
         text: n.loading ? (header.shown ? qsTr("Refreshing results…")
                                         : qsTr("Searching for “%1”…").arg(n.query))
@@ -68,22 +54,11 @@ Column {
                                                        : qsTr("No results in this category")
         textFormat: Text.PlainText
     }
-    ActionButton {
+    PaneButton {
         objectName: "retrySearch"
-        pill: true
+        colors: header.colors
         visible: n.searchFailed && !n.loading
         text: qsTr("Try again")
         onClicked: n.refresh()
-    }
-    LabelText {
-        objectName: "searchLimit"
-        width: parent.width
-        wrapMode: Text.Wrap
-        color: T.dim
-        font.pixelSize: T.small
-        visible: !!text
-        text: header.entry.more ? qsTr("The source has more results than shown.")
-            : header.capped ? qsTr("This source returns up to %1 results per category. There may be more.")
-                                  .arg(player.searchLimit) : ""
     }
 }

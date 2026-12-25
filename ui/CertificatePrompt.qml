@@ -2,24 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Popup {
+// Asks before the token goes to a server whose certificate no known authority signed.
+GlassDialog {
     id: prompt
     property var details: ({})
-    anchors.centerIn: Overlay.overlay
-    width: Math.min(Overlay.overlay.width - T.margin, 610)
-    modal: true
-    focus: true
+    breadth: 544
     closePolicy: Popup.NoAutoClose
-    padding: T.pad * 1.5
-    Overlay.modal: Rectangle {
-        color: T.topShade
-    }
-    background: Rectangle {
-        color: T.surface
-        radius: T.radius * 1.5
-        border.color: T.line
-        border.width: T.border
-    }
+    title: details.changed ? "Le certificat a changé" : "Faire confiance à ce certificat ?"
+    lead: "Son autorité de certification est inconnue. Comparez l’empreinte avec celle de votre serveur avant d’envoyer votre jeton."
     Shortcut {
         sequence: "Escape"
         enabled: prompt.visible
@@ -37,78 +27,74 @@ Popup {
             refuse.forceActiveFocus();
         }
     }
-    contentItem: ColumnLayout {
-        spacing: T.gap
-        LabelText {
-            Layout.fillWidth: true
-            font.pixelSize: T.heading
-            font.bold: true
-            text: prompt.details.changed ? "Le certificat a changé" : "Faire confiance à ce certificat ?"
+    GridLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: 18
+        columns: 2
+        columnSpacing: 20
+        rowSpacing: 7
+        component Name: LabelText {
+            Layout.alignment: Qt.AlignTop
+            color: T.dim
         }
-        LabelText {
+        component Value: LabelText {
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: prompt.details.origin || ""
-            color: T.accent
-            font.bold: true
             wrapMode: Text.WrapAnywhere
         }
-        LabelText {
-            Layout.fillWidth: true
-            text: "L’autorité de certification est inconnue. Comparez l’empreinte avec celle de votre serveur avant d’envoyer votre jeton."
-            wrapMode: Text.WordWrap
+        Name { text: "Adresse" }
+        Value { text: prompt.details.origin || "" }
+        Name { text: "Émetteur" }
+        Value { text: prompt.details.issuer || "Inconnu" }
+        Name { text: "Expire le" }
+        Value { text: prompt.details.expires || "" }
+    }
+    TextEdit {
+        id: fingerprint
+        // Two lines of sixteen bytes, which are easier to compare than a line cut anywhere.
+        readonly property real line: digits.advanceWidth("00:") * 16 + 1
+        Layout.fillWidth: true
+        Layout.topMargin: 8
+        padding: 13
+        rightPadding: Math.max(padding, width - leftPadding - line)
+        readOnly: true
+        selectByMouse: true
+        textFormat: TextEdit.PlainText
+        wrapMode: TextEdit.WrapAnywhere
+        font.family: "monospace"
+        font.pixelSize: 13
+        color: T.text
+        selectionColor: T.accent
+        selectedTextColor: T.ink
+        text: prompt.details.fingerprint || ""
+        Accessible.name: "Empreinte SHA-256"
+        FontMetrics {
+            id: digits
+            font: fingerprint.font
         }
-        LabelText {
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: "Émetteur · " + (prompt.details.issuer || "Inconnu")
-        }
-        LabelText {
-            text: "Valable jusqu’au " + (prompt.details.expires || "")
-        }
-        LabelText {
-            Layout.topMargin: T.gap
-            text: "Empreinte SHA-256"
-            font.bold: true
-        }
-        TextEdit {
-            Layout.fillWidth: true
-            readOnly: true
-            selectByMouse: true
-            textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.WrapAnywhere
-            font.family: "monospace"
-            font.pixelSize: T.body
-            color: T.text
-            text: prompt.details.fingerprint || ""
-        }
-        LabelText {
-            Layout.fillWidth: true
-            text: "La décision vaut uniquement pour cette adresse et ce certificat. Après son renouvellement, Sillage redemandera votre accord."
-            color: T.dim
-            wrapMode: Text.WordWrap
-            font.pixelSize: T.small
-        }
-        Flow {
-            Layout.fillWidth: true
-            Layout.topMargin: T.gap
-            spacing: T.gap
-            ActionButton {
-                id: refuse
-                pill: true
-                text: "Refuser"
-                onClicked: prompt.decide(false, false)
-            }
-            ActionButton {
-                pill: true
-                text: "Pour cette session"
-                onClicked: prompt.decide(true, false)
-            }
-            ActionButton {
-                pill: true
-                text: "Faire confiance et mémoriser"
-                onClicked: prompt.decide(true, true)
-            }
+        Rectangle {
+            z: -1
+            anchors.fill: parent
+            radius: T.radius
+            color: T.well
         }
     }
+    answers: [
+        PaneButton {
+            id: refuse
+            bare: true
+            text: "Refuser"
+            onClicked: prompt.decide(false, false)
+        },
+        PaneButton {
+            text: "Pour cette session"
+            onClicked: prompt.decide(true, false)
+        },
+        ActionButton {
+            pill: true
+            primary: true
+            text: "Toujours faire confiance"
+            onClicked: prompt.decide(true, true)
+        }
+    ]
 }

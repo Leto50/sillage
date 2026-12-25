@@ -12,8 +12,10 @@ class Home final : public QAbstractListModel {
     Q_PROPERTY(bool loading READ loading NOTIFY statusChanged)
     // True when a producer could not list its shelves, or a shelf kept older items.
     Q_PROPERTY(bool incomplete READ incomplete NOTIFY statusChanged)
-    // The first item with artwork, for the page backdrop.
-    Q_PROPERTY(QVariantMap backdrop READ backdrop NOTIFY backdropChanged)
+    // What the shelves amount to: "ready" as soon as one has something, "loading" until then, and
+    // "empty" when none has. Nothing came at all when it is "failed", then "retrying" while the
+    // page asks for it again.
+    Q_PROPERTY(QString outcome READ outcome NOTIFY statusChanged)
   public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -23,7 +25,8 @@ class Home final : public QAbstractListModel {
         LayoutRole,
         MoreRole,
         StatusRole,
-        ItemsRole
+        ItemsRole,
+        KindRole
     };
     static constexpr int shelfLimit = 24;
     static constexpr int itemLimit = 24;
@@ -36,7 +39,7 @@ class Home final : public QAbstractListModel {
     int count() const { return int(entries.size()); }
     bool loading() const { return listing; }
     bool incomplete() const { return partial; }
-    QVariantMap backdrop() const { return cover; }
+    QString outcome() const { return result; }
     int rowCount(const QModelIndex &parent = {}) const override {
         return parent.isValid() ? 0 : count();
     }
@@ -56,7 +59,6 @@ class Home final : public QAbstractListModel {
   signals:
     void countChanged();
     void statusChanged();
-    void backdropChanged();
 
   private:
     enum class Status { Idle, Loading, Ready, Empty, Failed };
@@ -66,6 +68,7 @@ class Home final : public QAbstractListModel {
         Shelf shelf;
         Status status = Status::Idle;
         QPointer<Catalog> items;
+        QString kind;
     };
     struct Candidate {
         QString key;
@@ -76,6 +79,7 @@ class Home final : public QAbstractListModel {
     void listFailed(int producer, int ticket);
     void compose();
     void loaded(int ticket, const QVariantList &rows);
+    void updateItems(int row, const QVariantList &items);
     void loadFailed(int ticket);
     void enqueue(const QString &key);
     void pump();
@@ -83,7 +87,7 @@ class Home final : public QAbstractListModel {
     int find(const QString &key) const;
     void setStatus(int row, Status status);
     void setListing(bool active, bool failed);
-    void updateBackdrop();
+    void review(bool changed = false);
     void remove(int row);
     Catalog *newCatalog();
 
@@ -98,5 +102,5 @@ class Home final : public QAbstractListModel {
     QStringList queue;
     bool pumpScheduled = false;
     bool listing = false, partial = false, previewing = false;
-    QVariantMap cover;
+    QString result = "empty";
 };

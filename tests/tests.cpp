@@ -794,6 +794,9 @@ class Tests : public QObject {
         QTRY_COMPARE(playback.upcomingTime(), 638 * 60);
         QVERIFY(playback.upcomingPartial());
         QCOMPARE(playback.time.current.duration, 60);
+        // A playlist lists the current track by its address at the music service.
+        QCOMPARE(playback.time.current.key, "library://track/0");
+        QCOMPARE(playback.state()["aliases"].toStringList(), QStringList{"disk://track/0"});
         QCOMPARE(reads, (QList<std::pair<int, int>>{{101, 500}, {601, 39}}));
         // It stays known when the playback advances.
         reads.clear();
@@ -1147,7 +1150,16 @@ class Tests : public QObject {
                         {"name", "Artist"},
                         {"media_type", "artist"},
                         {"duration", 0},
-                        {"image", QJsonObject{{"proxy_id", "artist-art"}}}};
+                        {"image", QJsonObject{{"proxy_id", "artist-art"}}},
+                        {"metadata",
+                         QJsonDocument::fromJson(
+                             R"({"description":"A duo.<br/><br/>From <b>Nantes</b> &amp; Lyon.",
+                                 "genres":["synthpop","Ambient"],"artist_entity_type":"group",
+                                 "life_span":{"begin":"2016-03"},"images":[
+                                 {"type":"thumb","proxy_id":"square"},
+                                 {"type":"landscape","proxy_id":"titled"},
+                                 {"type":"fanart","proxy_id":"stage"}]})")
+                             .object()}};
                 } else if (cmd == "music/artists/artist_tracks") {
                     response["result"] = calls[cmd]["item_id"] == "21"
                                              ? QJsonArray{QJsonObject{{"name", "Library track"}}}
@@ -1155,11 +1167,26 @@ class Tests : public QObject {
                 } else if (cmd == "music/artists/top_tracks") {
                     response["result"] = QJsonArray{QJsonObject{{"name", "Provider track"}}};
                 } else if (cmd == "music/artists/artist_albums") {
-                    response["result"] =
-                        QJsonArray{QJsonObject{{"name", "Artist album"}, {"media_type", "album"}}};
+                    response["result"] = QJsonArray{QJsonObject{
+                        {"name", "Artist album"}, {"media_type", "album"}, {"album_type", "ep"}}};
+                } else if (cmd == "music/artists/similar_artists" &&
+                           calls[cmd]["item_id"] == "mapped") {
+                    response["result"] = QJsonArray{
+                        QJsonObject{{"uri", "remote://artist/near"},
+                                    {"name", "Near"},
+                                    {"media_type", "artist"},
+                                    {"metadata", QJsonObject{{"description", "A long text"}}}}};
+                } else if (cmd == "music/artists/similar_artists") {
+                    response["error_code"] = 1;
+                    response["details"] = "Invalid command";
                 } else if (cmd == "music/artists/library_items") {
                     response["error_code"] = 1;
                     response["details"] = "Access denied";
+                } else if (cmd == "music/albums/count") {
+                    response["result"] = 340;
+                } else if (cmd == "music/tracks/count") {
+                    response["error_code"] = 1;
+                    response["details"] = "Invalid command";
                 } else if (cmd == "music/search") {
                     response["result"] =
                         QJsonObject{{"tracks", QJsonArray{QJsonObject{{"name", "Test"}}}}};
@@ -1187,6 +1214,16 @@ class Tests : public QObject {
         p.browse(14, Section::Albums, "", "", 60);
         QTRY_COMPARE(rows.size(), 3);
         QCOMPARE(calls["music/albums/library_items"]["offset"].toInt(), 60);
+        QSignalSpy totals(&p, &Playback::counted), refusals(&p, &Playback::failure);
+        p.count(18, Section::Albums);
+        QTRY_COMPARE(totals.size(), 1);
+        QCOMPARE(totals.first(), QVariantList({18, 340}));
+        // An older server refuses the command. The library then shows no total, and no error.
+        p.count(19, Section::Tracks);
+        p.count(20, Section::Albums);
+        QTRY_COMPARE(totals.size(), 2);
+        QCOMPARE(totals.last()[0].toInt(), 20);
+        QVERIFY(refusals.isEmpty());
         const QString artist = "remote://artist/mapped";
         p.browse(16, Section::Detail, "", artist, 0);
         QTRY_COMPARE(rows.size(), 4);
@@ -1195,9 +1232,36 @@ class Tests : public QObject {
         QCOMPARE(calls["music/artists/artist_tracks"]["provider_instance_id_or_domain"].toString(),
                  "library");
         QCOMPARE(calls["music/artists/artist_albums"]["item_id"].toString(), "21");
-        QVERIFY(!calls.contains("music/artists/top_tracks"));
-        QCOMPARE(rows.last()[1].toList().size(), 2);
+        QCOMPARE(calls["music/artists/top_tracks"]["item_id"].toString(), "21");
+        // The ranked song, the one of the library, then the album.
+        const auto listing = rows.last()[1].toList();
+        QCOMPARE(listing.size(), 3);
+        QCOMPARE(listing[0].toMap()["popular"].toBool(), true);
+        QCOMPARE(listing[1].toMap()["title"].toString(), "Library track");
+        QCOMPARE(listing[1].toMap()["popular"].toBool(), false);
         QVERIFY(p.resolvedMedia(artist)["art"].toString().contains("artist-art"));
+        QCOMPARE(rows.last()[1].toList().last().toMap()["albumType"].toString(), "ep");
+        const auto described = p.resolvedMedia(artist);
+        // The plain wide picture comes before the one that may carry a name.
+        QVERIFY(described["wideArt"].toString().contains("stage"));
+        QCOMPARE(described["biography"].toString(), "A duo.\n\nFrom Nantes & Lyon.");
+        QCOMPARE(described["genres"].toStringList(), QStringList({"Ambient", "synthpop"}));
+        QCOMPARE(described["formed"].toInt(), 2016);
+        QCOMPARE(described["born"].toInt(), 0);
+        // Neighbours come without the texts that only their own page shows. An older server refuses
+        // the command, which is no error for the user.
+        QSignalSpy neighbours(&p, &Playback::similarFound);
+        p.similar(21, "remote://artist/unknown");
+        p.similar(22, artist);
+        QTRY_COMPARE(neighbours.size(), 1);
+        QCOMPARE(neighbours.first()[0].toInt(), 22);
+        const auto near = neighbours.first()[1].toList().value(0).toMap();
+        QCOMPARE(near["key"].toString(), "remote://artist/near");
+        QVERIFY(near["biography"].toString().isEmpty());
+        QCOMPARE(
+            calls["music/artists/similar_artists"]["provider_instance_id_or_domain"].toString(),
+            "remote");
+        QVERIFY(refusals.isEmpty());
 
         p.browse(17, Section::Detail, "", "remote://artist/catalog-only", 0);
         QTRY_COMPARE(rows.size(), 5);
@@ -1291,6 +1355,61 @@ exec /bin/sleep 20
         ma.session.close();
     }
 #ifdef Q_OS_LINUX
+    // What the interface tells of a connection. No keyring is involved.
+    void connectionStates() {
+        QTemporaryDir empty;
+        const auto path = qgetenv("PATH");
+        const auto restore = qScopeGuard([&] {
+            qputenv("PATH", path);
+            QSettings().remove("server");
+        });
+        qputenv("PATH", QFile::encodeName(empty.path()));
+        QSettings().remove("server");
+        QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        connect(&server, &QWebSocketServer::newConnection, this, [&] {
+            auto ws = server.nextPendingConnection();
+            ws->setParent(&server);
+            ws->sendTextMessage(R"({"schema_version":65})");
+            connect(ws, &QWebSocket::textMessageReceived, ws, [ws](QString message) {
+                const auto m = QJsonDocument::fromJson(message.toUtf8()).object();
+                QJsonObject response{{"message_id", m["message_id"]}};
+                if (m["args"].toObject()["token"] == "good")
+                    response["result"] = QJsonObject{{"user", QJsonObject{{"role", "user"}}}};
+                else
+                    response["error_code"] = 20;
+                ws->sendTextMessage(QJsonDocument(response).toJson());
+            });
+        });
+        MaSession session;
+        QSignalSpy failures(&session, &ProviderSession::failure);
+        QVERIFY(!session.configured() && !session.stuck());
+        const auto address = QString("http://127.0.0.1:%1").arg(server.serverPort());
+        for (const QString wrong : {"", "music.example", "ftp://music.example",
+                                    "http://me@music.example", "http://music.example?token=1"})
+            QVERIFY(!session.login(wrong, "good", true));
+        QVERIFY(!session.login(address, " ", true));
+        QCOMPARE(failures.size(), 6);
+        QVERIFY(!session.configured());
+
+        QVERIFY(session.login(address, "wrong", true));
+        QVERIFY(session.configured() && !session.stuck());
+        QCOMPARE(session.address(), address);
+        // Another token is needed, and the reason stays on screen.
+        QTRY_VERIFY(session.stuck());
+        QVERIFY(session.status.contains("jeton"));
+        QVERIFY(session.login(address, "good", true));
+        QVERIFY(!session.stuck());
+        QTRY_VERIFY(session.connected());
+        // A lost server is asked again, so there is nothing to change.
+        server.close();
+        for (auto *ws : server.findChildren<QWebSocket *>())
+            ws->abort();
+        QTRY_VERIFY(!session.connected());
+        QTRY_COMPARE(session.connection, Connection::Failed);
+        QVERIFY(session.configured() && !session.stuck());
+        session.transport.close();
+    }
     void localAudioRouting() {
         QTemporaryDir bin;
         QVERIFY(bin.isValid());

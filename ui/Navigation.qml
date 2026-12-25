@@ -1,33 +1,22 @@
 import Sillage 1.0
 import QtQuick
+import "Artist.js" as Artist
 import "Demo.js" as Demo
 import "Search.js" as Search
 
-QtObject {
+PlayerState {
     id: n
     objectName: "navigation"
-    property bool demo: demoMode
-    readonly property bool online: demo || sourceSession.connected
-    readonly property bool canBrowse: online && player.supports(Source.Catalog)
-    // The home page needs either the library shelves or the source's own shelves.
-    readonly property bool canHome: canBrowse || online && player.supports(Source.Discovery)
-    readonly property bool canSearch: online && player.supports(Source.Searchable)
-    readonly property bool canPlay: online && player.supports(Source.Playback)
-    readonly property bool hasFavorites: demo || player.supports(Source.Favorites)
-    readonly property bool canQueue: canPlay && player.supports(Source.Queue)
-    readonly property bool canEnqueue: {
-        player.mediaRevision;
-        player.state.id;
-        return canQueue && (demo || player.canEnqueue());
-    }
-    readonly property bool canLocal: online && player.supports(Source.LocalAudio)
-    readonly property bool canOutput: canLocal || (online && player.supports(Source.Outputs))
-    readonly property bool canShuffle: canPlay && player.supports(Source.Shuffling)
-    readonly property bool canLyrics: online && (demo || player.supports(Source.Lyrics))
     readonly property var sections: ({albums: Source.Albums, artists: Source.Artists,
         tracks: Source.Tracks, playlists: Source.Playlists, search: Source.Search, detail: Source.Detail})
 
     property string page: canHome ? "home" : "settings"
+    // The view that shows the page. It changes once per navigation, after everything it reads.
+    property string view: viewOfPage()
+    // What an artist released, by the name of its shelf.
+    readonly property var releases: ({albums: albumRail, singles: singleRail, compilations: compilationRail})
+    // All tracks of an artist or one of these shelves, on a page of its own.
+    readonly property string part: page === "detail" && detail.part || ""
     property var history: []
     property var future: []
     // The committed search. The text being typed stays in the search field.
@@ -53,6 +42,9 @@ QtObject {
     }
     property var detail: ({})
     signal navigated()
+    // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
+    // the user chooses.
+    signal outputWanted(var start)
     // The requested page is already open.
     signal stayed()
     signal restoreView(var position)
@@ -64,6 +56,10 @@ QtObject {
     property string albumsKey: ""
     // Apart from `loading`: the page is usable before its albums arrive.
     property int albumsTicket: -1
+    // The newest release of the open artist, and the request for the artists close to them.
+    property var release: ({})
+    property string peersKey: ""
+    property int peersTicket: -1
     property int generation: 0
     property int playlistsTicket: -1
     property bool dirty: false
@@ -72,50 +68,21 @@ QtObject {
     property var pendingRows: []
     property int ticket: -1
     property bool loading: false
+    // The source did not answer the latest request of this page.
+    property bool failed: false
     property bool more: false
+    // How many items the open library section holds, or 0 while the source has not told.
+    property int counted: 0
+    property int countTicket: -1
+    readonly property int total: counted || (paginated && !more && !loading ? catalog.count : 0)
     property bool panel: false
-    property bool outputs: false
-    // The right panel shows lyrics instead of the queue or outputs.
+    // The right panel shows lyrics instead of the queue.
     property bool lyricsPanel: false
-    property var sample: Demo.make("track", 0)
-    property bool paused: true
-    property int volume: 65
-    property var now: demo ? sample : player.state.current
-    property bool playing: demo ? !paused : player.state.playing
-    property var demoQueue: Demo.list("tracks").slice(1).map((item, index) =>
-        Object.assign(item, {id: "demo-entry-" + index, removable: true, movable: true}))
-    property var demoFavorites: ({})
-    property var next: demo ? demoQueue : player.queue
-    readonly property var demoEarlier: ["demo-earlier-0", "demo-earlier-1"].map((id, index) =>
-        Object.assign(Demo.make("track", 10 + index), {id, place: "earlier"}))
-    // Earlier entries, the current one and upcoming ones, in queue order.
-    readonly property var entries: demo ? demoEarlier.concat(Object.assign({}, now, {place: "current"}),
-        demoQueue.map(item => Object.assign({}, item, {place: "upcoming"})))
-            .map((item, index) => Object.assign({}, item, {number: index + 1})) : player.entries
-    readonly property int currentEntry: demo ? demoEarlier.length : player.currentEntry
-    // Everything before the current entry, listed or not.
-    readonly property int earlierCount: demo ? demoEarlier.length : player.earlierCount
-    // What the current entry was played from. It has no title when the source does not know it.
-    readonly property var origin: demo ? Demo.list("playlists")[0] : player.state.origin
-    // Place of the current entry in its playlist, and the size of that playlist, or zeros.
-    readonly property int originPlace: demo ? demoEarlier.length + 1 : player.state.originPlace
-    readonly property int originSize: demo ? demoEarlier.length + 1 + demoQueue.length : player.state.originSize
-    // Everything after the current entry. The time is -1 while it is unknown.
-    readonly property int upcomingCount: demo ? demoQueue.length : player.upcomingCount
-    readonly property int upcomingTime: demo ? demoQueue.reduce((sum, item) => sum + item.duration, 0)
-                                             : player.upcomingTime
-    readonly property bool upcomingPartial: !demo && player.upcomingPartial
-    readonly property bool canClearUpcoming: {
-        player.mediaRevision;
-        return demo ? demoQueue.length > 0 : online && player.canClearUpcoming();
-    }
-    property bool demoStops: false
-    // Undefined when the output cannot end the playback by itself.
-    readonly property var stopsAfterCurrent: demo ? demoStops : player.state.stopsAfterCurrent
-    readonly property bool canStopAfterCurrent: demo || player.state.canStopAfterCurrent
     readonly property var labels: ({
             home: "Accueil",
             albums: "Albums",
+            singles: qsTr("Singles and EPs"),
+            compilations: qsTr("Compilations"),
             artists: "Artistes",
             tracks: "Morceaux",
             playlists: "Playlists",
@@ -138,7 +105,7 @@ QtObject {
         navigate({page: p, detail: Object.assign({}, item), query: q});
     }
     function navigate(s) {
-        if (s.page === page && s.detail.key === detail.key && s.query === query
+        if (s.page === page && s.detail.key === detail.key && (s.detail.part || "") === part && s.query === query
                 && (page !== "search" || (s.category || "all") === category)) {
             stayed();
             return;
@@ -194,19 +161,34 @@ QtObject {
     function load(s) {
         searches.cancelDraft();
         ++generation;
-        searchFailed = false;
-        more = false;
         resumeView = s.position || null;
-        catalog.clear();
-        albumRail.clear();
+        // An artist and the pages of all their tracks or albums share the same lists.
+        if (page === "detail" && s.page === "detail" && detail.kind === "artist" && s.detail.key === detail.key) {
+            detail = s.detail;
+            view = viewOfPage();
+            navigated();
+            if (!loading)
+                restorePosition();
+            return;
+        }
+        searchFailed = false;
+        failed = false;
+        more = false;
+        for (const rail of [catalog, albumRail, singleRail, compilationRail, peerRail])
+            rail.clear();
+        release = {};
+        peersKey = "";
+        peersTicket = -1;
         albumsKey = "";
         albumsTicket = -1;
+        counted = 0;
+        countTicket = -1;
         detail = s.detail;
         query = s.query;
-        // Set before the page so that entering search builds only the requested view.
         if (s.page === "search")
             category = s.category || "all";
         page = s.page;
+        view = viewOfPage();
         if (page === "search") {
             ticket = -1;
             pendingRows = [];
@@ -228,6 +210,13 @@ QtObject {
         if (!loading)
             restorePosition();
     }
+    function viewOfPage() {
+        if (page === "detail")
+            return releases[part] ? "grid" : detail.kind === "artist" && !part ? "artist" : "tracks";
+        if (page === "search")
+            return category === "all" ? "overview" : category === "track" ? "tracks" : "grid";
+        return ["albums", "artists", "playlists"].includes(page) ? "grid" : page;
+    }
     function restorePosition() {
         // Home keeps its shelves between visits. On a first visit, it waits for their listing.
         if (!resumeView || (page === "home" && home.loading && !home.count))
@@ -246,6 +235,7 @@ QtObject {
     function refresh() {
         const background = dirty;
         dirty = false;
+        failed = false;
         ticket = -1;
         pendingRows = [];
         appending = false;
@@ -276,8 +266,11 @@ QtObject {
             return;
         if (demo) {
             sidebarPlaylists.replace(playlists.demoPlaylists);
-            if (page === "detail")
+            if (page === "detail") {
                 publish(detail.kind === "playlist" ? playlists.tracks(detail) : Demo.detail(detail));
+                if (detail.kind === "artist")
+                    peerRail.replace(Demo.similar(detail));
+            }
             else if (paginated)
                 catalog.replace(page === "playlists" ? playlists.demoPlaylists : Demo.list(page));
             else if (page === "home")
@@ -297,6 +290,15 @@ QtObject {
         if (page === "playlists")
             playlistsTicket = -1;
         requestPage(0);
+        if (page === "detail" && detail.kind === "artist" && peersKey !== detail.key) {
+            peersKey = detail.key;
+            peersTicket = player.ticket();
+            player.similar(peersTicket, detail.key);
+        }
+        if (paginated) {
+            countTicket = player.ticket();
+            player.count(countTicket, sections[page]);
+        }
     }
     function refreshSidebar() {
         if (demo || !canBrowse)
@@ -308,12 +310,22 @@ QtObject {
         ticket = player.ticket();
         player.browse(ticket, sections[page], query, detail.key || "", offset);
     }
+    // The next rows of a list. After a failure, they come when the user asks again, not by scrolling.
     function fetch() {
-        if (loading || !paginated || !more)
+        if (loading || !paginated || !more || failed)
             return;
         loading = true;
         appending = true;
         requestPage(catalog.count);
+    }
+    // Asks again for what did not come: the next rows of a list, or the whole page.
+    function retry() {
+        if (appending && more && catalog.count) {
+            failed = false;
+            fetch();
+        } else {
+            refresh();
+        }
     }
     function publish(items) {
         if (page === "track") {
@@ -321,8 +333,11 @@ QtObject {
             return;
         }
         if (page === "detail" && detail.kind === "artist") {
-            catalog.replace(items.filter(item => item.kind === "track"));
-            albumRail.replace(items.filter(item => item.kind === "album"));
+            const found = Artist.arrange(items);
+            release = found.latest;
+            catalog.replace(found.tracks);
+            for (const shelf in releases)
+                releases[shelf].replace(found[shelf]);
             return;
         }
         catalog.replace(items);
@@ -359,15 +374,29 @@ QtObject {
             load({page: "playlists", detail: {}, query: ""});
         }
     }
+    // What is known about the open album, artist or playlist. A link starts with little more than a
+    // name, and the source completes it.
     function detailHeader() {
-        if (!["artist", "playlist"].includes(detail.kind) || !detail.key || demo)
+        const fields = ({artist: ["wideArt", "biography", "genres", "formed", "born"], playlist: [],
+            album: ["artist", "artists", "year", "releaseDate", "albumType", "version"]})[detail.kind];
+        if (!fields || !detail.key)
             return detail;
         player.detailsRevision;
-        const profile = player.resolvedMedia(detail.key);
-        return Object.assign({}, detail, {
-            title: profile.title || detail.title,
-            art: profile.art || detail.art
-        });
+        const profile = demo ? Demo.profile(detail) : player.resolvedMedia(detail.key);
+        const header = Object.assign({}, detail);
+        for (const field of ["title", "art"].concat(fields)) {
+            const known = profile[field];
+            if (known?.length ?? known)
+                header[field] = known;
+        }
+        return header;
+    }
+    // The picture that colours the page of an album, an artist or a playlist.
+    readonly property string backdrop: {
+        if (page !== "detail")
+            return "";
+        const header = detailHeader();
+        return header.wideArt || header.art || release.art || "";
     }
     function withMediaDetails(item) {
         if (item.kind !== "track" || !item.key)
@@ -404,7 +433,7 @@ QtObject {
         if (!item.key)
             return undefined;
         if (demo)
-            return negative ? undefined : !!demoFavorites[item.key];
+            return negative ? undefined : !!demoPlayer.favorites[item.key];
         player.mediaRevision;
         const state = player.preference(item.key, negative);
         const snapshot = negative ? item.disliked : item.favorite;
@@ -420,90 +449,15 @@ QtObject {
         if (!canSetPreference(item, negative))
             return;
         if (demo)
-            demoFavorites = Object.assign({}, demoFavorites, {[item.key]: value});
+            demoPlayer.favorites = Object.assign({}, demoPlayer.favorites, {[item.key]: value});
         else
             player.setPreference(item.key, negative, value);
-    }
-    function canRemove(item) {
-        player.mediaRevision;
-        return !!item.id && (demo ? demoQueue.some(row => row.id === item.id)
-                                 : online && player.canRemoveUpcoming(item.output || "", item.queue || "", item.id));
-    }
-    function removeUpcoming(item) {
-        if (!canRemove(item))
-            return;
-        if (demo)
-            demoQueue = demoQueue.filter(row => row.id !== item.id);
-        else
-            player.removeUpcoming(item.output, item.queue, item.id);
-    }
-    // The view where the user drags an entry of the queue, if any.
-    property Item mover
-    // An entry moves by one step, around the change of the queue.
-    signal stepping(string id, string place)
-    signal stepped(string id)
-    function canMove(item) {
-        player.mediaRevision;
-        return !!item.id && (demo ? demoQueue.some(row => row.id === item.id)
-                                  : online && player.canMoveUpcoming(item.output || "", item.queue || "", item.id));
-    }
-    // The entry takes the place of another one, which makes room for it.
-    function moveUpcoming(item, place) {
-        if (!canMove(item))
-            return;
-        if (!demo) {
-            player.moveUpcoming(item.output, item.queue, item.id, place);
-            return;
-        }
-        const rows = demoQueue.filter(row => row.id !== item.id);
-        rows.splice(demoQueue.findIndex(row => row.id === place), 0, demoQueue.find(row => row.id === item.id));
-        demoQueue = rows;
-    }
-    // The entry this many places further, or nothing at an end of what can move.
-    function upcomingNear(item, steps) {
-        if (!canMove(item))
-            return "";
-        return demo ? demoQueue[demoQueue.findIndex(row => row.id === item.id) + steps]?.id ?? ""
-                    : player.upcomingNear(item.id, steps);
-    }
-    function stepUpcoming(item, steps) {
-        const place = upcomingNear(item, steps);
-        if (!place)
-            return;
-        stepping(item.id, place);
-        moveUpcoming(item, place);
-        stepped(item.id);
-    }
-    function clearUpcoming() {
-        if (demo)
-            demoQueue = [];
-        else
-            player.clearUpcoming();
-    }
-    function numberQueue(wanted) {
-        if (!demo)
-            player.numberQueue(wanted);
-    }
-    // The source lists a part of a long queue.
-    function listMore(earlier) {
-        if (!demo)
-            player.listMore(earlier);
-    }
-    function listLess() {
-        if (!demo)
-            player.listLess();
-    }
-    function stopAfterCurrent(stop) {
-        if (demo)
-            demoStops = stop;
-        else
-            player.stopAfterCurrent(stop);
     }
     function enqueue(item, next = false) {
         if (!canQueueItem(item))
             return;
         if (demo)
-            alert(qsTr("Demo queue"));
+            demoPlayer.add(demoSongs(item), next);
         else
             player.enqueue(item.key, next);
     }
@@ -511,7 +465,7 @@ QtObject {
         if (item.playable === false)
             return;
         if (demo)
-            play(item);
+            demoPlayer.jump(item.id);
         else
             player.playQueued(item.output || "", item.queue || "", item.id || "", item.index);
     }
@@ -526,13 +480,19 @@ QtObject {
     function canOpen(item) {
         return !!item.key && (browsable(item) || (canPlay && item.playable !== false));
     }
-    function open(item) {
+    // The album of a song has the picture of the song until the source sends its own.
+    function openLink(link, song) {
+        open(link.kind === "album" && song?.art ? Object.assign({}, link, {art: song.art}) : link);
+    }
+    // Shows an album, an artist or a playlist. A song plays, or pauses if it plays already. See `play`
+    // for its place.
+    function open(item, place = null) {
         if (!item.key)
             return;
         if (item.kind !== "track" && browsable(item))
             visit("detail", item);
         else
-            play(item);
+            toggle(item, place);
     }
     readonly property bool canShowTrack: online
     function showTrack(item) {
@@ -548,21 +508,64 @@ QtObject {
         systemApp.copyText(link);
         alert(qsTr("Link copied"));
     }
-    function play(item, shuffle = false, inDetail = true) {
+    function toggle(item, place = null) {
+        if (isCurrent(item))
+            cmd(Source.Toggle);
+        else
+            play(item, false, place);
+    }
+    // Starts something from its beginning. The place of a song says what follows it: `{page: true}` is
+    // the rest of the open album or playlist, `{list, row}` the rest of a list. Without one, it is alone.
+    function play(item, shuffle = false, place = null) {
         if (!canPlay || (shuffle && !canShuffle) || item.playable === false) return;
         if (demo) {
-            sample = item.kind === "track" ? item : Demo.detail(item)[0];
-            paused = false;
+            playDemo(item, place);
             return;
         }
         if (canOutput && !player.state.id && !player.state.waiting) {
-            showPanel(true);
+            outputWanted(() => play(item, shuffle, place));
             return;
         }
-        if (inDetail && page === "detail" && item.kind === "track" && detail.kind !== "artist")
+        if (item.kind === "track" && place?.page)
             player.play(detail.key, item.key, shuffle);
+        else if (item.kind === "track" && place?.list)
+            player.playSongs(following(item, place).map(song => song.key));
         else
             player.play(item.key, "", shuffle);
+    }
+    // The songs of a list from one of them on. A library has far more of them than a queue needs.
+    function following(item, place) {
+        const first = rowOf(item, place);
+        if (first < 0)
+            return [item];
+        const songs = [];
+        for (let row = first; row < place.list.count && songs.length < 100; ++row) {
+            const song = place.list.at(row);
+            if (song.kind === "track" && song.key && song.playable !== false)
+                songs.push(song);
+        }
+        return songs;
+    }
+    // The list may have changed since the user saw this song, under an open menu for example.
+    function rowOf(item, place) {
+        if (place.list.at(place.row).key === item.key)
+            return place.row;
+        for (let row = 0; row < place.list.count; ++row) {
+            if (place.list.at(row).key === item.key)
+                return row;
+        }
+        return -1;
+    }
+    function demoSongs(item) {
+        return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)
+            : Demo.detail(item).filter(song => song.kind === "track");
+    }
+    function playDemo(item, place) {
+        const song = item.kind === "track";
+        const source = !song ? item : place?.page ? detail : {};
+        const songs = song && place?.list ? following(item, place) : demoSongs(source.key ? source : item);
+        const from = song ? Math.max(0, songs.findIndex(row => row.key === item.key)) : 0;
+        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? from + 1 : 0);
     }
     function cmd(name, value = 0) {
         if (!demo) {
@@ -575,18 +578,17 @@ QtObject {
             return;
         }
         if (name === Source.Toggle)
-            paused = !paused;
+            demoPlayer.paused = !demoPlayer.paused;
         else if (name === Source.Volume)
-            volume = value;
+            demoPlayer.volume = value;
         else if (name === Source.Next || name === Source.Previous)
-            sample = Demo.make("track", (parseInt(sample.key.slice(5)) + (name === Source.Next ? 1 : 11)) % 12);
+            demoPlayer.step(name === Source.Next ? 1 : -1);
         else
             alert("Simulation · aucune lecture audio");
     }
-    function showPanel(devices) {
-        if (devices ? !canOutput : !canQueue) return;
-        panel = !panel || devices !== outputs || lyricsPanel;
-        outputs = devices;
+    function showQueue() {
+        if (!canQueue) return;
+        panel = !panel || lyricsPanel;
         lyricsPanel = false;
     }
     function showLyrics() {
@@ -622,6 +624,11 @@ QtObject {
             } else if (id === n.albumsTicket) {
                 n.albumsTicket = -1;
                 n.publish(data);
+            } else if (id === n.ticket && n.page === "detail") {
+                n.publish(data);
+                // A slower service completes the page later, under the same ticket.
+                if (!canContinue)
+                    n.finish();
             } else if (id === n.ticket) {
                 if (n.appending) {
                     catalog.append(data);
@@ -641,10 +648,19 @@ QtObject {
                 n.finish();
             }
         }
+        function onSimilarFound(id, artists) {
+            if (id === n.peersTicket)
+                peerRail.replace(artists.filter(artist => artist.key !== n.detail.key));
+        }
+        function onCounted(id, total) {
+            if (id === n.countTicket)
+                n.counted = total;
+        }
         function onBrowseFailed(id) {
             if (n.searches.fail(id))
                 return;
             if (id === n.ticket) {
+                n.failed = true;
                 n.finish();
             }
         }
@@ -692,7 +708,8 @@ QtObject {
     property Connections appearance: Connections {
         target: systemApp
         function onThemeDiagnosticsChanged() {
-            if (systemApp.themeDiagnostics.length && n.page !== "settings")
+            // The tab that explains the problem does not need to be named.
+            if (systemApp.themeDiagnostics.length && (n.page !== "settings" || setup.tab !== "look"))
                 n.alert(qsTr("Vérifiez le thème dans Réglages → Apparence."));
         }
     }
