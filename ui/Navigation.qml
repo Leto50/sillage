@@ -4,7 +4,7 @@ import "Artist.js" as Artist
 import "Demo.js" as Demo
 import "Search.js" as Search
 
-PlayerState {
+PlayerCommands {
     id: n
     objectName: "navigation"
     readonly property var sections: ({albums: Source.Albums, artists: Source.Artists,
@@ -32,7 +32,7 @@ PlayerState {
         pinned: () => n.page === "search" ? [n.query] : []
         onUpdated: query => n.searchUpdated(query)
     }
-    property PlaylistStore playlists: PlaylistStore {
+    playlists: PlaylistStore {
         demo: n.demo
         onNotice: message => n.alert(message)
         onCreated: playlist => n.open(playlist)
@@ -40,11 +40,21 @@ PlayerState {
         onRemoved: key => n.forget(key)
         onEdited: n.refresh()
     }
-    property var detail: ({})
+    list: OpenList {
+        demo: n.demo
+        page: n.page
+        part: n.part
+        detail: n.detail
+        paged: n.paginated
+        section: n.sections[n.page] ?? Source.Tracks
+        rows: n.releases[n.part] || catalog
+        settled: !n.loading || n.appending
+        more: n.more
+        capture: () => n.captureView()
+        onWanted: n.relist()
+        onWidened: behind => n.relax(behind)
+    }
     signal navigated()
-    // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
-    // the user chooses.
-    signal outputWanted(var start)
     // The requested page is already open.
     signal stayed()
     signal restoreView(var position)
@@ -74,7 +84,7 @@ PlayerState {
     // How many items the open library section holds, or 0 while the source has not told.
     property int counted: 0
     property int countTicket: -1
-    readonly property int total: counted || (paginated && !more && !loading ? catalog.count : 0)
+    readonly property int total: counted || (paginated && !list.query && !more && !loading ? catalog.total : 0)
     property bool panel: false
     // The right panel shows lyrics instead of the queue.
     property bool lyricsPanel: false
@@ -91,13 +101,13 @@ PlayerState {
             detail: detail.title || "",
             track: detail.title || ""
         })
-    signal alert(string msg)
     function snapshot() {
         return {
             page,
             detail,
             query,
             category,
+            list: list.state(),
             position: captureView()
         };
     }
@@ -107,6 +117,7 @@ PlayerState {
     function navigate(s) {
         if (s.page === page && s.detail.key === detail.key && (s.detail.part || "") === part && s.query === query
                 && (page !== "search" || (s.category || "all") === category)) {
+            list.close();
             stayed();
             return;
         }
@@ -160,11 +171,13 @@ PlayerState {
     }
     function load(s) {
         searches.cancelDraft();
+        list.leave();
         ++generation;
         resumeView = s.position || null;
         // An artist and the pages of all their tracks or albums share the same lists.
         if (page === "detail" && s.page === "detail" && detail.kind === "artist" && s.detail.key === detail.key) {
             detail = s.detail;
+            list.start(s.list);
             view = viewOfPage();
             navigated();
             if (!loading)
@@ -188,6 +201,7 @@ PlayerState {
         if (s.page === "search")
             category = s.category || "all";
         page = s.page;
+        list.start(s.list);
         view = viewOfPage();
         if (page === "search") {
             ticket = -1;
@@ -241,7 +255,8 @@ PlayerState {
         appending = false;
         if (page !== "search")
             loading = false;
-        if (page === "home" || (background && page !== "playlists"))
+        list.outdate();
+        if (page === "home" || (background && (page !== "playlists" || list.query)))
             refreshSidebar();
         if (page === "search") {
             if (canSearch && query)
@@ -287,7 +302,7 @@ PlayerState {
             player.resolveMedia(detail.key, true);
         loading = true;
         targetCount = paginated ? Math.max(catalog.count, resumeView?.count || 0) : 0;
-        if (page === "playlists")
+        if (page === "playlists" && !list.query)
             playlistsTicket = -1;
         requestPage(0);
         if (page === "detail" && detail.kind === "artist" && peersKey !== detail.key) {
@@ -308,7 +323,40 @@ PlayerState {
     }
     function requestPage(offset) {
         ticket = player.ticket();
-        player.browse(ticket, sections[page], query, detail.key || "", offset);
+        if (paginated)
+            player.browse(ticket, sections[page], list.query, "", offset, list.order, list.reversed);
+        else
+            player.browse(ticket, sections[page], query, detail.key || "", offset);
+    }
+    // The open library from its first page on, in another order or with another search.
+    function relist() {
+        failed = false;
+        appending = false;
+        pendingRows = [];
+        targetCount = 0;
+        loading = true;
+        requestPage(0);
+    }
+    // The search of the open list ended. The page goes back to where it was before.
+    function relax(behind) {
+        const top = {offset: 0, header: 0, index: -1, count: 0};
+        if (list.library) {
+            ticket = -1;
+            pendingRows = [];
+            appending = false;
+            loading = false;
+            failed = false;
+            more = behind?.more ?? false;
+            if (!behind?.whole) {
+                resumeView = behind?.position ?? top;
+                if (behind?.position)
+                    refresh();
+                else
+                    relist();
+                return;
+            }
+        }
+        restoreView(behind?.position ?? top);
     }
     // The next rows of a list. After a failure, they come when the user asks again, not by scrolling.
     function fetch() {
@@ -346,6 +394,8 @@ PlayerState {
         ticket = -1;
         pendingRows = [];
         loading = false;
+        if (page === "detail")
+            list.compare();
         restorePosition();
         if (dirty)
             Qt.callLater(updateLibrary);
@@ -398,84 +448,9 @@ PlayerState {
         const header = detailHeader();
         return header.wideArt || header.art || release.art || "";
     }
-    function withMediaDetails(item) {
-        if (item.kind !== "track" || !item.key)
-            return item;
-        const needsArtists = !item.artists?.length || item.artists.some(artist => !artist.key);
-        const needsAlbum = !item.album?.key;
-        if (!needsArtists && !needsAlbum)
-            return item;
-        player.detailsRevision;
-        const extra = player.resolvedMedia(item.key);
-        return Object.assign({}, item, {
-            artists: needsArtists && extra.artists?.some(artist => artist.key) ? extra.artists : item.artists,
-            album: needsAlbum && extra.album?.key ? extra.album : item.album
-        });
-    }
-    function resolveMediaDetails(item) {
-        if (demo || !item.key)
-            return;
-        if (item.kind === "playlist" && playlists.available && !playlists.rights(item.key).known) {
-            player.resolveMedia(item.key, true);
-            return;
-        }
-        const details = withMediaDetails(item);
-        const needsRelationships = details.kind === "track" && !player.resolvedMedia(item.key).key
-            && (!details.album?.key || !details.artists?.length
-                || details.artists.some(artist => !artist.key));
-        const needsFavorite = hasFavorites && preference(item, false) === undefined;
-        const needsDislike = player.supports(Source.NegativePreference)
-            && preference(item, true) === undefined;
-        if (needsRelationships || needsFavorite || needsDislike)
-            player.resolveMedia(item.key, needsRelationships);
-    }
-    function preference(item, negative) {
-        if (!item.key)
-            return undefined;
-        if (demo)
-            return negative ? undefined : !!demoPlayer.favorites[item.key];
-        player.mediaRevision;
-        const state = player.preference(item.key, negative);
-        const snapshot = negative ? item.disliked : item.favorite;
-        return typeof state === "boolean" ? state : typeof snapshot === "boolean" ? snapshot : undefined;
-    }
-    function canSetPreference(item, negative) {
-        player.mediaRevision;
-        if (item.kind === "station")
-            return false;
-        return !!item.key && (demo ? !negative : online && player.canSetPreference(item.key, negative));
-    }
-    function setPreference(item, negative, value) {
-        if (!canSetPreference(item, negative))
-            return;
-        if (demo)
-            demoPlayer.favorites = Object.assign({}, demoPlayer.favorites, {[item.key]: value});
-        else
-            player.setPreference(item.key, negative, value);
-    }
-    function enqueue(item, next = false) {
-        if (!canQueueItem(item))
-            return;
-        if (demo)
-            demoPlayer.add(demoSongs(item), next);
-        else
-            player.enqueue(item.key, next);
-    }
-    function playQueued(item) {
-        if (item.playable === false)
-            return;
-        if (demo)
-            demoPlayer.jump(item.id);
-        else
-            player.playQueued(item.output || "", item.queue || "", item.id || "", item.index);
-    }
     // Albums, artists and playlists open their details unless the source says otherwise.
     function browsable(item) {
         return canBrowse && item.browsable !== false && ["artist", "album", "playlist"].includes(item.kind);
-    }
-    // A station builds its track list while it plays, so it is only started, never queued.
-    function canQueueItem(item) {
-        return canEnqueue && item.playable !== false && item.kind !== "station";
     }
     function canOpen(item) {
         return !!item.key && (browsable(item) || (canPlay && item.playable !== false));
@@ -508,84 +483,6 @@ PlayerState {
         systemApp.copyText(link);
         alert(qsTr("Link copied"));
     }
-    function toggle(item, place = null) {
-        if (isCurrent(item))
-            cmd(Source.Toggle);
-        else
-            play(item, false, place);
-    }
-    // Starts something from its beginning. The place of a song says what follows it: `{page: true}` is
-    // the rest of the open album or playlist, `{list, row}` the rest of a list. Without one, it is alone.
-    function play(item, shuffle = false, place = null) {
-        if (!canPlay || (shuffle && !canShuffle) || item.playable === false) return;
-        if (demo) {
-            playDemo(item, place);
-            return;
-        }
-        if (canOutput && !player.state.id && !player.state.waiting) {
-            outputWanted(() => play(item, shuffle, place));
-            return;
-        }
-        if (item.kind === "track" && place?.page)
-            player.play(detail.key, item.key, shuffle);
-        else if (item.kind === "track" && place?.list)
-            player.playSongs(following(item, place).map(song => song.key));
-        else
-            player.play(item.key, "", shuffle);
-    }
-    // The songs of a list from one of them on. A library has far more of them than a queue needs.
-    function following(item, place) {
-        const first = rowOf(item, place);
-        if (first < 0)
-            return [item];
-        const songs = [];
-        for (let row = first; row < place.list.count && songs.length < 100; ++row) {
-            const song = place.list.at(row);
-            if (song.kind === "track" && song.key && song.playable !== false)
-                songs.push(song);
-        }
-        return songs;
-    }
-    // The list may have changed since the user saw this song, under an open menu for example.
-    function rowOf(item, place) {
-        if (place.list.at(place.row).key === item.key)
-            return place.row;
-        for (let row = 0; row < place.list.count; ++row) {
-            if (place.list.at(row).key === item.key)
-                return row;
-        }
-        return -1;
-    }
-    function demoSongs(item) {
-        return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)
-            : Demo.detail(item).filter(song => song.kind === "track");
-    }
-    function playDemo(item, place) {
-        const song = item.kind === "track";
-        const source = !song ? item : place?.page ? detail : {};
-        const songs = song && place?.list ? following(item, place) : demoSongs(source.key ? source : item);
-        const from = song ? Math.max(0, songs.findIndex(row => row.key === item.key)) : 0;
-        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? from + 1 : 0);
-    }
-    function cmd(name, value = 0) {
-        if (!demo) {
-            const first = home.first("track");
-            if (name === Source.Toggle && !player.state.pending && !now.title && first.key) {
-                play(first);
-                return;
-            }
-            player.control(name, value);
-            return;
-        }
-        if (name === Source.Toggle)
-            demoPlayer.paused = !demoPlayer.paused;
-        else if (name === Source.Volume)
-            demoPlayer.volume = value;
-        else if (name === Source.Next || name === Source.Previous)
-            demoPlayer.step(name === Source.Next ? 1 : -1);
-        else
-            alert("Simulation · aucune lecture audio");
-    }
     function showQueue() {
         if (!canQueue) return;
         panel = !panel || lyricsPanel;
@@ -616,7 +513,7 @@ PlayerState {
     property Connections backend: Connections {
         target: player
         function onResults(id, data, canContinue) {
-            if (n.searches.receive(id, data, canContinue))
+            if (n.searches.receive(id, data, canContinue) || n.list.adopt(id, data, canContinue))
                 return;
             if (id === n.playlistsTicket) {
                 n.playlistsTicket = -1;
@@ -631,10 +528,10 @@ PlayerState {
                     n.finish();
             } else if (id === n.ticket) {
                 if (n.appending) {
-                    catalog.append(data);
+                    n.list.extend(data);
                 } else {
                     // A refresh spans every loaded page. Publish only the complete snapshot.
-                    if (n.page === "playlists" && !n.pendingRows.length)
+                    if (n.page === "playlists" && !n.list.query && !n.pendingRows.length)
                         sidebarPlaylists.replace(data);
                     for (const row of data)
                         n.pendingRows.push(row);
@@ -642,7 +539,7 @@ PlayerState {
                         n.requestPage(n.pendingRows.length);
                         return;
                     }
-                    n.publish(n.pendingRows);
+                    n.list.receive(n.pendingRows);
                 }
                 n.more = n.paginated && canContinue && data.length > 0;
                 n.finish();
@@ -661,6 +558,8 @@ PlayerState {
                 return;
             if (id === n.ticket) {
                 n.failed = true;
+                if (n.paginated && !n.appending)
+                    n.list.refuse();
                 n.finish();
             }
         }

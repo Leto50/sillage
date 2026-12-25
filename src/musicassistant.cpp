@@ -129,20 +129,6 @@ QString providerName(const QString &domain) {
         words[0] = words[0].toUpper();
     return words;
 }
-QString librarySection(Section section) {
-    switch (section) {
-    case Section::Albums:
-        return "albums";
-    case Section::Artists:
-        return "artists";
-    case Section::Tracks:
-        return "tracks";
-    case Section::Playlists:
-        return "playlists";
-    default:
-        return {};
-    }
-}
 bool losslessFormat(const QString &format) {
     static const QStringList lossless{"flac", "alac",    "wav", "aiff",
                                       "ape",  "wavpack", "dsf", "dff"};
@@ -363,9 +349,12 @@ QList<Listed> MusicAssistant::listed(const QJsonArray &items) const {
     }
     return rows;
 }
-void MusicAssistant::browse(int ticket, Section category, QString query, QString parent,
-                            int offset) {
-    constexpr int page = 60;
+void MusicAssistant::browse(int ticket, Section category, QString query, QString parent, int offset,
+                            Sorting sorting) {
+    if (canFind(category)) {
+        browseLibrary(ticket, category, query, offset, sorting);
+        return;
+    }
     QString command;
     QJsonObject args;
     if (category == Section::Search) {
@@ -373,7 +362,7 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         args = {{"search_query", query},
                 {"media_types", QJsonArray{"album", "track", "artist", "playlist"}},
                 {"limit", searchLimit}};
-    } else if (category == Section::Detail) {
+    } else {
         const auto ref = parseMediaUri(parent);
         if (!ref.valid() || !favoriteKind(ref.kind)) {
             emit browseFailed(ticket);
@@ -391,15 +380,13 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
         // A track leads to the albums it appears on, the others to their tracks.
         command = ref.kind == "track" ? "music/tracks/track_albums"
                                       : "music/" + ref.kind + "s/" + ref.kind + "_tracks";
-        args = {{"item_id", ref.id}, {"provider_instance_id_or_domain", ref.provider}, everything};
+        if (ref.kind == "playlist")
+            args = sortArgs(category, sorting);
+        args["item_id"] = ref.id;
+        args["provider_instance_id_or_domain"] = ref.provider;
+        args.insert(everything.first, everything.second);
         if (playlists.takeStale(parent))
             args["force_refresh"] = true;
-    } else {
-        const auto name = librarySection(category);
-        if (name.isEmpty())
-            return;
-        command = "music/" + name + "/library_items";
-        args = {{"limit", page}, {"offset", offset}};
     }
     session.request(
         command, args,
@@ -408,14 +395,17 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
             bool news = false;
             const bool listed =
                 category == Section::Detail && parseMediaUri(parent).kind == "playlist";
+            const bool sorted = sorting.order != Order::AsListed;
             auto append = [&](QJsonArray items) {
                 for (auto i : items) {
                     const auto item = i.toObject();
                     news |= playlists.learn(item);
                     auto row = media(item);
                     if (listed) {
+                        // Without its place, a row of a sorted listing could stand for another one.
                         row.playlist = parent;
-                        row.entry = QString::number(item["position"].toInt(int(rows.size()) + 1));
+                        row.number = item["position"].toInt(sorted ? 0 : int(rows.size()) + 1);
+                        row.entry = row.number > 0 ? QString::number(row.number) : QString();
                     }
                     rows << row;
                 }
@@ -427,27 +417,13 @@ void MusicAssistant::browse(int ticket, Section category, QString query, QString
                 append(data.toArray());
             if (news)
                 emit mediaActionsChanged();
-            const bool more =
-                parent.isEmpty() && category != Section::Search && rows.size() == page;
-            coverAlbums(rows, [this, ticket, more](const QList<Media> &covered) {
-                emit results(ticket, covered, more);
+            coverAlbums(rows, [this, ticket](const QList<Media> &covered) {
+                emit results(ticket, covered, false);
             });
         },
         [this, ticket] { emit browseFailed(ticket); },
         // The server searches every music service for a track's albums.
         command == "music/tracks/track_albums");
-}
-void MusicAssistant::requestCount(int ticket, Section section) {
-    const auto name = librarySection(section);
-    if (name.isEmpty())
-        return;
-    session.request(
-        "music/" + name + "/count", {},
-        [this, ticket](QJsonValue total) {
-            if (total.isDouble())
-                emit counted(ticket, total.toInt());
-        },
-        {}, true);
 }
 QString MusicAssistant::sendspinPeer(const QJsonObject &p) {
     const auto id = p.value("player_id").toString();

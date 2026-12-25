@@ -147,15 +147,22 @@ ApplicationWindow {
     SettingsState {
         id: setup
     }
+    function openSearch() {
+        T.showSidebar = true;
+        search.forceActiveFocus();
+        search.selectAll();
+        search.suggest();
+    }
     Shortcut {
         sequence: "Ctrl+K"
         enabled: n.canSearch && win.windowShortcutsEnabled
-        onActivated: {
-            T.showSidebar = true;
-            search.forceActiveFocus();
-            search.selectAll();
-            search.suggest();
-        }
+        onActivated: win.openSearch()
+    }
+    // Searches the open list. A page without one leads to the search of everything.
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: (n.list.searchable || n.canSearch) && win.windowShortcutsEnabled
+        onActivated: n.list.searchable ? n.list.search() : win.openSearch()
     }
     Shortcut {
         sequence: "Ctrl+L"
@@ -201,7 +208,10 @@ ApplicationWindow {
                 search.dismiss();
                 return;
             }
-            n.panel = false;
+            if (n.list.searching)
+                n.list.close();
+            else
+                n.panel = false;
             stage.forceActiveFocus();
         }
     }
@@ -435,6 +445,8 @@ ApplicationWindow {
             page: sheet
             colors: pane.colors
             covered: panel.covering
+            onResultsRequested: content.item?.focusSearchResults?.()
+            onFinished: stage.forceActiveFocus()
         }
         // Qt Quick clips children to a rectangle. Cover only the four corners
         // so scrolling doesn't require a texture the size of the whole page.

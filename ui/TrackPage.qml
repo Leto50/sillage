@@ -6,9 +6,12 @@ ListView {
     property QtObject colors: T
     objectName: "trackPage"
     readonly property bool searching: n.page === "search"
-    // The view does not report a list that is emptied and filled again with as many rows.
-    readonly property bool filled: catalog.count > 0
-    readonly property bool searchReady: searching && !n.loading && !n.searchFailed && filled
+    // The view does not report a list that is emptied and filled again with as many rows. A search
+    // that finds nothing in it leaves it as full as before.
+    readonly property bool filled: catalog.total > 0
+    readonly property bool narrowed: !!n.list.query
+    readonly property bool searchReady: catalog.count > 0
+        && (searching ? !n.loading && !n.searchFailed : n.list.found)
     function focusSearchResults() {
         if (!searchReady)
             return;
@@ -24,7 +27,7 @@ ListView {
     highlightRangeMode: searchReady && activeFocus ? ListView.ApplyRange : ListView.NoHighlightRange
     preferredHighlightBegin: T.pageTop
     preferredHighlightEnd: height - T.pageBottom
-    onCurrentIndexChanged: if (currentIndex === 0 && highlightRangeMode === ListView.ApplyRange)
+    onCurrentIndexChanged: if (searching && currentIndex === 0 && highlightRangeMode === ListView.ApplyRange)
         positionViewAtBeginning()
     readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
     readonly property bool readOnly: {
@@ -46,9 +49,20 @@ ListView {
         contentY = originY + (rows > 0 ? (headerItem?.height || 0) + rows : position.offset);
         returnToBounds();
     }
+    // The first song found goes under the toolbar, unless the top of the page is there already.
+    readonly property real firstRow: (headerItem?.height ?? 0) - T.pageTop - (headerItem?.namesHeight ?? 0)
+    function showResults() {
+        cancelFlick();
+        currentIndex = -1;
+        headerItem?.forceLayout();
+        forceLayout();
+        contentY = Math.min(contentY, originY + Math.max(0, firstRow));
+    }
     leftMargin: T.margin
     rightMargin: T.margin
-    bottomMargin: T.pageBottom
+    // A few songs leave the page as high as before, so that nothing moves from one letter to the next.
+    bottomMargin: !narrowed ? T.pageBottom
+        : Math.max(T.pageBottom, height - T.pageTop - count * (T.song + spacing) - T.track)
     property real inner: width - 2 * T.margin
     model: catalog
     clip: true
@@ -72,6 +86,12 @@ ListView {
             Qt.callLater(view.positionViewAtBeginning);
         }
     }
+    Connections {
+        target: n.list
+        function onNarrowed() {
+            view.showResults();
+        }
+    }
     // More rows come before the user reaches the last one, so that a song near it has some to go on with.
     function extend() {
         forceLayout();
@@ -92,6 +112,7 @@ ListView {
         uniform: view.album && !!catalog.artist && repeats(catalog.artist)
     }
     header: Column {
+        readonly property real namesHeight: names.visible ? names.height : 0
         width: view.inner
         topPadding: view.featured.title ? T.headTop : T.titleTop
         Loader {
@@ -110,7 +131,7 @@ ListView {
             sourceComponent: PageHead {
                 colors: view.colors
                 text: n.part ? qsTr("Tracks") : n.labels[n.page] || ""
-                tally: n.part ? [n.detail.title, T.tracks(catalog.count)].filter(Boolean).join("  ·  ") : T.tracks(n.total)
+                tally: n.part ? [n.detail.title, T.tracks(catalog.total)].filter(Boolean).join("  ·  ") : T.tracks(n.total)
             }
         }
         Loader {
@@ -125,13 +146,14 @@ ListView {
                     links: view.featured.artists || []
                     notes: [view.playlistPage || !(view.featured.artists || []).length ? view.featured.artist : "",
                             view.album && view.featured.year ? String(view.featured.year) : "",
-                            T.tracks(catalog.count),
+                            T.tracks(catalog.total),
                             view.playlistPage && catalog.duration ? T.length(catalog.duration) : "",
                             view.readOnly ? qsTr("Read-only") : ""]
                 }
                 actions: EntityActions {
                     colors: view.colors
                     entry: view.featured
+                    place: view.playlistPage ? {page: true, list: catalog, row: 0} : null
                     // The source knows what to play before this page does.
                     ready: view.filled || n.loading || n.failed
                 }
@@ -153,6 +175,7 @@ ListView {
             text: qsTr("Tracks")
         }
         SongNames {
+            id: names
             width: parent.width
             visible: view.listed
             colors: view.colors
@@ -168,12 +191,13 @@ ListView {
         columns: view.places
         entry: modelData
         width: view.inner
-        number: index + 1
+        number: entry.number || (n.list.plain ? index + 1 : 0)
         banded: index % 2 === 0
         current: n.playsNow(entry.key)
-        // An album or a playlist goes on after the song, and so does any other list. A result of a
-        // search is alone.
-        place: view.searching ? null : view.album || view.playlistPage ? {page: true} : {list: catalog, row: index}
+        // An album or a playlist goes on after the song, and so does any other list. A result of the
+        // general search is alone.
+        place: view.searching ? null : view.album ? {page: true}
+            : {page: view.playlistPage, list: catalog, row: index}
         onClicked: n.open(entry, place)
         Rectangle {
             anchors.fill: parent
@@ -200,8 +224,8 @@ ListView {
         ListEnd {
             height: T.track
             colors: view.colors
-            filled: view.filled
-            nothing: "Aucun morceau"
+            filled: view.count > 0
+            nothing: view.narrowed ? qsTr("No results") : "Aucun morceau"
         }
     }
 }

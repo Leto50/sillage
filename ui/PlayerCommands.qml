@@ -1,0 +1,161 @@
+import Sillage 1.0
+import QtQuick
+import "Demo.js" as Demo
+
+// What the user asks of the player, and of the songs, albums and playlists that the pages show.
+PlayerState {
+    property PlaylistStore playlists
+    // The open album, artist, playlist or song, and how the user looks at its list.
+    property var detail: ({})
+    property OpenList list
+    signal alert(string msg)
+    // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
+    // the user chooses.
+    signal outputWanted(var start)
+
+    function withMediaDetails(item) {
+        if (item.kind !== "track" || !item.key)
+            return item;
+        const needsArtists = !item.artists?.length || item.artists.some(artist => !artist.key);
+        const needsAlbum = !item.album?.key;
+        if (!needsArtists && !needsAlbum)
+            return item;
+        player.detailsRevision;
+        const extra = player.resolvedMedia(item.key);
+        return Object.assign({}, item, {
+            artists: needsArtists && extra.artists?.some(artist => artist.key) ? extra.artists : item.artists,
+            album: needsAlbum && extra.album?.key ? extra.album : item.album
+        });
+    }
+    function resolveMediaDetails(item) {
+        if (demo || !item.key)
+            return;
+        if (item.kind === "playlist" && playlists.available && !playlists.rights(item.key).known) {
+            player.resolveMedia(item.key, true);
+            return;
+        }
+        const details = withMediaDetails(item);
+        const needsRelationships = details.kind === "track" && !player.resolvedMedia(item.key).key
+            && (!details.album?.key || !details.artists?.length
+                || details.artists.some(artist => !artist.key));
+        const needsFavorite = hasFavorites && preference(item, false) === undefined;
+        const needsDislike = player.supports(Source.NegativePreference)
+            && preference(item, true) === undefined;
+        if (needsRelationships || needsFavorite || needsDislike)
+            player.resolveMedia(item.key, needsRelationships);
+    }
+    function preference(item, negative) {
+        if (!item.key)
+            return undefined;
+        if (demo)
+            return negative ? undefined : !!demoPlayer.favorites[item.key];
+        player.mediaRevision;
+        const state = player.preference(item.key, negative);
+        const snapshot = negative ? item.disliked : item.favorite;
+        return typeof state === "boolean" ? state : typeof snapshot === "boolean" ? snapshot : undefined;
+    }
+    function canSetPreference(item, negative) {
+        player.mediaRevision;
+        if (item.kind === "station")
+            return false;
+        return !!item.key && (demo ? !negative : online && player.canSetPreference(item.key, negative));
+    }
+    function setPreference(item, negative, value) {
+        if (!canSetPreference(item, negative))
+            return;
+        if (demo)
+            demoPlayer.favorites = Object.assign({}, demoPlayer.favorites, {[item.key]: value});
+        else
+            player.setPreference(item.key, negative, value);
+    }
+    // A station builds its track list while it plays, so it is only started, never queued.
+    function canQueueItem(item) {
+        return canEnqueue && item.playable !== false && item.kind !== "station";
+    }
+    function enqueue(item, next = false) {
+        if (!canQueueItem(item))
+            return;
+        if (demo)
+            demoPlayer.add(demoSongs(item), next);
+        else
+            player.enqueue(item.key, next);
+    }
+    function playQueued(item) {
+        if (item.playable === false)
+            return;
+        if (demo)
+            demoPlayer.jump(item.id);
+        else
+            player.playQueued(item.output || "", item.queue || "", item.id || "", item.index);
+    }
+    function toggle(item, place = null) {
+        if (isCurrent(item))
+            cmd(Source.Toggle);
+        else
+            play(item, false, place);
+    }
+    // Starts something from its beginning. The place of a song says what follows it: `{list, row}` is
+    // the rest of a list, and `page` tells that the open album or playlist is what plays there.
+    // Without a place, it is alone. A playlist has one too when the page shows it in another way.
+    function play(item, shuffle = false, place = null) {
+        if (!canPlay || (shuffle && !canShuffle) || item.playable === false) return;
+        const song = shuffle ? null : startOf(item, place);
+        if (demo) {
+            playDemo(item, song, place);
+            return;
+        }
+        if (canOutput && !player.state.id && !player.state.waiting) {
+            outputWanted(() => play(item, shuffle, place));
+            return;
+        }
+        // A library has far more songs than a queue needs.
+        const most = 100;
+        if (song && place.page && list.sourced()) {
+            const course = place.list.course(song, place.row, most);
+            player.playSongs(course.songs.map(row => row.key), course.start ? detail.key : "", course.start,
+                             list.order, list.reversed);
+        } else if (song && place.list) {
+            player.playSongs(place.list.following(song, place.row, most).map(row => row.key));
+        } else if (song) {
+            player.play(detail.key, song.key, false);
+        } else {
+            player.play(item.key, "", shuffle);
+        }
+    }
+    // The song of the list to start with, if any. A radio in a playlist plays alone.
+    function startOf(item, place) {
+        if (item.kind === "track")
+            return place ? item : null;
+        return item.key === detail.key && place?.list?.count && !list.plain ? place.list.at(place.row) : null;
+    }
+    function demoSongs(item) {
+        return item.kind === "track" ? [item] : item.kind === "playlist" ? playlists.tracks(item)
+            : Demo.detail(item).filter(song => song.kind === "track");
+    }
+    function playDemo(item, song, place) {
+        const source = item.kind !== "track" ? item : place?.page ? detail : {};
+        const songs = song && place.list ? place.list.following(song, place.row, 1000)
+            : demoSongs(source.key ? source : item);
+        const from = song ? Math.max(0, songs.findIndex(row => row.key === song.key)) : 0;
+        demoPlayer.start(songs.slice(from), source, source.kind === "playlist" ? playlists.tracks(source).length : 0);
+    }
+    function cmd(name, value = 0) {
+        if (!demo) {
+            const first = home.first("track");
+            if (name === Source.Toggle && !player.state.pending && !now.title && first.key) {
+                play(first);
+                return;
+            }
+            player.control(name, value);
+            return;
+        }
+        if (name === Source.Toggle)
+            demoPlayer.paused = !demoPlayer.paused;
+        else if (name === Source.Volume)
+            demoPlayer.volume = value;
+        else if (name === Source.Next || name === Source.Previous)
+            demoPlayer.step(name === Source.Next ? 1 : -1);
+        else
+            alert("Simulation · aucune lecture audio");
+    }
+}

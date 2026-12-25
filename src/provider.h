@@ -51,9 +51,11 @@ struct Media {
     // For the current item and its origin: their other keys at the source, where a list or a page
     // may use one of them.
     QStringList aliases;
-    // For a row of a playlist: the playlist that lists it and the source's own identity of this
-    // occurrence, which tells repeated tracks apart.
+    // For a row of a playlist: the playlist that lists it, the source's own identity of this
+    // occurrence, which tells repeated tracks apart, and its place there from one, in whatever
+    // order the rows come. Without a place, only a playlist in its own order shows numbers.
     QString playlist, entry;
+    int number = 0;
     // For an album: "album", "single", "ep", "live" or another word of the source.
     QString albumType;
     // For a song of an artist: it is among the most played ones, which the source lists first.
@@ -85,6 +87,7 @@ struct Media {
                 {"isrcs", isrcs},
                 {"playlist", playlist},
                 {"entry", entry},
+                {"number", number},
                 {"albumType", albumType},
                 {"popular", popular},
                 {"wideArt", wideArt},
@@ -231,6 +234,19 @@ class Provider : public QObject {
     Q_ENUM(Action)
     enum class Section { Albums, Artists, Tracks, Playlists, Search, Detail };
     Q_ENUM(Section)
+    // Orders of a list of songs. A playlist has one by itself.
+    enum class Order { AsListed, ByTitle, ByArtist, ByAlbum, ByDuration };
+    Q_ENUM(Order)
+    struct Sorting {
+        Order order;
+        bool reversed;
+        bool operator==(const Sorting &) const = default;
+    };
+    // A playlist from one of its songs on, in this order.
+    struct Rest {
+        QString key, start;
+        Sorting sorting;
+    };
     enum class Feature {
         Catalog,
         Searchable,
@@ -281,8 +297,16 @@ class Provider : public QObject {
     virtual ProviderSession &sessionState() = 0;
     virtual QNetworkAccessManager *artworkNetwork(QObject *parent) const;
     virtual SearchScope searchScope() const { return {{"track", "artist", "album", "playlist"}}; }
-    virtual void browse(int ticket, Section category, QString query, QString parent,
-                        int offset) = 0;
+    // A section of the library lists what the query finds, when canFind() says so: each of its
+    // words is somewhere in the title, the artist or the album, whatever its case and its accents.
+    // The order is one that canSort() offers, or the source's own.
+    virtual void browse(int ticket, Section category, QString query, QString parent, int offset,
+                        Sorting sorting = {}) = 0;
+    virtual bool canFind(Section) const { return false; }
+    // For Section::Tracks, and for Section::Detail, which stands for the songs of a playlist.
+    // Sillage sorts a playlist by itself when its source does not, and then plays its songs one by
+    // one.
+    virtual bool canSort(Section, Order) const { return false; }
     // Artists close to this one, closest first. Answer with similarFound(ticket, ...), or not at
     // all when the source knows none.
     virtual void requestSimilar(int /*ticket*/, QString /*key*/) {}
@@ -291,9 +315,12 @@ class Provider : public QObject {
     virtual void requestCount(int /*ticket*/, Section) {}
     virtual void select(QString id) = 0;
     virtual void play(QString key, QString start, bool shuffle) = 0;
-    // Songs that no album or playlist holds together, in this order. The first one starts at once.
-    // A source that plays one thing at a time leaves the others out.
-    virtual void playSongs(QStringList keys) { play(keys.value(0), {}, false); }
+    // Songs that no album or playlist holds together, in this order, then the rest of a playlist
+    // when it has a key. The first one starts at once. Without songs, the rest does. A source that
+    // plays one thing at a time leaves the others out.
+    virtual void playSongs(QStringList keys, Rest rest = {}) {
+        play(keys.value(0, rest.key), keys.isEmpty() ? rest.start : QString(), false);
+    }
     virtual void enqueue(QString key, bool next) = 0;
     virtual void control(Action action, int value) = 0;
     virtual bool canEnqueue() const { return true; }
@@ -396,3 +423,6 @@ using Action = Provider::Action;
 using Section = Provider::Section;
 using Feature = Provider::Feature;
 using Shelf = Provider::Shelf;
+using Order = Provider::Order;
+using Sorting = Provider::Sorting;
+using Rest = Provider::Rest;

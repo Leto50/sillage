@@ -10,7 +10,7 @@ GridView {
         return {offset: contentY - originY, index: currentIndex, count: count};
     }
     function focusSearchResults() {
-        if (!count)
+        if (!count || n.list.query && !n.list.found)
             return;
         currentIndex = Math.max(0, currentIndex);
         positionViewAtIndex(currentIndex, GridView.Contain);
@@ -24,11 +24,20 @@ GridView {
         contentY = originY + position.offset;
         returnToBounds();
     }
+    // The first cover found goes under the toolbar, unless the top of the page is there already.
+    function showResults() {
+        cancelFlick();
+        currentIndex = -1;
+        forceLayout();
+        contentY = Math.min(contentY, originY + Math.max(0, (headerItem?.height ?? 0) - T.pageTop - T.pad));
+    }
     leftMargin: T.margin
     // Each cell ends with the space before the next one. The last one needs room for it too, and a
     // pixel for rounding, or the view shows one column less.
     rightMargin: T.margin - T.cardSpacing - 1
-    bottomMargin: T.pageBottom
+    // A few covers leave the page as high as before, so that nothing moves from one letter to the next.
+    bottomMargin: !n.list.query ? T.pageBottom
+        : Math.max(T.pageBottom, height - T.pageTop - T.pad - Math.ceil(held / Math.max(1, Math.floor((width - leftMargin - rightMargin) / cellWidth))) * cellHeight)
     readonly property string kind: n.page === "search" ? n.category
         : n.page === "artists" ? "artist" : n.page === "playlists" ? "playlist" : "album"
     // All albums, shorter releases or compilations of one artist.
@@ -73,6 +82,12 @@ GridView {
             Qt.callLater(grid.positionViewAtBeginning);
         }
     }
+    Connections {
+        target: n.list
+        function onNarrowed() {
+            grid.showResults();
+        }
+    }
     header: Column {
         width: grid.inner
         topPadding: T.titleTop
@@ -93,7 +108,7 @@ GridView {
         PageHead {
             colors: grid.colors
             text: n.labels[n.part || n.page] || ""
-            tally: grid.releases ? [n.detail.title, n.part === "albums" ? T.albums(grid.held) : T.releases(grid.held)]
+            tally: grid.releases ? [n.detail.title, n.part === "albums" ? T.albums(grid.model.total) : T.releases(grid.model.total)]
                                    .filter(Boolean).join("  ·  ")
                 : grid.kind === "artist" ? T.artists(n.total)
                 : grid.kind === "playlist" ? T.playlists(n.total) : T.albums(n.total)
@@ -212,7 +227,7 @@ GridView {
         ListEnd {
             colors: grid.colors
             filled: grid.held > 0
-            nothing: "Aucun élément"
+            nothing: n.list.query ? qsTr("No results") : "Aucun élément"
         }
     }
 }

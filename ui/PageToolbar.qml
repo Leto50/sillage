@@ -10,6 +10,9 @@ Item {
     // The width that an open panel covers on the right.
     required property real covered
     readonly property bool frosted: backdrop.able && T.theme.blur
+    // The keyboard goes from the search of the list to what it found, or back to the page.
+    signal resultsRequested
+    signal finished
     height: T.gap + T.row + 4 * T.border
 
     // One small view of the page serves every group.
@@ -66,7 +69,17 @@ Item {
     }
 
     Group {
+        id: places
+        // A narrow page has no room for them beside the open field.
+        readonly property bool hidden: finder.visible && n.list.searching && finder.room < 180
         x: T.pad
+        enabled: !hidden
+        visible: opacity > 0
+        opacity: hidden ? 0 : 1
+        Behavior on opacity {
+            enabled: T.fast > 0
+            NumberAnimation { duration: T.fast }
+        }
         PanelButton {
             colors: bar.colors
             objectName: "toggleSidebar"
@@ -107,6 +120,20 @@ Item {
             glyph: "refresh-cw"
             hint: "Actualiser"
             onClicked: n.refresh()
+        }
+    }
+    Group {
+        id: finder
+        readonly property real end: modes.visible ? modes.x - T.gap : bar.width - T.pad - bar.covered
+        // Beside the buttons on the left.
+        readonly property real room: end - 4 * T.border - (places.x + places.width + T.gap)
+        x: end - width
+        visible: n.list.searchable
+        ListSearch {
+            colors: bar.colors
+            room: places.hidden ? finder.end - 4 * T.border - T.pad : finder.room
+            onResultsRequested: bar.resultsRequested()
+            onFinished: bar.finished()
         }
     }
     Group {

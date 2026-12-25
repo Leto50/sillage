@@ -28,12 +28,14 @@ class MusicAssistant final : public Provider {
     SearchScope searchScope() const override;
     Session &session = settings.transport;
     MaPlaylists playlists{session};
-    void browse(int, Section, QString, QString, int) override;
+    void browse(int, Section, QString, QString, int, Sorting = {}) override;
+    bool canFind(Section section) const override;
+    bool canSort(Section section, Order order) const override;
     void requestCount(int ticket, Section section) override;
     void requestSimilar(int ticket, QString key) override;
     void select(QString) override;
     void play(QString, QString, bool) override;
-    void playSongs(QStringList keys) override;
+    void playSongs(QStringList keys, Rest rest = {}) override;
     void enqueue(QString, bool) override;
     bool canEnqueue() const override;
     void control(Action, int) override;
@@ -187,6 +189,14 @@ class MusicAssistant final : public Provider {
     void reportUnlisted();
     int revision = 0, deviceRevision = 0, routeRevision = 0;
     QTimer refresh, library, queueRefresh;
+    // The order as the server takes it, or nothing for its own one.
+    QJsonObject sortArgs(Section section, Sorting sorting) const;
+    void readLibrary(Section section, const QJsonObject &args,
+                     std::function<void(QList<Media>)> done, std::function<void()> failed);
+    void browseLibrary(int ticket, Section section, const QString &query, int offset,
+                       Sorting sorting);
+    void findWords(Section section, QJsonObject args, const QString &query,
+                   const QList<Media> &known, std::function<void(QList<Media>)> done);
     // The rows of an answer, with what joins them to the rows of another one.
     QList<Listed> listed(const QJsonArray &items) const;
     static QStringList serviceCopies(const QJsonValue &item);
@@ -233,13 +243,16 @@ class MusicAssistant final : public Provider {
     int choices = 0;
     // The user emptied the queue after this choice, so its list no longer fills it.
     int emptied = 0;
-    // Songs that still have to join a queue, whose first entry tells that it is the same one.
+    // Songs that still have to join a queue, whose first entry tells that it is the same one. The
+    // rest of a playlist may follow them.
     struct SongList {
         QString queue;
         QStringList keys;
         int choice = 0;
         QString first;
+        Rest rest;
     };
+    QJsonObject restArgs(const Rest &rest) const;
     void addSongs(const SongList &list);
     void addPart(const SongList &list);
     bool wanted(const SongList &list) const;
@@ -249,6 +262,7 @@ class MusicAssistant final : public Provider {
     void learnName(const QString &address, const QString &key);
     // The collection that the server just started, until it tells the address of it.
     QString naming;
+    void nameNext(const QString &key, int choice);
     // Address of the collection that plays now.
     QString origin;
     void nameOrigin(Media &container);

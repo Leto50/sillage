@@ -57,8 +57,10 @@ class Playback : public QObject {
     bool canPlay() const;
     bool canPause() const { return canPlay() && (!needsOutput() || device.canPause); }
     Q_INVOKABLE void play(QString key, QString start = "", bool random = false);
-    // The songs of a list, from the chosen one on.
-    Q_INVOKABLE void playSongs(QStringList keys);
+    // The songs of a list, from the chosen one on, then the rest of a playlist when it has a key.
+    Q_INVOKABLE void playSongs(QStringList keys, QString rest = "", QString start = "",
+                               Provider::Order order = Provider::Order::AsListed,
+                               bool reversed = false);
     Q_INVOKABLE bool canEnqueue() const;
     Q_INVOKABLE void enqueue(QString key, bool next);
     int mediaRevision() const { return revision; }
@@ -91,7 +93,14 @@ class Playback : public QObject {
     Q_INVOKABLE void setVisible(bool visible);
     Q_INVOKABLE void control(Provider::Action action, int value = 0);
     Q_INVOKABLE void browse(int ticket, Provider::Section category, QString query, QString parent,
-                            int offset);
+                            int offset, Provider::Order order = Provider::Order::AsListed,
+                            bool reversed = false);
+    // What the source does by itself with a section of its library, or with the songs of a
+    // playlist.
+    Q_INVOKABLE bool canFind(Provider::Section section) const { return source.canFind(section); }
+    Q_INVOKABLE bool canSort(Provider::Section section, Provider::Order order) const {
+        return source.canSort(section, order);
+    }
     Q_INVOKABLE void count(int ticket, Provider::Section section);
     Q_INVOKABLE void similar(int ticket, QString key);
     // Every browse request takes its ticket here, so requests from QML and C++ never collide.

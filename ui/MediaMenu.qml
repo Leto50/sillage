@@ -5,7 +5,7 @@ GlassMenu {
     id: menu
     objectName: "mediaMenu"
     property var item: ({})
-    // What follows a song when it plays. See `play` in Navigation.
+    // What follows a song when it plays. See `play` in PlayerCommands.
     property var place: null
     // What the page behind the menu shows. No choice leads there again.
     property var shown: ({})

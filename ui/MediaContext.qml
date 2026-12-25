@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: context
     required property var entry
-    // What follows the entry when it plays. See `play` in Navigation.
+    // What follows the entry when it plays. See `play` in PlayerCommands.
     property var place: null
     anchors.fill: parent
     z: 1

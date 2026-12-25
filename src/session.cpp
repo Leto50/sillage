@@ -146,7 +146,8 @@ void Session::receive(QString text) {
     const auto obj = QJsonDocument::fromJson(text.toUtf8()).object();
     if (greeting) {
         greeting = false;
-        if (obj["schema_version"].toInt() < 65 || obj["min_supported_schema_version"].toInt() > 65)
+        schema = obj["schema_version"].toInt();
+        if (schema < 65 || obj["min_supported_schema_version"].toInt() > 65)
             return reject("Serveur incompatible · schéma 65 requis");
         internalUrl = QUrl(obj["internal_url"].toString());
         request("auth", {{"token", secret}}, [this](QJsonValue auth) {

@@ -11,7 +11,7 @@ QtObject {
     property var favorites: ({track2: true, track6: true})
     // Both change at once, so that nobody sees one without the other.
     property var tape: ({at: 2, songs: line([10, 11].map(index => Demo.make("track", index))
-        .concat(Demo.list("tracks")), "demo-0-", 1)})
+        .concat(Demo.list("tracks")).map((song, index) => Object.assign(song, {number: index + 1})), "demo-0-", true)})
     // The song that plays. It stays the same while the queue changes around it.
     property var song: Demo.make("track", 0)
     // The album or playlist that the songs come from, if any, and how many a playlist has.
@@ -25,12 +25,12 @@ QtObject {
     readonly property var entries: tape.songs.map((row, index) => Object.assign({}, row,
         {place: index < tape.at ? "earlier" : index > tape.at ? "upcoming" : "current"}))
 
-    // Songs as entries of the queue. A playlist numbers its own from `first`. An entry can leave the
+    // Songs as entries of the queue. Those of a playlist keep their numbers. An entry can leave the
     // queue, not the playlist.
-    function line(songs, name, first) {
+    function line(songs, name, numbered) {
         return songs.map((song, index) => Object.assign({}, song, {
             id: name + index, removable: true, movable: true,
-            number: first ? first + index : 0, playlist: "", entry: ""
+            number: numbered ? song.number || 0 : 0, playlist: "", entry: ""
         }));
     }
     function go(songs, at) {
@@ -38,15 +38,16 @@ QtObject {
         song = Object.assign({}, songs[at], {id: ""});
         paused = false;
     }
-    function start(songs, source, first) {
+    // A playlist tells how many songs it has.
+    function start(songs, source, held) {
         if (!songs.length)
             return;
         origin = source;
-        size = first ? first + songs.length - 1 : 0;
-        go(line(songs, "demo-" + ++starts + "-", first), 0);
+        size = held;
+        go(line(songs, "demo-" + ++starts + "-", held > 0), 0);
     }
     function add(songs, soon) {
-        const rows = line(songs, "demo-" + ++starts + "-", 0);
+        const rows = line(songs, "demo-" + ++starts + "-", false);
         follow(soon ? rows.concat(upcoming) : upcoming.concat(rows));
     }
     function jump(id) {

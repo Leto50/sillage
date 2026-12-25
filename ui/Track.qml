@@ -17,7 +17,7 @@ Control {
     // Fullscreen rows are larger and sit on the scene. They answer the pointer without a fill.
     property bool immersive: false
     property bool pointing: true
-    // What follows the song when it plays. See `play` in Navigation.
+    // What follows the song when it plays. See `play` in PlayerCommands.
     property var place: null
     readonly property int coverSize: immersive ? T.track - T.gap : T.row
     readonly property bool mediaTarget: true
