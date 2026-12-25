@@ -11,6 +11,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QSurfaceFormat>
 #include <QTimer>
 
 class Cache : public QQmlNetworkAccessManagerFactory {
@@ -37,6 +38,12 @@ int main(int argc, char **argv) {
     app.setDesktopFileName("sillage");
     app.setWindowIcon(QIcon(":/assets/icon.svg"));
     QQuickStyle::setStyle("Basic");
+    // Without a request, a Wayland window can get 16-bit colours, which turn gradients into bands.
+    QSurfaceFormat format;
+    format.setRedBufferSize(8);
+    format.setGreenBufferSize(8);
+    format.setBlueBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(format);
     qmlRegisterUncreatableType<Provider>("Sillage", 1, 0, "Source", "Énumérations");
     auto source = defaultSource();
     Interface ui(*source);
