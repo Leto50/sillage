@@ -258,7 +258,7 @@ The number beside a song is its place in the album or the playlist, whatever the
 
 ### Order and search of a list
 
-The names above the songs are buttons. The first click sorts the list, the second one reverses it, and the third one gives a playlist its own order back. A library has no order of its own, so its names only turn. An arrow shows the order in use. A name stays a plain label where a click would do nothing: on an album, and in a library that its source cannot sort that way.
+The names above the songs are buttons. The first click sorts the list, the second one reverses it, and the third one gives a playlist its own order back. The `#` above its numbers does that at once, from any order. A library has no order of its own, so its names only turn. An arrow shows the order in use. A name stays a plain label where a click would do nothing: on an album, and in a library that its source cannot sort that way.
 
 Ctrl+F or the button in the toolbar opens a field that stays there while the list scrolls. Every word of the query has to be somewhere in the title, the version, the artist or the album, in any order, whatever the case and the accents. The first song found goes under the toolbar unless the top of the page shows already, and a short list leaves the page as high as before, so nothing jumps from one letter to the next. Escape closes the field and brings the whole list back where it was. An empty field closes with a click somewhere else.
 

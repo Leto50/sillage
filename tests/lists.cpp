@@ -205,7 +205,7 @@ class ListsTest : public QObject, private Shell {
         QCOMPARE(arrow(), "");
         for (const auto order : {title, artist, album, time})
             QVERIFY(!name(order)->isEnabled());
-        QVERIFY(!item("openListSearch"));
+        QVERIFY(!name(Order::AsListed) && !item("openListSearch"));
         key(Qt::Key_F, Qt::ControlModifier);
         QTRY_COMPARE(window->activeFocusItem(), item("searchField"));
         // Sillage holds a playlist whole, so it does both there.
@@ -242,6 +242,29 @@ class ListsTest : public QObject, private Shell {
         QCOMPARE(shown(), keys({3, 2, 1, 5, 0, 4}));
         QCOMPARE(arrow(), "3 up");
         QCOMPARE(source->requests.size(), asked);
+    }
+
+    // The sign above the numbers gives a playlist its own order back at once.
+    void numbersOfAPlaylist() {
+        open();
+        openMix(placed(songs()));
+        const auto back = [&] { return shown() == keys({0, 1, 2, 3, 4, 5}) && arrow().isEmpty(); };
+        QVERIFY(name(Order::AsListed) && !name(Order::AsListed)->isEnabled());
+        for (const int turns : {1, 2}) {
+            for (int turn = 0; turn < turns; ++turn)
+                click(name(artist));
+            QVERIFY(!back());
+            click(name(Order::AsListed));
+            QVERIFY(back() && !name(Order::AsListed)->isEnabled());
+        }
+        // The keyboard stays there, with nothing left to do.
+        click(name(time));
+        QVERIFY(reach("sortBy0"));
+        for (int press = 0; press < 2; ++press) {
+            key(Qt::Key_Return);
+            QVERIFY(back());
+            QCOMPARE(window->activeFocusItem(), name(Order::AsListed));
+        }
     }
 
     // Tab reaches the names, and the keys do what a click does.

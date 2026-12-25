@@ -66,11 +66,12 @@ QtObject {
         return sortable && (!library || player.canSort(section, column));
     }
     // The first choice of a column sorts the list and the second one reverses it. The third one gives
-    // the list its own order back. A library has none, and turns again.
+    // the list its own order back, as the name of the numbers does at once. A library has none, and
+    // turns again.
     function sort(column) {
         if (!offers(column))
             return;
-        const again = order === column;
+        const again = order === column && column !== Source.AsListed;
         order = again && reversed && !library ? Source.AsListed : column;
         reversed = again && !reversed;
         orders = Object.assign({}, orders, {[name]: {order, reversed}});
