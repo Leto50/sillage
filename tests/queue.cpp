@@ -613,8 +613,7 @@ class QueueTests : public QObject {
             QTRY_VERIFY_WITH_TIMEOUT(
                 origin().contains(page.toString()) == named && !heard().isEmpty(), 20000);
         }
-        // The queue tells when it is over, unless the server goes on with songs of its own.
-        ask("player_queues/autoplay", {{"queue_id", queue}, {"autoplay_enabled", false}});
+        // The queue tells when it is over.
         playback.playSongs(songs.first(2));
         QTRY_COMPARE(held(), songs.first(2));
         QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[0]), 20000);
@@ -626,7 +625,6 @@ class QueueTests : public QObject {
         playback.play(songs[0]);
         QTRY_VERIFY_WITH_TIMEOUT(heard().contains(songs[0]), 20000);
         QVERIFY(!playback.time.ended);
-        ask("player_queues/autoplay", {{"queue_id", queue}, {"autoplay_enabled", true}});
         playback.control(Action::Stop);
         QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
     }
@@ -644,7 +642,17 @@ class QueueTests : public QObject {
         for (const QJsonValue &song : library)
             songs << song["uri"].toString();
         QCOMPARE(songs.size(), 60);
-        live.ask("player_queues/autoplay", {{"queue_id", live.queue}, {"autoplay_enabled", false}});
+        // Since 2.11.0, they come before those that the server adds by itself.
+        if (live.ma.session.schema >= 133) {
+            live.goesOn(true);
+            playback.playSongs(songs.first(2));
+            QTRY_VERIFY_WITH_TIMEOUT(live.held().size() > 2, 30000);
+            const auto added = live.held().sliced(2);
+            playback.enqueueSongs(songs.sliced(10, 25), false);
+            QTRY_COMPARE_WITH_TIMEOUT(live.held(), songs.first(2) + songs.sliced(10, 25) + added,
+                                      30000);
+            live.goesOn(false);
+        }
         const auto starts = [&](const QStringList &chosen) {
             playback.playSongs(chosen);
             QTRY_VERIFY_WITH_TIMEOUT(live.heard().contains(chosen[0]), 20000);
@@ -694,7 +702,6 @@ class QueueTests : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(live.heard().contains(songs[5]), 20000);
         QCOMPARE(warnings.size(), 0);
         QCOMPARE(failures.size(), 0);
-        live.ask("player_queues/autoplay", {{"queue_id", live.queue}, {"autoplay_enabled", true}});
         playback.control(Action::Stop);
         QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
     }

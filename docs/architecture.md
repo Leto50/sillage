@@ -304,7 +304,16 @@ The handler lies behind the page, whose clicks and links keep working, as for th
 
 After a search, the songs found play first, from the chosen one on. The list then goes on after the last of them. The main button of a playlist starts with the first song that the page shows, and shuffle always takes the whole playlist.
 
-`Provider::playSongs` starts the first song at once. `Rest` names the playlist that follows the songs, the song to start it from and its order. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, the last ones first when they play next, and stops when the user plays something else or clears the queue, here or from another client. The parts follow the output into the queue of its group. A part that the server receives while another client starts something still joins it. Before the first song plays, the server does not tell whose choice it is, so the whole list can join what another client starts in that moment.
+`Provider::playSongs` starts the first song at once. `Rest` names the playlist that follows the songs, the song to start it from and its order. A source that plays one thing at a time leaves the others out.
+
+Music Assistant looks up every song before it answers, so its adapter sends them in parts of ten, the last ones first when they play next. `joining` holds what the user sent and that is not all there yet, in the order of the requests:
+
+- A queue has two places, right after the current entry and behind the others. Two lists for the same place come one after the other. A long list behind the others does not hold up a song that plays next.
+- Everything waits for a choice to start. A new choice, here or from another client, drops what was still to come.
+- Emptying the queue drops it too, and takes out the part that was on its way as soon as it is there. What the user adds afterwards waits until the server has told which entries leave, and stays.
+- An output has a queue of its own, or the one of its group. What happens in a queue does not end a list of another one, and a list goes on when the user selects another output.
+
+A part that the server receives while another client starts something still joins it. Before the first song plays, the server does not tell whose choice it is, so the whole list can join what another client starts in that moment.
 
 Whatever plays can also be paused where it was started. `PlayerState.isCurrent` recognizes the current song, and the album, artist or playlist that it comes from, which `Timeline::origin` names. The main button of a page, the button of a card and a row then pause and resume instead of starting again. A source may know one thing under several keys, so `Media::aliases` carries the other keys of the current song and of its origin. `Timeline::ended` tells that the queue reached its end: its last song stays in the player, but the next click starts something again.
 

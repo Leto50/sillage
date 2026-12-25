@@ -23,6 +23,7 @@ Run `ctest --test-dir build --output-on-failure` after building.
 - **drag_ui** drags one song and several to the playlists of the left column. It covers those that cannot take them or have not been described yet, a drop anywhere else, Escape, a column that scrolls under the pointer, a hand that is quick or shakes, a finger that scrolls, a page that changes meanwhile, the pages that offer the drag and those that do not, and the demo.
 - **library** runs the Music Assistant adapter against a scripted server that answers like 2.10.16 and 2.11.0. It checks the orders that it asks for, what a search of one or several words finds, playlists sorted by the server, and the songs found with the rest of a playlist after them. Its `liveLists` case is opt-in and skips by default.
 - **listings** runs the Music Assistant adapter against a scripted server that answers like 2.11.0. It checks that the page of an artist joins the library and the services, that an artist or an album known only by a name is found, that the whole album plays from the chosen song, that the rest of a list stops for another choice, an emptied queue or another client, and follows an output into the queue of its group, that a slow or failing service delays or removes only its own part, and that albums without a picture borrow one.
+- **joining** sends several lists to the queues of a scripted server with two outputs, which answers at once or late. It checks where each of them comes, what waits for a choice or for an emptied queue, what stays after it, songs that the server does not find, another output, and a lost connection.
 - **recommendations** runs the Music Assistant adapter against a local WebSocket server. It checks folder filtering and order, rows that the account turned on or off, origins with and without `providers.read`, inline items, item mapping and dropped kinds, and failures. Its `liveShelves` case is opt-in and skips by default.
 - **mpris** starts its own session bus through `dbus-run-session` and skips outside CTest. It checks bus names for one and two instances, introspected types, properties and capabilities while disconnected and connected, metadata, changed-property signals, transport commands, outputs without pause, seek boundaries, `Seeked`, disconnection and reconnection. Its artwork cases use a fake network to cover cached files and their permissions, stale and failed downloads, size limits and cache pruning.
 - **lyrics** feeds a scripted source and timeline to the lyrics parser and engine. It covers LRC stamps and precision, metadata tags, plain text, repeated and duplicate timestamps, gaps, word timing, Unicode, duration checks, request tickets and stale answers, source and track changes, failures and retry, play, pause, seek and resume, grouped and background lines, the offset, click-to-seek rounding, unsupported seeking and demo previews.
@@ -1018,8 +1019,9 @@ On 25 December 2026, disposable servers 2.10.16 and 2.11.0 ran on a closed netwo
 - 25 songs joined the queue after 0.35 s, right behind the current one and in their order. 12 others then came behind all of them.
 - 8 songs stayed together in a shuffled queue, after 0.25 s on 2.11.0 and 0.36 s on 2.10.16.
 - 3 songs joined a queue that was over, and Play went on with the first of them.
+- On 2.11.0, 25 songs added to a queue of two came before the 25 others that the server had put there by itself, as it does by default when a queue is nearly over.
 
-It replaces the queue of its output, and needs a library of 60 songs:
+It replaces the queue of its output, switches the songs that the server adds by itself off there, and needs a library of 60 songs:
 
 ```sh
 SILLAGE_TEST_QUEUE_OUTPUT='<disposable output ID>' SILLAGE_TEST_URL=http://127.0.0.1:8095 \

@@ -136,7 +136,7 @@ class ListingsTest : public QObject {
         QTRY_COMPARE(server.of(play).size(), 3);
         QCOMPARE(server.of(play)[1]["media"].toString(), service + "://album/2001");
         QVERIFY(!server.of(play)[1].contains("start_item"));
-        QCOMPARE(server.of(play)[2]["media"].toString(), service + "://album/2001");
+        QCOMPARE(server.of(play)[2]["media"].toArray(), QJsonArray{service + "://album/2001"});
         // Nothing would play from a song that the service does not list there.
         client.source.play(album, "library://track/99", false);
         QTRY_COMPARE(server.of(play).size(), 4);

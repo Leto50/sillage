@@ -105,6 +105,12 @@ if(BUILD_TESTING)
   add_test(NAME listings COMMAND listings_test)
   set_tests_properties(listings PROPERTIES
     ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-listings" TIMEOUT 60)
+  # In which order several songs join a queue, and what ends them.
+  qt_add_executable(joining_test tests/joining.cpp)
+  target_link_libraries(joining_test PRIVATE musicassistant Qt6::Test)
+  add_test(NAME joining COMMAND joining_test)
+  set_tests_properties(joining PROPERTIES
+    ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-joining" TIMEOUT 60)
   # The orders and the search of the library, and what plays from a sorted playlist.
   qt_add_executable(library_test tests/library.cpp)
   target_link_libraries(library_test PRIVATE musicassistant Qt6::Test)
