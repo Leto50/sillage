@@ -17,8 +17,8 @@ void MaPlaylists::reset() {
     writer = manager = editorsKnown = false;
     facts.clear();
     tasks.clear();
-    stale.clear();
     editors.clear();
+    // The server still has the former rows of an edited playlist, so `stale` stays.
 }
 void MaPlaylists::setProviders(const QJsonArray &providers) {
     editors.clear();

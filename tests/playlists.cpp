@@ -462,6 +462,13 @@ class PlaylistTest : public QObject {
         client.editor.remove(mix, {"7"}, {a});
         QTRY_COMPARE(client.warnings.size(), 2);
         QCOMPARE(server.uris.size(), 3);
+        // The next listing bypasses the cache after a lost connection too.
+        client.ma.session.close();
+        client.connectTo(server);
+        results.clear();
+        client.playback.browse(client.playback.ticket(), Section::Detail, "", mix, 0);
+        QTRY_COMPARE(results.size(), 1);
+        QVERIFY(server.last("music/playlists/playlist_tracks").contains("force_refresh"));
     }
     // Several rows leave in one edit, or all of them stay.
     void severalOccurrences() {
