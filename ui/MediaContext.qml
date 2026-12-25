@@ -5,6 +5,8 @@ Item {
     required property var entry
     // What follows the entry when it plays. See `play` in PlayerCommands.
     property var place: null
+    // Opens the menu, beside the pointer or under the entry.
+    property var show: (anchor, position) => mediaMenu.showFor(entry, anchor, position, place)
     anchors.fill: parent
     z: 1
     enabled: mediaMenu.available(entry)
@@ -19,15 +21,17 @@ Item {
     }
 
     TapHandler {
+        // A finger has no buttons, and would open the menu of all that it touches.
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
         acceptedButtons: Qt.RightButton
         // Claim the click when media surfaces overlap, such as the compact queue.
         gesturePolicy: TapHandler.WithinBounds
-        onTapped: point => mediaMenu.showFor(context.entry, context, point.position, context.place)
+        onTapped: point => context.show(context, point.position)
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
             event.accepted = true;
-            mediaMenu.showFor(context.entry, context.parent, null, context.place);
+            context.show(context.parent, null);
         }
     }
 }

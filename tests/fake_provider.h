@@ -149,7 +149,16 @@ class FakeProvider : public Provider {
         if (!selectable)
             QFAIL("Unexpected output selection");
     }
-    void enqueue(QString, bool) override { QFAIL("Unexpected queue command"); }
+    // Songs that joined the queue: whether they play next, then their keys. Only a test that
+    // expects some takes them.
+    bool queues = false;
+    QList<std::pair<bool, QStringList>> queuings;
+    void enqueue(QString key, bool next) override { enqueueSongs({key}, next); }
+    void enqueueSongs(QStringList keys, bool next) override {
+        if (!queues)
+            QFAIL("Unexpected queue command");
+        queuings.append({next, keys});
+    }
     void control(Action action, int value) override {
         actions << action;
         values << value;
@@ -208,8 +217,11 @@ class FakeProvider : public Provider {
     void addToPlaylist(int ticket, QString key, QStringList media) override {
         note(ticket, QStringList{"add", key} + media);
     }
-    void removeFromPlaylist(int ticket, PlaylistOccurrence row) override {
-        note(ticket, {"remove", row.playlist, row.entry, row.key});
+    void removeFromPlaylist(int ticket, QList<PlaylistOccurrence> rows) override {
+        QStringList words{"remove", rows.value(0).playlist};
+        for (const auto &row : std::as_const(rows))
+            words << row.entry << row.key;
+        note(ticket, words);
     }
     void deletePlaylist(int ticket, QString key) override { note(ticket, {"delete", key}); }
     // Answers every request of this section that is still waiting. More may follow a part.

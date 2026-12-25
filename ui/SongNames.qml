@@ -28,12 +28,8 @@ Item {
         Accessible.role: sorts ? Accessible.Button : Accessible.StaticText
         Accessible.name: sorts ? hint : text
         Accessible.description: !used ? "" : n.list.reversed ? qsTr("Descending") : qsTr("Ascending")
-        Keys.onReturnPressed: event => enter(event)
-        Keys.onEnterPressed: event => enter(event)
-        function enter(event) {
-            if (!event.isAutoRepeat)
-                clicked();
-        }
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
         Row {
             id: line
             x: column.ending ? column.width - width : 0

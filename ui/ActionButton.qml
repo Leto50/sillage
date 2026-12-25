@@ -67,13 +67,9 @@ Button {
     ToolTip.text: hint
     ToolTip.delay: T.tooltipDelay
     Accessible.name: hint || text
-    // Return presses a button as Space does. A key that stays down counts once.
-    Keys.onReturnPressed: event => enter(event)
-    Keys.onEnterPressed: event => enter(event)
-    function enter(event) {
-        if (!event.isAutoRepeat)
-            clicked();
-    }
+    // Return presses a button as Space does.
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
     HoverHandler {
         enabled: b.enabled
         cursorShape: b.cursor

@@ -12,6 +12,7 @@ PlayerState {
     // Something should play, but there is nowhere to play it yet. `start` plays it on the output that
     // the user chooses.
     signal outputWanted(var start)
+    readonly property bool homeless: canOutput && !player.state.id && !player.state.waiting
     property VolumeState volume: VolumeState {
         usable: canPlay && player.supports(Source.VolumeControl) && reported >= 0
         output: demo ? "" : player.state.id
@@ -86,6 +87,29 @@ PlayerState {
         else
             player.enqueue(item.key, next);
     }
+    // The songs picked in the list, in its order.
+    function playPicked() {
+        const keys = selection.keys(true);
+        if (!canPlay || !keys.length)
+            return;
+        if (demo)
+            demoPlayer.start(playablePicks(), {}, 0);
+        else if (homeless)
+            outputWanted(() => player.playSongs(keys));
+        else
+            player.playSongs(keys);
+    }
+    function enqueuePicked(next) {
+        if (!canEnqueue)
+            return;
+        if (demo)
+            demoPlayer.add(playablePicks(), next);
+        else
+            player.enqueueSongs(selection.keys(true), next);
+    }
+    function playablePicks() {
+        return selection.songs().filter(song => song.playable !== false);
+    }
     function playQueued(item) {
         if (item.playable === false)
             return;
@@ -110,7 +134,7 @@ PlayerState {
             playDemo(item, song, place);
             return;
         }
-        if (canOutput && !player.state.id && !player.state.waiting) {
+        if (homeless) {
             outputWanted(() => play(item, shuffle, place));
             return;
         }

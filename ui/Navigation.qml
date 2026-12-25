@@ -54,6 +54,7 @@ PlayerCommands {
         onWanted: n.relist()
         onWidened: behind => n.relax(behind)
     }
+    property SongPicks picks: SongPicks {}
     signal navigated()
     // The requested page is already open.
     signal stayed()
@@ -170,6 +171,7 @@ PlayerCommands {
         load(stack[stack.length - 1]);
     }
     function load(s) {
+        selection.clear();
         searches.cancelDraft();
         list.leave();
         ++generation;
@@ -330,6 +332,7 @@ PlayerCommands {
     }
     // The open library from its first page on, in another order or with another search.
     function relist() {
+        selection.clear();
         failed = false;
         appending = false;
         pendingRows = [];
@@ -341,6 +344,7 @@ PlayerCommands {
     function relax(behind) {
         const top = {offset: 0, header: 0, index: -1, count: 0};
         if (list.library) {
+            selection.clear();
             ticket = -1;
             pendingRows = [];
             appending = false;

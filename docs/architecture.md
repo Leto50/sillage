@@ -14,6 +14,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/provider.h` | Defines the `Provider` interface and the `Media`, `Output`, and `Timeline` types. Media keys are opaque outside the provider. |
 | `src/catalog.*` | Reconciles library, queue and output rows by identity while preserving surviving model indexes. Keeps the whole list while the page shows it in another order or only what a search finds. See [order and search of a list](#order-and-search-of-a-list). |
 | `src/arrangement.*` | Sorts songs and finds words in them. It depends on no provider. |
+| `src/selection.*` | The songs of the open list that the user picked. Published to QML as `selection`. See [several songs at once](#several-songs-at-once). |
 | `src/session.*` | Implements the Music Assistant WebSocket session, authentication, request correlation, partial results, timeouts, and reconnects. |
 | `src/tls.*` | Handles certificate trust for the session and artwork requests. |
 | `src/musicassistant.*` | Adapts Music Assistant commands, events, metadata, and artwork to the common types. |
@@ -28,6 +29,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `src/lyricsengine.*` | Requests lyrics for the current track, caches them and follows the `Playback` timeline. Published to QML as `lyrics`. |
 | `src/analysis.*` | Provider-neutral tempo, musical key and loudness envelope, with validation and Camelot notation. See [audio analysis](#audio-analysis). |
 | `src/analysisengine.*` | `AnalysisStore` requests, coalesces and caches analysis per track. Each `AnalysisEngine` shows one track from it, only while a view needs it: `analysis` follows the current track, `trackAnalysis` shows the track page's subject. |
+| `src/heldkeys.*` | Lets a key that stays down press something only once. See [keyboard and mouse](#keyboard-and-mouse). |
 | `src/system.*` and `src/theme.*` | Expose source identity and optional QML component URLs, validate the theme, and publish live appearance updates. |
 | `src/masession.*` | Owns the WebSocket transport, saved connection and output preferences, token storage via `secret-tool`, certificate decisions and local routing. |
 | `src/localplayer.*` | Starts and reaps the native Sendspin process, reads its private control socket via the CLI and exposes pairing state. |
@@ -40,6 +42,8 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/Navigation.qml` and `ui/Main.qml` | Manage page history, views, panels, and shortcuts. Navigation discards results for superseded requests. The demo supplies its own data. |
 | `ui/PlayerState.qml`, `ui/PlayerCommands.qml` and `ui/DemoPlayer.qml` | What plays, what the source allows and the queue around it, then what the user asks of the player, which `Navigation` extends. The demo has a queue of its own. See [playing](#playing). |
 | `ui/OpenList.qml` and `ui/ListSearch.qml` | The order and the search of the open list, published as `n.list`, and the field of the search in the toolbar. See [order and search of a list](#order-and-search-of-a-list). |
+| `ui/SongPicks.qml`, `ui/SelectionMenu.qml` and `ui/SongPile.qml` | What becomes of the picked songs, published as `n.picks`, their menu, and the covers that stand for them. See [several songs at once](#several-songs-at-once). |
+| `ui/SongDrag.qml` | Takes songs from the open list to a playlist of the left column. See [songs dragged to a playlist](#songs-dragged-to-a-playlist). |
 | `ui/Dock.qml`, `ui/DockSong.qml`, `ui/DockLight.qml` and `ui/VolumeControl.qml` | The player: the song on the left, the progress above the transport in the middle, the volume and the outputs on the right. In a narrow window the progress takes the whole width above the three groups. `DockLight` is the light behind a fixed player. |
 | `ui/PlayerKeys.qml` and `ui/VolumeState.qml` | The keys of the player, in the window and in fullscreen alike, and the volume that they share with both volume controls. See [keyboard and mouse](#keyboard-and-mouse). |
 | `ui/PageToolbar.qml` | The sidebar and the history on the left, the queue and the lyrics on the right above the column that they open, in glass groups over the scrolling page. The search of the open list stands beside them. The home page has a refresh there instead, because the other pages follow the library by themselves. |
@@ -156,7 +160,7 @@ The **All** page starts with the closest result beside four songs, and does not 
 
 A source with `Feature::PlaylistEditing` answers `playlistRights(key)` with three separate rights: change the tracks, rename, and delete the playlist itself. The answer is unset until the source has described the playlist, and the interface then offers nothing. `canCreatePlaylist()` and `playlistContent()` cover creation and the kinds of media that can be added. Deleting a playlist must never stand for removing a reference to it from the library.
 
-A row of a playlist carries `Media::playlist` and `Media::entry`. The entry is opaque and belongs to one occurrence, so repeated tracks stay distinct. `removeFromPlaylist()` also receives the key of the media that the user saw there. The source must refuse when the playlist no longer holds it at that place.
+A row of a playlist carries `Media::playlist` and `Media::entry`. The entry is opaque and belongs to one occurrence, so repeated tracks stay distinct. `removeFromPlaylist()` takes several rows of one playlist, each with the key of the media that the user saw there. They leave together. The source must refuse all of them when the playlist no longer holds one of these media at its place.
 
 `PlaylistEditor` sends one edit at a time, because a position read during one edit is wrong during the next. Each edit has a ticket. Nothing is shown as done before `playlistEdited(ticket, ...)`. Removal is disabled on a playlist with an edit in progress. When the connection drops, waiting edits are discarded, dialogs close and nothing is sent again: the source may have applied the interrupted edit, so the user is asked to check.
 
@@ -274,6 +278,24 @@ A source may also sort playlists, with `canSort` for `Section::Detail`. Sillage 
 
 `Navigation` keeps the order, the search and the place of the page behind it in each history entry. The order of a list also comes back when the user opens it again, until the window closes.
 
+### Several songs at once
+
+`Selection` keeps which songs of the open list are picked, by their key and their place in the playlist, so two copies of one song are two songs. It holds names, not rows: the songs stay picked in another order, and a song that leaves the list, or that a search hides, is not picked any more. Another page starts without a selection.
+
+A library comes in pages. Ctrl+A picks all of it at once, also what is not loaded, and `Selection` then keeps what the user leaves out. `SongPicks` loads the other pages when the user chooses what to do, and then does it. A second choice waits behind the first one, and each has the songs that were picked when it was made. Nothing is done with a part of the songs: a message says so when a page does not come, or when the selection ends before, as with another page of the window. Escape and **Clear selection** give up the wait without a message. Ctrl+A only works where the whole list shows, which an artist page and the overview of a search do not.
+
+`SongRow` with `pickable` answers to Ctrl and Shift anywhere on the row, links and buttons included. A click without them plays, ends the selection, and is where the next range starts. The menu of a picked song is `SelectionMenu`, about all of them, and any other song keeps its own menu, which ends the selection too. Taking songs out of a playlist asks first, because their places cannot be given back.
+
+The picked songs keep the order of the list, whatever the order of the clicks. Songs that cannot play stay out of the queue. A whole album or playlist goes to the source under its own name, so that it stays the origin of what plays. When the source cannot play the playlist in the order of the page, it gets every song of it instead. `Provider::enqueueSongs` takes several songs at once, right after the current entry or behind the others. A source that does not implement it gets them one by one.
+
+Behind a picked song lies the accent of the theme. `Theme` makes that fill as strong as the text over it allows, on the hardest page that a cover can give: 4.8:1 at rest and 4.5:1 under the pointer.
+
+### Songs dragged to a playlist
+
+`SongDrag` takes the song under the pointer, or every picked one when it is one of them. It works in any list of `SongRow`, and only offers itself when the left column shows playlists and the source can edit them. The playlists that cannot be changed are dimmed, and so is the one that the song comes from. A playlist that the source has not described yet is asked for when the pointer reaches it.
+
+The handler lies behind the page, whose clicks and links keep working, as for the [queue](#queue-reordering). The page does not scroll from the press on, or a quick hand could start both. Fingers on a touch screen never start a drag. The songs change nothing before the drop, so there is nothing to undo when Escape, another page or a drop elsewhere ends it.
+
 ### Playing
 
 `play(item, shuffle, place)` in `PlayerCommands` starts something from its beginning, and `place` says what follows a song:
@@ -285,7 +307,16 @@ A source may also sort playlists, with `canSort` for `Section::Detail`. Sillage 
 
 After a search, the songs found play first, from the chosen one on. The list then goes on after the last of them. The main button of a playlist starts with the first song that the page shows, and shuffle always takes the whole playlist.
 
-`Provider::playSongs` starts the first song at once. `Rest` names the playlist that follows the songs, the song to start it from and its order. A source that plays one thing at a time leaves the others out. Music Assistant looks up every song before it answers, so its adapter sends the rest in parts of ten, and stops when the user plays something else or clears the queue, here or from another client. The parts follow the output into the queue of its group. A part that the server receives while another client starts something still joins it.
+`Provider::playSongs` starts the first song at once. `Rest` names the playlist that follows the songs, the song to start it from and its order. A source that plays one thing at a time leaves the others out.
+
+Music Assistant looks up every song before it answers, so its adapter sends them in parts of ten, the last ones first when they play next. `joining` holds what the user sent and that is not all there yet, in the order of the requests:
+
+- A queue has two places, right after the current entry and behind the others. Two lists for the same place come one after the other. A long list behind the others does not hold up a song that plays next.
+- Everything waits for a choice to start. A new choice, here or from another client, drops what was still to come, also the lists that wait behind another one. The first entry of the queue tells whether it is still the same one.
+- Emptying the queue drops it too, and takes out the part that was on its way as soon as it is there. What the user adds afterwards waits until the server has told which entries leave, and stays. If the server refuses to tell, nothing leaves the queue.
+- An output has a queue of its own, or the one of its group. What happens in a queue does not end a list of another one, and a list goes on when the user selects another output.
+
+A part that the server receives while another client starts something still joins it. Before the first song plays, the server does not tell whose choice it is, so the whole list can join what another client starts in that moment.
 
 Whatever plays can also be paused where it was started. `PlayerState.isCurrent` recognizes the current song, and the album, artist or playlist that it comes from, which `Timeline::origin` names. The main button of a page, the button of a card and a row then pause and resume instead of starting again. A source may know one thing under several keys, so `Media::aliases` carries the other keys of the current song and of its origin. `Timeline::ended` tells that the queue reached its end: its last song stays in the player, but the next click starts something again.
 
@@ -337,7 +368,9 @@ A click on the picture at the top of a page opens `CoverZoom` over the blurred w
 
 Tab outlines a control, and Return or Space presses it. A click leaves no focus behind it. Controls take the focus from Tab only (`Qt.TabFocus`), and `ClickFocus` lies over the page to see every press first and let it through. A text field gives the focus back when the click is somewhere else, and what Tab had outlined loses its outline. A menu, a dialog, the large picture and the fullscreen player return the focus to where it was, with its outline only when the keyboard closed them.
 
-Space plays or pauses unless a text field or an outlined control needs it, which `keysTaken` in `Main.qml` tells. A slider only takes the arrows. A key that stays down counts once. Ctrl+K leads to the search of everything and Ctrl+F to the one of the open list, or to the first one on a page without a list. Escape closes the suggestions, else the search of the list, else the column on the right. The side buttons of a mouse go back and forward.
+Space plays or pauses unless a text field or an outlined control needs it, which `keysTaken` in `Main.qml` tells. A slider only takes the arrows. Return and Space count once however long they stay down. Qt would press a button again with every repeat, so `HeldKeys` keeps the repeats away from the whole window. A text field still repeats its spaces. Ctrl+K leads to the search of everything and Ctrl+F to the one of the open list, or to the first one on a page without a list. Ctrl+A picks the whole list, and Ctrl+Space or Shift+Space the outlined song, as a click with these keys does. Escape closes the suggestions, else it ends the selection, else it closes the search of the list, else the column on the right. The side buttons of a mouse go back and forward.
+
+A finger on a touch screen does what a click does, and scrolls. It has no buttons, and Qt then gives a tap to handlers of any button. Those of the right click and of the side buttons therefore name the devices that they answer to. The menu of a song opens from its **…** button.
 
 `PlayerKeys` holds the keys that act on what plays, in the window, in fullscreen and beside a large cover: M silences the output and gives it its level back, Ctrl+S shuffles, Ctrl+R turns the repeat, and Ctrl+J leads [back to the song](#back-to-the-song-that-plays). They wait behind a menu or a dialog. The first three also wait while a text field has the keyboard, and do nothing for a source or an output that cannot do it. In fullscreen, they bring the controls back to show what they changed.
 

@@ -202,6 +202,7 @@ Flickable {
                         entry: modelData
                         width: places.width
                         current: n.playsNow(entry.key)
+                        pickable: true
                         place: ({list: catalog, row: index})
                         onClicked: n.open(entry, place)
                     }

@@ -26,6 +26,12 @@ class Live {
         QTRY_COMPARE(playback.device.id, output);
         queue =
             ask("player_queues/get_active_queue", {{"player_id", output}})["queue_id"].toString();
+        goesOn(false);
+    }
+    // Whether the server adds songs of its own to a queue that is nearly over. No case expects it
+    // unless it asks for it.
+    void goesOn(bool on) {
+        ask("player_queues/autoplay", {{"queue_id", queue}, {"autoplay_enabled", on}});
     }
     // The other client reads what the server holds, and edits the queue behind our back.
     QJsonValue ask(const QString &command, const QJsonObject &args) {

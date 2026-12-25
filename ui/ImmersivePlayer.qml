@@ -52,8 +52,7 @@ Item {
     onVisibleChanged: if (visible) wake()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space && n.canPlay) {
-            if (!event.isAutoRepeat)
-                n.cmd(Source.Toggle);
+            n.cmd(Source.Toggle);
             event.accepted = true;
         }
         wake();

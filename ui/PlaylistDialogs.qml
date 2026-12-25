@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Choosing a playlist, naming one and deleting one. One of them is open at a time.
+// Choosing a playlist, naming one, deleting one and taking songs out of one. One of them is open at a
+// time.
 Item {
     id: dialogs
     objectName: "playlistDialogs"
-    readonly property bool active: chooser.visible || naming.visible || erasing.visible
+    readonly property bool active: chooser.visible || naming.visible || erasing.visible || removing.visible
 
-    function choose(items) {
+    // Without `items`, the songs that are picked in the list.
+    function choose(items = null) {
         chooser.items = items;
         filter.clear();
         n.playlists.list();
@@ -30,10 +32,35 @@ Item {
         erasing.target = playlist;
         erasing.open();
     }
+    function askRemoval() {
+        removing.label = n.picks.label;
+        removing.open();
+    }
     function close() {
         chooser.close();
         naming.close();
         erasing.close();
+        removing.close();
+    }
+    // The playlist may change behind the question. It closes with the same words.
+    Connections {
+        target: n.picks
+        function onLabelChanged() {
+            if (selection.marked)
+                removing.label = n.picks.label;
+        }
+    }
+    // The songs of the question are not picked any more.
+    Connections {
+        target: selection
+        function onChanged() {
+            if (n.picks.any)
+                return;
+            removing.close();
+            for (const dialog of [chooser, naming])
+                if (!dialog.items)
+                    dialog.close();
+        }
     }
     Connections {
         target: n.playlists
@@ -123,7 +150,8 @@ Item {
             return !wanted || title.toLowerCase().includes(wanted);
         }
         title: qsTr("Add to playlist")
-        lead: items.length === 1 ? [T.named(items[0]), items[0].artist].filter(Boolean).join("  ·  ") : ""
+        lead: !items ? n.picks.label
+            : items.length === 1 ? [T.named(items[0]), items[0].artist].filter(Boolean).join("  ·  ") : ""
         breadth: 440
         // The rows reach a little into the margin, so that their pictures line up with the title.
         readonly property int bleed: 11
@@ -210,7 +238,10 @@ Item {
                         return;
                     const items = chooser.items;
                     chooser.close();
-                    n.playlists.add(modelData, items);
+                    if (items)
+                        n.playlists.add(modelData, items);
+                    else
+                        n.picks.addTo(modelData);
                 }
                 objectName: "playlistChoice"
                 width: ListView.view.width
@@ -252,7 +283,7 @@ Item {
         readonly property string entered: name.text.trim()
         readonly property bool valid: !!entered && entered !== target?.title
         title: target ? qsTr("Rename playlist") : qsTr("New playlist")
-        lead: !target && items.length === 1 ? qsTr("With “%1”").arg(T.named(items[0])) : ""
+        lead: target ? "" : !items ? n.picks.label : items.length === 1 ? qsTr("With “%1”").arg(T.named(items[0])) : ""
         breadth: 400
         onOpened: {
             name.forceActiveFocus(Qt.TabFocusReason);
@@ -265,8 +296,10 @@ Item {
             close();
             if (playlist)
                 n.playlists.rename(playlist, text);
-            else
+            else if (media)
                 n.playlists.create(text, media);
+            else
+                n.picks.create(text);
         }
         Field {
             id: name
@@ -320,6 +353,35 @@ Item {
                     const playlist = erasing.target;
                     erasing.close();
                     n.playlists.erase(playlist);
+                }
+            }
+        ]
+    }
+
+    GlassDialog {
+        id: removing
+        objectName: "trackRemoval"
+        property string label: ""
+        title: qsTr("Remove %1?").arg(label)
+        lead: qsTr("They leave “%1”. Nothing else changes.").arg(n.detail.title ?? "")
+        // The same here.
+        onOpened: keepTracks.forceActiveFocus(Qt.TabFocusReason)
+        answers: [
+            PaneButton {
+                id: keepTracks
+                objectName: "keepTracks"
+                text: qsTr("Cancel")
+                onClicked: removing.close()
+            },
+            ActionButton {
+                objectName: "removeTracks"
+                pill: true
+                primary: true
+                danger: true
+                text: qsTr("Remove")
+                onClicked: {
+                    removing.close();
+                    n.picks.remove();
                 }
             }
         ]

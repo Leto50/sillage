@@ -125,8 +125,12 @@ class PlaylistServer : public QObject {
                     uris << uri.toString();
             reply["result"] = task();
         } else if (command == "music/playlists/remove_playlist_tracks") {
-            // Like 2.10.16, it ignores the addresses and trusts the position.
-            uris.removeAt(args["positions_to_remove"][0].toInt() - 1);
+            // Like 2.10.16, it ignores the addresses and trusts the positions. All of them count
+            // in the same list.
+            const auto gone = args["positions_to_remove"].toArray();
+            for (int at = int(uris.size()); at > 0; --at)
+                if (gone.contains(at))
+                    uris.removeAt(at - 1);
             reply["result"] = task();
         } else if (command == "tasks/get") {
             reply["result"] =
@@ -189,11 +193,15 @@ class PlaylistTest : public QObject {
         open.add("fixed", "Fixed", {"t"});
         open.rename("fixed", "New");
         open.erase("fixed", "Fixed");
-        open.remove("fixed", "1", "t");
+        open.remove("fixed", {"1"}, {"t"});
         open.add("unknown", "Unknown", {"t"});
         open.create("   ");
         open.add("p", "P", {""});
-        open.remove("p", "", "t");
+        open.remove("p", {""}, {"t"});
+        // All of the rows leave, or none of them.
+        open.remove("p", {}, {});
+        open.remove("p", {"1", ""}, {"t", "u"});
+        open.remove("p", {"1", "2"}, {"t"});
         QVERIFY(source.edits.isEmpty());
         source.mayCreate = false;
         open.create("Name");
@@ -228,6 +236,35 @@ class PlaylistTest : public QObject {
         emit source.playlistEdited(source.edit, {}, 0);
         QCOMPARE(notices.last()[0].toString(), "Already in “Q”");
         QVERIFY(!editor.busy());
+    }
+    // One notice tells what became of several songs.
+    void severalSongs() {
+        FakeProvider source;
+        source.hasPlaylists = true;
+        source.rights["p"] = {true, true, true};
+        Playback playback(source);
+        PlaylistEditor editor(playback, source);
+        QSignalSpy notices(&editor, &PlaylistEditor::notice);
+        source.session.restore();
+        const auto told = [&] { return notices.last()[0].toString(); };
+        editor.add("p", "100 %1", {"a", "b", "a"});
+        QCOMPARE(source.edits.last(), "add p a b a");
+        emit source.playlistEdited(source.edit, {}, 3);
+        QCOMPARE(told(), "3 tracks added to “100 %1”");
+        editor.add("p", "100 %1", {"a", "b", "c"});
+        emit source.playlistEdited(source.edit, {}, 1);
+        QCOMPARE(told(), "1 of 3 tracks added to “100 %1”");
+        editor.add("p", "P", {"a", "b"});
+        emit source.playlistEdited(source.edit, {}, 0);
+        QCOMPARE(told(), "Already in “P”");
+        // An album stands for its tracks.
+        editor.add("p", "P", {"album"});
+        emit source.playlistEdited(source.edit, {}, 12);
+        QCOMPARE(told(), "Added to “P”");
+        editor.remove("p", {"4", "2"}, {"d", "b"});
+        QCOMPARE(source.edits.last(), "remove p 4 d 2 b");
+        emit source.playlistEdited(source.edit, {}, 0);
+        QCOMPARE(told(), "2 tracks removed from the playlist");
     }
     void creationWithTracks() {
         FakeProvider source;
@@ -358,7 +395,7 @@ class PlaylistTest : public QObject {
         Client client;
         client.connectTo(server);
         client.editor.add(mix, "Mix", {"library://track/1", "library://track/2"});
-        QTRY_COMPARE(client.notice(), "Added to “Mix”");
+        QTRY_COMPARE(client.notice(), "2 tracks added to “Mix”");
         const auto sent = server.last("music/playlists/add_playlist_tracks");
         QCOMPARE(sent["db_playlist_id"].toString(), "9");
         QCOMPARE(sent["uris"].toArray().size(), 2);
@@ -401,7 +438,7 @@ class PlaylistTest : public QObject {
         QCOMPARE(repeated["playlist"].toString(), mix);
         QCOMPARE(repeated["entry"].toString(), "3");
         // Remove the second copy, not the first one.
-        client.editor.remove(mix, "3", a);
+        client.editor.remove(mix, {"3"}, {a});
         QTRY_COMPARE(client.notice(), "Removed from the playlist");
         QCOMPARE(server.uris, (QStringList{a, b, c}));
         QCOMPARE(server.last("music/playlists/remove_playlist_tracks")["uris"].toArray(),
@@ -416,15 +453,47 @@ class PlaylistTest : public QObject {
         // Somebody else changed the playlist since it was displayed. Nothing may be removed.
         server.uris = {b, a, c};
         const auto removals = server.count("music/playlists/remove_playlist_tracks");
-        client.editor.remove(mix, "1", a);
+        client.editor.remove(mix, {"1"}, {a});
         QTRY_VERIFY(!client.warnings.isEmpty());
         QCOMPARE(client.warnings.last()[0].toString(),
                  "This playlist changed in the meantime. Nothing was removed.");
         QCOMPARE(server.count("music/playlists/remove_playlist_tracks"), removals);
         QCOMPARE(server.uris, (QStringList{b, a, c}));
-        client.editor.remove(mix, "7", a);
+        client.editor.remove(mix, {"7"}, {a});
         QTRY_COMPARE(client.warnings.size(), 2);
         QCOMPARE(server.uris.size(), 3);
+        // The next listing bypasses the cache after a lost connection too.
+        client.ma.session.close();
+        client.connectTo(server);
+        results.clear();
+        client.playback.browse(client.playback.ticket(), Section::Detail, "", mix, 0);
+        QTRY_COMPARE(results.size(), 1);
+        QVERIFY(server.last("music/playlists/playlist_tracks").contains("force_refresh"));
+    }
+    // Several rows leave in one edit, or all of them stay.
+    void severalOccurrences() {
+        PlaylistServer server;
+        const QString a = "stream://track/a", b = "stream://track/b", c = "stream://track/c";
+        server.uris = {a, b, a, c, b};
+        Client client;
+        client.connectTo(server);
+        const QString command = "music/playlists/remove_playlist_tracks";
+        client.editor.remove(mix, {"3", "1", "5"}, {a, a, b});
+        QTRY_COMPARE(client.notice(), "3 tracks removed from the playlist");
+        QCOMPARE(server.uris, (QStringList{b, c}));
+        QCOMPARE(server.count(command), 1);
+        QCOMPARE(server.last(command)["positions_to_remove"].toArray(), (QJsonArray{3, 1, 5}));
+        // The server compares each of them with its own row.
+        QCOMPARE(server.last(command)["uris"].toArray(), (QJsonArray{a, a, b}));
+        // One of the rows is another song since then.
+        server.uris = {b, a};
+        client.editor.remove(mix, {"1", "2"}, {b, c});
+        QTRY_COMPARE(client.warnings.size(), 1);
+        QCOMPARE(client.warnings[0][0].toString(),
+                 "This playlist changed in the meantime. Nothing was removed.");
+        QCOMPARE(server.count(command), 1);
+        QCOMPARE(server.uris, (QStringList{b, a}));
+        QVERIFY(!client.editor.busy());
     }
     void renaming() {
         PlaylistServer server;
@@ -528,7 +597,7 @@ class PlaylistTest : public QObject {
         const auto key = created.first()[0].toMap()["key"].toString();
         editor.add(key, title, keys);
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
-        QCOMPARE(client.notice(), "Added to “" + title + "”");
+        QCOMPARE(client.notice(), "3 tracks added to “" + title + "”");
         editor.add(key, title, {keys[0]});
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
         QCOMPARE(client.notice(), "Already in “" + title + "”");
@@ -544,13 +613,29 @@ class PlaylistTest : public QObject {
             [&](QJsonValue) { gone = true; });
         QTRY_VERIFY(gone);
         QTest::qWait(1500);
-        editor.remove(key, "2", second["key"].toString());
+        editor.remove(key, {"2"}, {second["key"].toString()});
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
         QCOMPARE(client.warnings.size(), 1);
         QCOMPARE(names(read(Section::Detail, key)), titles.sliced(1));
-        editor.remove(key, "1", second["key"].toString());
+        editor.remove(key, {"1"}, {second["key"].toString()});
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
         QCOMPARE(client.notice(), "Removed from the playlist");
+        // Several songs leave together, and one that is not where it was keeps all of them.
+        editor.add(key, title, {keys[0], keys[1]});
+        QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
+        QCOMPARE(client.notice(), "2 tracks added to “" + title + "”");
+        const auto turned = QStringList{titles[2], titles[0], titles[1]};
+        const auto rows = read(Section::Detail, key);
+        QCOMPARE(names(rows), turned);
+        // The playlist may hold them under other addresses than the library.
+        const auto held = [&](int row) { return rows[row].toMap()["key"].toString(); };
+        editor.remove(key, {"2", "3"}, {held(1), held(0)});
+        QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
+        QCOMPARE(client.warnings.size(), 2);
+        QCOMPARE(names(read(Section::Detail, key)), turned);
+        editor.remove(key, {"3", "2"}, {held(2), held(1)});
+        QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
+        QCOMPARE(client.notice(), "2 tracks removed from the playlist");
 
         editor.rename(key, title + " é");
         QTRY_COMPARE(renamed.size(), 1);
@@ -564,7 +649,7 @@ class PlaylistTest : public QObject {
         QTRY_VERIFY(!removed.isEmpty());
         QTest::qWait(500);
         QVERIFY(!names(read(Section::Playlists, "")).contains(title + " é"));
-        QCOMPARE(client.warnings.size(), 1);
+        QCOMPARE(client.warnings.size(), 2);
     }
 };
 QTEST_MAIN(PlaylistTest)

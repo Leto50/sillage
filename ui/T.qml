@@ -25,6 +25,9 @@ QtObject {
     readonly property color band: Qt.alpha(theme.text, 0.043)
     readonly property color lit: Qt.alpha(text, 0.09)
     readonly property color hot: Qt.alpha(text, 0.141)
+    // A song that the user picked, at rest and under the pointer.
+    readonly property color picked: theme.picked
+    readonly property color pickedHot: theme.pickedHot
     // Separators and outlines on glass and on the page itself.
     readonly property color hair: Qt.alpha(text, 0.13)
     // The unplayed part of sliders and waveforms.
@@ -45,6 +48,8 @@ QtObject {
         readonly property color accent: text
         readonly property color mark: roles.mark
         readonly property color selection: Qt.alpha(mark, 0.14)
+        readonly property color picked: roles.picked ?? lit
+        readonly property color pickedHot: roles.pickedHot ?? hot
         readonly property color raised: Qt.tint(bg, Qt.alpha(text, 0.08))
         readonly property real pageLuminance: roles.pageLuminance
         // Rows of a list. See the same names below.

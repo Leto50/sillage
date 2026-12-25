@@ -63,7 +63,11 @@ class Catalog final : public QAbstractListModel {
     // The same for a list that its source plays by itself: the `songs` that play one by one, then
     // the one that the source has to `start` the list from. There may be none of either.
     Q_INVOKABLE QVariantMap course(const QVariantMap &song, int row, int most) const;
+    // It is a song, and nothing says that it cannot play.
+    static bool plays(const QVariantMap &song);
   signals:
+    // The rows that are shown are not the same ones any more, or not in the same order.
+    void rearranged();
     void countChanged();
     void totalChanged();
     void narrowedChanged();

@@ -37,6 +37,7 @@ class MusicAssistant final : public Provider {
     void play(QString, QString, bool) override;
     void playSongs(QStringList keys, Rest rest = {}) override;
     void enqueue(QString, bool) override;
+    void enqueueSongs(QStringList keys, bool next) override;
     bool canEnqueue() const override;
     void control(Action, int) override;
     Media media(QJsonObject item) const;
@@ -69,8 +70,8 @@ class MusicAssistant final : public Provider {
         playlists.rename(ticket, key, name);
     }
     void addToPlaylist(int ticket, QString key, QStringList media) override;
-    void removeFromPlaylist(int ticket, PlaylistOccurrence occurrence) override {
-        playlists.remove(ticket, occurrence);
+    void removeFromPlaylist(int ticket, QList<PlaylistOccurrence> rows) override {
+        playlists.remove(ticket, rows);
     }
     void deletePlaylist(int ticket, QString key) override { playlists.erase(ticket, key); }
     // A recommendation entry with an action that Sillage supports, or nothing.
@@ -80,6 +81,8 @@ class MusicAssistant final : public Provider {
     QString imageAddress(const QJsonValue &image) const;
     Media profile(const QJsonObject &item) const;
     QString player, queue;
+    // The server has named the queue of the output. Until then, it goes by the name of the output.
+    bool routed = false;
     bool libraryWrite = false, queueControl = false, preferencePending = false;
     struct Resolution {
         QString key;
@@ -128,25 +131,27 @@ class MusicAssistant final : public Provider {
         int seconds;
     };
     // Reads every entry from this position on.
-    void readEntries(int from, QList<Entry> found, std::function<void(QList<Entry>)> done);
+    void readEntries(int from, QList<Entry> found, std::function<void(QList<Entry>)> done,
+                     std::function<void()> failed = {});
     // Entries that wait for their removal. It lives as long as its requests.
     struct Removal {
         QString queue;
         QStringList ids;
         int waiting = 0;
-        // More entries came in the meantime.
-        bool again = false;
+        // It is not known yet which entries leave, or more of them came in the meantime.
+        bool reading = false, again = false;
+        void stopReading() { reading = again = false; }
     };
     std::weak_ptr<Removal> removal;
     // The removal that empties the selected queue, if any.
     std::shared_ptr<Removal> ongoingRemoval() const;
-    void emptyQueue(std::shared_ptr<Removal> entries);
-    void emptyAgain();
+    void emptyQueue();
+    void readRemoval(std::shared_ptr<Removal> entries);
     void removeEntries(std::shared_ptr<Removal> entries);
     // Where the playback stands in the queue, from its latest report.
     struct Standing {
         int index = -1, boundary = -1, size = 0;
-        bool editable = false, playable = false;
+        bool editable = false, playable = false, shuffled = false, ended = false;
     };
     Standing standing;
     // Entries listed on each side of the current one, unless the display needs more.
@@ -239,30 +244,58 @@ class MusicAssistant final : public Provider {
     QHash<QString, QString> songCovers;
     void coverAlbums(const QList<Media> &rows, std::function<void(QList<Media>)> done);
     void findWhole(const QString &key, std::function<void(WholeAlbum)> done);
-    // Counts what the user chose to play. Only the latest choice may still change the queue.
-    int choices = 0;
-    // The user emptied the queue after this choice, so its list no longer fills it.
-    int emptied = 0;
-    // Songs that still have to join a queue, whose first entry tells that it is the same one. The
-    // rest of a playlist may follow them.
+    // The server looks up every song of a request before it answers, and a music service lets it
+    // ask only a few times per second. The other commands of the player wait meanwhile, so a list
+    // joins the queue in small parts.
+    static constexpr int songsAtOnce = 10;
+    // What the user sent to a queue and that is not all there yet. The rest of a playlist may
+    // follow the songs. Those that play next come from the last one to the first, since each part
+    // goes right after the current entry.
     struct SongList {
-        QString queue;
-        QStringList keys;
-        int choice = 0;
-        QString first;
-        Rest rest;
+        // An output in a group plays the queue of that group, which the server may name later.
+        QString output, queue;
+        QStringList keys = {};
+        bool next = false;
+        int atOnce = songsAtOnce;
+        Rest rest = {};
+        // The queue starts again with it.
+        bool replaces = false;
+        // The first entry of the queue, which tells that it is still the same one.
+        QString first = {};
+        // Whether a part of it was sent before, and whether one is on its way.
+        bool begun = false, sent = false;
+        // The user emptied the queue in the meantime.
+        bool cleared = false;
+        bool over() const { return cleared || (keys.isEmpty() && rest.key.isEmpty()); }
+        bool shares(const SongList &other) const {
+            return queue == other.queue || output == other.output;
+        }
     };
+    using Joining = std::shared_ptr<SongList>;
+    // In the order in which the user asked for them.
+    QList<Joining> joining;
+    bool isHere(const SongList &list) const { return list.shares({player, queue}); }
+    void followOutput(SongList &list) const {
+        if (!routed || list.output != player || list.queue == queue)
+            return;
+        list.queue = queue;
+        list.first.clear();
+    }
+    Joining choose();
+    void join(const SongList &list);
+    void goOn();
+    void addSongs(const Joining &list);
+    void addPart(const Joining &list);
+    void advance(const Joining &list);
+    void leave(const Joining &list);
     QJsonObject restArgs(const Rest &rest) const;
-    void addSongs(const SongList &list);
-    void addPart(const SongList &list);
-    bool wanted(const SongList &list) const;
     // The server names a collection its own way, which may not be the key that led to it. This
     // keeps the keys of each address, so that a page knows when its own content plays.
     QMultiHash<QString, QString> names;
     void learnName(const QString &address, const QString &key);
     // The collection that the server just started, until it tells the address of it.
     QString naming;
-    void nameNext(const QString &key, int choice);
+    void nameNext(const QString &key, const Joining &choice);
     // Address of the collection that plays now.
     QString origin;
     void nameOrigin(Media &container);

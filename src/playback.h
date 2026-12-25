@@ -63,6 +63,8 @@ class Playback : public QObject {
                                bool reversed = false);
     Q_INVOKABLE bool canEnqueue() const;
     Q_INVOKABLE void enqueue(QString key, bool next);
+    // Several songs, in this order.
+    Q_INVOKABLE void enqueueSongs(QStringList keys, bool next);
     int mediaRevision() const { return revision; }
     int detailsRevision() const { return resolvedRevision; }
     Q_INVOKABLE QVariant preference(QString key, bool negative) const;
@@ -134,6 +136,7 @@ class Playback : public QObject {
     const QSet<Feature> features;
     const SearchScope scope;
     bool require(Feature feature);
+    bool requireQueue();
     bool needsOutput() const { return supports(Feature::Outputs) || supports(Feature::LocalAudio); }
     QList<Output> outputs;
     Catalog queue, entries, devices;

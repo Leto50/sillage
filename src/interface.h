@@ -3,10 +3,12 @@
 #include "catalog.h"
 #include "creditsengine.h"
 #include "discord.h"
+#include "heldkeys.h"
 #include "home.h"
 #include "lyricsengine.h"
 #include "playback.h"
 #include "playlists.h"
+#include "selection.h"
 #include "system.h"
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -30,6 +32,7 @@ class Interface {
         context->setContextProperty("sourceSession", &session);
         context->setContextProperty("systemApp", &system);
         context->setContextProperty("catalog", &catalog);
+        context->setContextProperty("selection", &selection);
         context->setContextProperty("home", &home);
         context->setContextProperty("sidebarPlaylists", &playlists);
         context->setContextProperty("albumRail", &rail);
@@ -45,7 +48,10 @@ class Interface {
         context->setContextProperty("playlistEditor", &editor);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
+        for (auto *window : engine.rootObjects())
+            window->installEventFilter(&heldKeys);
     }
+    HeldKeys heldKeys;
     Playback playback;
     LyricsEngine lyrics;
     // The current track and the track that a page inspects share requests and answers.
@@ -58,6 +64,8 @@ class Interface {
     PlaylistEditor editor;
     // An artist page also shows albums, shorter releases, compilations and similar artists.
     Catalog catalog, playlists, rail, singles, compilations, peers;
+    // The songs of the open list that the user picked.
+    Selection selection{catalog};
     ProviderSession &session;
     // Source shelves come first. The library shelves keep the page usable without them.
     SourceShelves sourceShelves;

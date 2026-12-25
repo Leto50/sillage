@@ -224,6 +224,7 @@ MusicAssistant::MusicAssistant() {
     });
     connect(&session, &Session::lost, this, [this] {
         libraryWrite = queueControl = preferencePending = providersRead = false;
+        joining.clear();
         playlists.reset();
         providerNames.clear();
         listedItems.clear();
@@ -486,6 +487,7 @@ void MusicAssistant::select(QString id) {
     queueRefresh.stop();
     player = id;
     queue = id;
+    routed = false;
     origin.clear();
     naming.clear();
     currentLookup.clear();
@@ -503,9 +505,9 @@ void MusicAssistant::sync() {
                 return;
             const auto observedQueue = q["queue_id"].toString();
             const auto route = observedQueue.isEmpty() ? player : observedQueue;
-            if (queue != route)
+            routed = true;
+            if (std::exchange(queue, route) != route)
                 leaveQueue();
-            queue = route;
             if (observedQueue.isEmpty()) {
                 origin.clear();
                 currentLookup.clear();
@@ -548,18 +550,19 @@ void MusicAssistant::sync() {
             if (numbersWanted && container.kind == "playlist")
                 readNumbers(container.key);
             const int place = numberOf(q["current_item"]);
+            const bool shuffled = q["shuffle_enabled"].toBool(), ended = q["ended"].toBool();
             emit timeline({state == "playing"  ? Transport::Playing
                            : state == "paused" ? Transport::Paused
                                                : Transport::Stopped,
                            repeat == "one"   ? Repeat::One
                            : repeat == "all" ? Repeat::All
                                              : Repeat::Off,
-                           q["shuffle_enabled"].toBool(), index, elapsed, current, container, place,
-                           place ? numbering.size : 0, q["ended"].toBool()});
+                           shuffled, index, elapsed, current, container, place,
+                           place ? numbering.size : 0, ended});
             const int size = q["items"].toInt();
             if (size != standing.size)
                 forgetEntries();
-            standing = {index, committedIndex(q), size, editable, playable};
+            standing = {index, committedIndex(q), size, editable, playable, shuffled, ended};
             // The server completes entries when they are about to play, so read those again. Others
             // change only with the queue itself.
             const int first = qMax(0, index - earlierLimit), last = index + 1 + upcomingLimit;
@@ -1223,56 +1226,88 @@ void MusicAssistant::endMove(int ticket, const QString &problem) {
     emit queueMoveFailed(ticket);
 }
 void MusicAssistant::readEntries(int from, QList<Entry> found,
-                                 std::function<void(QList<Entry>)> done) {
-    session.request("player_queues/items",
-                    {{"queue_id", queue}, {"offset", from}, {"limit", entriesPage}},
-                    [this, from, found = std::move(found), done = std::move(done),
-                     revision = routeRevision](QJsonValue data) mutable {
-                        if (revision != routeRevision)
-                            return;
-                        const auto page = data.toArray();
-                        for (QJsonValue item : page)
-                            found.append({item["queue_item_id"].toString(), playingTime(item)});
-                        if (page.size() < entriesPage)
-                            done(std::move(found));
-                        else
-                            readEntries(from + int(page.size()), std::move(found), std::move(done));
-                    });
+                                 std::function<void(QList<Entry>)> done,
+                                 std::function<void()> failed) {
+    session.request(
+        "player_queues/items", {{"queue_id", queue}, {"offset", from}, {"limit", entriesPage}},
+        [this, from, found = std::move(found), done = std::move(done), failed,
+         revision = routeRevision](QJsonValue data) mutable {
+            if (revision != routeRevision)
+                return;
+            const auto page = data.toArray();
+            for (QJsonValue item : page)
+                found.append({item["queue_item_id"].toString(), playingTime(item)});
+            if (page.size() < entriesPage)
+                done(std::move(found));
+            else
+                readEntries(from + int(page.size()), std::move(found), std::move(done),
+                            std::move(failed));
+        },
+        failed);
 }
 std::shared_ptr<MusicAssistant::Removal> MusicAssistant::ongoingRemoval() const {
     const auto entries = removal.lock();
     return entries && entries->queue == queue ? entries : nullptr;
 }
 void MusicAssistant::clearUpcoming() {
-    if (!canEditQueue(queue) || ongoingRemoval())
+    if (!canEditQueue(queue))
         return;
-    emptied = choices;
-    auto entries = std::make_shared<Removal>();
+    // What was still to come does not join the queue. The part that is on its way leaves once it
+    // is there.
+    joining.removeIf([this](const Joining &list) { return isHere(*list) && !list->sent; });
+    for (const auto &list : std::as_const(joining))
+        if (isHere(*list))
+            list->cleared = true;
+    // Nothing was added to a queue that is still being read.
+    const auto entries = ongoingRemoval();
+    if (!entries || !(entries->reading || entries->again))
+        emptyQueue();
+}
+void MusicAssistant::emptyQueue() {
+    // One that was stopped still has its last requests out, and takes nothing more on.
+    if (const auto entries = ongoingRemoval(); entries && (entries->reading || entries->waiting)) {
+        entries->again = true;
+        return;
+    }
+    const auto entries = std::make_shared<Removal>();
     entries->queue = queue;
     removal = entries;
-    emptyQueue(entries);
+    readRemoval(entries);
 }
-void MusicAssistant::emptyAgain() {
-    if (const auto entries = ongoingRemoval())
-        entries->again = true;
-    else
-        clearUpcoming();
-}
-void MusicAssistant::emptyQueue(std::shared_ptr<Removal> entries) {
+void MusicAssistant::readRemoval(std::shared_ptr<Removal> entries) {
+    entries->reading = true;
+    entries->again = false;
+    // What the user added in the meantime joins the queue as it is.
+    const auto failed = [this, entries] {
+        entries->stopReading();
+        goOn();
+    };
     // The server can only empty the whole queue, which stops the playback. Removing what follows
     // keeps the current entry playing.
-    confirmQueue([this, entries](QJsonValue active) {
-        if (active["is_dynamic"].toBool()) {
-            emit settings.failure(
-                {ErrorKind::Playback, tr("This queue manages upcoming tracks automatically.")});
-            return;
-        }
-        readEntries(committedIndex(active) + 1, {}, [this, entries](QList<Entry> found) {
-            for (const auto &entry : found)
-                entries->ids << entry.id;
-            removeEntries(entries);
-        });
-    });
+    confirmQueue(
+        [this, entries, failed](QJsonValue active) {
+            if (active["is_dynamic"].toBool()) {
+                emit settings.failure(
+                    {ErrorKind::Playback, tr("This queue manages upcoming tracks automatically.")});
+                failed();
+                return;
+            }
+            readEntries(
+                committedIndex(active) + 1, {},
+                [this, entries](QList<Entry> found) {
+                    // Something else plays there since.
+                    if (!entries->reading)
+                        return;
+                    for (const auto &entry : found)
+                        entries->ids << entry.id;
+                    entries->reading = false;
+                    // What the user added in the meantime may join the queue now.
+                    goOn();
+                    removeEntries(entries);
+                },
+                failed);
+        },
+        failed);
 }
 void MusicAssistant::removeEntries(std::shared_ptr<Removal> entries) {
     while (!entries->ids.isEmpty() && entries->waiting < removalsAtOnce) {
@@ -1294,8 +1329,8 @@ void MusicAssistant::removeEntries(std::shared_ptr<Removal> entries) {
     }
     if (entries->waiting || entries->queue != queue)
         return;
-    if (std::exchange(entries->again, false))
-        emptyQueue(entries);
+    if (entries->again)
+        readRemoval(entries);
     else
         sync();
 }
@@ -1318,6 +1353,11 @@ void MusicAssistant::forgetEntries() {
 }
 void MusicAssistant::leaveQueue() {
     ++routeRevision;
+    // The entries of the queue are not read any more, so nothing waits for that.
+    if (const auto entries = removal.lock()) {
+        entries->stopReading();
+        goOn();
+    }
     ++edition;
     standing = {};
     listing = {};

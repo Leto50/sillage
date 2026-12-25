@@ -99,6 +99,10 @@ ApplicationWindow {
         id: mediaMenu
         windowContent: win.contentItem
     }
+    SelectionMenu {
+        id: selectionMenu
+        windowContent: win.contentItem
+    }
     OutputsMenu {
         id: outputsMenu
         windowContent: win.contentItem
@@ -165,6 +169,12 @@ ApplicationWindow {
         enabled: (n.list.searchable || n.canSearch) && win.windowShortcutsEnabled
         onActivated: n.list.searchable ? n.list.search() : win.openSearch()
     }
+    // Picks every song of the open list.
+    Shortcut {
+        sequence: "Ctrl+A"
+        enabled: n.picks.offered && win.windowShortcutsEnabled && !win.menuOpen
+        onActivated: selection.all(n.more)
+    }
     Shortcut {
         sequence: "Ctrl+L"
         enabled: n.canLyrics && win.windowShortcutsEnabled
@@ -209,7 +219,9 @@ ApplicationWindow {
                 search.dismiss();
                 return;
             }
-            if (n.list.searching)
+            if (n.picks.any)
+                n.picks.cancel();
+            else if (n.list.searching)
                 n.list.close();
             else
                 n.panel = false;
@@ -650,12 +662,24 @@ ApplicationWindow {
     ClickFocus {
         id: clicks
         rest: immersiveLoader.item as Item ?? stage
-        // The side buttons of a mouse.
+        // One tooltip serves the whole window. It shows names of the source as they are written.
+        Component.onCompleted: (ToolTip.toolTip.contentItem as Text).textFormat = Text.PlainText
+        // The side buttons of a mouse. A finger has none, and would go back with every tap.
         TapHandler {
             enabled: win.windowShortcutsEnabled && !win.menuOpen
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.BackButton | Qt.ForwardButton
             onTapped: (point, button) => n.back(button === Qt.ForwardButton)
         }
+    }
+    SongDrag {
+        id: songDrag
+        anchors.fill: parent
+        z: 2
+        visible: !win.immersive
+        page: content.item as Item
+        column: side
+        playlists: sideContent.playlists
     }
     property int step: 0
     function exercise() {

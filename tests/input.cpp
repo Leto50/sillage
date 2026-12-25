@@ -185,10 +185,11 @@ class InputTest : public QObject, private Shell {
             QTest::keyPress(window, held);
             for (int again = 0; again < 3; ++again)
                 hold(held);
-            QTRY_VERIFY(menuOpen());
+            // The space bar presses a button when it goes up.
+            QTRY_COMPARE(menuOpen(), held != Qt::Key_Space);
             hold(held);
             QTest::keyRelease(window, held);
-            QVERIFY(menuOpen());
+            QTRY_VERIFY(menuOpen());
             QCOMPARE(source->plays, 0);
             QCOMPARE(toggles(), 0);
             key(Qt::Key_Escape);
@@ -205,6 +206,47 @@ class InputTest : public QObject, private Shell {
             QTest::keyRelease(window, Qt::Key_Space);
             QCOMPARE(toggles(), before + 1);
         }
+    }
+
+    // The same on what the keyboard has reached: a song, its mark and a switch.
+    void heldOnAnItem() {
+        open();
+        album();
+        const auto press = [this](Qt::Key held, Qt::KeyboardModifiers with = {}) {
+            QTest::keyPress(window, held, with);
+            for (int again = 0; again < 3; ++again)
+                hold(held, with);
+            QTest::keyRelease(window, held, with);
+            QCoreApplication::processEvents();
+        };
+        int before = 0;
+        // The first row has the song that plays, which would pause and go on.
+        for (const auto held : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            QVERIFY(reach("mediaRow"));
+            press(held);
+            QCOMPARE(source->plays + toggles(), ++before);
+        }
+        QCOMPARE(source->plays, 2);
+        press(Qt::Key_Space, Qt::ControlModifier);
+        QCOMPARE(ui->selection.marked(), 1);
+        QCOMPARE(source->plays + toggles(), before);
+
+        visit("settings");
+        QTRY_VERIFY(item("settings-look"));
+        click(item("settings-look"));
+        QVERIFY(reach("toggle-showBackdrop"));
+        auto *toggle = window->activeFocusItem();
+        for (const auto held : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            const bool on = toggle->property("on").toBool();
+            press(held);
+            QCOMPARE(toggle->property("on").toBool(), !on);
+        }
+        // A text field still repeats its spaces.
+        auto *field = item("searchField");
+        click(field);
+        for (int again = 0; again < 3; ++again)
+            QTest::simulateEvent(window, true, Qt::Key_Space, Qt::NoModifier, " ", true);
+        QCOMPARE(field->property("text").toString(), "   ");
     }
 
     // A menu that the keyboard opened gives the outline back. After a click there is none.
@@ -333,6 +375,59 @@ class InputTest : public QObject, private Shell {
         clickAt({700, 400}, Qt::BackButton);
         QTRY_VERIFY(!menuOpen());
         QCOMPARE(page(), "albums");
+    }
+
+    // A finger does what a click does. It has no buttons, so it opens no menu and leaves no page.
+    // The list follows it from anywhere in a row, whether it is slow or quick.
+    void fingers() {
+        open();
+        album(60);
+        std::unique_ptr<QPointingDevice> screen(QTest::createTouchDevice());
+        const auto touch = [&](QPointF place, int steps = 0, int step = 0) {
+            auto at = place.toPoint();
+            QTest::touchEvent(window, screen.get()).press(1, at);
+            drawn(window);
+            for (; steps > 0; --steps) {
+                at.ry() -= step;
+                QTest::touchEvent(window, screen.get()).move(1, at);
+                drawn(window);
+            }
+            QTest::touchEvent(window, screen.get()).release(1, at);
+            QCoreApplication::processEvents();
+        };
+        auto *songs =
+            window->findChild<QObject *>("pageContent")->property("item").value<QQuickItem *>();
+        QVERIFY(songs);
+        const auto top = [&] { return songs->property("contentY").toDouble(); };
+        // The song in the middle of the page, always the same one.
+        const auto middle = [&] {
+            QQuickItem *row = nullptr;
+            songs->setProperty("contentY", 0);
+            QMetaObject::invokeMethod(songs, "itemAt", Q_RETURN_ARG(QQuickItem *, row),
+                                      Q_ARG(double, songs->width() / 2),
+                                      Q_ARG(double, songs->height() / 2));
+            return settled(row);
+        };
+        for (const int down : {4, 28, 52})
+            for (const auto &[steps, step] : {std::pair{40, 2}, {4, 30}}) {
+                const auto place = middle();
+                touch({place.center().x(), place.top() + down}, steps, step);
+                QVERIFY2(top() > 40, qPrintable(QString("%1, %2").arg(down).arg(step)));
+                QMetaObject::invokeMethod(songs, "cancelFlick");
+            }
+        QCOMPARE(source->plays, 0);
+        QCOMPARE(nav->property("page").toString(), "detail");
+
+        touch(middle().center());
+        QCOMPARE(source->plays, 1);
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "record");
+        visit("albums");
+        source->answer(Section::Albums, {{"other", "Other", "Artist", "", "album"}});
+        QTRY_VERIFY(item("albumCard"));
+        touch(settled(item("albumCard")).center());
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "other");
+        QVERIFY(!menuOpen());
+        QCOMPARE(source->plays, 1);
     }
 
     // The wheel changes the volume over its button and its slider. The source hears of it at a pace

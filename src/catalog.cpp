@@ -14,13 +14,13 @@ QString keyOf(const QVariant &item) {
 QString entryOf(const QVariant &item) {
     return item.toMap().value("entry").toString();
 }
-bool plays(const QVariant &item) {
-    const auto row = item.toMap();
-    const auto playable = row.value("playable");
-    return row.value("kind") == "track" && !row.value("key").toString().isEmpty() &&
+} // namespace
+
+bool Catalog::plays(const QVariantMap &song) {
+    const auto playable = song.value("playable");
+    return song.value("kind") == "track" && !song.value("key").toString().isEmpty() &&
            !(playable.typeId() == QMetaType::Bool && !playable.toBool());
 }
-} // namespace
 
 int Catalog::locate(const QStringList &keys, int number) const {
     int first = -1;
@@ -146,7 +146,7 @@ QVariantList Catalog::following(const QVariantMap &song, int row, int most) cons
     QVariantList songs;
     const auto take = [&](const QVariantList &rows, qsizetype from) {
         for (auto i = from; i < rows.size() && songs.size() < most; ++i)
-            if (plays(rows[i]))
+            if (plays(rows[i].toMap()))
                 songs << rows[i];
     };
     take(items, start);
@@ -160,13 +160,13 @@ QVariantMap Catalog::course(const QVariantMap &song, int row, int most) const {
     const auto next = [&](qsizetype place) {
         do
             ++place;
-        while (place < rows.size() && !plays(rows[place]));
+        while (place < rows.size() && !plays(rows[place].toMap()));
         return place;
     };
     QList<qsizetype> route;
     const int first = given ? -1 : rowOf(song, row);
     for (int i = first; i >= 0 && i < count(); ++i)
-        if (const auto place = places.isEmpty() ? i : places[i]; plays(rows[place]))
+        if (const auto place = places.isEmpty() ? i : places[i]; plays(rows[place].toMap()))
             route << place;
     if (route.isEmpty())
         return {{"songs", QVariantList{song}}, {"start", QString()}};
@@ -253,6 +253,7 @@ void Catalog::add(const QVariantList &page) {
     items.append(page);
     endInsertRows();
     emit countChanged();
+    emit rearranged();
 }
 
 void Catalog::refill(const QVariantList &rows) {
@@ -277,6 +278,7 @@ void Catalog::refill(const QVariantList &rows) {
     }
     if (previousCount != count())
         emit countChanged();
+    emit rearranged();
 }
 
 void Catalog::reconcile(const QVariantList &rows) {
@@ -337,6 +339,7 @@ void Catalog::reconcile(const QVariantList &rows) {
     }
     if (previousCount != count())
         emit countChanged();
+    emit rearranged();
 }
 
 void Catalog::measure() {
