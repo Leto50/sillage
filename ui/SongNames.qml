@@ -16,12 +16,15 @@ Item {
         required property string hint
         // The word ends where the column does.
         property bool ending: false
-        readonly property bool sorts: n.list.offers(order)
-        readonly property bool used: sorts && n.list.order === order
+        // It gives a playlist its own order back, and has nothing to do in that order.
+        readonly property bool own: order === Source.AsListed
+        readonly property bool sorts: n.list.offers(order) && (!own || n.list.order !== order)
+        readonly property bool used: !own && sorts && n.list.order === order
         readonly property bool pointed: hovered || visualFocus
         readonly property int arrow: 13
         height: T.tight ? 24 : 30
-        enabled: sorts
+        // The keyboard stays there once the order is back.
+        enabled: sorts || activeFocus
         focusPolicy: Qt.TabFocus
         objectName: "sortBy" + order
         onClicked: n.list.sort(order)
@@ -30,14 +33,18 @@ Item {
         Accessible.description: !used ? "" : n.list.reversed ? qsTr("Descending") : qsTr("Ascending")
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
+        ToolTip.visible: own && sorts && hovered
+        ToolTip.text: hint
+        ToolTip.delay: T.tooltipDelay
         Row {
             id: line
-            x: column.ending ? column.width - width : 0
+            x: column.ending ? column.width - width : column.own ? (column.width - width) / 2 : 0
             height: parent.height
             spacing: 3
             layoutDirection: column.ending ? Qt.RightToLeft : Qt.LeftToRight
             LabelText {
-                width: Math.min(implicitWidth, column.ending ? implicitWidth : column.width - column.arrow - line.spacing)
+                width: Math.min(implicitWidth, column.ending || column.own ? implicitWidth
+                    : column.width - column.arrow - line.spacing)
                 height: parent.height
                 text: column.text
                 color: column.used || column.pointed ? names.colors.text : names.colors.dim
@@ -51,6 +58,7 @@ Item {
             // The order in use, or the one that a click would give.
             Glyph {
                 objectName: "sortArrow"
+                visible: !column.own
                 anchors.verticalCenter: parent.verticalCenter
                 size: column.arrow
                 glyph: column.used && n.list.reversed ? "chevron-down" : "chevron-up"
@@ -73,6 +81,15 @@ Item {
             border.color: names.colors.focusRing
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
+    }
+    // Above the places in the playlist, with a little more room for the pointer.
+    Name {
+        visible: names.columns.number > 0
+        x: names.columns.pad - 6
+        width: names.columns.number + 12
+        order: Source.AsListed
+        text: "#"
+        hint: qsTr("Playlist order")
     }
     Name {
         x: names.columns.titleX
