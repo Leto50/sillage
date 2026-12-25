@@ -42,13 +42,8 @@ Item {
         enabled: portrait.cover?.picture.status === Image.Ready
         Accessible.name: qsTr("Enlarge the picture")
         onClicked: coverZoom.show(face, header.entry.art, header.round)
-        // A key that stays down counts once. It may have closed the picture just before.
-        Keys.onReturnPressed: event => enter(event)
-        Keys.onEnterPressed: event => enter(event)
-        function enter(event) {
-            if (!event.isAutoRepeat)
-                clicked();
-        }
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         Halo {
             y: 8

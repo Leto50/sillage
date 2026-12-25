@@ -3,6 +3,7 @@
 #include "catalog.h"
 #include "creditsengine.h"
 #include "discord.h"
+#include "heldkeys.h"
 #include "home.h"
 #include "lyricsengine.h"
 #include "playback.h"
@@ -47,7 +48,10 @@ class Interface {
         context->setContextProperty("playlistEditor", &editor);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
+        for (auto *window : engine.rootObjects())
+            window->installEventFilter(&heldKeys);
     }
+    HeldKeys heldKeys;
     Playback playback;
     LyricsEngine lyrics;
     // The current track and the track that a page inspects share requests and answers.

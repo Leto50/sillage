@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.6 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets DBus Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.6)
 add_library(core STATIC src/playback.cpp src/lyrics.cpp src/lyricsengine.cpp src/analysis.cpp src/analysisengine.cpp src/credits.cpp src/creditsengine.cpp src/system.cpp src/theme.cpp src/covertones.cpp src/mpris.cpp src/artwork.cpp
-  src/discordipc.cpp src/presence.cpp src/discord.cpp src/shelves.cpp src/home.cpp src/playlists.cpp src/arrangement.cpp src/catalog.cpp src/selection.cpp src/provider.h)
+  src/discordipc.cpp src/presence.cpp src/discord.cpp src/shelves.cpp src/home.cpp src/playlists.cpp src/arrangement.cpp src/catalog.cpp src/selection.cpp src/heldkeys.cpp src/provider.h)
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC Qt6::DBus Qt6::Network Qt6::Quick)
 # The application identifier is public. It names Sillage in the Discord profile.

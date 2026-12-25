@@ -114,17 +114,10 @@ Popup {
             large.keyed = false;
             large.close();
         }
-        // A key that stays down counts once. It may be the one that opened the picture.
-        Keys.onReturnPressed: event => leave(event)
-        Keys.onEnterPressed: event => leave(event)
-        Keys.onSpacePressed: event => {
-            if (!event.isAutoRepeat && n.canPlay)
-                n.cmd(Source.Toggle);
-        }
-        function leave(event) {
-            if (!event.isAutoRepeat)
-                large.close();
-        }
+        Keys.onReturnPressed: large.close()
+        Keys.onEnterPressed: large.close()
+        Keys.onSpacePressed: if (n.canPlay)
+            n.cmd(Source.Toggle)
         // The keys of the window do not reach it.
         PlayerKeys {
             free: large.visible

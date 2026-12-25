@@ -71,9 +71,9 @@ struct Shell {
         QCoreApplication::processEvents();
     }
     // The key is still down, so the desktop repeats it.
-    void hold(Qt::Key key) {
+    void hold(Qt::Key key, Qt::KeyboardModifiers modifiers = {}) {
         for (const bool press : {false, true})
-            QTest::simulateEvent(window, press, key, Qt::NoModifier, {}, true);
+            QTest::simulateEvent(window, press, key, modifiers, {}, true);
         QCoreApplication::processEvents();
     }
     bool menuOpen() const { return window->property("menuOpen").toBool(); }

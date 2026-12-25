@@ -185,10 +185,11 @@ class InputTest : public QObject, private Shell {
             QTest::keyPress(window, held);
             for (int again = 0; again < 3; ++again)
                 hold(held);
-            QTRY_VERIFY(menuOpen());
+            // The space bar presses a button when it goes up.
+            QTRY_COMPARE(menuOpen(), held != Qt::Key_Space);
             hold(held);
             QTest::keyRelease(window, held);
-            QVERIFY(menuOpen());
+            QTRY_VERIFY(menuOpen());
             QCOMPARE(source->plays, 0);
             QCOMPARE(toggles(), 0);
             key(Qt::Key_Escape);
@@ -205,6 +206,47 @@ class InputTest : public QObject, private Shell {
             QTest::keyRelease(window, Qt::Key_Space);
             QCOMPARE(toggles(), before + 1);
         }
+    }
+
+    // The same on what the keyboard has reached: a song, its mark and a switch.
+    void heldOnAnItem() {
+        open();
+        album();
+        const auto press = [this](Qt::Key held, Qt::KeyboardModifiers with = {}) {
+            QTest::keyPress(window, held, with);
+            for (int again = 0; again < 3; ++again)
+                hold(held, with);
+            QTest::keyRelease(window, held, with);
+            QCoreApplication::processEvents();
+        };
+        int before = 0;
+        // The first row has the song that plays, which would pause and go on.
+        for (const auto held : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            QVERIFY(reach("mediaRow"));
+            press(held);
+            QCOMPARE(source->plays + toggles(), ++before);
+        }
+        QCOMPARE(source->plays, 2);
+        press(Qt::Key_Space, Qt::ControlModifier);
+        QCOMPARE(ui->selection.marked(), 1);
+        QCOMPARE(source->plays + toggles(), before);
+
+        visit("settings");
+        QTRY_VERIFY(item("settings-look"));
+        click(item("settings-look"));
+        QVERIFY(reach("toggle-showBackdrop"));
+        auto *toggle = window->activeFocusItem();
+        for (const auto held : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            const bool on = toggle->property("on").toBool();
+            press(held);
+            QCOMPARE(toggle->property("on").toBool(), !on);
+        }
+        // A text field still repeats its spaces.
+        auto *field = item("searchField");
+        click(field);
+        for (int again = 0; again < 3; ++again)
+            QTest::simulateEvent(window, true, Qt::Key_Space, Qt::NoModifier, " ", true);
+        QCOMPARE(field->property("text").toString(), "   ");
     }
 
     // A menu that the keyboard opened gives the outline back. After a click there is none.
