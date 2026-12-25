@@ -187,9 +187,16 @@ class DragUiTest : public QObject, private Picking {
         const QPoint low(place.center().x(), place.bottom() - 4), high(low.x(), place.top() + 4);
         slide(from, low);
         QTRY_VERIFY(y() > 200);
-        // The playlist that arrives under the pointer is the one that would get the song.
-        QTRY_VERIFY(
-            !window->findChild<QObject *>("songDrag")->property("target").toMap().isEmpty());
+        // The playlist that arrives under the pointer is the one that would get the song. It shows
+        // whole, even where the end of the list cuts it.
+        const auto aimed = [&] {
+            const auto target =
+                window->findChild<QObject *>("songDrag")->property("target").toMap();
+            return target.isEmpty() ? nullptr : line(target["key"].toString());
+        };
+        QTRY_VERIFY(aimed() && aimed()->y() + aimed()->height() > y() + column->height() + 4);
+        QVERIFY(aimed()->property("lit").toBool());
+        QCOMPARE(aimed()->opacity(), 1);
         slide(low, high);
         QTRY_COMPARE(y(), column->property("originY").toDouble());
         QTRY_VERIFY(lit("shared") || dimmed("mine"));

@@ -230,7 +230,8 @@ ColumnLayout {
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             width: ListView.view.width
             height: column.playlistHeight
-            opacity: hovered || visualFocus ? 1 : T.whole(playlist, playlistList)
+            // Dragged songs stop the hovering.
+            opacity: hovered || visualFocus || songDrag.dragging && lit ? 1 : T.whole(playlist, playlistList)
             onVisualFocusChanged: if (visualFocus)
                 playlistList.positionViewAtIndex(index, ListView.Contain)
             verticalPadding: (height - coverSize) / 2
