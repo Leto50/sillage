@@ -392,19 +392,28 @@ void Playback::similar(int ticket, QString key) {
 bool Playback::canEnqueue() const {
     return supports(Feature::Queue) && canPlay() && source.canEnqueue();
 }
-void Playback::enqueue(QString key, bool next) {
+// There is a queue that takes something, or the user learns why not.
+bool Playback::requireQueue() {
     if (!require(Feature::Queue))
-        return;
+        return false;
     if (needsOutput() && device.id.isEmpty()) {
         emit failure({ErrorKind::Playback, tr("Choose an audio output.")});
-        return;
+        return false;
     }
     if (!source.canEnqueue()) {
         emit failure({ErrorKind::Unsupported, tr("Adding to this queue is unavailable.")});
-        return;
+        return false;
     }
-    if (!key.isEmpty())
+    return true;
+}
+void Playback::enqueue(QString key, bool next) {
+    if (requireQueue() && !key.isEmpty())
         source.enqueue(key, next);
+}
+void Playback::enqueueSongs(QStringList keys, bool next) {
+    keys.removeAll({});
+    if (requireQueue() && !keys.isEmpty())
+        source.enqueueSongs(keys, next);
 }
 void Playback::setVisible(bool shown) {
     visible = shown;

@@ -21,7 +21,7 @@ class MaPlaylists final : public QObject {
     void create(int ticket, const QString &name);
     void rename(int ticket, const QString &key, const QString &name);
     void add(int ticket, const QString &key, const QStringList &media);
-    void remove(int ticket, const PlaylistOccurrence &occurrence);
+    void remove(int ticket, const QList<PlaylistOccurrence> &rows);
     void erase(int ticket, const QString &key);
     void handle(const QString &name, const QString &id, const QJsonValue &data);
     void reset();

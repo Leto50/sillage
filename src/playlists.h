@@ -32,7 +32,8 @@ class PlaylistEditor final : public QObject {
     Q_INVOKABLE void create(QString name, QStringList media = {});
     Q_INVOKABLE void rename(QString key, QString name);
     Q_INVOKABLE void add(QString key, QString title, QStringList media);
-    Q_INVOKABLE void remove(QString playlist, QString entry, QString key);
+    // Rows of one playlist, each by its entry and its media. They leave it in one edit.
+    Q_INVOKABLE void remove(QString playlist, QStringList entries, QStringList media);
     Q_INVOKABLE void erase(QString key, QString title);
   signals:
     void changed();
@@ -50,8 +51,7 @@ class PlaylistEditor final : public QObject {
     struct Edit {
         Kind kind;
         QString key, title;
-        QStringList media;
-        QString entry;
+        QStringList media = {}, entries = {};
         // This playlist was just made for these tracks.
         bool fresh = false;
     };

@@ -5,6 +5,7 @@
 #include <QSet>
 #include <QUrl>
 #include <QVariant>
+#include <algorithm>
 #include <optional>
 struct MediaLink {
     QString key, title, kind;
@@ -322,6 +323,14 @@ class Provider : public QObject {
         play(keys.value(0, rest.key), keys.isEmpty() ? rest.start : QString(), false);
     }
     virtual void enqueue(QString key, bool next) = 0;
+    // Several songs at once, in this order: right after the current entry, or behind the others.
+    virtual void enqueueSongs(QStringList keys, bool next) {
+        // Each of them goes right after the current entry, so the last one goes first.
+        if (next)
+            std::ranges::reverse(keys);
+        for (const auto &key : std::as_const(keys))
+            enqueue(key, next);
+    }
     virtual void control(Action action, int value) = 0;
     virtual bool canEnqueue() const { return true; }
     virtual bool canSetPreference(Preference, const QString &) const { return false; }
@@ -375,8 +384,9 @@ class Provider : public QObject {
     virtual void createPlaylist(int, QString /*name*/) {}
     virtual void renamePlaylist(int, QString /*key*/, QString /*name*/) {}
     virtual void addToPlaylist(int, QString /*key*/, QStringList /*media*/) {}
-    // Must not remove anything when the playlist no longer holds this media there.
-    virtual void removeFromPlaylist(int, PlaylistOccurrence) {}
+    // Rows of one playlist, which leave it together. Must not remove any of them when the playlist
+    // no longer holds one of these media there.
+    virtual void removeFromPlaylist(int, QList<PlaylistOccurrence>) {}
     virtual void deletePlaylist(int, QString /*key*/) {}
 
   signals:

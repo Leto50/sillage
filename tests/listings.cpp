@@ -308,6 +308,120 @@ class ListingsTest : public QObject {
         QTest::qWait(50);
         QCOMPARE(server.of(playMedia).size(), 12);
     }
+    // Several songs join a queue at once and keep their order. Each request that plays next goes
+    // right after the current entry, so the last songs go first.
+    void songsThatJoin_data() {
+        QTest::addColumn<int>("schema");
+        QTest::addColumn<QJsonObject>("state");
+        QTest::addColumn<bool>("next");
+        QTest::addColumn<int>("count");
+        QTest::addColumn<QStringList>("parts");
+        const QJsonObject shuffled{{"shuffle_enabled", true}};
+        QTest::newRow("behind the others") << 65 << QJsonObject{} << false << 25
+                                           << QStringList{"add 0-9", "add 10-19", "add 20-24"};
+        QTest::newRow("next") << 65 << QJsonObject{} << true << 25
+                              << QStringList{"next 15-24", "next 5-14", "next 0-4"};
+        QTest::newRow("one song") << 65 << QJsonObject{} << true << 1 << QStringList{"next 0-0"};
+        // The older server keeps only the first song of a request in its place.
+        QTest::newRow("next, shuffled")
+            << 65 << shuffled << true << 3 << QStringList{"next 2-2", "next 1-1", "next 0-0"};
+        QTest::newRow("next, shuffled by a newer server")
+            << 133 << shuffled << true << 12 << QStringList{"next 2-11", "next 0-1"};
+        // Nothing plays that they could follow.
+        QTest::newRow("next, in an empty queue")
+            << 65 << QJsonObject{{"items", 0}} << true << 12 << QStringList{"add 0-9", "add 10-11"};
+        QTest::newRow("next, at the end of the queue") << 65 << QJsonObject{{"ended", true}} << true
+                                                       << 12 << QStringList{"add 0-9", "add 10-11"};
+    }
+    void songsThatJoin() {
+        QFETCH(int, schema);
+        QFETCH(QJsonObject, state);
+        QFETCH(bool, next);
+        QFETCH(int, count);
+        QFETCH(QStringList, parts);
+        Server server;
+        server.schema = schema;
+        const QJsonObject nowhere;
+        const bool ended = false;
+        addSpeaker(server, &nowhere, &ended);
+        server.answers.insert("player_queues/get_active_queue", [&](const QJsonObject &) {
+            QJsonObject queue{
+                {"queue_id", "speaker"}, {"state", "playing"}, {"items", 4}, {"current_index", 0}};
+            for (auto it = state.begin(); it != state.end(); ++it)
+                queue[it.key()] = it.value();
+            return queue;
+        });
+        server.answers.insert("player_queues/items", [](const QJsonObject &) {
+            return QJsonArray{QJsonObject{{"queue_item_id", "ours"}}};
+        });
+        server.answers.insert(playMedia, [](const QJsonObject &) { return QJsonValue(); });
+        Client client;
+        client.listen(server);
+        // The rights of the account come a little later, and the queue is read again then.
+        QTest::qWait(100);
+        QVERIFY(client.playback.state()["playing"].toBool());
+        QStringList songs;
+        for (int at = 0; at < count; ++at)
+            songs << "library://track/" + QString::number(at);
+        client.playback.enqueueSongs(songs, next);
+        QTRY_COMPARE(server.of(playMedia).size(), parts.size());
+        QTest::qWait(50);
+        QStringList sent;
+        for (const auto &request : server.of(playMedia)) {
+            const auto media = request["media"].toArray();
+            QCOMPARE(request["queue_id"].toString(), "speaker");
+            const auto first = songs.indexOf(media.first().toString());
+            for (qsizetype at = 0; at < media.size(); ++at)
+                QCOMPARE(media.at(at).toString(), songs[first + at]);
+            sent << QString("%1 %2-%3")
+                        .arg(request["option"].toString())
+                        .arg(first)
+                        .arg(first + media.size() - 1);
+        }
+        QCOMPARE(sent, parts);
+    }
+    void songsThatJoinAnotherTime() {
+        Server server;
+        const QJsonObject nowhere;
+        const bool ended = false;
+        addSpeaker(server, &nowhere, &ended);
+        server.answers.insert("player_queues/items", [](const QJsonObject &) {
+            return QJsonArray{QJsonObject{{"queue_item_id", "ours"}}};
+        });
+        // The server finds none of the first ten songs.
+        server.answers.insert(playMedia, [&](const QJsonObject &args) -> std::optional<QJsonValue> {
+            if (args["media"].toArray().contains("library://track/3"))
+                return std::nullopt;
+            return QJsonValue();
+        });
+        Client client;
+        client.listen(server);
+        int refusals = 0;
+        connect(&client.source.session, &Session::commandRejected, this,
+                [&](const QString &command) { refusals += command == playMedia; });
+        QStringList songs;
+        for (int at = 0; at < 25; ++at)
+            songs << "library://track/" + QString::number(at);
+        client.playback.enqueueSongs(songs, false);
+        QTRY_COMPARE(server.of(playMedia).size(), 3);
+        // The user learns why some are missing, and the others are there.
+        QCOMPARE(refusals, 1);
+        // An emptied queue takes songs again.
+        client.source.clearUpcoming();
+        client.playback.enqueueSongs(songs, false);
+        QTRY_COMPARE(server.of(playMedia).size(), 6);
+        // Another choice replaces the queue, so what was still to come does not join it.
+        client.playback.enqueueSongs(songs, false);
+        client.playback.play("library://album/40");
+        QTRY_VERIFY(server.of(playMedia).last()["option"] == "replace");
+        QTest::qWait(100);
+        QCOMPARE(server.of(playMedia).size(), 8);
+        // Nothing to add asks for nothing.
+        client.playback.enqueueSongs({}, true);
+        client.playback.enqueueSongs({""}, true);
+        QTest::qWait(50);
+        QCOMPARE(server.of(playMedia).size(), 8);
+    }
     // A part of the list may be on its way when the user empties the queue. It leaves with the
     // rest.
     void emptiedList() {

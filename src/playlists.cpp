@@ -106,25 +106,29 @@ void PlaylistEditor::listPage(int offset) {
 void PlaylistEditor::create(QString name, QStringList media) {
     name = tidy(name);
     if (canCreate() && !name.isEmpty())
-        submit({Kind::Create, {}, name, media, {}});
+        submit({Kind::Create, {}, name, media});
 }
 void PlaylistEditor::rename(QString key, QString name) {
     name = tidy(name);
     if (rights(key)["rename"].toBool() && !name.isEmpty())
-        submit({Kind::Rename, key, name, {}, {}});
+        submit({Kind::Rename, key, name});
 }
 void PlaylistEditor::add(QString key, QString title, QStringList media) {
     media.removeAll(QString());
     if (rights(key)["tracks"].toBool() && !media.isEmpty())
-        submit({Kind::Add, key, title, media, {}});
+        submit({Kind::Add, key, title, media});
 }
-void PlaylistEditor::remove(QString playlist, QString entry, QString key) {
-    if (canRemove(playlist, entry, key))
-        submit({Kind::Remove, playlist, {}, {key}, entry});
+void PlaylistEditor::remove(QString playlist, QStringList entries, QStringList media) {
+    if (entries.isEmpty() || entries.size() != media.size())
+        return;
+    for (qsizetype at = 0; at < entries.size(); ++at)
+        if (!canRemove(playlist, entries[at], media[at]))
+            return;
+    submit({Kind::Remove, playlist, {}, media, entries});
 }
 void PlaylistEditor::erase(QString key, QString title) {
     if (rights(key)["erase"].toBool())
-        submit({Kind::Erase, key, title, {}, {}});
+        submit({Kind::Erase, key, title});
 }
 void PlaylistEditor::submit(Edit edit) {
     edits.enqueue(std::move(edit));
@@ -145,9 +149,13 @@ void PlaylistEditor::run() {
     case Kind::Add:
         source.addToPlaylist(running, edit.key, edit.media);
         break;
-    case Kind::Remove:
-        source.removeFromPlaylist(running, {edit.key, edit.entry, edit.media.first()});
+    case Kind::Remove: {
+        QList<PlaylistOccurrence> rows;
+        for (qsizetype at = 0; at < edit.media.size(); ++at)
+            rows << PlaylistOccurrence{edit.key, edit.entries[at], edit.media[at]};
+        source.removeFromPlaylist(running, rows);
         break;
+    }
     case Kind::Erase:
         source.deletePlaylist(running, edit.key);
         break;
@@ -163,6 +171,7 @@ void PlaylistEditor::next() {
 }
 void PlaylistEditor::finish(const Media &playlist, int added) {
     const auto edit = edits.head();
+    const int media = int(edit.media.size());
     switch (edit.kind) {
     case Kind::Create:
         if (edit.media.isEmpty()) {
@@ -180,12 +189,16 @@ void PlaylistEditor::finish(const Media &playlist, int added) {
         return;
     case Kind::Add:
         next();
-        emit notice(added > 0 ? tr("Added to “%1”").arg(edit.title)
-                              : tr("Already in “%1”").arg(edit.title));
+        emit notice(added <= 0   ? tr("Already in “%1”").arg(edit.title)
+                    : media == 1 ? tr("Added to “%1”").arg(edit.title)
+                    : added < media
+                        ? tr("%1 of %2 tracks added to “%3”").arg(added).arg(media).arg(edit.title)
+                        : tr("%1 tracks added to “%2”").arg(added).arg(edit.title));
         return;
     case Kind::Remove:
         next();
-        emit notice(tr("Removed from the playlist"));
+        emit notice(media == 1 ? tr("Removed from the playlist")
+                               : tr("%1 tracks removed from the playlist").arg(media));
         return;
     case Kind::Erase:
         next();

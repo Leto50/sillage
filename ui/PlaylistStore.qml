@@ -95,7 +95,7 @@ QtObject {
         if (!canRemove(item))
             return;
         if (!demo) {
-            playlistEditor.remove(item.playlist, item.entry, item.key);
+            playlistEditor.remove(item.playlist, [item.entry], [item.key]);
             return;
         }
         keep(item.playlist, tracks({key: item.playlist, kind: "playlist"}).filter(row => row.entry !== item.entry));

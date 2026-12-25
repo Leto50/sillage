@@ -7,10 +7,9 @@
 
 namespace {
 const QString playMedia = "player_queues/play_media";
-// The server looks up every song of a request before it answers, and a music service lets it ask
-// only a few times per second. The other commands of the player wait meanwhile, so a list joins the
-// queue in small parts.
-constexpr int songsAtOnce = 10;
+// The first version of the server that keeps the songs of a request together when they play next.
+// In a shuffled queue, the earlier ones only do it for the first song.
+constexpr int keepsTogether = 133;
 } // namespace
 
 void MusicAssistant::play(QString key, QString start, bool shuffle) {
@@ -55,14 +54,17 @@ void MusicAssistant::playSongs(QStringList keys, Rest rest) {
     args["option"] = "replace";
     args["shuffle"] = false;
     session.request(playMedia, args,
-                    [=, this, target = queue, output = player, choice = ++choices](QJsonValue) {
+                    [=, this, target = queue, output = player, choice = ++choices,
+                     clearing = clearings](QJsonValue) {
                         if (!alone) {
                             nameNext(rest.key, choice);
                             return;
                         }
                         // An output in a group plays the queue of that group. When it was chosen
                         // just before the song, the server has named that queue in the meantime.
-                        addSongs({output == player ? queue : target, keys, choice, {}, rest});
+                        SongList list{output == player ? queue : target, keys, choice, clearing};
+                        list.rest = rest;
+                        addSongs(list);
                     });
 }
 
@@ -82,34 +84,41 @@ void MusicAssistant::addSongs(const SongList &list) {
                         const auto first = entries[0]["queue_item_id"].toString();
                         // Another client may have replaced or emptied the queue since.
                         const bool kept = list.first.isEmpty() || list.first == first;
-                        if (!first.isEmpty() && kept && wanted(list))
-                            addPart({list.queue, list.keys, list.choice, first, list.rest});
+                        if (first.isEmpty() || !kept || !wanted(list))
+                            return;
+                        auto same = list;
+                        same.first = first;
+                        addPart(same);
                     });
 }
 
 void MusicAssistant::addPart(const SongList &list) {
     // The rest of a playlist comes after the last song, all at once.
     const bool ending = list.keys.isEmpty();
-    // The server leaves out the songs that it cannot find. A part without any other one fails, and
-    // the next part may still have some.
-    const auto next = [this, list, ending] {
-        // The user emptied the queue while this part was on its way.
-        if (list.choice == choices && list.choice == emptied && list.queue == queue)
-            emptyAgain();
-        else
-            addSongs({list.queue, list.keys.mid(songsAtOnce), list.choice, list.first,
-                      ending ? Rest{} : list.rest});
-    };
-    const auto part = list.keys.first(qMin(songsAtOnce, int(list.keys.size())));
+    const auto size = qMin(qsizetype(list.atOnce), list.keys.size());
+    const auto part = list.next ? list.keys.last(size) : list.keys.first(size);
     auto args =
         ending ? restArgs(list.rest) : QJsonObject{{"media", QJsonArray::fromStringList(part)}};
     args["queue_id"] = list.queue;
-    args["option"] = "add";
+    args["option"] = list.next ? "next" : "add";
+    auto others = list;
+    others.keys = list.next ? list.keys.first(list.keys.size() - size) : list.keys.sliced(size);
+    if (ending)
+        others.rest = {};
+    // The server leaves out the songs that it cannot find. A part without any other one fails, and
+    // the next part may still have some.
+    const auto next = [this, others] {
+        // The user emptied the queue while this part was on its way.
+        if (others.choice == choices && others.clearing != clearings && others.queue == queue)
+            emptyAgain();
+        else
+            addSongs(others);
+    };
     session.request(playMedia, args, [next](QJsonValue) { next(); }, next, true);
 }
 
 bool MusicAssistant::wanted(const SongList &list) const {
-    return list.choice == choices && list.choice != emptied;
+    return list.choice == choices && list.clearing == clearings;
 }
 
 void MusicAssistant::enqueue(QString key, bool next) {
@@ -118,6 +127,17 @@ void MusicAssistant::enqueue(QString key, bool next) {
                                     {"media", album.key.isEmpty() ? key : album.key},
                                     {"option", next ? "next" : "add"}});
     });
+}
+
+void MusicAssistant::enqueueSongs(QStringList keys, bool next) {
+    if (keys.isEmpty())
+        return;
+    SongList list{queue, keys, choices, clearings};
+    // In an empty queue, or at the end of one, nothing plays that they could follow.
+    list.next = next && standing.size > 0 && !standing.ended;
+    if (list.next && standing.shuffled && session.schema < keepsTogether)
+        list.atOnce = 1;
+    addPart(list);
 }
 
 void MusicAssistant::learnName(const QString &address, const QString &key) {

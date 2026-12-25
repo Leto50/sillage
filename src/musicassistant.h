@@ -37,6 +37,7 @@ class MusicAssistant final : public Provider {
     void play(QString, QString, bool) override;
     void playSongs(QStringList keys, Rest rest = {}) override;
     void enqueue(QString, bool) override;
+    void enqueueSongs(QStringList keys, bool next) override;
     bool canEnqueue() const override;
     void control(Action, int) override;
     Media media(QJsonObject item) const;
@@ -69,8 +70,8 @@ class MusicAssistant final : public Provider {
         playlists.rename(ticket, key, name);
     }
     void addToPlaylist(int ticket, QString key, QStringList media) override;
-    void removeFromPlaylist(int ticket, PlaylistOccurrence occurrence) override {
-        playlists.remove(ticket, occurrence);
+    void removeFromPlaylist(int ticket, QList<PlaylistOccurrence> rows) override {
+        playlists.remove(ticket, rows);
     }
     void deletePlaylist(int ticket, QString key) override { playlists.erase(ticket, key); }
     // A recommendation entry with an action that Sillage supports, or nothing.
@@ -146,7 +147,7 @@ class MusicAssistant final : public Provider {
     // Where the playback stands in the queue, from its latest report.
     struct Standing {
         int index = -1, boundary = -1, size = 0;
-        bool editable = false, playable = false;
+        bool editable = false, playable = false, shuffled = false, ended = false;
     };
     Standing standing;
     // Entries listed on each side of the current one, unless the display needs more.
@@ -241,16 +242,23 @@ class MusicAssistant final : public Provider {
     void findWhole(const QString &key, std::function<void(WholeAlbum)> done);
     // Counts what the user chose to play. Only the latest choice may still change the queue.
     int choices = 0;
-    // The user emptied the queue after this choice, so its list no longer fills it.
-    int emptied = 0;
+    // Counts how often the user emptied the queue. What came before that no longer fills it.
+    int clearings = 0;
+    // The server looks up every song of a request before it answers, and a music service lets it
+    // ask only a few times per second. The other commands of the player wait meanwhile, so a list
+    // joins the queue in small parts.
+    static constexpr int songsAtOnce = 10;
     // Songs that still have to join a queue, whose first entry tells that it is the same one. The
-    // rest of a playlist may follow them.
+    // rest of a playlist may follow them. Those that play next come from the last one to the
+    // first, since each part goes right after the current entry.
     struct SongList {
         QString queue;
         QStringList keys;
-        int choice = 0;
-        QString first;
-        Rest rest;
+        int choice = 0, clearing = 0;
+        QString first = {};
+        Rest rest = {};
+        bool next = false;
+        int atOnce = songsAtOnce;
     };
     QJsonObject restArgs(const Rest &rest) const;
     void addSongs(const SongList &list);

@@ -167,28 +167,38 @@ void MaPlaylists::add(int ticket, const QString &key, const QStringList &media) 
         },
         refusal(ticket));
 }
-void MaPlaylists::remove(int ticket, const PlaylistOccurrence &occurrence) {
-    const auto id = facts.value(occurrence.playlist).id;
-    const int position = occurrence.entry.toInt();
-    // Positions are the only identity that the server offers. 2.11 compares the address itself,
-    // and 2.10 ignores it and removes whatever is there, so look right before removing.
+void MaPlaylists::remove(int ticket, const QList<PlaylistOccurrence> &rows) {
+    if (rows.isEmpty()) {
+        emit failed(ticket);
+        return;
+    }
+    const auto playlist = rows.first().playlist;
+    const auto id = facts.value(playlist).id;
+    // Positions are the only identity that the server offers. 2.11 compares the addresses itself,
+    // and 2.10 ignores them and removes whatever is there, so look right before removing.
     tracks(
         id, true,
-        [this, ticket, id, position, occurrence](QJsonArray rows) {
-            bool held = false;
-            for (qsizetype at = 0; at < rows.size() && !held; ++at)
-                held = positionAt(rows, at) == position && rows.at(at)["uri"] == occurrence.key;
-            stale.insert(occurrence.playlist);
-            if (!held) {
+        [this, ticket, id, playlist, rows](QJsonArray songs) {
+            QHash<int, QString> held;
+            for (qsizetype at = 0; at < songs.size(); ++at)
+                held.insert(positionAt(songs, at), songs.at(at)["uri"].toString());
+            const bool same = std::ranges::all_of(rows, [&](const PlaylistOccurrence &row) {
+                return held.value(row.entry.toInt()) == row.key;
+            });
+            stale.insert(playlist);
+            if (!same) {
                 emit problem(tr("This playlist changed in the meantime. Nothing was removed."));
                 emit failed(ticket);
                 return;
             }
+            QJsonArray positions, addresses;
+            for (const auto &row : rows) {
+                positions << row.entry.toInt();
+                addresses << row.key;
+            }
             session.request(
                 "music/playlists/remove_playlist_tracks",
-                {{"db_playlist_id", id},
-                 {"positions_to_remove", QJsonArray{position}},
-                 {"uris", QJsonArray{occurrence.key}}},
+                {{"db_playlist_id", id}, {"positions_to_remove", positions}, {"uris", addresses}},
                 [this, ticket](QJsonValue task) {
                     follow(
                         task, [this, ticket] { emit edited(ticket, {}, 0); },

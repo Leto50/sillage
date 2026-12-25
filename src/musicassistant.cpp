@@ -548,18 +548,19 @@ void MusicAssistant::sync() {
             if (numbersWanted && container.kind == "playlist")
                 readNumbers(container.key);
             const int place = numberOf(q["current_item"]);
+            const bool shuffled = q["shuffle_enabled"].toBool(), ended = q["ended"].toBool();
             emit timeline({state == "playing"  ? Transport::Playing
                            : state == "paused" ? Transport::Paused
                                                : Transport::Stopped,
                            repeat == "one"   ? Repeat::One
                            : repeat == "all" ? Repeat::All
                                              : Repeat::Off,
-                           q["shuffle_enabled"].toBool(), index, elapsed, current, container, place,
-                           place ? numbering.size : 0, q["ended"].toBool()});
+                           shuffled, index, elapsed, current, container, place,
+                           place ? numbering.size : 0, ended});
             const int size = q["items"].toInt();
             if (size != standing.size)
                 forgetEntries();
-            standing = {index, committedIndex(q), size, editable, playable};
+            standing = {index, committedIndex(q), size, editable, playable, shuffled, ended};
             // The server completes entries when they are about to play, so read those again. Others
             // change only with the queue itself.
             const int first = qMax(0, index - earlierLimit), last = index + 1 + upcomingLimit;
@@ -1246,7 +1247,7 @@ std::shared_ptr<MusicAssistant::Removal> MusicAssistant::ongoingRemoval() const 
 void MusicAssistant::clearUpcoming() {
     if (!canEditQueue(queue) || ongoingRemoval())
         return;
-    emptied = choices;
+    ++clearings;
     auto entries = std::make_shared<Removal>();
     entries->queue = queue;
     removal = entries;
