@@ -4,6 +4,7 @@ import QtQuick
 Rectangle {
     id: card
     objectName: "discordPreview"
+    property QtObject colors: parent?.colors ?? T
     readonly property var shown: discord.preview
     implicitHeight: Math.max(lines.height, picture.visible ? picture.height : 0) + 28
     radius: 14
@@ -13,7 +14,7 @@ Rectangle {
         width: parent.width
         visible: !!text
         textFormat: Text.PlainText
-        color: T.dim
+        color: card.colors.dim
         font.pixelSize: 13
     }
     Image {
@@ -53,7 +54,7 @@ Rectangle {
         Line {
             objectName: "discordPreviewDetails"
             text: card.shown.details
-            color: T.text
+            color: card.colors.text
             font.pixelSize: T.body
             font.weight: T.semibold
         }

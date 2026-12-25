@@ -17,6 +17,7 @@ Column {
     required property var items
     // The kind of all items, or nothing for a mixed shelf.
     required property string kind
+    required property QtObject colors
     // Saved horizontal positions, by shelf ID.
     property var rails: ({})
     readonly property string form: layout === "list" || layout === "grid" ? layout : "row"
@@ -73,6 +74,7 @@ Column {
         size: 17
         visible: shelf.form === "row" && shelf.status === "ready" && shelf.overflowing
         enabled: !!shelf.rail && !(direction < 0 ? shelf.rail.atXBeginning : shelf.rail.atXEnd)
+        colors: shelf.colors
         fill: T.bg.hslLightness > 0.5 ? Qt.rgba(1, 1, 1, 0.45) : Qt.alpha(T.bg, 0.26)
         glyph: direction < 0 ? "chevron-left" : "chevron-right"
         hint: direction < 0 ? qsTr("Previous") : qsTr("Next")
@@ -83,13 +85,13 @@ Column {
             radius: height / 2
             color: "transparent"
             border.width: T.border
-            border.color: Qt.alpha(T.text, 0.11)
+            border.color: Qt.alpha(shelf.colors.text, 0.11)
         }
     }
     RowLayout {
         width: parent.width
         height: Math.max(T.tight ? 27 : 32, implicitHeight)
-        spacing: T.tight ? 6 : 7
+        spacing: T.tight ? 8 : 10
         Item {
             id: labels
             Layout.fillWidth: true
@@ -101,6 +103,7 @@ Column {
                 id: heading
                 objectName: "shelfTitle"
                 width: Math.min(implicitWidth, labels.width)
+                color: shelf.colors.text
                 text: shelf.title
                 textFormat: Text.PlainText
                 font.pixelSize: T.shelfTitle
@@ -113,7 +116,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: T.border
                 height: T.body
-                color: Qt.alpha(T.text, 0.14)
+                color: Qt.alpha(shelf.colors.text, 0.14)
             }
             LabelText {
                 id: caption
@@ -125,7 +128,7 @@ Column {
                 // Provenance comes from the producer and is shown as given.
                 text: [shelf.subtitle, shelf.origin].filter(Boolean).join("  ·  ")
                 textFormat: Text.PlainText
-                color: T.dim
+                color: shelf.colors.dim
                 font.pixelSize: T.small
             }
         }
@@ -133,8 +136,9 @@ Column {
             objectName: "shelfMore"
             Layout.rightMargin: T.gap - 2
             visible: !!shelf.more && n.canBrowse && shelf.overflowing
+            colors: shelf.colors
             text: qsTr("See all")
-            tint: T.accent
+            tint: shelf.colors.mark
             font.pixelSize: T.cardCredit
             font.weight: Font.Medium
             onClicked: n.visit(shelf.more)
@@ -159,13 +163,14 @@ Column {
                 objectName: "shelfLoading"
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Loading…")
-                color: T.dim
+                color: shelf.colors.dim
             }
         }
     }
     Component {
         id: failure
         Retry {
+            colors: shelf.colors
             text: qsTr("This section could not be loaded.")
             onClicked: home.request(shelf.index)
         }
@@ -206,6 +211,7 @@ Column {
                     width: shelf.side
                     height: cards.height
                     lines: 1
+                    colors: shelf.colors
                     entry: modelData
                     place: ({list: shelf.items, row: index})
                     onClicked: n.open(entry, place)
@@ -216,6 +222,7 @@ Column {
                 StationCard {
                     required property var modelData
                     required property int index
+                    colors: shelf.colors
                     entry: modelData
                     compact: shelf.strip
                     lead: index === 0 && !compact
@@ -248,6 +255,7 @@ Column {
                     width: shelf.side
                     height: shelf.cardHeight
                     lines: 1
+                    colors: shelf.colors
                     entry: modelData
                     place: ({list: shelf.items, row: index})
                     onClicked: n.open(entry, place)
@@ -266,6 +274,7 @@ Column {
                 required property var modelData
                 required property int index
                 width: ListView.view.width
+                colors: shelf.colors
                 entry: modelData
                 alternate: index % 2 === 0
                 current: n.playsNow(entry.key)

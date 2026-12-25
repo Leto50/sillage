@@ -5,6 +5,7 @@ import QtQuick.Controls
 // in use, and says nothing of its own until it is typed in.
 Column {
     id: values
+    property QtObject colors: parent?.colors ?? T
     property bool open: false
     spacing: 8
 
@@ -27,6 +28,7 @@ Column {
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: "chevron-right"
+                color: values.colors.text
                 size: 16
                 rotation: values.open ? 90 : 0
                 Behavior on rotation {
@@ -40,6 +42,7 @@ Column {
             LabelText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: fold.text
+                color: values.colors.text
                 font.weight: Font.Medium
             }
         }
@@ -49,7 +52,7 @@ Column {
             color: "transparent"
             radius: T.radius
             border.width: fold.visualFocus ? T.focusWidth : 0
-            border.color: T.focusRing
+            border.color: values.colors.focusRing
         }
     }
 
@@ -70,9 +73,11 @@ Column {
             width: value.aside
             anchors.verticalCenter: parent.verticalCenter
             text: value.label
+            color: values.colors.text
         }
         Field {
             id: entry
+            colors: values.colors
             objectName: "input-" + value.key
             x: value.aside + 12
             width: parent.width - x
@@ -98,6 +103,7 @@ Column {
             // Takes what was typed. In an empty field, goes back to the value of the theme.
             ActionButton {
                 id: change
+                colors: values.colors
                 objectName: "apply-" + value.key
                 anchors.right: parent.right
                 anchors.rightMargin: 3
@@ -107,7 +113,7 @@ Column {
                 implicitHeight: 30
                 glyph: entry.text.trim() ? "check" : "rotate-ccw"
                 size: 15
-                tint: entry.text.trim() ? T.mark : hovered ? T.text : T.dim
+                tint: entry.text.trim() ? colors.mark : hovered ? colors.text : colors.dim
                 hint: entry.text.trim() ? qsTr("Apply") : qsTr("Use the value of the theme")
                 onClicked: value.apply()
             }

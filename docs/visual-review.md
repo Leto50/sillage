@@ -42,7 +42,7 @@ Each row names the visible elements first and the QML files that own them second
 | Selected control | `T.mark` uses `theme.litAccent` | Use `T.mark` for a toggled icon, heart or current mode. Preserve its state in the accessible label. |
 | Interactive colour | `T.accent` white, `T.ink` #111216 | Use this pair for filled primary actions. Keep the accent distinct from the selected-state role. |
 | Opaque surface and light overlay | `T.surface` #1d1e22, `T.shade` dark at 24% | Use a readable surface for menus and controls over sharp detail. Resolve the local theme first. |
-| Hover, border, groove | `T.hover` and `T.line` white at 10%, `T.groove` white at 28% | Hover, divider and unplayed range have separate roles even where values coincide. |
+| Hover, border, groove | `T.hover` and `T.line` white at 10%, `T.groove` white at 28% | `T.hover` is the ink of the text at 10% everywhere. Hover, divider and unplayed range have separate roles even where values coincide. |
 | Focus, disabled, destructive | `T.focusRing` white, `T.muted` 0.45, `T.danger` #ff7a70 | Preserve visible focus, disabled semantics and explicit destructive wording. Check contrast on light themes. |
 | Type | `T.family`, `T.small` 12, `T.body` 14, `T.heading` 22, `T.title` 38 | These are shared sizes. The card and queue derive intermediate sizes as described below. |
 | Density | Standard / compact values for `T.gap` 9 / 6, `T.pad` 18 / 12, `T.margin` 36 / 24, `T.row` 39 / 33, `T.track` 61 / 55, `T.icon` 18 / 16 | Use for rhythm and targets. Preserve current positions during component review. |
@@ -55,7 +55,7 @@ Each row names the visible elements first and the QML files that own them second
 | --- | --- | --- |
 | [ImmersiveCard](../ui/ImmersiveCard.qml) | Title `T.body + 4`, DemiBold. Credits `T.body`. Radius `2 × T.radius`. Title opacity 0.4 → 1 over `T.slow || T.fast`. | Current media identity. Fallback card fill uses local dark alpha 0.9 over artwork or 0.3 otherwise, with a 16% white edge. |
 | [ImmersivePlayer](../ui/ImmersivePlayer.qml) | Mode group radius `1.6 × T.radius`, controls `T.mark` or `T.dim`. Time and exit use `T.pill`. | Use the state language. Keep the 3.5 s idle delay, hidden cursor and resting card specific to fullscreen. |
-| [GlassButton](../ui/GlassButton.qml) | `T.pill`, `2 × T.border` focus ring, hover adds 0.2 alpha to a fill or uses `T.hover` over glass. | Single icon over artwork. The button alone does not render refraction. |
+| [GlassButton](../ui/GlassButton.qml) | `T.pill`, `2 × T.border` focus ring, `T.hover` over glass or, through `T.veiled`, over a fill. | Single icon over artwork. The button alone does not render refraction. [CoverButton](../ui/CoverButton.qml) does over a cover. |
 | [Track](../ui/Track.qml) and [ImmersiveQueue](../ui/ImmersiveQueue.qml) | Current title `T.body + 8`, next `T.body + 3`, both DemiBold. Cover starts at `T.track − T.gap` and grows by `1.5 × T.gap`. | Emphasis of current versus upcoming. Growth and distance fading depend on available space and browsing state. |
 | [ImmersiveLyrics](../ui/ImmersiveLyrics.qml) and [ImmersiveLine](../ui/ImmersiveLine.qml) | Fullscreen size bounded by `T.heading` and 74 px. Secondary size 70%. Resting scale 0.91, hovered 0.94, sung 1. Focus marker `3 × T.border`. | Timed lyrics only. Word highlighting needs supplied word boundaries. |
 | [ImmersiveArtwork](../ui/ImmersiveArtwork.qml), [soften](../shaders/soften.frag), [immersive](../shaders/immersive.frag) | Sharp artwork, soft palette, frosted copy, focus veil, directional dissolve and separately positioned glass panes. Track change uses InOutSine over `2 × T.slow` or `T.fast`. | Renderer and behaviour, not colour tokens. Use only where artwork supplies the background. Keep the continuous phase and focus veil specific to the scene. |
@@ -71,7 +71,7 @@ These tables are the plan drawn up before the mockups, with the component names 
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
 | Window, sidebar, page and top fade | Retain `T.bg` and `T.topShade`. The columns and the window around the page take their colours from `Theme::columnColors`. | Fullscreen has no sidebar or page frame. |
-| Page artwork and missing artwork | Start at phase zero of the fullscreen atmosphere. Use a 32 × 32 palette for detail pages and derive the fallback from the theme accent, reflection and background. | Keep captions readable while artwork is missing. Motion requires an explicit choice. |
+| Page artwork and missing artwork | Start at phase zero of the fullscreen atmosphere. Use a 32 × 32 palette of the cover of the page, or of the song in the player, and derive the fallback from the theme accent, reflection and background. | Keep captions readable while artwork is missing. Motion requires an explicit choice. |
 | Sidebar toggle, back, forward, refresh, close and expand | Adopt GlassButton on artwork, with `T.pill`, `T.icon`, `T.text`, `T.hover`, `2 × T.border` and `T.focusRing`. | Use the exit control as reference. On flat surfaces use ActionButton and `T.muted` when unavailable. |
 | Queue, lyrics and outputs in both toolbars | Adopt mode switch colours `T.dim` → `T.mark`. Use the same audio-lines, microphone and device glyphs at `T.icon`. | Show the open mode consistently. An active output device and an open output picker are different states. |
 | Home, library destinations and settings | Light the current row with `T.glassAccent`. Adopt the switcher's `T.mark` for its glyph and `T.text` for its label. In the light theme, fill the row with the accent under `T.glassInk`. Use a trace of `T.text` for pointer feedback. | Keep a persistent selection and a separate keyboard ring. |
@@ -92,7 +92,7 @@ These tables are the plan drawn up before the mockups, with the component names 
 | Arrows, see all, retry and create | Adopt `T.icon`, `T.row`, `T.dim` → `T.text`, `T.hover`, `T.focusRing`, `T.muted`. Use `T.accent` for text links. | Use the switcher's clear states. Do not mark one-shot actions as selected. |
 | Album, playlist and artist artwork | Shared Cover, `T.cardRadius` on cards and `T.radius` elsewhere, `T.line`, `T.border`, `T.slow`. Retain circular portraits, fallback glyph, `T.coverScale`, `T.fast`. | Use local artwork fade. |
 | Station artwork | Adopt the directional dissolve of the fullscreen artwork, towards a tint of the same image. | Text lies on the artwork. It stays white and readable in both themes. |
-| Card title, credits and actions | Adopt the hierarchy of the playback card with `T.cardTitle` in `T.semibold`, `T.cardCredit` in `T.dim` for credits. Use GlassButton on the cover for play and overflow. | Preserve artist links, keyboard discovery and the round focus outline on portraits. |
+| Card title, credits and actions | Adopt the hierarchy of the playback card with `T.cardTitle` in `T.semibold`, `T.cardCredit` in `T.dim` for credits. Use CoverButton on the cover for play and overflow. | Preserve artist links, keyboard discovery and the round focus outline on portraits. |
 | Album, artist and playlist detail | Retain title scale capped at `T.title`. Adopt `T.body` credits and `T.small` secondary metadata from the card and time labels. | Type, year, count and read-only state remain visible. Use Transport's play and shuffle glyphs. |
 | Track and search rows | Shared Track. Adopt queue hierarchy with `T.text` DemiBold title, `T.dim` credits, number and duration, `T.mark` current indicator. | Preserve row height, alternating rows where needed, numbered gutter, long-title tooltip and linked columns. |
 | Play, add, favorite, dislike, more | Adopt the card's play, heart, filled heart and ellipsis icons. Use `T.text`, `T.mark`, `T.hover`, `T.focusRing` and `T.tooltipDelay`. | Keep slots stable while revealing actions on hover or keyboard focus. Preserve capability checks. |
@@ -423,3 +423,26 @@ The three groups of the player are those of [section 11](#second-pass). A fixed 
 - Looked at the fixed player at the bottom and at the top, in both themes and densities, at 1892 × 1004, 1400 × 760, 1200 × 690, 939 × 1004 and 900 × 580, with navigation on either side or closed, beside the queue and the lyrics, under the menus, at the first start, and at display scales of 1.25 and 1.5. Also compared eleven covers at 100% tint in both themes.
 - Counted the levels of each colour in a gradient on Wayland, in a window without the frame of Qt: 32, 64 and 32 before, and at least 252 of 256 after.
 - Not checked: a Hyprland session with these changes, a physical HiDPI screen and other GPUs.
+
+## 13. Colours of the music, buttons and margins
+
+On 25 December 2026 the maintainer asked for a pointer feedback that suits the glass, for a page that follows the music, for some room between buttons, and for a margin on both sides of the page.
+
+| Before | Now |
+| --- | --- |
+| The pointer covered the glass below a button with an opaque disc in the colour `hover` of the theme, or lightened it, or changed its shape, depending on the button. | It lays one thin veil of ink over every button, and the glass stays visible. The surface behind an icon alone is round. |
+| The buttons over a cover were opaque discs. | They are made of the glass of the toolbar and show the cover, blurred. |
+| Home, the library, search and settings stayed in the colours of the theme. | A page without a picture of its own has the colours of the song in the player. |
+| The heart and the menu of the player touched each other, and so did other pairs. | At least 4 px separate two surfaces, or 3 at the compact density. In a narrow player, 2 px separate the play button from its neighbours, which show nothing at rest. |
+| With navigation closed or on the right, the page touched the left edge of the window. | The page keeps the same distance to both edges. |
+
+A pause leaves the colours of the page as they are, like the glass of the player. The columns still go back to the theme. **Page background from the cover** turns the colours of covers off for every page.
+
+### Verification
+
+- Ran the CTest suites with Qt 6.12.1. All passed. The new `glass_ui` suite is described in the [validation guide](validation.md#automated-checks).
+- Ran `glass_ui`, `pageGlassRendering`, `stationContrast`, `bandContrast` and `glassContrast` on the RTX 4060 Laptop GPU, on native Wayland in a headless gamescope. All passed.
+- Listed every button of 17 screens at 1892 × 1004 and 939 × 1004 with its place, before and after, and compared the distance between neighbours.
+- Looked at the home page, the library, a detail page of each kind, search, the four tabs of the settings, both panels and fullscreen in both themes, with navigation on either side, open or closed, and with the four players, at 1892 × 1004 and 939 × 1004.
+- Compared the resource use with that of the previous interface on the same graphics card, side by side for 12 seconds at 1892 × 1004. With the animated glass on the home page during playback, both took 10% of one core and 222 MiB of proportional memory. With the pointer resting on a card, they took 11%, and 216 against 218 MiB. While the home page scrolled under the pointer at 60 fps, one frame took 0.4 to 0.5 ms to render in both.
+- Not checked: a Hyprland session with these changes, a physical HiDPI screen and other GPUs. The pictures of the sections above still show the previous colours of these pages.

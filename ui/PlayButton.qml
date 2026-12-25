@@ -1,7 +1,7 @@
 import QtQuick
 
 // The round button over a picture. It plays what the picture stands for, or pauses it.
-GlassButton {
+CoverButton {
     id: button
     objectName: "playShortcut"
     required property var entry
@@ -9,9 +9,9 @@ GlassButton {
     // The pointer or the keyboard is on the card around it.
     property bool revealed: true
     readonly property bool held: n.isCurrent(entry)
-    property bool mediaTarget: true
     visible: n.canPlay && entry.playable !== false && (revealed || activeFocus)
-    fill: T.overlay
+    // Dark over a light fill, and light over a dark one.
+    ink: tint
     glyph: held ? n.toggleGlyph : "play"
     hint: held ? n.toggleHint : qsTr("Play now")
     onClicked: n.toggle(entry, place)

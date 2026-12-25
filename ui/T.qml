@@ -19,7 +19,16 @@ QtObject {
     readonly property real reflectionStrength: theme.reflectionStrength / 100
     readonly property bool solidColumns: theme.columnStyle === "solid"
     readonly property color surface: immersive ? "#1d1e22" : theme.surface
-    readonly property color hover: immersive ? Qt.rgba(1, 1, 1, 0.1) : theme.hover
+    // The pointer lays a thin veil of ink over a button, and the glass stays visible through it.
+    readonly property color hover: Qt.alpha(text, 0.1)
+    // The same veil over a button that has a fill of its own.
+    function veiled(fill, ink) {
+        const veil = 0.1, whole = veil + fill.a * (1 - veil);
+        const mixed = (above, below) => (above * veil + below * fill.a * (1 - veil)) / whole;
+        return Qt.rgba(mixed(ink.r, fill.r), mixed(ink.g, fill.g), mixed(ink.b, fill.b), whole);
+    }
+    // Behind a cover that has no picture.
+    readonly property color blank: immersive ? hover : theme.hover
     readonly property color line: immersive ? Qt.rgba(1, 1, 1, 0.1) : theme.border
     // Every second row of a list, the current row and the row under the pointer.
     readonly property color band: Qt.alpha(theme.text, 0.043)
@@ -44,7 +53,7 @@ QtObject {
         readonly property color text: roles.text
         readonly property color dim: roles.dim
         readonly property color focusRing: text
-        readonly property color hover: Qt.alpha(text, 0.10)
+        readonly property color hover: Qt.alpha(text, 0.1)
         readonly property color accent: text
         readonly property color mark: roles.mark
         readonly property color selection: Qt.alpha(mark, 0.14)
@@ -63,7 +72,7 @@ QtObject {
     }
     readonly property ArtworkInk onDark: ArtworkInk { roles: T.theme.darkGlass }
     readonly property ArtworkInk onLight: ArtworkInk { roles: T.theme.lightGlass }
-    // The page behind an album, an artist, a playlist or a song. It stays dark or light as the theme.
+    // A page in the colours of a cover. It stays dark or light as the theme.
     readonly property ArtworkInk tinted: ArtworkInk { roles: T.theme.pageInk }
     readonly property real pageLuminance: theme.pageLuminance
     // White ink on a dark ground.
@@ -107,6 +116,8 @@ QtObject {
     readonly property int gap: compact ? 6 : 9
     readonly property int pad: gap * 2
     readonly property int margin: gap * 4
+    // Between two buttons of one group.
+    readonly property int apart: compact ? 3 : 4
     readonly property int radius: 10
     // Browsing equivalents of the fullscreen card, mode group and round focus ring.
     readonly property int playerRadius: radius * 2

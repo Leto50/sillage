@@ -499,7 +499,7 @@ class ProviderTest : public QObject {
         })"));
         QTRY_COMPARE(changed.size(), 1);
         QTRY_COMPARE(stage->property("color").value<QColor>(), QColor("#112233"));
-        QCOMPARE(stage->x(), 0);
+        QCOMPARE(stage->x(), sidebar->x() - stage->x() - stage->width());
         QCOMPARE(sidebar->width(), 196);
         QCOMPARE(sidebar->x() + sidebar->width(), window->width());
         QVERIFY(dock->y() < stage->height() / 2);

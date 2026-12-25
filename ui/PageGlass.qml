@@ -3,9 +3,12 @@ import QtQuick
 Item {
     id: pane
     objectName: "pageGlass"
+    // The cover of the page itself.
     required property string art
-    // The page has a cover of its own, which may not be known yet.
+    // The page has one, which may not be known yet.
     property bool awaiting: false
+    // The cover of the song in the player. It colours every page that has no cover of its own.
+    property string playing: ""
     required property real radius
     readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software
         && GraphicsInfo.api !== GraphicsInfo.Null && GraphicsInfo.api !== GraphicsInfo.Unknown
@@ -53,38 +56,77 @@ Item {
         systemApp.setPreference("glassMode", "fixed");
     }
 
-    // Only the most recent cover can fade in. The one of the previous page stays under it until
-    // then, so that the bare theme does not flash between two covers.
-    readonly property string wanted: T.theme.showBackdrop ? art : ""
+    // Only the most recent cover can fade in. The previous one stays under it until then, so that the
+    // bare theme does not flash between two covers.
     property Backdrop front: first
     readonly property Backdrop back: front === first ? second : first
+    readonly property bool allowed: T.theme.showBackdrop
+    readonly property bool arrived: own.status === Image.Ready
+    readonly property bool expected: awaiting && !arrived && own.status !== Image.Error
+    // One song is gone, and the next one may come in a moment.
+    property bool between: false
     function change() {
-        const hold = !!wanted || awaiting && T.theme.showBackdrop;
+        // The colours stay for a moment rather than change twice in a row.
+        if (allowed && !arrived && patience.running && (expected || between))
+            return;
+        const wanted = !allowed ? "" : arrived ? art : playing;
         if (front.art !== wanted) {
-            if (hold)
-                patience.restart();
-            if (front.opacity >= 0.5)
+            if (front.opacity >= 0.5) {
+                front.settle();
                 front = back;
+            }
             front.load(wanted);
+            if (wanted && !front.hasPalette)
+                limit.restart();
         }
-        if (!hold) {
-            patience.stop();
+        if (!wanted)
             fall();
-        }
     }
     function fall() {
         hasPalette = false;
         back.retire();
     }
-    onAwaitingChanged: Qt.callLater(change)
-    onWantedChanged: Qt.callLater(change)
+    function wait() {
+        if (expected)
+            patience.restart();
+        Qt.callLater(change);
+    }
+    onArtChanged: wait()
+    onArrivedChanged: wait()
+    onExpectedChanged: wait()
+    onAllowedChanged: wait()
+    onPlayingChanged: {
+        between = !playing;
+        if (between)
+            patience.restart();
+        Qt.callLater(change);
+    }
     Component.onCompleted: change()
-    // Without a new cover by then, the page takes the colours of the theme.
+    // Without its own cover by then, the page takes the colours of what plays.
     Timer {
         id: patience
         objectName: "coverPatience"
         interval: 400
-        onTriggered: if (!pane.front.hasPalette) pane.fall()
+        onTriggered: {
+            pane.between = false;
+            pane.change();
+        }
+    }
+    // The colours of another song leave after this, even when no cover has come. A late one still
+    // fades in.
+    Timer {
+        id: limit
+        objectName: "coverLimit"
+        interval: 3000
+        onTriggered: if (pane.front.art && !pane.front.hasPalette) pane.fall()
+    }
+    // A backdrop takes the cover of the page once it is here. Qt shares the picture between the two.
+    Image {
+        id: own
+        visible: false
+        asynchronous: true
+        sourceSize: Qt.size(128, 128)
+        source: pane.allowed && pane.art ? player.artwork(pane.art, 128) : ""
     }
 
     Rectangle {
@@ -131,6 +173,11 @@ Item {
             fade.to = 1;
             fade.restart();
         }
+        // Another cover follows before this one is whole.
+        function settle() {
+            fade.stop();
+            opacity = 1;
+        }
         function retire() {
             fade.to = 0;
             fade.restart();
@@ -156,6 +203,7 @@ Item {
             asynchronous: true
             sourceSize: Qt.size(128, 128)
             source: sheet.art ? player.artwork(sheet.art, 128) : ""
+            onStatusChanged: if (status === Image.Error && pane.front === sheet) pane.fall()
         }
         // Average local colours once per cover. Mipmaps plus a positive LOD bias
         // would average the whole image before the shader could weight its colours.

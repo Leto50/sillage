@@ -116,6 +116,7 @@ GridView {
                 objectName: "createPlaylist"
                 // The sidebar has the same button beside its playlists.
                 visible: n.page === "playlists" && n.playlists.canCreate && !T.showSidebar
+                colors: grid.colors
                 pill: true
                 glyph: "plus"
                 text: qsTr("New playlist")

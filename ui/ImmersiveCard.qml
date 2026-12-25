@@ -64,6 +64,7 @@ Rectangle {
         Row {
             // The last icon aligns with the end of the progress bar.
             Layout.rightMargin: (T.icon - T.row) / 2
+            spacing: T.apart
             opacity: card.reveal
             ActionButton {
                 readonly property var preference: n.preference(n.now, false)

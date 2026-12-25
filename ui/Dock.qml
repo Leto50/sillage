@@ -82,37 +82,37 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: controls.side - Math.round(T.gap / 2)
             y: Math.round(controls.line - height / 2)
+            spacing: T.gap
             VolumeControl {
                 sliderWidth: controls.roomy ? T.dock + T.gap : Math.max(T.row, controls.width * 0.14 - T.margin)
             }
-            Item {
-                width: T.gap
-                height: 1
-            }
-            ActionButton {
-                id: speaker
-                objectName: "dockOutputs"
-                implicitWidth: controls.button
-                visible: n.canOutput
-                glyph: player.state.local ? "monitor" : "speaker"
-                active: player.state.local || outputsMenu.visible && outputsMenu.button === speaker
-                hint: player.state.device || qsTr("Audio output")
-                onClicked: outputsMenu.openFor(speaker, dock)
-                Connections {
-                    target: n
-                    enabled: speaker.visible
-                    function onOutputWanted(start) {
-                        outputsMenu.openFor(speaker, dock, start);
+            Row {
+                spacing: T.apart
+                ActionButton {
+                    id: speaker
+                    objectName: "dockOutputs"
+                    implicitWidth: controls.button
+                    visible: n.canOutput
+                    glyph: player.state.local ? "monitor" : "speaker"
+                    active: player.state.local || outputsMenu.visible && outputsMenu.button === speaker
+                    hint: player.state.device || qsTr("Audio output")
+                    onClicked: outputsMenu.openFor(speaker, dock)
+                    Connections {
+                        target: n
+                        enabled: speaker.visible
+                        function onOutputWanted(start) {
+                            outputsMenu.openFor(speaker, dock, start);
+                        }
                     }
                 }
-            }
-            GlassButton {
-                fill: "transparent"
-                implicitWidth: controls.button
-                objectName: "enterImmersive"
-                glyph: "expand"
-                hint: qsTr("Fullscreen player (F11)")
-                onClicked: win.enterImmersive()
+                GlassButton {
+                    fill: "transparent"
+                    implicitWidth: controls.button
+                    objectName: "enterImmersive"
+                    glyph: "expand"
+                    hint: qsTr("Fullscreen player (F11)")
+                    onClicked: win.enterImmersive()
+                }
             }
         }
     }

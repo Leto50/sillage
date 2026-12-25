@@ -4,6 +4,7 @@ import QtQuick
 // every subject shares. A narrow page puts them below the name.
 Item {
     id: row
+    property QtObject colors: parent?.colors ?? T
     property string name: ""
     property string note: ""
     default property alias choices: body.data
@@ -21,6 +22,7 @@ Item {
             width: parent.width
             visible: !!text
             text: row.name
+            color: row.colors.text
             wrapMode: Text.Wrap
             font.pixelSize: 16
             font.weight: T.semibold
@@ -32,12 +34,13 @@ Item {
             text: row.note
             wrapMode: Text.Wrap
             lineHeight: 1.1
-            color: T.dim
+            color: row.colors.dim
             font.pixelSize: 13
         }
     }
     Column {
         id: body
+        readonly property QtObject colors: row.colors
         x: row.slim ? 0 : row.aside + row.gutter
         y: row.slim && head.height ? head.height + 13 : 0
         width: row.width - x

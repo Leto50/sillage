@@ -2,6 +2,7 @@ import QtQuick
 
 // Where the player and navigation stand, and how much room everything takes.
 SettingsTab {
+    id: page
     SettingRow {
         name: qsTr("Player")
         note: qsTr("Its shape and its place.")
@@ -70,6 +71,7 @@ SettingsTab {
     // The progress of a song, a third of the way through.
     component Strand: Rectangle {
         id: strand
+        readonly property QtObject colors: page.colors
         // Whether it shows the loudness of the song.
         property var look: false
         readonly property real played: 0.36
@@ -91,12 +93,12 @@ SettingsTab {
                 width: parent.width
                 height: T.sliderWidth
                 radius: height / 2
-                color: T.groove
+                color: strand.colors.groove
                 Rectangle {
                     width: parent.width * strand.played
                     height: parent.height
                     radius: parent.radius
-                    color: T.text
+                    color: strand.colors.text
                     Rectangle {
                         anchors.right: parent.right
                         anchors.rightMargin: -width / 2
@@ -104,7 +106,7 @@ SettingsTab {
                         width: T.small
                         height: width
                         radius: width / 2
-                        color: T.text
+                        color: strand.colors.text
                     }
                 }
             }
@@ -118,7 +120,8 @@ SettingsTab {
                 gap: 2
                 rounded: true
                 progress: strand.played
-                base: Qt.alpha(T.text, 0.36)
+                base: Qt.alpha(strand.colors.text, 0.36)
+                fill: strand.colors.text
                 // Three swells with a beat on top, fading in and out.
                 values: visible ? Array.from({length: slots}, (bar, index) => {
                     const place = index / slots;

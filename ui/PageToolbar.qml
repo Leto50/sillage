@@ -64,7 +64,7 @@ Item {
             id: row
             x: 2 * T.border
             y: x
-            spacing: 2 * T.border
+            spacing: T.apart
         }
     }
 

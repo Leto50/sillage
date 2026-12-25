@@ -196,6 +196,13 @@ if(BUILD_TESTING)
   qt_add_resources(origins_test origins_interface PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${common_resources})
   add_test(NAME origins_ui COMMAND origins_test)
   set_tests_properties(origins_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-origins-ui" TIMEOUT 60 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
+  # The glass of a page: its colours, its margins and its buttons.
+  qt_add_executable(glass_test tests/glass.cpp)
+  qt_add_shaders(glass_test glass_rounded PREFIX "/" FILES ${player_shaders})
+  target_link_libraries(glass_test PRIVATE core Qt6::Test Qt6::QuickControls2 Qt6::Svg)
+  qt_add_resources(glass_test glass_interface PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${common_resources})
+  add_test(NAME glass_ui COMMAND glass_test)
+  set_tests_properties(glass_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-glass-ui" TIMEOUT 60 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
   # Several songs at once: picking them, and their menu.
   qt_add_executable(selection_ui_test tests/selection_ui.cpp)
   qt_add_shaders(selection_ui_test selection_rounded PREFIX "/" FILES ${player_shaders})

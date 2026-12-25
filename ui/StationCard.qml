@@ -7,6 +7,7 @@ import QtQuick.Layouts
 Button {
     id: card
     objectName: "stationCard"
+    property QtObject colors: T
     required property var entry
     required property bool compact
     required property bool lead
@@ -46,7 +47,7 @@ Button {
             visible: card.visualFocus
             radius: card.corner
             color: "transparent"
-            border.color: T.focusRing
+            border.color: card.colors.focusRing
             border.width: T.focusWidth
         }
     }
@@ -70,13 +71,14 @@ Button {
             spacing: T.gap
             PlayButton {
                 entry: card.entry
+                below: card.background
                 revealed: !card.compact && !card.lead && card.playable && card.reveal
                 focusPolicy: Qt.NoFocus
             }
-            MediaActions {
+            CoverMenu {
                 entry: card.entry
-                reveal: card.reveal
-                overArt: true
+                below: card.background
+                revealed: card.reveal
             }
         }
     }

@@ -11,6 +11,7 @@ MediaCard {
     implicitHeight: T.bandHeight
 
     StationArt {
+        id: art
         anchors.fill: parent
         art: card.entry.art || ""
         form: StationArt.Band
@@ -88,10 +89,10 @@ MediaCard {
             fill: T.onDark.text
             tint: T.onLight.text
         }
-        MediaActions {
+        CoverMenu {
             entry: card.entry
-            overArt: true
-            reveal: card.revealed
+            below: art
+            revealed: card.revealed
         }
     }
 }

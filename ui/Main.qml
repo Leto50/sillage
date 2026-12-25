@@ -382,9 +382,12 @@ ApplicationWindow {
         id: stage
         objectName: "stage"
         visible: !win.immersive
-        x: T.sidebarRight ? 0 : side.width
+        // The frame of the window shows on both sides of the page, except beside navigation on the
+        // left.
+        readonly property int indent: Math.round(T.gap * (T.sidebarRight ? 1 : 1 - side.reveal))
+        x: (T.sidebarRight ? 0 : side.width) + indent
         y: win.shellTop + win.pageAbove
-        width: parent.width - side.width - T.gap - panel.reservedWidth
+        width: parent.width - side.width - indent - T.gap - panel.reservedWidth
         height: win.shellHeight - win.pageAbove - win.pageBelow
         radius: T.radius * 1.6
         color: T.bg
@@ -398,10 +401,11 @@ ApplicationWindow {
                 id: pane
                 anchors.fill: parent
                 radius: stage.radius
-                // Only the subject of a detail page owns artwork. Lists have no cover.
+                // Only the subject of a detail page owns artwork. The others follow the music.
                 art: n.page === "detail" ? (content.item as ArtistPage)?.backdrop ?? n.backdrop
                     : n.page === "track" ? (content.item as TrackDetail)?.entry.art || "" : ""
                 awaiting: n.page === "detail" || n.page === "track"
+                playing: n.now.art || ""
             }
             Loader {
                 id: content
@@ -521,8 +525,8 @@ ApplicationWindow {
         x: T.fixed ? 0 : stage.x + Math.round((stage.width - width) / 2)
         y: T.fixed ? (T.playerTop ? 0 : win.height - height)
                    : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
-        width: T.fixed ? win.width : win.width - side.railWidth - T.gap - T.margin * 2
-            - Math.round(Math.round(panel.fullWidth) * panel.beside)
+        width: T.fixed ? win.width : win.width - side.railWidth - T.gap * (T.sidebarRight ? 2 : 1)
+            - T.margin * 2 - Math.round(Math.round(panel.fullWidth) * panel.beside)
         height: T.dock
         sourceComponent: win.playbackControls
     }
@@ -610,7 +614,7 @@ ApplicationWindow {
     }
     Component {
         id: homePage
-        HomePage {}
+        HomePage { colors: pane.colors }
     }
     Component {
         id: tracks

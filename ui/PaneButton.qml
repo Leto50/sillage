@@ -7,21 +7,25 @@ ActionButton {
     property bool clear: false
     property bool bare: false
     pill: true
+    ground: bare ? Qt.alpha(colors.text, 0) : colors.shade
     background: Rectangle {
         id: pane
         readonly property bool pale: T.pageLuminance > 0
         readonly property color light: Qt.rgba(1, 1, 1, 1)
-        readonly property real more: button.hovered ? pale ? 0.1 : 0.07 : 0
+        function clear(share) {
+            const rest = Qt.alpha(light, share);
+            return button.hovered ? T.veiled(rest, button.ink) : rest;
+        }
         radius: T.pill
-        color: button.hovered ? button.colors.hover : button.bare ? "transparent" : button.colors.shade
+        color: button.paint
         gradient: button.clear ? glass : null
         border.width: button.visualFocus ? T.focusWidth : button.bare && !button.clear ? 0 : T.border
         border.color: button.visualFocus ? button.colors.focusRing
             : button.clear && !pale ? Qt.alpha(light, 0.17) : button.colors.hair
         Gradient {
             id: glass
-            GradientStop { position: 0; color: Qt.alpha(pane.light, (pane.pale ? 0.85 : 0.18) + pane.more) }
-            GradientStop { position: 1; color: Qt.alpha(pane.light, (pane.pale ? 0.58 : 0.08) + pane.more) }
+            GradientStop { position: 0; color: pane.clear(pane.pale ? 0.85 : 0.18) }
+            GradientStop { position: 1; color: pane.clear(pane.pale ? 0.58 : 0.08) }
         }
     }
 }

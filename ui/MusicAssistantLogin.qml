@@ -4,6 +4,7 @@ import QtQuick
 // and the settings show it to change the connection.
 Column {
     id: form
+    property QtObject colors: parent?.colors ?? T
     property bool welcome: true
     // Whether the connection can stay as it is.
     property bool optional: false
@@ -25,10 +26,11 @@ Column {
         text: qsTr("Connect your library with the address of the server and a token created in your Music Assistant profile.")
         wrapMode: Text.Wrap
         lineHeight: 1.1
-        color: T.dim
+        color: form.colors.dim
     }
     Field {
         id: server
+        colors: form.colors
         objectName: "serverAddress"
         width: parent.width
         text: sourceSession.address
@@ -38,6 +40,7 @@ Column {
     }
     Field {
         id: token
+        colors: form.colors
         objectName: "serverToken"
         width: parent.width
         placeholderText: qsTr("Personal access token")
@@ -70,6 +73,7 @@ Column {
         }
         PaneButton {
             objectName: "cancelConnection"
+            colors: form.colors
             visible: form.optional
             bare: true
             text: qsTr("Cancel")
@@ -84,7 +88,7 @@ Column {
         topPadding: 3
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        color: T.dim
+        color: form.colors.dim
         font.pixelSize: 13
         text: sourceSession.configured ? sourceSession.status : " "
     }
@@ -95,7 +99,7 @@ Column {
         width: parent.width
         horizontalAlignment: form.welcome ? Text.AlignHCenter : Text.AlignLeft
         wrapMode: Text.Wrap
-        color: T.dim
+        color: form.colors.dim
         font.pixelSize: 13
         text: qsTr("HTTP sends the token in clear text. Use HTTPS or a local network that you trust.")
     }

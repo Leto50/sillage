@@ -214,6 +214,7 @@ Item {
         Row {
             id: switches
             anchors.centerIn: parent
+            spacing: T.apart
             ActionButton {
                 objectName: "immersiveQueueButton"
                 visible: n.canQueue

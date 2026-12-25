@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 
 // The cover of a card. It plays, pauses or shows a menu at once while the pointer or the keyboard is
 // there.
@@ -37,7 +36,7 @@ Item {
         border.width: T.focusWidth
         border.color: face.card.colors.focusRing
     }
-    RowLayout {
+    Row {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: T.gap
@@ -45,13 +44,14 @@ Item {
         PlayButton {
             entry: face.card.entry
             place: face.card.place
+            below: cover
             revealed: face.card.revealed
         }
-        MediaActions {
+        CoverMenu {
             entry: face.card.entry
             place: face.card.place
-            overArt: true
-            reveal: face.card.revealed
+            below: cover
+            revealed: face.card.revealed
         }
     }
 }

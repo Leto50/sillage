@@ -10,7 +10,9 @@ Dans l’onglet **Appearance**, choisissez le thème sombre, clair ou personnali
 
 **Columns** règle la navigation et le panneau latéral ouvert. Le verre satiné (**Satin glass**) ajoute un dégradé discret, qui s’estompe autour de la page. Les colonnes unies (**Solid**) reprennent la couleur **Columns** de **Font and colors**. Le style ambre et bleu (**Amber and blue**) fait davantage ressortir les deux couleurs. Par défaut, le verre associe l’ambre `#fea82f` au bleu `#2f85fe`. Modifiez **Accent** et **Reflection** dans **Font and colors** pour choisir votre palette. **Tint** dose la teinte des colonnes, de la page et de la lumière d’un lecteur fixe. **Reflection**, parmi les options du verre, règle la présence de la seconde couleur sur la page.
 
-Lorsque **Page background from the cover** est activé, **Columns in the colors of what plays** teinte les dégradés avec les deux couleurs dominantes de la pochette du morceau en lecture. Elles prennent la place de l’accent et du reflet. En pause ou sans pochette, les colonnes retrouvent les couleurs du thème. Pour conserver ces couleurs pendant la lecture, désactivez cette option. La page d’un album peut toujours reprendre sa propre illustration.
+**Page background from the cover** donne à une page les couleurs de sa propre pochette. Une page qui n’en a pas, comme l’accueil, prend celles du morceau dans le lecteur, même en pause. Quand le lecteur est vide, elle a les couleurs du thème.
+
+Lorsque ce réglage est activé, **Columns in the colors of what plays** teinte les dégradés avec les deux couleurs dominantes de la pochette du morceau en lecture. Elles prennent la place de l’accent et du reflet. En pause ou sans pochette, les colonnes retrouvent les couleurs du thème. Pour conserver ces couleurs pendant la lecture, désactivez cette option. Les pages suivent toujours les pochettes.
 
 **Pattern** règle le motif du verre central indépendamment des colonnes.
 
@@ -51,7 +53,7 @@ Le fichier contient un objet JSON plat de 64 Kio maximum. Les clés facultatives
 | `progressStyle` | `bar`, `waveform`. La forme d’onde exige une enveloppe fournie par la source et revient sinon à la barre |
 | `blur`, `showBackdrop` | Booléens JSON, activés par défaut |
 | `font` | Famille installée aux dimensions adaptées, 80 caractères maximum. Noto Sans ou police du système par défaut |
-| `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Couleurs Qt opaques héritées de la palette de base |
+| `background`, `sidebar`, `surface`, `hover`, `border`, `text`, `secondary`, `accent`, `onAccent`, `focus` | Couleurs Qt opaques héritées de la palette de base. `hover` remplit les pochettes sans image et, dans un thème clair, les colonnes |
 
 Sillage vérifie le contraste du texte et de l’accent sur les surfaces et le fond illustré (4,5:1), du focus (3:1) et du texte sur l’accent (4,5:1). Il corrige les couleurs incompatibles et signale les valeurs refusées dans les réglages et sur la sortie d’erreur. Un fichier invalide ou incompatible rétablit les valeurs intégrées. Aucun thème ne peut charger de code, de QML, de fichier de police ou de ressource distante.
 
