@@ -86,6 +86,52 @@ class InputTest : public QObject, private Shell {
         QVERIFY(free());
     }
 
+    // Return leaves the search of a library before the source has answered. The keyboard waits in
+    // the field for the songs found, and nothing of what the page still shows plays.
+    void listSearchLetsGo() {
+        open();
+        source->finds = {Section::Tracks};
+        const auto answer = [this](const QString &key) {
+            emit source->results(source->lastTicket, {{key, key, "Artist", "", "track", 60}},
+                                 false);
+            drawn(window);
+        };
+        const auto type = [this](const QString &text) {
+            for (const QChar letter : text)
+                QTest::keyClick(window, letter.toLatin1());
+        };
+        visit("tracks");
+        QTRY_COMPARE(source->requests.last(), Section::Tracks);
+        answer("before");
+        QTRY_VERIFY(item("mediaRow"));
+        key(Qt::Key_F, Qt::ControlModifier);
+        auto *field = item("listSearchField");
+        QVERIFY(field && field->hasActiveFocus());
+        type("found");
+        for (const auto early : {Qt::Key_Return, Qt::Key_Return, Qt::Key_Down})
+            key(early);
+        QCOMPARE(source->lastQuery, "found");
+        QVERIFY(field->hasActiveFocus());
+        answer("found");
+        QTRY_VERIFY(!field->hasActiveFocus());
+        QCOMPARE(source->plays, 0);
+        key(Qt::Key_Return);
+        QCOMPARE(source->songs, QStringList{"found"});
+
+        // The keyboard stays with a user who goes on typing, and with one who went elsewhere.
+        key(Qt::Key_F, Qt::ControlModifier);
+        type("a");
+        key(Qt::Key_Return);
+        type("b");
+        answer("other");
+        QVERIFY(field->hasActiveFocus());
+        key(Qt::Key_Return);
+        QCOMPARE(source->lastQuery, "ab");
+        clickAt({item("stage")->mapToScene({}).x() + 300, 100});
+        answer("late");
+        QVERIFY(free());
+    }
+
     // Whatever is clicked works, and keeps neither the focus nor an outline.
     void clickedControls() {
         open();

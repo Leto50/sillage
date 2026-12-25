@@ -110,7 +110,8 @@ void MusicAssistant::browseLibrary(int ticket, Section section, const QString &q
             const bool more = rows.size() == most;
             if (words.isEmpty() || more || offset > 0)
                 publish(rows, more);
-            else if (words.size() == 1)
+            // Signs part a word for Sillage only: "don´t". The server has looked for it already.
+            else if (words.size() == 1 || !query.simplified().contains(' '))
                 publish(inOrder(rows, sorting), false);
             else
                 findWords(section, args, query, rows, [=](const QList<Media> &found) {

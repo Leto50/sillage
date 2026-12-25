@@ -266,7 +266,7 @@ Who does the work depends on who holds the list:
 
 `Catalog` keeps the list as its source gave it. `total` counts it, `count` counts the rows that the page shows, and an update of the list is sorted and searched again. In another order each row stays where it is and shows another song, so a playlist of 5,000 songs changes at once and creates no row. `Arrangement` compares names by the rules of the user's language, with numbers by their value and without the signs before the first letter. Songs that tie keep the order of the list, and those without a name or a time come last in both directions.
 
-A library waits for a pause of 300 ms in the typing. Its rows stay until the answer arrives, and the arrow answers the click at once. When the source refuses, the arrow goes back to the order that the rows are in.
+A library waits for a pause of 300 ms in the typing. Its rows stay until the answer arrives, and the arrow answers the click at once. When the source refuses, the arrow goes back to the order that the rows are in, which is also the one of the next visit. Return and Down lead from the field to the first song found. When they come before the answer, the keyboard waits in the field, because the rows on the page are not the ones that the user asked for. It follows once they are there, unless the user goes on typing or goes somewhere else.
 
 A source may also sort playlists, with `canSort` for `Section::Detail`. Sillage then sorts the playlist by itself at once and asks the source for the same order. What the source answers takes the place of its own if it holds the same songs, because the source goes on with the playlist by itself and may put a few names elsewhere. What plays next is what the page shows either way. See [playing](#playing).
 
@@ -278,7 +278,7 @@ A source may also sort playlists, with `canSort` for `Section::Detail`. Sillage 
 
 - `{page: true}` is the rest of the open album, through `Playback::play` with the song to start from.
 - `{list, row}` is the rest of a list, such as the songs of the library or the top tracks of an artist, through `Playback::playSongs`. A queue gets at most 100 songs of a list.
-- `{page: true, list, row}` is the open playlist, as the page shows it. In its own order, or in one that its source found, the source goes on with the playlist by itself from that song and stays its origin. In an order that only Sillage knows, the next 100 songs play one by one.
+- `{page: true, list, row}` is the open playlist, as the page shows it. In its own order, or in one that its source found, the source goes on with the playlist by itself from that song and stays its origin. In an order that only Sillage knows, the next 100 songs play one by one. A radio in the playlist plays alone.
 - Without a place, the song plays alone, as from a search result. The source decides what comes after it. By default, Music Assistant 2.11 goes on with songs of its own choice, and always plays what Sillage adds before them.
 
 After a search, the songs found play first, from the chosen one on. The list then goes on after the last of them. The main button of a playlist starts with the first song that the page shows, and shuffle always takes the whole playlist.

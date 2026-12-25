@@ -182,6 +182,12 @@ class ListsTest : public QObject, private Shell {
         emit source->browseFailed(source->tickets.value(Section::Tracks));
         QTRY_COMPARE(arrow(), "1 up");
         QCOMPARE(shown(), keys({0, 1, 2, 3, 4, 5}));
+        // So does the next visit.
+        visit("home");
+        visit("tracks");
+        QCOMPARE(source->lastSorting, (Sorting{title, false}));
+        reply(songs());
+        QCOMPARE(arrow(), "1 up");
         click(name(time));
         reply(songs());
         QCOMPARE(arrow(), "4 up");
@@ -285,6 +291,14 @@ class ListsTest : public QObject, private Shell {
         QCOMPARE(source->plays, plays + 1);
         QCOMPARE(source->played, "mix");
         QVERIFY(source->songs.isEmpty() && source->startedAt.isEmpty());
+        // A radio among the songs plays alone, whatever the order.
+        visit("home");
+        openMix(placed(songs(2) + QList{Media{"radio", "Brume", "", "", "radio"}}));
+        click(name(title));
+        QCOMPARE(shown(), QStringList({"song-1", "radio", "song-0"}));
+        click(row(1));
+        QCOMPARE(source->played, "radio");
+        QVERIFY(source->songs.isEmpty());
     }
 
     // A source that sorts playlists goes on with them by itself. Its order is the one that shows.
@@ -597,14 +611,19 @@ class ListsTest : public QObject, private Shell {
         scroll(900);
         const auto before = top();
         find("five");
-        QTRY_COMPARE(source->lastQuery, "five");
+        // The first Return asks the source at once. The second one opens nothing yet.
+        key(Qt::Key_Return);
+        QCOMPARE(source->lastQuery, "five");
+        key(Qt::Key_Return);
+        QCOMPARE(nav->property("page").toString(), "albums");
         reply({albums[5]}, false, Section::Albums);
         QTRY_COMPARE(page()->property("count").toInt(), 1);
         QTRY_VERIFY(item("albumCard", page()));
         QVERIFY(settled(item("albumCard", page())).top() < window->height() / 2);
-        key(Qt::Key_Return);
+        QTRY_VERIFY(!field()->hasActiveFocus());
         key(Qt::Key_Return);
         QCOMPARE(nav->property("page").toString(), "detail");
+        QCOMPARE(nav->property("detail").toMap()["key"].toString(), "album-5");
         // Back brings the search and its result, and Escape the page where it was.
         source->history.clear();
         QVERIFY(QMetaObject::invokeMethod(nav, "back", Q_ARG(QVariant, false)));

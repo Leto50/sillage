@@ -11,7 +11,7 @@ ListView {
     readonly property bool filled: catalog.total > 0
     readonly property bool narrowed: !!n.list.query
     readonly property bool searchReady: catalog.count > 0
-        && (searching ? !n.loading && !n.searchFailed : narrowed)
+        && (searching ? !n.loading && !n.searchFailed : n.list.found)
     function focusSearchResults() {
         if (!searchReady)
             return;
