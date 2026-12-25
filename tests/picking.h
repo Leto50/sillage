@@ -44,7 +44,9 @@ struct Picking : Shell {
                 places << at;
         return places;
     }
+    // The list has its new rows at the next frame. Until then, this place holds the previous one.
     QPoint spot(int at, double across = 0.5) {
+        drawn(window);
         const auto place = settled(row(at));
         return QPointF(place.left() + place.width() * across, place.center().y()).toPoint();
     }

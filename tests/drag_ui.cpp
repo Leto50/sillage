@@ -306,6 +306,8 @@ class DragUiTest : public QObject, private Picking {
     void demo() {
         open({1440, 900}, true, true);
         QTRY_VERIFY(line("playlist0"));
+        // The home page is left once it is built. The new playlist opens its own page.
+        visit("tracks");
         click(item("newPlaylist"));
         QTRY_VERIFY(opened("playlistNaming"));
         type("Road");

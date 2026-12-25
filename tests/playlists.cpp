@@ -618,12 +618,15 @@ class PlaylistTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
         QCOMPARE(client.notice(), "2 tracks added to “" + title + "”");
         const auto turned = QStringList{titles[2], titles[0], titles[1]};
-        QCOMPARE(names(read(Section::Detail, key)), turned);
-        editor.remove(key, {"2", "3"}, {keys[0], keys[2]});
+        const auto rows = read(Section::Detail, key);
+        QCOMPARE(names(rows), turned);
+        // The playlist may hold them under other addresses than the library.
+        const auto held = [&](int row) { return rows[row].toMap()["key"].toString(); };
+        editor.remove(key, {"2", "3"}, {held(1), held(0)});
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
         QCOMPARE(client.warnings.size(), 2);
         QCOMPARE(names(read(Section::Detail, key)), turned);
-        editor.remove(key, {"3", "2"}, {keys[1], keys[0]});
+        editor.remove(key, {"3", "2"}, {held(2), held(1)});
         QTRY_VERIFY_WITH_TIMEOUT(!editor.busy(), 15000);
         QCOMPARE(client.notice(), "2 tracks removed from the playlist");
 

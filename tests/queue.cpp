@@ -627,6 +627,74 @@ class QueueTests : public QObject {
         playback.control(Action::Stop);
         QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
     }
+    // Several songs join what plays, in their order: next, behind the others, in a shuffled queue
+    // and in one that is over. The library needs sixty songs.
+    void liveJoin() {
+        Live live;
+        if (live.output.isEmpty())
+            QSKIP("Isolated Music Assistant server and disposable output required");
+        live.open();
+        auto &playback = live.playback;
+        QSignalSpy warnings(&playback, &Playback::warning), failures(&playback, &Playback::failure);
+        QStringList songs;
+        const auto library = live.ask("music/tracks/library_items", {{"limit", 60}}).toArray();
+        for (const QJsonValue &song : library)
+            songs << song["uri"].toString();
+        QCOMPARE(songs.size(), 60);
+        live.ask("player_queues/autoplay", {{"queue_id", live.queue}, {"autoplay_enabled", false}});
+        const auto starts = [&](const QStringList &chosen) {
+            playback.playSongs(chosen);
+            QTRY_VERIFY_WITH_TIMEOUT(live.heard().contains(chosen[0]), 20000);
+            QTRY_COMPARE_WITH_TIMEOUT(live.held(), chosen, 20000);
+        };
+
+        // Right after the current song, or after the one that the server has already loaded.
+        const auto follows = [&](const QStringList &chosen, const QString &current) {
+            QElapsedTimer clock;
+            clock.start();
+            const auto before = live.held();
+            playback.enqueueSongs(chosen, true);
+            QTRY_COMPARE_WITH_TIMEOUT(live.held().size(), before.size() + chosen.size(), 30000);
+            qInfo() << chosen.size() << "songs play next after" << clock.elapsed() << "ms";
+            const auto after = live.held();
+            const auto first = after.indexOf(chosen[0]), place = after.indexOf(current);
+            QVERIFY(place >= 0 && (first == place + 1 || first == place + 2));
+            QCOMPARE(after.sliced(first, chosen.size()), chosen);
+            QCOMPARE(after.first(first) + after.sliced(first + chosen.size()), before);
+        };
+        starts(songs.first(3));
+        follows(songs.sliced(10, 25), songs[0]);
+        const auto behind = live.held() + songs.sliced(40, 12);
+        playback.enqueueSongs(songs.sliced(40, 12), false);
+        QTRY_COMPARE_WITH_TIMEOUT(live.held(), behind, 30000);
+        playback.control(Action::Next);
+        QTRY_VERIFY_WITH_TIMEOUT(live.heard().contains(behind[1]), 20000);
+
+        // They stay together in a shuffled queue too.
+        playback.control(Action::Shuffle, 1);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.shuffle, 10000);
+        QTest::qWait(1000);
+        follows(songs.sliced(52, 8), behind[1]);
+        playback.control(Action::Shuffle, 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!playback.time.shuffle, 10000);
+
+        // What played stays in a queue that is over, and the songs come behind it.
+        starts(songs.first(2));
+        playback.control(Action::Next);
+        QTRY_VERIFY_WITH_TIMEOUT(live.heard().contains(songs[1]), 20000);
+        playback.control(Action::Seek, playback.time.current.duration - 6);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.ended, 30000);
+        playback.enqueueSongs(songs.sliced(5, 3), true);
+        QTRY_COMPARE_WITH_TIMEOUT(live.held(), songs.first(2) + songs.sliced(5, 3), 20000);
+        // Play goes on with the first of them.
+        playback.control(Action::Play);
+        QTRY_VERIFY_WITH_TIMEOUT(live.heard().contains(songs[5]), 20000);
+        QCOMPARE(warnings.size(), 0);
+        QCOMPARE(failures.size(), 0);
+        live.ask("player_queues/autoplay", {{"queue_id", live.queue}, {"autoplay_enabled", true}});
+        playback.control(Action::Stop);
+        QTRY_VERIFY_WITH_TIMEOUT(playback.time.state != Transport::Playing, 10000);
+    }
 };
 QTEST_GUILESS_MAIN(QueueTests)
 #include "queue.moc"

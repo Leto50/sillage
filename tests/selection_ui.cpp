@@ -349,6 +349,35 @@ class SelectionUiTest : public QObject, private Picking {
         QVERIFY(picked().isEmpty());
     }
 
+    // Thousands of songs at once take no longer than a hand notices.
+    void longPlaylist() {
+        openWindow();
+        openPlaylist(songs(5000));
+        QElapsedTimer clock;
+        clock.start();
+        all();
+        drawn(window);
+        const auto picking = clock.elapsed();
+        QCOMPARE(ui->selection.marked(), 5000);
+        clock.restart();
+        click(item("sortBy1"));
+        drawn(window);
+        const auto sorting = clock.elapsed();
+        QCOMPARE(ui->selection.marked(), 5000);
+        pick(1);
+        clock.restart();
+        openMenu(2);
+        const auto opening = clock.elapsed();
+        clock.restart();
+        click(item("queuePickedChoice"));
+        const auto queuing = clock.elapsed();
+        QCOMPARE(source->queuings.last().second.size(), 4999);
+        qInfo("5000 songs: Ctrl+A %lld ms, another order %lld ms, their menu %lld ms, to the queue "
+              "%lld ms",
+              picking, sorting, opening, queuing);
+        QVERIFY(std::max({picking, sorting, opening, queuing}) < 1500);
+    }
+
     // The demo does the same with its own playlists.
     void demo() {
         open({1440, 900}, true, true);
