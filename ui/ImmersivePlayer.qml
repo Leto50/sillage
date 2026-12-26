@@ -20,6 +20,8 @@ Item {
     property bool queue: false
     property bool lyricsFocus: false
     readonly property real inset: Math.min(width, height) * 0.035
+    // The row of the corner, up to its first control. A message stays where it is when they hide.
+    readonly property rect freeRow: Qt.rect(0, inset, width - inset - leave.width - T.gap - time.width, T.row)
 
     // The glass of a small control, where the scene draws it.
     function pane(item, group, opacity) {
@@ -262,6 +264,7 @@ Item {
         HoverHandler { id: overCorner }
         Glass {
             id: time
+            objectName: "immersiveTime"
             width: timeLeft.implicitWidth
             height: T.row
             radius: T.pill

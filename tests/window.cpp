@@ -1,5 +1,6 @@
 #include "shell.h"
 #include <QPointer>
+#include <QQmlComponent>
 #include <algorithm>
 
 // The window around the pages: the place of the player, what each page says, and the large picture.
@@ -79,6 +80,141 @@ class WindowTest : public QObject, private Shell {
             ui->system.setSidebarWidth(0);
             QTRY_COMPARE(dock->width(), width);
         }
+    }
+
+    // A message is in the middle of the page and covers none of the buttons at its top. It leaves
+    // by itself, and neither the pointer nor the keyboard sees it.
+    void message_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<QString>("place");
+        QTest::addColumn<QString>("player");
+        QTest::newRow("whole screen") << QSize(1892, 1004) << "left" << "bottom";
+        QTest::newRow("both columns beside the page") << QSize(1121, 720) << "right" << "top";
+        QTest::newRow("half a screen") << QSize(939, 1004) << "left" << "top";
+        QTest::newRow("smallest") << QSize(900, 580) << "right" << "bottom";
+    }
+    void message() {
+        QFETCH(QSize, size);
+        QFETCH(QString, place);
+        QFETCH(QString, player);
+        open(size);
+        ui->system.setPreference("sidebarPosition", place);
+        ui->system.setPreference("playerPosition", player);
+        auto *notice = window->findChild<QQuickItem *>("notice");
+        auto *words = window->findChild<QQuickItem *>("noticeText");
+        auto *patience = window->findChild<QObject *>("noticePatience");
+        QVERIFY(notice && words && patience);
+        QVERIFY(!notice->isVisible());
+        const QString brief = "Link copied",
+                      full = "The selection ended before all tracks were loaded. Nothing was "
+                             "changed.",
+                      lines = "A\nserver\nanswers\nthis";
+        const auto tell = [&](const QString &text) {
+            QMetaObject::invokeMethod(nav, "alert", Q_ARG(QString, text));
+        };
+        QQuickItem *frost = nullptr;
+        for (auto *part : notice->childItems().value(0)->childItems())
+            frost = part->property("reach").isValid() ? part : frost;
+        QVERIFY(frost);
+        // Every message, wherever the buttons are.
+        const auto look = [&](const QRectF &page, const QString &where) {
+            for (const auto &text : {brief, full, lines}) {
+                tell(text);
+                QVERIFY(notice->isVisible());
+                const auto found = settled(notice);
+                const auto told = QString("%1, %2: %3, %4 to %5, %6")
+                                      .arg(where, text)
+                                      .arg(found.left())
+                                      .arg(found.top())
+                                      .arg(found.right())
+                                      .arg(found.bottom())
+                                      .toUtf8();
+                QVERIFY2(page.contains(found), told);
+                QVERIFY2(qAbs(found.center().x() - page.center().x()) <= 1, told);
+                QCOMPARE(words->property("text").toString(), text);
+                QVERIFY2(!words->property("truncated").toBool(), told);
+                QVERIFY2(found.contains(area(words)), told);
+                // Its glass shows what it covers.
+                QCOMPARE(frost->property("area").toRectF(), found.translated(-page.topLeft()));
+                double row = 0;
+                for (const auto *name :
+                     {"toggleSidebar", "goBack", "goForward", "refreshPage", "openListSearch",
+                      "listSearchField", "closeListSearch", "toggleQueue", "toggleLyrics",
+                      "immersiveTime", "exitImmersive", "panelSurface", "playerDock"})
+                    if (auto *button = item(name)) {
+                        const auto taken = area(button);
+                        QVERIFY2(!taken.intersects(found), told + " on " + name);
+                        row = row ? row : taken.center().y();
+                    }
+                QVERIFY(row > 0);
+                // A page that has room for it keeps it in line with the buttons.
+                if (text == brief && where != "field" && page.width() > 600)
+                    QVERIFY2(qAbs(found.center().y() - row) <= 1, told);
+            }
+        };
+        auto *panel = window->findChild<QQuickItem *>("rightPanel");
+        for (const QString where : {"home", "playlist", "field"}) {
+            if (where == "playlist") {
+                visit("detail", Media{"mix", "Mix", "Owner", "", "playlist"}.view());
+                QTRY_VERIFY(source->history.contains(Section::Detail));
+                source->answer(Section::Detail, {{"song", "Song", "Artist", "", "track", 60}});
+                QTRY_VERIFY(item("openListSearch"));
+            } else if (where == "field") {
+                click(item("openListSearch"));
+            }
+            for (const bool queue : {true, false}) {
+                nav->setProperty("panel", queue);
+                QTRY_COMPARE(panel->width() > 0, queue);
+                auto page = settled(item("stage"));
+                if (queue)
+                    page.setRight(qMin(page.right(), settled(panel).left()));
+                look(page, where);
+                if (QTest::currentTestFailed())
+                    return;
+            }
+        }
+        // The page behind it has the pointer and the click, and the field gives the keyboard back.
+        QQmlComponent component(engine.get());
+        component.setData("import QtQuick; MouseArea { anchors.fill: parent; hoverEnabled: true; "
+                          "property int clicks: 0; onClicked: ++clicks }",
+                          {});
+        std::unique_ptr<QQuickItem> behind(qobject_cast<QQuickItem *>(component.create()));
+        QVERIFY(behind);
+        behind->setParentItem(item("stage"));
+        QVERIFY(!free());
+        const auto middle = area(notice).center();
+        QTest::mouseMove(window, middle.toPoint());
+        QTRY_VERIFY(behind->property("containsMouse").toBool());
+        clickAt(middle);
+        QCOMPARE(behind->property("clicks").toInt(), 1);
+        QVERIFY(notice->isVisible() && free());
+        behind.reset();
+        Timeline now;
+        now.state = Transport::Playing;
+        now.current = {"song", "Song", "Artist", "", "track", 60};
+        emit source->timeline(now);
+        window->setProperty("immersive", true);
+        QTRY_VERIFY(item("exitImmersive") && item("immersiveTime"));
+        look({{}, window->size()}, "fullscreen");
+        // One that is only just too long for the row stays under it when the controls hide.
+        auto text = full;
+        const double row = area(item("immersiveTime")).bottom();
+        for (tell(text); settled(notice).top() < row; tell(text))
+            text += " Nothing was changed.";
+        const auto before = area(notice);
+        window->findChild<QObject *>("immersivePlayer")->setProperty("awake", false);
+        QTRY_VERIFY(!item("immersiveTime"));
+        QCOMPARE(settled(notice), before);
+        window->setProperty("immersive", false);
+        QTRY_VERIFY(item("stage"));
+        QTRY_VERIFY(qAbs(area(notice).center().x() - area(item("stage")).center().x()) <= 1);
+        // The next message has its own time.
+        patience->setProperty("interval", 400);
+        QTest::qWait(250);
+        tell(brief);
+        QTest::qWait(250);
+        QVERIFY(notice->isVisible());
+        QTRY_VERIFY(!notice->isVisible());
     }
 
     // Half a screen leaves the title of the song some room, and every icon of the player stands on

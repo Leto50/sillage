@@ -10,6 +10,12 @@ Item {
     // The width that an open panel covers on the right.
     required property real covered
     readonly property bool frosted: backdrop.able && T.theme.blur
+    // The row between the groups on the left and those on the right.
+    readonly property rect freeRow: {
+        const from = places.hidden ? 0 : places.x + places.width;
+        const others = [refresher, finder, modes].filter(group => group.visible).map(group => group.x);
+        return Qt.rect(from, T.gap, Math.min(width - covered, ...others) - from, height - T.gap);
+    }
     // The keyboard goes from the search of the list to what it found, or back to the page.
     signal resultsRequested
     signal finished
@@ -111,6 +117,7 @@ Item {
         }
     }
     Group {
+        id: refresher
         x: (modes.visible ? modes.x - T.gap : bar.width - T.pad - bar.covered) - width
         // The other pages follow the library by themselves.
         visible: n.page === "home"
