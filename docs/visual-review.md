@@ -28,7 +28,7 @@ Each row names the visible elements first and the QML files that own them second
 | Settings | Welcome, output, style, progress, position, sidebar, density, theme, swatches, typography, colours, artwork, blur, motion, diagnostics, defaults and credits | Preferences, SettingChoice, Field |
 | Integrations | Server, credentials, trust, certificate comparison, local audio, presence controls, presets, templates, preview, status and reset | MusicAssistantSettings, CertificatePrompt, DiscordSettings |
 | Fullscreen | Artwork, dissolve, focus veil, fallback, resting and expanded card, output popup, mode group, time, stop after current, exit, idle, queue and lyrics | ImmersivePlayer, ImmersiveArtwork, ImmersiveCard, ImmersiveQueue, TimeLeft |
-| Shared presentation | Text, icon and text buttons, focus, tooltips, scroll thumb, wheel and keyboard movement | LabelText, ActionButton, GlassButton, ThemeScrollBar, WheelScroll |
+| Shared presentation | Text, icon and text buttons, focus, tooltips, scroll thumb, wheel and keyboard movement | LabelText, ActionButton, GlassButton, TooltipGlass, ThemeScrollBar, WheelScroll |
 
 **Non-visual owners.** `T.qml` resolves the theme. `Navigation.qml`, `PlaylistStore.qml`, `SearchStore.qml` and `ThemeScrollAnchor.qml` supply state and restoration. `Demo.js`, `Search.js` and `qmldir` supply data, search helpers and registration. None receives a visual style. The [architecture guide](architecture.md#v1-implementation) lists the files of the implementation.
 
@@ -447,4 +447,23 @@ A pause leaves the colours of the page as they are, like the glass of the player
 - Looked at the home page, the library, a detail page of each kind, search, the four tabs of the settings, both panels and fullscreen in both themes, with navigation on either side, open or closed, and with the four players, at 1892 × 1004 and 939 × 1004.
 - Compared the resource use with that of the previous interface on the same graphics card, side by side for 12 seconds at 1892 × 1004. With the animated glass on the home page during playback, both took 10% of one core and 222 MiB of proportional memory. With the pointer resting on a card, they took 11%, and 216 against 218 MiB. While the home page scrolled under the pointer at 60 fps, one frame took 0.4 to 0.5 ms to render in both.
 - Took the pictures and the recording of the sections above again.
+- Not checked: a physical HiDPI screen and other GPUs.
+
+## 14. Tooltip and line of artists
+
+On 26 December 2026 the maintainer approved two corrections, found while the pages of the previous section were reviewed.
+
+| Before | Now |
+| --- | --- |
+| The tooltip was an opaque box with square corners and a line around it. | It is made of the glass of the menus, with rounded corners and a shorter shadow, and fades in. It keeps 8 px between itself and the button, so it does not touch the glass that some buttons share. |
+| In a narrow window or column, a line of artists could end with a comma, and the names after it were missing without a sign. | The line ends with dots. The tooltip of each name then lists all the artists. |
+
+### Verification
+
+- Ran the CTest suites with Qt 6.12.1. All passed.
+- Ran `glass_ui`, `versions_ui`, `pages_ui` and `menus_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed. In one of eleven runs of `menus_ui`, that compositor did not activate a window in time, before any check of the case.
+- Put ten defects back one by one, such as the comma at the end of a line, or a hidden name that keeps the keyboard. Each of them made a test fail.
+- Compared the lines of artists with those of the previous interface in the lists, an album, the queue and fullscreen at 1892 × 1004, 939 × 1004 and 900 × 580. Letters and places are the same, except at the end of the lines that lacked room.
+- Looked at nine tooltips in both themes with the glass and with blur off, then at twice the scale, at 939 × 1004, with the software renderer and with very long names. After **Next track** changes the colours of the page, the tooltip that stays open cannot be told from a new one.
+- Compared the resource use with that of the previous interface on the same graphics card, for 12 seconds at 1892 × 1004 with the animated glass, during playback and with the pointer resting on a button. The new tooltip took 10.2% to 11.5% of one core and the previous one 9.6% to 10.5%, with 158 to 170 MiB of proportional memory for both. Glass that followed the page took 11.1% to 11.9%, so the tooltip keeps a still picture instead. A line takes about 4% longer to create with one artist, 0.38 ms, and about 15% longer with three artists and an album, 1.16 ms.
 - Not checked: a physical HiDPI screen and other GPUs.

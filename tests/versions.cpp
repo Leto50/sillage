@@ -80,7 +80,35 @@ class VersionsTest : public QObject {
     QString credited(QQuickItem *card) {
         auto *place = item("versionCredit", card);
         auto *text = place ? place->property("item").value<QObject *>() : nullptr;
-        return words(text).section("·", 1).trimmed();
+        return place && place->isVisible() ? words(text).section("·", 1).trimmed() : QString();
+    }
+    // What can be read on a line of names, from left to right.
+    struct Piece {
+        QString text;
+        qreal from = 0, to = 0;
+        bool cut = false;
+    };
+    static QList<Piece> pieces(QQuickItem *line, QQuickItem *within = nullptr) {
+        QList<Piece> found;
+        for (auto *child : (within ? within : line)->childItems()) {
+            if (!child->isVisible())
+                continue;
+            if (child->inherits("QQuickText") && !words(child).isEmpty()) {
+                const auto from = child->mapToItem(line, QPointF()).x();
+                found << Piece{words(child), from, from + child->width(),
+                               child->property("truncated").toBool()};
+            }
+            found << pieces(line, child);
+        }
+        std::ranges::sort(found, {}, &Piece::from);
+        return found;
+    }
+    // The first name of a line, which is a link or a text.
+    static QObject *name(QQuickItem *line) {
+        for (auto *child : line->childItems())
+            if (auto *found = child->property("item").value<QObject *>())
+                return found;
+        return nullptr;
     }
     void visit(const QString &name, const QVariantMap &detail = {}) {
         QVERIFY(QMetaObject::invokeMethod(nav, "visit", Q_ARG(QVariant, name),
@@ -243,6 +271,118 @@ class VersionsTest : public QObject {
             if (auto *place = item("versionCredit", line))
                 QVERIFY(place->x() + place->width() <= line->width() + 1);
         }
+    }
+
+    void names_data() {
+        QTest::addColumn<QVariantMap>("line");
+        // Each name in its order, then what follows the artists.
+        QTest::addColumn<QStringList>("artists");
+        QTest::addColumn<QStringList>("rest");
+        const auto name = [](const QString &title, const QString &key = "key") {
+            return QVariantMap{{"title", title}, {"key", key}, {"kind", "artist"}};
+        };
+        const QVariantList two{name("Maison Nord"), name("Alma Rivière")},
+            three{name("June Park"), name("U2"), name("Pacific Club")},
+            unlinked{name("June Park", ""), name("U2"), name("Pacific Club", "")};
+        const QVariantMap album{{"title", "Estuary"}, {"key", "album"}, {"kind", "album"}};
+        const QStringList pair{"Maison Nord", "Alma Rivière"},
+            trio{"June Park", "U2", "Pacific Club"};
+        QTest::newRow("one") << QVariantMap{{"entry", QVariantMap{{"artist", "Alma Rivière"}}}}
+                             << QStringList{"Alma Rivière"} << QStringList();
+        QTest::newRow("two") << QVariantMap{{"entry", QVariantMap{{"artists", two}}}} << pair
+                             << QStringList();
+        QTest::newRow("a short one")
+            << QVariantMap{{"entry", QVariantMap{{"artists", three}}}} << trio << QStringList();
+        QTest::newRow("some without a page")
+            << QVariantMap{{"entry", QVariantMap{{"artists", unlinked}}}} << trio << QStringList();
+        QTest::newRow("album") << QVariantMap{{"entry",
+                                               QVariantMap{{"artists", two}, {"album", album}}},
+                                              {"showAlbum", true}}
+                               << pair << QStringList{"  ·  Estuary"};
+        QTest::newRow("version") << QVariantMap{{"entry", QVariantMap{{"artists", two}}},
+                                                {"version", "Live"}}
+                                 << pair << QStringList{"  ·  Live"};
+        QTest::newRow("album and year")
+            << QVariantMap{{"entry", QVariantMap{{"artists", two}, {"album", album}}},
+                           {"showArtists", false},
+                           {"showAlbum", true},
+                           {"note", "2024"}}
+            << QStringList() << QStringList{"Estuary", "  ·  2024"};
+    }
+    // Wherever the room ends, a comma stands between two names only, and dots tell that names are
+    // left out. A name after the first one shows only when it can be read, and does not keep the
+    // keyboard otherwise.
+    void names() {
+        QFETCH(QVariantMap, line);
+        QFETCH(QStringList, artists);
+        QFETCH(QStringList, rest);
+        open();
+        QQmlComponent component(engine.get(), QUrl("qrc:/ui/MediaCredits.qml"));
+        const std::unique_ptr<QObject> made(
+            component.createWithInitialProperties(line, qmlContext(window)));
+        auto *credits = qobject_cast<QQuickItem *>(made.get());
+        QVERIFY2(credits, qPrintable(component.errorString()));
+        credits->setParentItem(window->contentItem());
+        const int natural = qRound(credits->implicitWidth()), wide = natural + 80;
+        QVERIFY(natural > 40);
+        const auto links = shown("mediaCredit", credits);
+        if (!links.isEmpty()) {
+            links.last()->forceActiveFocus(Qt::TabFocusReason);
+            QCOMPARE(window->activeFocusItem(), links.last());
+        }
+
+        QStringList narrowing;
+        const auto look = [&](int width) {
+            credits->setWidth(width);
+            const auto shown = pieces(credits);
+            QStringList text;
+            for (const auto &piece : shown)
+                text << piece.text + (piece.cut ? "|" : "");
+            const auto all = text.join("");
+            const auto place = QString("%1 px: %2").arg(width).arg(all);
+            QVERIFY2(!shown.isEmpty(), qPrintable(place));
+            QCOMPARE(credits->implicitWidth(), natural);
+            const auto *focus = window->activeFocusItem();
+            QVERIFY2(!focus || focus->isVisible(), qPrintable(place));
+            const auto named = qMin(shown.size(), artists.size());
+            const bool complete = named == artists.size();
+            for (qsizetype at = 0; at < shown.size(); ++at) {
+                const bool final = at + 1 == shown.size();
+                const auto expected = at >= named      ? rest.value(at - named)
+                                      : at + 1 < named ? artists[at] + ","
+                                      : complete       ? artists[at]
+                                                       : artists[at] + "…";
+                QVERIFY2(shown[at].text == expected, qPrintable(place));
+                QVERIFY2(!shown[at].cut || final, qPrintable(place));
+                QVERIFY2(shown[at].to <= (final ? width : shown[at + 1].from) + 1,
+                         qPrintable(place));
+                QVERIFY2(at == 0 || !shown[at].cut || shown[at].to - shown[at].from >= 47,
+                         qPrintable(place));
+            }
+            if (!artists.isEmpty())
+                QCOMPARE(attached(name(credits), "ToolTip.text"),
+                         complete ? artists.first() : artists.join(", "));
+            // A line that widens again shows what it did before.
+            if (narrowing.size() <= wide - width)
+                narrowing << all;
+            QCOMPARE(all, narrowing.value(wide - width));
+        };
+        for (int step = 1 - wide; step < wide; ++step) {
+            look(1 + qAbs(step));
+            if (QTest::currentTestFailed())
+                return;
+        }
+        QCOMPARE(pieces(credits).size(), artists.size() + rest.size());
+        // Its own width is enough for all of it, but for a note.
+        credits->setWidth(natural);
+        QCOMPARE(pieces(credits).size(), artists.size() + (rest.isEmpty() ? 0 : 1));
+        QVERIFY(!pieces(credits).last().cut);
+        // An entry without names takes no room.
+        QVERIFY(credits->implicitHeight() > 0);
+        credits->setProperty("entry", QVariantMap());
+        credits->setProperty("version", QString());
+        QCOMPARE(credits->implicitWidth(), 0);
+        QCOMPARE(credits->implicitHeight(), 0);
     }
 
     void header_data() {

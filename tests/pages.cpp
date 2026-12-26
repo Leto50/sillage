@@ -499,32 +499,27 @@ class PagesTest : public QObject {
         QTRY_VERIFY(source->history.contains(Section::Tracks));
         source->answer(Section::Tracks, {song});
         QTRY_COMPARE(shown("mediaCredit", page()).size(), 3);
-        const auto cut = [](QQuickItem *link) {
-            return link->property("contentItem")
-                .value<QQuickItem *>()
-                ->property("truncated")
-                .toBool();
-        };
-        int full = 0, shortened = 0;
+        QSet<qsizetype> counts;
         for (int width = 600; width <= 1700; width += 50) {
             window->resize(width, 700);
             settled(item("mediaRow", page()));
             const auto links = shown("mediaCredit", page());
-            QCOMPARE(links.size(), 3);
-            const auto *line = links.first()->parentItem()->parentItem();
             const auto place = QByteArray::number(width);
-            QVERIFY2(links.first()->width() > 0, place);
-            for (int at = 0; at < 3; ++at) {
-                const auto *slot = links[at]->parentItem();
-                // The layout works in whole pixels.
+            QVERIFY2(!links.isEmpty(), place);
+            const auto *line = links.first()->parentItem()->parentItem();
+            for (auto *link : links) {
+                const auto *name = link->property("contentItem").value<QQuickItem *>();
+                const auto *slot = link->parentItem();
+                const bool whole = !name->property("truncated").toBool();
                 QVERIFY2(slot->x() + slot->width() <= line->width() + 1, place);
-                QCOMPARE(links[at]->isEnabled(), slot->width() > 0);
-                if (at > 0 && slot->width() > 0)
-                    QVERIFY2(!cut(links[at - 1]), place);
+                QVERIFY2(whole || link == links.last(), place);
+                // Dots after the last one tell that others are left out.
+                const bool dots = name->property("text").toString().endsWith("…");
+                QCOMPARE(dots, link == links.last() && links.size() < 3);
             }
-            ++(cut(links.last()) || links.last()->width() <= 0 ? shortened : full);
+            counts.insert(links.size());
         }
-        QVERIFY(full > 0 && shortened > 0);
+        QVERIFY(counts.size() > 1 && counts.contains(3));
     }
 
     // An open panel leaves little of a small window. Titles stay readable there: the artist goes

@@ -1,12 +1,16 @@
 import QtQuick
 
-// The background of what opens over the window, such as a menu, a list or a dialog: glass that blurs
-// what lies behind it, and its shadow. Without shaders it is a solid pane.
+// The background of what opens over the window, such as a menu, a list, a dialog or a tooltip: glass
+// that blurs what lies behind it, and its shadow. Without shaders it is a solid pane.
 Item {
     id: glass
     property real radius: T.popupRadius
     // How much the window is dimmed behind a dialog.
     property real veil: 0
+    // How far it is above the window, as a share of a menu. The shadow gets shorter with it.
+    property real rise: 1
+    // Whether the glass follows what changes behind it, which draws the window twice.
+    property alias live: backdrop.live
     // The fullscreen scene is dark whatever the theme.
     readonly property real pageLuminance: T.immersive ? T.onDark.pageLuminance : T.pageLuminance
     readonly property bool pale: pageLuminance > 0
@@ -30,7 +34,8 @@ Item {
         property var frost: backdrop.picture
         property real radius: glass.radius
         // For the shadow around the glass.
-        property real room: 84
+        property real room: 84 * glass.rise
+        property real rise: glass.rise
         property real pageLuminance: glass.pageLuminance
         property real veil: glass.veil
         property real density: !glass.frosted ? 1 : glass.pale ? 0.85 : 0.72

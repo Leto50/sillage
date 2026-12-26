@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
-// The artists of an entry and its album, on one line. Names stay whole in their order. When the room
-// ends, the name there is cut and the next ones are left out.
-RowLayout {
+// The artists of an entry and its album, on one line. Names stay whole in their order, and the one
+// where the room ends is cut. When too little of it could be read, it is left out with the next
+// ones, and dots follow the last name that shows.
+Item {
     id: credits
     property QtObject colors: T
     required property var entry
@@ -19,67 +19,91 @@ RowLayout {
     // Plain text after the credits, such as a year. The names come first, so it is left out unless
     // they stay whole.
     property string note: ""
-    // Instead of the album, the version of the entry, such as "Live". It is left out where it could
-    // not be read.
+    // Instead of the album, the version of the entry, such as "Live".
     property string version: ""
     property var artistCredits: entry.artists || []
     readonly property var artists: !showArtists ? [] : artistCredits.length ? artistCredits
         : [{title: entry.artist || fallback}].filter(artist => artist.title)
     readonly property var album: entry.album || ({})
-    readonly property real room: width - (extra.visible ? extra.implicitWidth : 0)
+    // Less of a name could not be read.
+    readonly property int least: 48
+    readonly property bool artistsFit: last.before <= width
+    // The tooltip of a name lists the artists when one is left out.
+    readonly property string everyone: !last.previous || last.previous.shown ? ""
+        : artists.map(artist => artist.title).join(", ")
     // A list can create the names of its rows in any order.
     property int created: 0
     function nameAt(index) {
         return created > 0 ? names.itemAt(index) : null;
     }
-    spacing: 0
-    // Whatever the names need now, the line can get shorter.
-    Layout.minimumWidth: 0
-    component PlainCredit: LabelText {
-        id: plainText
-        textFormat: Text.PlainText
-        wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
-        maximumLineCount: credits.lines
+    implicitWidth: last.before + last.natural
+    implicitHeight: last.tallest
+    component Words: LabelText {
         font.pixelSize: credits.fontSize
         font.weight: credits.weight
         color: credits.tint
-        HoverHandler { id: plainHover }
-        ToolTip.visible: plainText.truncated && plainHover.hovered
-        ToolTip.text: plainText.text
-        ToolTip.delay: T.tooltipDelay
     }
     component Credit: Loader {
+        id: credit
         required property var reference
         property string prefix: ""
-        property string suffix: ""
         property Item previous: null
-        readonly property int natural: Math.ceil(implicitWidth)
+        property Item next: null
+        // Another artist comes after this one.
+        property bool followed: false
+        readonly property string words: prefix + reference.title
+            + (!followed ? "" : next && !next.shown ? "…" : ",")
+        // A name keeps its place whether a comma or dots follow it.
+        readonly property int natural: followed ? Math.ceil(measure.implicitWidth)
+            : item ? Math.ceil((item as Item).implicitWidth) : 0
         readonly property int before: previous ? previous.before + previous.natural : 0
-        // A name without room takes no focus.
-        enabled: width > 0
-        Layout.fillWidth: true
-        Layout.minimumWidth: Math.max(0, Math.min(natural, credits.room - before))
-        Layout.preferredWidth: natural
-        Layout.maximumWidth: natural
+        // An empty loader keeps the height that it had.
+        readonly property real tallest: Math.max(active * implicitHeight, previous ? previous.tallest : 0)
+        readonly property real room: Math.max(0, credits.width - before)
+        // Dots are wider than a comma, and a short name has no letter to give up for them.
+        readonly property real needed: Math.min(credits.least,
+            natural + (followed && !credits.artistsFit ? credits.fontSize / 2 : 0))
+        readonly property bool shown: !previous || previous.whole && room >= needed
+        readonly property bool whole: shown && room >= natural
+        x: before
+        visible: shown
+        // Hidden, it would keep the keyboard.
+        enabled: shown
+        anchors.verticalCenter: parent.verticalCenter
         sourceComponent: n.canBrowse && reference.key ? linked : plain
+        Words {
+            id: measure
+            visible: false
+            text: credit.followed ? credit.reference.title + ", " : ""
+        }
         Component {
             id: linked
             MediaLink {
+                width: Math.min(implicitWidth, credit.room)
                 colors: credits.colors
                 tint: credits.tint
                 objectName: "mediaCredit"
-                text: prefix + reference.title + suffix
-                label: reference.title
+                text: credit.words
+                label: credit.reference.title
                 lines: credits.lines
                 font.pixelSize: credits.fontSize
                 font.weight: credits.weight
-                onClicked: n.openLink(reference, credits.entry)
+                ToolTip.visible: hovered && (contentItem.truncated || !!credits.everyone)
+                ToolTip.text: credits.everyone || label
+                onClicked: n.openLink(credit.reference, credits.entry)
             }
         }
         Component {
             id: plain
-            PlainCredit {
-                text: prefix + reference.title + suffix
+            Words {
+                width: Math.min(Math.ceil(implicitWidth), credit.room)
+                text: credit.words
+                wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
+                maximumLineCount: credits.lines
+                HoverHandler { id: hover }
+                ToolTip.visible: hover.hovered && (truncated || !!credits.everyone)
+                ToolTip.text: credits.everyone || credit.reference.title
+                ToolTip.delay: T.tooltipDelay
             }
         }
     }
@@ -90,8 +114,9 @@ RowLayout {
             required property var modelData
             required property int index
             reference: modelData
-            suffix: index + 1 < credits.artists.length ? ", " : ""
+            followed: index + 1 < credits.artists.length
             previous: credits.nameAt(index - 1)
+            next: credits.nameAt(index + 1)
         }
         onItemAdded: ++credits.created
     }
@@ -99,17 +124,14 @@ RowLayout {
         id: last
         objectName: credits.showAlbum ? "albumCredit" : "versionCredit"
         active: !!reference.title
-        visible: active && (credits.showAlbum || credits.room - before >= Math.min(natural, 48))
         reference: credits.showAlbum ? credits.album : ({title: credits.version})
         prefix: credits.artists.length ? "  ·  " : ""
         previous: credits.nameAt(credits.artists.length - 1)
     }
-    PlainCredit {
-        id: extra
-        visible: !!credits.note && last.before + last.natural + Math.ceil(implicitWidth) <= credits.width
+    Words {
+        x: last.before + last.natural
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !!credits.note && last.whole && x + implicitWidth <= credits.width
         text: "  ·  " + credits.note
-    }
-    Item {
-        Layout.fillWidth: true
     }
 }

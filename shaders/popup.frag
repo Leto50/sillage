@@ -9,6 +9,7 @@ layout(std140, binding = 0) uniform buf {
     float pageLuminance;
     float veil;
     float density;
+    float rise;
     vec2 extent;
     vec4 ground;
     vec4 tone;
@@ -83,8 +84,8 @@ void main() {
                : mix(ink, vec3(0.118, 0.075, 0.094), rim * (0.17 - 0.05 * facing));
     ink = clamp(ink + (noise(gl_FragCoord.xy) - 0.5) / 255.0, 0.0, 1.0);
 
-    float far = fall(at, size, radius, dark ? 22.0 : 20.0, dark ? 60.0 : 54.0);
-    float near = fall(at, size, radius, dark ? 3.0 : 2.0, dark ? 12.0 : 9.0);
+    float far = fall(at, size, radius, rise * (dark ? 22.0 : 20.0), rise * (dark ? 60.0 : 54.0));
+    float near = fall(at, size, radius, rise * (dark ? 3.0 : 2.0), rise * (dark ? 12.0 : 9.0));
     float shadow = 1.0 - (1.0 - far * (dark ? 0.6 : 0.2)) * (1.0 - near * (dark ? 0.4 : 0.12));
     vec4 around = vec4(dark ? vec3(0.0) : vec3(0.173, 0.137, 0.137), 1.0) * shadow;
     color = mix(around, vec4(ink, 1.0), inside) * qt_Opacity;
