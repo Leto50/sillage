@@ -159,7 +159,6 @@ Field {
     }
     SearchSuggestions {
         id: suggestions
-        x: T.sidebarRight ? box.width - width : 0
         y: box.height + T.gap
         selectorHeight: box.selectorHeight
         onChosen: item => box.choose(item)

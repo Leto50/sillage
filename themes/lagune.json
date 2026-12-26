@@ -11,7 +11,5 @@
   "focus": "#9ccfff",
   "border": "#617b80",
   "density": "compact",
-  "sidebarPosition": "right",
-  "playerPosition": "top",
   "speed": "fast"
 }

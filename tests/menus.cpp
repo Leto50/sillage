@@ -147,7 +147,8 @@ class MenusTest final : public QObject {
         QFETCH(QSize, size);
         App app;
         QVERIFY(app.start(size));
-        for (const auto position : {"bottom", "top"}) {
+        for (const auto &[style, position] : {std::pair{"floating", "bottom"}, {"fixed", "top"}}) {
+            app.ui->system.setPreference("playerStyle", style);
             app.ui->system.setPreference("playerPosition", position);
             // A few outputs, and more of them than the window can hold.
             for (int count : {2, 40}) {

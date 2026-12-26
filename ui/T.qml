@@ -157,18 +157,18 @@ QtObject {
     readonly property int railWidth: compact ? 196 : 214
     // From the edge of the window to what navigation shows.
     readonly property int railInset: tight ? 11 : 12
-    readonly property bool sidebarRight: theme.sidebarPosition === "right"
     property bool showSidebar: true
     readonly property int dock: compact ? 80 : 94
+    // Only a fixed player can be there.
     readonly property bool playerTop: theme.playerPosition === "top"
+    // What a floating player takes at the bottom of the page.
     readonly property int playerSpace: fixed ? 0 : dock
-    readonly property int header: track + pad
-    readonly property int pageTop: header + (playerTop && !fixed ? dock + gap : 0)
-    // A title may start closer to the toolbar than a row of controls, but not to the player.
-    readonly property int titleTop: pageTop - (playerTop && !fixed ? 0 : pad) + (tight || compact ? 0 : 6)
+    readonly property int pageTop: track + pad
+    // A title may start closer to the toolbar than a row of controls.
+    readonly property int titleTop: track + (tight || compact ? 0 : 6)
     // The picture at the top of an album, a playlist or a song starts closer in a low window.
     readonly property int headTop: pageTop - (tight ? 12 : 0)
-    readonly property int pageBottom: margin + (playerTop ? 0 : playerSpace)
+    readonly property int pageBottom: margin + playerSpace
     // A row that an end of its list would cut fades, where nothing marks that end. While rows change
     // places, it is drawn `shift` away from its own.
     function whole(row, list, shift = 0) {

@@ -290,6 +290,7 @@ class ColumnsTest : public QObject {
         QFETCH(QString, position);
         const auto theme = Theme::read("", {{"mode", mode},
                                             {"columnStyle", style},
+                                            {"playerStyle", "fixed"},
                                             {"playerPosition", position},
                                             {"tintStrength", 100}})
                                .values;
@@ -338,20 +339,14 @@ class ColumnsTest : public QObject {
     }
 
     void reach_data() {
-        QTest::addColumn<QString>("position");
         QTest::addColumn<QString>("mode");
-        for (const auto position : {"left", "right"})
-            for (const auto mode : {"dark", "light"})
-                QTest::addRow("%s, %s", position, mode) << QString(position) << QString(mode);
+        QTest::newRow("dark") << "dark";
+        QTest::newRow("light") << "light";
     }
     // The tint of a docked column surrounds the corners of the page, then fades above and below it.
     void reach() {
-        QFETCH(QString, position);
         QFETCH(QString, mode);
-        open({{"sidebarPosition", position},
-              {"mode", mode},
-              {"columnStyle", "duo"},
-              {"tintStrength", 100}});
+        open({{"mode", mode}, {"columnStyle", "duo"}, {"tintStrength", 100}});
         resize(1320, 820);
         auto *nav = find<QObject>("navigation");
         auto *side = find("sidebar"), *panel = find("rightPanel"), *stage = find("stage");
@@ -362,10 +357,9 @@ class ColumnsTest : public QObject {
         // The corners of the page are painted over a moment after the window appears.
         const auto settle = [] { QTest::qWait(80); };
         settle();
-        const int right = position == "right" ? -1 : 1;
         // Positive distances go from a column towards the page.
         const auto beside = [&](double distance, double y) {
-            return at((right > 0 ? side->width() : side->x() - 1) + right * distance, y);
+            return at(side->width() + distance, y);
         };
         const double middle = stage->x() + stage->width() / 2;
         const double above = 4, below = window->height() - 5;
@@ -382,9 +376,8 @@ class ColumnsTest : public QObject {
         QVERIFY(bounds(find("navigationEdge")).intersects(bounds(side)));
         // The tips of the corners show what lies around the page.
         const double top = stage->y() + 1, bottom = stage->y() + stage->height() - 2;
-        const double gap = right > 0 ? 0 : side->x() - stage->x() - stage->width();
-        QTRY_VERIFY(same(beside(gap + 1, top), beside(-4, top)));
-        QTRY_VERIFY(same(beside(gap + 1, bottom), beside(-4, bottom)));
+        QTRY_VERIFY(same(beside(1, top), beside(-4, top)));
+        QTRY_VERIFY(same(beside(1, bottom), beside(-4, bottom)));
 
         // A docked panel does the same on its side.
         nav->setProperty("panel", true);
@@ -405,10 +398,8 @@ class ColumnsTest : public QObject {
         // Nothing remains of a closed column.
         QVERIFY(QMetaObject::invokeMethod(find("toggleSidebar"), "clicked"));
         QTRY_COMPARE(side->width(), 0.0);
-        const double edge = right > 0 ? 1 : window->width() - 2;
-        QTRY_VERIFY(same(at(edge, above), window->color()));
-        QTRY_VERIFY(same(at(right > 0 ? stage->x() + 1 : stage->x() + stage->width() - 2, top),
-                         window->color()));
+        QTRY_VERIFY(same(at(1, above), window->color()));
+        QTRY_VERIFY(same(at(stage->x() + 1, top), window->color()));
     }
     void fixedPlayer_data() {
         QTest::addColumn<QString>("position");

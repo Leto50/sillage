@@ -258,9 +258,9 @@ class PanelTests : public QObject {
     void ends_data() {
         QTest::addColumn<QString>("style");
         QTest::addColumn<QString>("position");
-        for (const auto *style : {"floating", "fixed"})
-            for (const auto *position : {"bottom", "top"})
-                QTest::addRow("%s, %s", style, position) << QString(style) << QString(position);
+        QTest::newRow("floating") << "floating" << "bottom";
+        QTest::newRow("fixed, bottom") << "fixed" << "bottom";
+        QTest::newRow("fixed, top") << "fixed" << "top";
     }
     // Nothing marks the place where a fixed player hides the rest of the queue: a row that does not
     // fit fades there. Everywhere else the list ends with its panel, and its rows stay as they are.

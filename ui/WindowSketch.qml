@@ -5,8 +5,7 @@ import QtQuick.Window
 //   ground   "dark", "light" or "custom", and otherwise the theme of the window
 //   columns  "satin", "solid" or "duo"
 //   fixed    the player lies on the frame of the window instead of floating over the page
-//   top      the player is above the page
-//   right    navigation is on the right
+//   top      the fixed player is above the page, which starts lower with what navigation shows
 //   dense    less space between the covers
 // The light of the page is the accent of the theme, so the drawings follow it.
 Canvas {
@@ -22,10 +21,8 @@ Canvas {
             custom: {window: "#120a18", solid: "#120a18", side: ["#3b1f43", "#0d0712"], page: ["#1a1024", "#08050c"]}
         })[ground]
     readonly property int corner: 12
-    // A fixed player at the top moves the page and what navigation shows down.
-    readonly property bool lowered: !!look.fixed && !!look.top
     // Where the title, the covers and a floating player start, and how wide they are.
-    readonly property real inset: look.right ? 0.08 : 0.27
+    readonly property real inset: 0.27
     readonly property real measure: 0.65
     height: Math.round(width / 1.62)
     antialiasing: true
@@ -68,19 +65,19 @@ Canvas {
         return gradient;
     }
     function paintNavigation(c) {
-        const side = part(look.right ? 0.79 : 0, 0, 0.21, 1);
+        const side = part(0, 0, 0.21, 1);
         if (look.columns !== "solid")
             fill(c, sweep(c, Qt.point(0, side.top), Qt.point(0, side.bottom), look.columns === "duo"
                 ? [[0, lit(accent, pale ? 0.45 : 0.5)], [0.58, pale ? "#fbfaf8" : "#0c0d10"], [1, lit(reflection, pale ? 0.25 : 0.39)]]
                 : [[0, inks.side[0]], [0.65, inks.side[1]], [1, inks.side[1]]]), side);
         [0.52, 0.38, 0.44, 0.4, 0.48, 0.36].forEach((length, index) =>
             fill(c, ink(pale ? 0.3 : 0.35), Qt.rect(side.x + Math.round(side.width * 0.18),
-                Math.round(height * ((lowered ? 0.16 : 0) + (look.fixed ? 0.84 : 1)
+                Math.round(height * ((look.top ? 0.16 : 0) + (look.fixed ? 0.84 : 1)
                                      * (0.11 + index * 0.08 + (index > 1 ? 0.05 : 0)))),
                 Math.round(side.width * length), 3), 1.5));
     }
     function paintPage(c) {
-        const page = part(look.right ? 0.026 : 0.21, lowered ? 0.16 : 0.04, 0.764, look.fixed ? 0.8 : 0.92);
+        const page = part(0.21, look.top ? 0.16 : 0.04, 0.764, look.fixed ? 0.8 : 0.92);
         fill(c, sweep(c, Qt.point(page.left, page.top), Qt.point(page.right, page.bottom),
                       [[0, inks.page[0]], [1, inks.page[1]]]), page, 6);
         // An ellipse of light, drawn as a circle in a space that is stretched.
@@ -101,11 +98,11 @@ Canvas {
         c.restore();
         outline(c, ink(pale ? 0.13 : 0.18), page, 6);
         fill(c, ink(pale ? 1 : 0.8), Qt.rect(Math.round(inset * width),
-            Math.round(height * (lowered ? 0.29 : look.top ? 0.34 : 0.15)), Math.round(width * 0.19), look.dense ? 4 : 5), 2);
+            Math.round(height * (look.top ? 0.29 : 0.15)), Math.round(width * 0.19), look.dense ? 4 : 5), 2);
     }
     function paintPlayer(c) {
         const dock = look.fixed ? part(0, look.top ? 0 : 0.84, 1, 0.16)
-            : part(inset, look.top ? 0.09 : look.dense ? 0.8 : 0.76, measure, look.dense ? 0.11 : 0.15);
+            : part(inset, look.dense ? 0.8 : 0.76, measure, look.dense ? 0.11 : 0.15);
         if (look.fixed) {
             // The light of the playing cover, from the edge of the window.
             const glow = Qt.alpha(accent, pale ? 0.32 : 0.4);
@@ -146,7 +143,7 @@ Canvas {
         readonly property int count: sketch.look.dense ? 6 : 4
         readonly property int size: Math.round((sketch.width * sketch.measure - spacing * (count - 1)) / count)
         x: Math.round(sketch.inset * sketch.width)
-        y: Math.round(sketch.height * (sketch.lowered ? 0.42 : sketch.look.top ? 0.46 : 0.28))
+        y: Math.round(sketch.height * (sketch.look.top ? 0.42 : 0.28))
         spacing: Math.round(sketch.width * sketch.measure * (sketch.look.dense ? 0.03 : 0.04))
         Repeater {
             model: covers.count

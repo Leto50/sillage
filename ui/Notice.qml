@@ -8,10 +8,9 @@ Item {
     // What it lies on, and how much of its width shows.
     required property Item page
     required property real breadth
-    // What the buttons at the top of the page leave free of their row, and the first free line below.
+    // What the buttons at the top of the page leave free of their row.
     required property rect row
-    required property real below
-    // A single line stands between the buttons, unless it would touch one.
+    // A single line stands between the buttons, unless it would touch one. Then it goes under them.
     readonly property bool beside: words.lineCount < 2
         && width / 2 + T.gap <= Math.min(breadth / 2 - row.left, row.right - breadth / 2)
     property bool told: false
@@ -23,7 +22,7 @@ Item {
     }
 
     x: Math.round(page.x + (breadth - width) / 2)
-    y: Math.round(page.y + (beside ? row.y + (row.height - height) / 2 : below))
+    y: Math.round(page.y + (beside ? row.y + (row.height - height) / 2 : row.bottom + T.gap))
     width: Math.min(Math.ceil(words.implicitWidth), breadth - 4 * T.pad) + 2 * T.pad
     height: words.height + 2 * T.gap
     visible: opacity > 0
