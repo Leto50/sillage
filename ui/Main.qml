@@ -145,10 +145,7 @@ ApplicationWindow {
         }
         captureView: () => content.item?.capturePosition?.() ?? null
         onRestoreView: position => content.item?.restorePosition?.(position)
-        onAlert: msg => {
-            notice.text = msg;
-            hide.restart();
-        }
+        onAlert: message => notice.tell(message)
     }
     SettingsState {
         id: setup
@@ -464,6 +461,7 @@ ApplicationWindow {
             }
         }
         PageToolbar {
+            id: toolbar
             width: parent.width
             page: sheet
             colors: pane.colors
@@ -643,26 +641,14 @@ ApplicationWindow {
         }
         onLoaded: (item as Item).forceActiveFocus()
     }
-    Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: win.shellTop + T.pad
-        color: T.surface
-        radius: T.radius
-        border.color: T.line
-        width: Math.min(win.width - T.margin, notice.implicitWidth + T.margin)
-        height: notice.height + T.pad
-        border.width: T.border
-        visible: hide.running
-        LabelText {
-            id: notice
-            anchors.centerIn: parent
-            width: parent.width - T.margin
-            wrapMode: Text.Wrap
-        }
-        Timer {
-            id: hide
-            interval: 4600
-        }
+    Notice {
+        id: notice
+        readonly property ImmersivePlayer scene: immersiveLoader.item as ImmersivePlayer
+        page: scene ?? stage
+        breadth: page.width - (scene ? 0 : panel.covering)
+        row: scene?.freeRow ?? toolbar.freeRow
+        // A floating player at the top stands right under the buttons.
+        below: !scene && T.playerTop && !T.fixed ? T.pageTop : row.bottom + T.gap
     }
     ClickFocus {
         id: clicks

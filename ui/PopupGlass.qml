@@ -4,6 +4,8 @@ import QtQuick
 // that blurs what lies behind it, and its shadow. Without shaders it is a solid pane.
 Item {
     id: glass
+    // What shows through. It lies in the window, and never holds the glass itself.
+    property Item source: win.contentItem
     property real radius: T.popupRadius
     // How much the window is dimmed behind a dialog.
     property real veil: 0
@@ -15,13 +17,14 @@ Item {
     readonly property real pageLuminance: T.immersive ? T.onDark.pageLuminance : T.pageLuminance
     readonly property bool pale: pageLuminance > 0
     readonly property bool frosted: backdrop.able && T.theme.blur
-    // The popup itself, which lies in the overlay. The overlay has the size of the window.
+    // The popup itself, which lies in the overlay. The overlay has the place of the window.
     readonly property Item holder: parent
 
     Frost {
         id: backdrop
-        source: glass.frosted && glass.visible && glass.Window.window ? win.contentItem : null
-        area: Qt.rect(glass.holder?.x ?? 0, glass.holder?.y ?? 0, glass.width, glass.height)
+        source: glass.frosted && glass.visible && glass.Window.window ? glass.source : null
+        area: Qt.rect((glass.holder?.x ?? 0) - glass.source.x, (glass.holder?.y ?? 0) - glass.source.y,
+                      glass.width, glass.height)
         reach: 12
         shrink: 9
     }

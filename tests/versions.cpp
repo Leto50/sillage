@@ -76,11 +76,11 @@ class VersionsTest : public QObject {
                          words(title) + "|" + words(item("titleVersion", title)));
         return found.values();
     }
-    // What follows the artists under a cover, without its separator.
+    // What follows the artists under a cover.
     QString credited(QQuickItem *card) {
         auto *place = item("versionCredit", card);
         auto *text = place ? place->property("item").value<QObject *>() : nullptr;
-        return place && place->isVisible() ? words(text).section("·", 1).trimmed() : QString();
+        return place && place->isVisible() ? words(text) : QString();
     }
     // What can be read on a line of names, from left to right.
     struct Piece {
@@ -298,10 +298,10 @@ class VersionsTest : public QObject {
         QTest::newRow("album") << QVariantMap{{"entry",
                                                QVariantMap{{"artists", two}, {"album", album}}},
                                               {"showAlbum", true}}
-                               << pair << QStringList{"  ·  Estuary"};
+                               << pair << QStringList{"  ·  ", "Estuary"};
         QTest::newRow("version") << QVariantMap{{"entry", QVariantMap{{"artists", two}}},
                                                 {"version", "Live"}}
-                                 << pair << QStringList{"  ·  Live"};
+                                 << pair << QStringList{"  ·  ", "Live"};
         QTest::newRow("album and year")
             << QVariantMap{{"entry", QVariantMap{{"artists", two}, {"album", album}}},
                            {"showArtists", false},
@@ -309,9 +309,9 @@ class VersionsTest : public QObject {
                            {"note", "2024"}}
             << QStringList() << QStringList{"Estuary", "  ·  2024"};
     }
-    // Wherever the room ends, a comma stands between two names only, and dots tell that names are
-    // left out. A name after the first one shows only when it can be read, and does not keep the
-    // keyboard otherwise.
+    // Wherever the room ends, a comma or a dot stands between two names only, and dots tell that
+    // names are left out. A name after the first one shows only when it can be read, and does not
+    // keep the keyboard otherwise.
     void names() {
         QFETCH(QVariantMap, line);
         QFETCH(QStringList, artists);
@@ -354,10 +354,12 @@ class VersionsTest : public QObject {
                                                        : artists[at] + "…";
                 QVERIFY2(shown[at].text == expected, qPrintable(place));
                 QVERIFY2(!shown[at].cut || final, qPrintable(place));
+                QVERIFY2(!final || shown[at].text != "  ·  ", qPrintable(place));
                 QVERIFY2(shown[at].to <= (final ? width : shown[at + 1].from) + 1,
                          qPrintable(place));
-                QVERIFY2(at == 0 || !shown[at].cut || shown[at].to - shown[at].from >= 47,
-                         qPrintable(place));
+                // The dot before a name counts with it.
+                const auto from = shown[at && shown[at - 1].text == "  ·  " ? at - 1 : at].from;
+                QVERIFY2(at == 0 || !shown[at].cut || shown[at].to - from >= 47, qPrintable(place));
             }
             if (!artists.isEmpty())
                 QCOMPARE(attached(name(credits), "ToolTip.text"),
@@ -375,7 +377,7 @@ class VersionsTest : public QObject {
         QCOMPARE(pieces(credits).size(), artists.size() + rest.size());
         // Its own width is enough for all of it, but for a note.
         credits->setWidth(natural);
-        QCOMPARE(pieces(credits).size(), artists.size() + (rest.isEmpty() ? 0 : 1));
+        QCOMPARE(pieces(credits).size(), artists.size() + rest.size() - line.contains("note"));
         QVERIFY(!pieces(credits).last().cut);
         // An entry without names takes no room.
         QVERIFY(credits->implicitHeight() > 0);
@@ -383,6 +385,46 @@ class VersionsTest : public QObject {
         credits->setProperty("version", QString());
         QCOMPARE(credits->implicitWidth(), 0);
         QCOMPARE(credits->implicitHeight(), 0);
+    }
+
+    // The dot between an artist and an album belongs to neither. Under the pointer, a name alone is
+    // a link with a line under it. The dot stays level with a name in another script.
+    void separator() {
+        open();
+        Timeline now;
+        now.state = Transport::Playing;
+        now.current = media("track", "Song");
+        now.current.album = {"record", "河口", "album"};
+        emit source->timeline(now);
+        auto *dock = window->findChild<QQuickItem *>("playerDock");
+        QTRY_COMPARE(shown("mediaCredit", dock).size(), 2);
+        const auto links = shown("mediaCredit", dock);
+        const auto level = [](QQuickItem *text) {
+            return text->mapToScene({0, text->baselineOffset()}).y();
+        };
+        auto *dot = shown("albumCredit", dock).value(0)->childItems().value(0);
+        QCOMPARE(words(dot), "  ·  ");
+        QCOMPARE(level(dot), level(links[1]));
+        const auto underlined = [&] {
+            QStringList names;
+            for (auto *link : links) {
+                auto *text = link->property("contentItem").value<QObject *>();
+                if (text->property("font").value<QFont>().underline())
+                    names << words(text);
+            }
+            return names;
+        };
+        const auto artist = settled(links[0]), album = settled(links[1]);
+        QVERIFY(album.left() - artist.right() > 10);
+        const auto point = [&](double x) {
+            QTest::mouseMove(window, QPointF(x, album.center().y()).toPoint());
+        };
+        point(album.center().x());
+        QTRY_COMPARE(underlined(), QStringList{"河口"});
+        point((artist.right() + album.left()) / 2);
+        QTRY_COMPARE(underlined(), QStringList());
+        point(artist.center().x());
+        QTRY_COMPARE(underlined(), QStringList{"Artist"});
     }
 
     void header_data() {
