@@ -10,7 +10,7 @@ Each row names the visible elements first and the QML files that own them second
 
 | Area | Elements and states | Owners |
 | --- | --- | --- |
-| Window | Glass surface, colour palette, page transition, navigation and panel reveal, resize handle, transient notice, focus restoration | Main, PageGlass |
+| Window | Glass surface, colour palette, page transition, navigation and panel reveal, resize handle, transient notice, focus restoration | Main, Notice, PageGlass |
 | Sidebar | Search, home, library groups, active destination, playlist creation, playlist artwork and names, settings, product identity, connection status | Main, SearchBox |
 | Toolbars | Sidebar toggle, history, refresh, output, queue, lyrics, panel title, close | Main |
 | Home | Page title, shelf heading, subtitle and origin, arrows, see all, rows, grids, lists, opening, empty, incomplete and retry states | HomePage, HomeShelf |
@@ -466,4 +466,25 @@ On 26 December 2026 the maintainer approved two corrections, found while the pag
 - Compared the lines of artists with those of the previous interface in the lists, an album, the queue and fullscreen at 1892 × 1004, 939 × 1004 and 900 × 580. Letters and places are the same, except at the end of the lines that lacked room.
 - Looked at nine tooltips in both themes with the glass and with blur off, then at twice the scale, at 939 × 1004, with the software renderer and with very long names. After **Next track** changes the colours of the page, the tooltip that stays open cannot be told from a new one.
 - Compared the resource use with that of the previous interface on the same graphics card, for 12 seconds at 1892 × 1004 with the animated glass, during playback and with the pointer resting on a button. The new tooltip took 10.2% to 11.5% of one core and the previous one 9.6% to 10.5%, with 158 to 170 MiB of proportional memory for both. Glass that followed the page took 11.1% to 11.9%, so the tooltip keeps a still picture instead. A line takes about 4% longer to create with one artist, 0.38 ms, and about 15% longer with three artists and an album, 1.16 ms.
+- Not checked: a physical HiDPI screen and other GPUs.
+
+## 15. Message at the top and name of an album
+
+On 26 December 2026 the maintainer approved two more corrections, found while those of the previous section were reviewed.
+
+| Before | Now |
+| --- | --- |
+| The short message at the top of the window, such as "Link copied", was an opaque box in the middle of the window. In half a screen it covered the arrow of the next page. | It is made of the glass of the menus, in the middle of the page. It stands in line with the buttons when it has room there, and right under them otherwise. |
+| With the pointer on the name of an album after an artist, the line also ran under the "·" and the spaces before it. | It runs under the name alone. |
+
+The message fades in and out, stays as long as before, and still lets clicks through.
+
+### Verification
+
+- Ran the CTest suites with Qt 6.12.1. All passed.
+- Ran the `message` case, `versions_ui`, `glass_ui`, `menus_ui` and `pages_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed.
+- Put ten defects back one by one, such as a message over a player at the top, one that takes the clicks, or a dot that is part of the link. Each of them made a test fail.
+- Looked at the message at 1892 × 1004, 939 × 1004 and 900 × 580: on the home page, over a list and its search, with the queue open, in fullscreen, in both themes, with the player at the top and at the bottom, and at both densities.
+- Compared the lines of artists with those of the previous interface in the lists, the albums and the queue at 1892 × 1004 and 939 × 1004. The names are at the same place, to less than a pixel.
+- Compared the resource use with that of the previous interface on the same graphics card, for 12 seconds at 1892 × 1004 with the animated glass, during playback and with a message on screen all along. The message on glass took 12.6% of one core and the opaque one 11.0%, with 169 and 172 MiB of proportional memory.
 - Not checked: a physical HiDPI screen and other GPUs.
