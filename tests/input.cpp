@@ -148,8 +148,8 @@ class InputTest : public QObject, private Shell {
             QTRY_VERIFY2(free(), name);
         }
         visit("settings");
-        for (const auto *name : {"settings-layout", "density-compact", "sidebarPosition-right",
-                                 "sidebarPosition-left", "settings-look", "columnStyle-solid"}) {
+        for (const auto *name : {"settings-layout", "density-compact", "player-fixed-bottom",
+                                 "player-floating-bottom", "settings-look", "columnStyle-solid"}) {
             QTRY_VERIFY2(item(name), name);
             click(item(name));
             QTRY_VERIFY2(free(), name);

@@ -21,11 +21,11 @@ QString tr(const char *message) {
 }
 
 const QMap<QString, QStringList> choices{
-    {"playerStyle", {"floating", "fixed"}},         {"playerPosition", {"bottom", "top"}},
-    {"sidebarPosition", {"left", "right"}},         {"density", {"standard", "compact"}},
-    {"motion", {"full", "reduced", "off"}},         {"speed", {"normal", "fast", "slow"}},
-    {"progressStyle", {"bar", "waveform"}},         {"columnStyle", {"satin", "solid", "duo"}},
-    {"glassMode", {"fixed", "random", "animated"}}, {"columnTint", {"playback", "theme"}},
+    {"playerStyle", {"floating", "fixed"}},     {"playerPosition", {"bottom", "top"}},
+    {"density", {"standard", "compact"}},       {"motion", {"full", "reduced", "off"}},
+    {"speed", {"normal", "fast", "slow"}},      {"progressStyle", {"bar", "waveform"}},
+    {"columnStyle", {"satin", "solid", "duo"}}, {"glassMode", {"fixed", "random", "animated"}},
+    {"columnTint", {"playback", "theme"}},
 };
 // The seed is a position in the two-minute fullscreen cycle, in milliseconds.
 const QMap<QString, int> limits{
@@ -358,6 +358,9 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
                 continue;
             if (!external && key == "mode")
                 continue;
+            // It put navigation on the right, also in both example themes.
+            if (key == "sidebarPosition")
+                continue;
             if (colors.contains(key)) {
                 QColor color = QColor::fromString(name);
                 if (!color.isValid() || color.alpha() != 255) {
@@ -379,6 +382,9 @@ Theme::Result Theme::read(const QString &path, const QVariantMap &preferences) {
     };
     apply(file, true);
     apply(QJsonObject::fromVariantMap(preferences), false);
+    // Only a fixed player can be at the top.
+    if (values["playerStyle"] == "floating")
+        values["playerPosition"] = "bottom";
     // Reject incompatible surfaces together, then repair individual foregrounds.
     if (!readable(colors, "text")) {
         warn("text/background");

@@ -692,26 +692,21 @@ class SearchTest : public QObject {
     void selectorFitsTheWindow_data() {
         QTest::addColumn<QString>("style");
         QTest::addColumn<QString>("player");
-        QTest::addColumn<QString>("sidebar");
         QTest::addColumn<QString>("density");
-        for (const auto *style : {"floating", "fixed"})
-            for (const auto *player : {"top", "bottom"})
-                for (const auto *sidebar : {"left", "right"})
-                    for (const auto *density : {"standard", "compact"})
-                        QTest::addRow("%s-%s-%s-%s", style, player, sidebar, density)
-                            << QString(style) << QString(player) << QString(sidebar)
-                            << QString(density);
+        for (const auto &[style, player] :
+             {std::pair{"floating", "bottom"}, {"fixed", "bottom"}, {"fixed", "top"}})
+            for (const auto *density : {"standard", "compact"})
+                QTest::addRow("%s-%s-%s", style, player, density)
+                    << QString(style) << QString(player) << QString(density);
     }
     void selectorFitsTheWindow() {
         QFETCH(QString, style);
         QFETCH(QString, player);
-        QFETCH(QString, sidebar);
         QFETCH(QString, density);
         QSettings prefs;
         const auto restore = qScopeGuard([&] { prefs.remove("appearance/preferences"); });
         const QVariantMap appearance{{"playerStyle", style},
                                      {"playerPosition", player},
-                                     {"sidebarPosition", sidebar},
                                      {"density", density},
                                      {"motion", "off"}};
         prefs.setValue("appearance/preferences", QJsonDocument::fromVariant(appearance).toJson());

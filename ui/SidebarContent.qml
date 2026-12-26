@@ -149,9 +149,9 @@ ColumnLayout {
         visible: n.canSearch
         enabled: n.canSearch && T.showSidebar
         Layout.fillWidth: true
-        // Stop above the player when it sits at the bottom.
+        // Stop above a floating player. The shell already ends at a fixed one.
         selectorHeight: win.shellHeight - column.y - height - 2 * T.gap
-            - (!T.fixed && !T.playerTop ? T.dock + T.pad : 0)
+            - (T.playerSpace ? T.playerSpace + T.pad : 0)
         onResultsRequested: content.item?.focusSearchResults?.()
         onFinished: stage.forceActiveFocus()
     }

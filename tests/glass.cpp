@@ -411,30 +411,21 @@ class GlassTest : public QObject, private Shell {
     }
 
     void margins_data() {
-        QTest::addColumn<QString>("side");
         QTest::addColumn<QString>("density");
-        for (const auto *side : {"left", "right"})
-            for (const auto *density : {"standard", "compact"})
-                QTest::addRow("%s, %s", side, density) << side << density;
+        QTest::newRow("standard") << "standard";
+        QTest::newRow("compact") << "compact";
     }
     // Without the column beside it, the page keeps the same distance to both edges of the window.
     void margins() {
-        QFETCH(QString, side);
         QFETCH(QString, density);
         open({1440, 900}, true, true);
-        prefer({{"sidebarPosition", side}, {"density", density}});
-        const bool right = side == "right";
+        prefer({{"density", density}});
         const auto page = [this] { return settled(item("stage")); };
         auto *column = window->findChild<QQuickItem *>("sidebar");
-        const auto start = page();
-        // The frame of the window shows beside the page, except where it meets navigation on the
-        // left.
-        const double frame = right ? start.left() : 1440 - start.right();
+        // The frame of the window shows beside the page, except where it meets navigation.
+        const double frame = 1440 - page().right();
         QVERIFY(frame > 0);
-        const auto beside = [&](const QRectF &page) {
-            return right ? area(column).left() - page.right() : page.left() - area(column).right();
-        };
-        QCOMPARE(beside(start), right ? frame : 0);
+        QCOMPARE(page().left(), area(column).right());
         click(item("toggleSidebar"));
         QTRY_COMPARE(page().left(), frame);
         QCOMPARE(1440 - page().right(), frame);
@@ -446,8 +437,8 @@ class GlassTest : public QObject, private Shell {
         QTRY_COMPARE(900 - page().right(), frame);
         QCOMPARE(page().left(), frame);
         click(item("toggleSidebar"));
-        QTRY_COMPARE(right ? page().left() : 900 - page().right(), frame);
-        QCOMPARE(beside(page()), right ? frame : 0);
+        QTRY_COMPARE(page().left(), area(column).right());
+        QCOMPARE(900 - page().right(), frame);
     }
 
     void neighbours_data() {

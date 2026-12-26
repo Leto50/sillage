@@ -1,6 +1,6 @@
 import QtQuick
 
-// Where the player and navigation stand, and how much room everything takes.
+// Where the player stands, and how much room everything takes.
 SettingsTab {
     id: page
     SettingRow {
@@ -11,8 +11,7 @@ SettingsTab {
             prefix: "player-"
             current: T.theme.playerStyle + "-" + T.theme.playerPosition
             options: [
-                {value: "floating-bottom", text: qsTr("Floating, bottom"), look: {}},
-                {value: "floating-top", text: qsTr("Floating, top"), look: {top: true}},
+                {value: "floating-bottom", text: qsTr("Floating"), look: {}},
                 {value: "fixed-bottom", text: qsTr("Fixed, bottom"), look: {fixed: true}},
                 {value: "fixed-top", text: qsTr("Fixed, top"), look: {fixed: true, top: true}}
             ]
@@ -21,20 +20,6 @@ SettingsTab {
                 systemApp.setPreference("playerStyle", style);
                 systemApp.setPreference("playerPosition", position);
             }
-        }
-    }
-    SettingRow {
-        name: qsTr("Navigation")
-        note: qsTr("The side of the column.")
-        PictureChoices {
-            label: qsTr("Navigation")
-            prefix: "sidebarPosition-"
-            current: T.theme.sidebarPosition
-            options: [
-                {value: "left", text: qsTr("On the left"), look: {}},
-                {value: "right", text: qsTr("On the right"), look: {right: true}}
-            ]
-            onChosen: value => systemApp.setPreference("sidebarPosition", value)
         }
     }
     SettingRow {

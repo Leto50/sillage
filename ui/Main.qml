@@ -5,10 +5,10 @@ import QtQuick.Controls
 ApplicationWindow {
     id: win
     // What a fixed player leaves of the window. The columns go on behind it, and the page ends there.
-    readonly property int shellTop: T.fixed && T.playerTop ? T.dock : 0
+    readonly property int shellTop: T.playerTop ? T.dock : 0
     readonly property int shellHeight: height - (T.fixed ? T.dock : 0)
     // Between the page and the end of that room.
-    readonly property int pageAbove: T.fixed && T.playerTop ? 0 : T.gap
+    readonly property int pageAbove: T.playerTop ? 0 : T.gap
     readonly property int pageBelow: T.fixed && !T.playerTop ? 0 : T.gap
     readonly property bool shown: visible && visibility !== Window.Minimized
     // The keys write in a text field, or press what Tab outlined. A slider only takes the arrows.
@@ -264,10 +264,8 @@ ApplicationWindow {
         }
     }
     ColumnSurface {
-        id: sideSurface
         objectName: "navigationSurface"
         visible: side.visible
-        x: side.x
         width: side.width
         height: win.height
         tones: columnArt.tones.navigation
@@ -283,7 +281,6 @@ ApplicationWindow {
         readonly property int railWidth: Math.round(Math.max(minimumWidth, Math.min(maximumWidth,
             dragWidth >= 0 ? dragWidth : systemApp.sidebarWidth)))
         property real reveal: T.showSidebar ? 1 : 0
-        x: T.sidebarRight ? win.width - width : 0
         width: Math.round(railWidth * reveal)
         y: win.shellTop
         height: win.shellHeight
@@ -301,7 +298,7 @@ ApplicationWindow {
             objectName: "sidebarResizer"
             property real pressX
             property real pressWidth
-            x: T.sidebarRight ? 0 : side.width - width
+            x: side.width - width
             width: T.gap
             height: parent.height
             z: 1
@@ -319,8 +316,7 @@ ApplicationWindow {
             onPositionChanged: mouse => {
                 if (!pressed)
                     return;
-                const delta = mapToItem(null, mouse.x, 0).x - pressX;
-                side.dragWidth = pressWidth + (T.sidebarRight ? -delta : delta);
+                side.dragWidth = pressWidth + mapToItem(null, mouse.x, 0).x - pressX;
             }
             onReleased: {
                 systemApp.sidebarWidth = side.railWidth > side.minimumWidth ? side.railWidth : 0;
@@ -360,8 +356,7 @@ ApplicationWindow {
         presence: side.reveal
         outside: win.color
         corner: stage.radius
-        onRight: T.sidebarRight
-        x: onRight ? side.x + overlap - width : side.width - overlap
+        x: side.width - overlap
         height: win.height
     }
     ColumnEdge {
@@ -380,10 +375,9 @@ ApplicationWindow {
         id: stage
         objectName: "stage"
         visible: !win.immersive
-        // The frame of the window shows on both sides of the page, except beside navigation on the
-        // left.
-        readonly property int indent: Math.round(T.gap * (T.sidebarRight ? 1 : 1 - side.reveal))
-        x: (T.sidebarRight ? 0 : side.width) + indent
+        // The frame of the window shows on both sides of the page, except beside navigation.
+        readonly property int indent: Math.round(T.gap * (1 - side.reveal))
+        x: side.width + indent
         y: win.shellTop + win.pageAbove
         width: parent.width - side.width - indent - T.gap - panel.reservedWidth
         height: win.shellHeight - win.pageAbove - win.pageBelow
@@ -480,10 +474,7 @@ ApplicationWindow {
                 readonly property bool atBottom: index >= 2
                 // The visible part of a corner lies near its tip.
                 readonly property real level: stage.y + (atBottom ? stage.height - curve * 0.2 : curve * 0.2)
-                readonly property color outside: {
-                    const behind = atRight === T.sidebarRight ? sideEdge.over(win.color, level) : win.color;
-                    return atRight ? panelEdge.over(behind, level) : behind;
-                }
+                readonly property color outside: (atRight ? panelEdge : sideEdge).over(win.color, level)
                 width: Math.ceil(curve)
                 height: width
                 x: atRight ? stage.width - width : 0
@@ -522,10 +513,9 @@ ApplicationWindow {
         // A floating player keeps the width that both columns leave it, whether they are open or not,
         // and stays in the middle of the page.
         x: T.fixed ? 0 : stage.x + Math.round((stage.width - width) / 2)
-        y: T.fixed ? (T.playerTop ? 0 : win.height - height)
-                   : stage.y + (T.playerTop ? T.header : stage.height - height - T.pad)
-        width: T.fixed ? win.width : win.width - side.railWidth - T.gap * (T.sidebarRight ? 2 : 1)
-            - T.margin * 2 - Math.round(Math.round(panel.fullWidth) * panel.beside)
+        y: T.playerTop ? 0 : T.fixed ? win.height - height : stage.y + stage.height - height - T.pad
+        width: T.fixed ? win.width : win.width - side.railWidth - T.gap - T.margin * 2
+            - Math.round(Math.round(panel.fullWidth) * panel.beside)
         height: T.dock
         sourceComponent: win.playbackControls
     }
@@ -540,16 +530,13 @@ ApplicationWindow {
         readonly property real lift: Math.min(1, (1 - docked) * 2)
         readonly property real beside: Math.min(1, docked * 2)
         readonly property int rim: 6
-        readonly property int above: T.playerTop && T.playerSpace ? T.header + T.playerSpace + T.pad
-            : win.pageAbove + rim
-        readonly property int below: !T.playerTop && T.playerSpace ? T.playerSpace + T.pad + 2 * T.gap
-            : win.pageBelow + rim
+        readonly property int below: T.playerSpace ? T.playerSpace + T.pad + 2 * T.gap : win.pageBelow + rim
         readonly property real reservedWidth: Math.round(width * beside)
         // How much of the page it covers.
         readonly property real covering: Math.round((width + rim * reveal) * (1 - beside))
         anchors.right: parent.right
-        anchors.rightMargin: (T.sidebarRight ? side.width : 0) + Math.round((T.gap + rim) * lift)
-        y: Math.round((win.shellTop + above) * lift)
+        anchors.rightMargin: Math.round((T.gap + rim) * lift)
+        y: Math.round((win.shellTop + win.pageAbove + rim) * lift)
         height: win.height - y - Math.round((win.height - win.shellTop - win.shellHeight + below) * lift)
         width: Math.round(fullWidth * reveal)
         visible: width > 0 && !win.immersive
@@ -580,20 +567,6 @@ ApplicationWindow {
             pageGap: win.pageAbove
             below: Math.round((win.height - win.shellTop - win.shellHeight) * (1 - panel.lift))
         }
-    }
-    // With navigation on the right, the two columns touch. The line between them is gone before the
-    // end of a fixed player: the tint of one turns into that of the other.
-    DockLight {
-        id: joint
-        readonly property color tone: sideSurface.toneAt(y + height / 2)
-        visible: T.fixed && T.sidebarRight && panel.visible && pane.accelerated && opacity > 0
-        opacity: side.reveal * panel.beside
-        x: side.x - width
-        y: T.playerTop ? 0 : win.height - height
-        width: panel.width
-        height: T.dock
-        drifts: false
-        tones: ({left: Qt.alpha(tone, 0), right: tone})
     }
     Component {
         id: preferences
@@ -647,8 +620,6 @@ ApplicationWindow {
         page: scene ?? stage
         breadth: page.width - (scene ? 0 : panel.covering)
         row: scene?.freeRow ?? toolbar.freeRow
-        // A floating player at the top stands right under the buttons.
-        below: !scene && T.playerTop && !T.fixed ? T.pageTop : row.bottom + T.gap
     }
     ClickFocus {
         id: clicks

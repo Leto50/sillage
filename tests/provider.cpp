@@ -343,9 +343,9 @@ class ProviderTest : public QObject {
         const auto legacy = Theme::read(path);
         QCOMPARE(legacy.diagnostics.size(), 7);
         QCOMPARE(legacy.values["background"], defaults.values["background"]);
-        QCOMPARE(legacy.values["sidebarPosition"].toString(), "right");
         QCOMPARE(legacy.values["accent"].value<QColor>(), QColor("#72e0ce"));
-        for (auto key : {"duration", "size", "radius", "showSidebar", "showPlayer", "showVolume"})
+        for (auto key : {"duration", "size", "radius", "showSidebar", "showPlayer", "showVolume",
+                         "sidebarPosition"})
             QVERIFY(!legacy.values.contains(key));
 
         QVERIFY(saveTheme(path, R"({
@@ -370,6 +370,33 @@ class ProviderTest : public QObject {
             QCOMPARE(rejected.diagnostics.size(), 1);
             QCOMPARE(rejected.values, Theme::read("", {{"mode", "custom"}}).values);
         }
+    }
+    // An earlier version could float the player at the top and put navigation on the right.
+    void retiredPlaces() {
+        const auto position = [](const QVariantMap &choices) {
+            const auto theme = Theme::read("", choices);
+            return theme.diagnostics.isEmpty() ? theme.values["playerPosition"].toString()
+                                               : theme.diagnostics.join(' ');
+        };
+        QCOMPARE(position({{"playerPosition", "top"}}), "bottom");
+        QCOMPARE(position({{"playerStyle", "floating"}, {"playerPosition", "top"}}), "bottom");
+        QCOMPARE(position({{"playerStyle", "fixed"}, {"playerPosition", "top"}}), "top");
+
+        const auto previous = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName("retired_places_test");
+        QSettings prefs;
+        const auto restore = qScopeGuard([&] {
+            prefs.clear();
+            QCoreApplication::setApplicationName(previous);
+        });
+        // The user has nothing to correct, and keeps the other choices.
+        prefs.setValue("appearance/preferences",
+                       R"({"density":"compact","playerPosition":"top","sidebarPosition":"right"})");
+        FakeProvider source;
+        System system(source);
+        QCOMPARE(system.appearanceDiagnostics(), QStringList());
+        QCOMPARE(system.appearance()["density"].toString(), "compact");
+        QCOMPARE(system.appearance()["playerPosition"].toString(), "bottom");
     }
     void glassPreferences() {
         const auto defaults = Theme::read("").values;
@@ -476,8 +503,8 @@ class ProviderTest : public QObject {
         view->setProperty("currentIndex", 24);
         auto row = view->property("currentItem").value<QQuickItem *>();
         QVERIFY(row);
-        // Where the page comes out from behind the toolbar, or behind the player at the top.
-        // The anchor that keeps the rows in place knows it.
+        // Where the page comes out from behind the toolbar. The anchor that keeps the rows in place
+        // knows it.
         const auto line = [](QQuickItem *page) {
             for (const auto *child : page->children())
                 if (const auto inset = child->property("inset"); inset.isValid())
@@ -495,20 +522,19 @@ class ProviderTest : public QObject {
         QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
         QVERIFY(saveTheme(path, R"({
             "version":1,"background":"#112233","density":"compact","sidebarWidth":232,
-            "sidebarPosition":"right","playerPosition":"top","motion":"off"
+            "playerStyle":"fixed","playerPosition":"top","motion":"off"
         })"));
         QTRY_COMPARE(changed.size(), 1);
         QTRY_COMPARE(stage->property("color").value<QColor>(), QColor("#112233"));
-        QCOMPARE(stage->x(), sidebar->x() - stage->x() - stage->width());
         QCOMPARE(sidebar->width(), 196);
-        QCOMPARE(sidebar->x() + sidebar->width(), window->width());
-        QVERIFY(dock->y() < stage->height() / 2);
+        QCOMPARE(stage->x(), sidebar->width());
+        QCOMPARE(dock->y(), 0);
         QCOMPARE(content->property("item").value<QQuickItem *>(), view.data());
         QCOMPARE(view->property("currentIndex").toInt(), 24);
         QTRY_COMPARE(line(view), row->y() + 8);
-        // The player now takes room there too, and the row stays in place once everything settles.
+        // The toolbar now takes less room, and the row stays in place once everything settles.
         QTest::qWait(50);
-        QVERIFY(line(view) - view->property("contentY").toReal() > standard);
+        QVERIFY(line(view) - view->property("contentY").toReal() < standard);
         QCOMPARE(line(view), row->y() + 8);
         QCOMPARE(nav->property("page").toString(), "search");
         QCOMPARE(nav->property("query").toString(), "jazz");
@@ -578,13 +604,7 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.playback.time, playing);
     }
     // Pages start below the toolbar, then scroll behind it. Only its buttons are in the way.
-    void pageBehindToolbar_data() {
-        QTest::addColumn<QString>("player");
-        QTest::newRow("player at the bottom") << QString("bottom");
-        QTest::newRow("player at the top") << QString("top");
-    }
     void pageBehindToolbar() {
-        QFETCH(QString, player);
         const auto previous = QCoreApplication::applicationName();
         QCoreApplication::setApplicationName("page_toolbar_test");
         QSettings prefs;
@@ -598,7 +618,6 @@ class ProviderTest : public QObject {
         source.hasPanels = true;
         Interface ui(source);
         ui.system.setPreference("motion", "off");
-        ui.system.setPreference("playerPosition", player);
         QQmlApplicationEngine engine;
         ui.load(engine, false);
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -619,7 +638,7 @@ class ProviderTest : public QObject {
                                              Q_ARG(QVariant, subject), Q_ARG(QVariant, ""));
         };
         const auto view = [content] { return content->property("item").value<QQuickItem *>(); };
-        const qreal clear = player == "top" ? bounds(dock).bottom() : bounds(toolbar).bottom();
+        const qreal clear = bounds(toolbar).bottom();
         // The highest text or cover that a page shows, without the room it leaves above.
         const auto highest = [&](QQuickItem *page) {
             qreal top = window->height();
@@ -899,11 +918,10 @@ class ProviderTest : public QObject {
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
         };
-        for (int mask = 0; mask < 16; ++mask) {
-            bool fixed = mask & 1, top = mask & 2, right = mask & 4, compact = mask & 8;
+        for (int mask = 0; mask < 8; ++mask) {
+            bool fixed = mask & 1, top = mask & 2, compact = mask & 4;
             system.setPreference("playerStyle", fixed ? "fixed" : "floating");
             system.setPreference("playerPosition", top ? "top" : "bottom");
-            system.setPreference("sidebarPosition", right ? "right" : "left");
             system.setPreference("density", compact ? "compact" : "standard");
             for (auto size : {QSize(900, 580), QSize(1121, 720), QSize(1320, 820)}) {
                 QVERIFY(resized(window, size));
@@ -913,8 +931,7 @@ class ProviderTest : public QObject {
                     QCoreApplication::processEvents();
                     QVERIFY(field->hasActiveFocus() && field->isVisible());
                     QVERIFY(side->width() > 0 && dock->isVisible() && volume->isVisible());
-                    QCOMPARE(side->x() > 0, right);
-                    QCOMPARE(dock->y() < window->height() / 2, top);
+                    QCOMPARE(dock->y() < window->height() / 2, fixed && top);
                     QCOMPARE(dock->width() == window->width(), fixed);
                     QCOMPARE(panel->isVisible(), state != 0);
                     QVERIFY(!bounds(side).intersects(bounds(dock)));
@@ -1814,13 +1831,7 @@ class ProviderTest : public QObject {
         QCOMPARE(ui.playback.time, playing);
         QVERIFY(source.actions.isEmpty());
     }
-    void sidebarResize_data() {
-        QTest::addColumn<QString>("position");
-        QTest::newRow("left") << "left";
-        QTest::newRow("right") << "right";
-    }
     void sidebarResize() {
-        QFETCH(QString, position);
         const auto previous = QCoreApplication::applicationName();
         QCoreApplication::setApplicationName("sidebar_resize_test");
         QSettings prefs;
@@ -1832,7 +1843,6 @@ class ProviderTest : public QObject {
         FakeProvider source;
         source.hasPanels = source.hasSearch = true;
         Interface ui(source);
-        ui.system.setPreference("sidebarPosition", position);
         QQmlApplicationEngine engine;
         ui.load(engine, false);
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -1850,22 +1860,19 @@ class ProviderTest : public QObject {
         const int maximum = qRound(panel->property("fullWidth").toReal());
         QCOMPARE(side->property("maximumWidth").toInt(), maximum);
         QVERIFY(maximum > minimum + 60);
-        // Positive distances widen navigation whichever side it is on.
-        const int outward = position == "right" ? -1 : 1;
         const auto drag = [&](int distance) {
             const QPoint start =
                 handle->mapToScene({handle->width() / 2, handle->height() / 2}).toPoint();
             QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
             for (int step = 1; step <= 4; ++step)
-                QTest::mouseMove(window, start + QPoint(outward * distance * step / 4, 0));
+                QTest::mouseMove(window, start + QPoint(distance * step / 4, 0));
             QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier,
-                                start + QPoint(outward * distance, 0));
+                                start + QPoint(distance, 0));
         };
         const auto checkLayout = [&] {
             const auto sideBounds = side->mapRectToScene(side->boundingRect());
             const auto stageBounds = stage->mapRectToScene(stage->boundingRect());
-            return position == "right" ? stageBounds.right() <= sideBounds.left()
-                                       : stageBounds.left() >= sideBounds.right();
+            return stageBounds.left() >= sideBounds.right();
         };
 
         drag(40);

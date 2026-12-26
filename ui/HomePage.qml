@@ -8,10 +8,10 @@ ListView {
     objectName: "homePage"
     required property QtObject colors
     property var rails: ({})
-    // Room for the toolbar, and for the player when it floats at the top.
+    // Room for the toolbar.
     readonly property int inset: T.titleTop
     property int placed: 0
-    // The header grows upwards. Follow it, so that the shelves keep their place below the player.
+    // The header grows upwards. Follow it, so that the shelves keep their place.
     onInsetChanged: {
         if (placed && contentY !== originY)
             contentY -= inset - placed;

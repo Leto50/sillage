@@ -30,19 +30,14 @@ class WindowTest : public QObject, private Shell {
     // in the middle of the page.
     void playerWidth_data() {
         QTest::addColumn<QSize>("size");
-        QTest::addColumn<QString>("place");
-        for (const auto *place : {"left", "right"})
-            for (const auto &[name, size] : {std::pair{"whole screen", QSize(1892, 1004)},
-                                             {"both columns beside the page", QSize(1121, 720)},
-                                             {"half a screen", QSize(939, 1004)},
-                                             {"smallest", QSize(900, 580)}})
-                QTest::addRow("%s, navigation on the %s", name, place) << size << QString(place);
+        QTest::newRow("whole screen") << QSize(1892, 1004);
+        QTest::newRow("both columns beside the page") << QSize(1121, 720);
+        QTest::newRow("half a screen") << QSize(939, 1004);
+        QTest::newRow("smallest") << QSize(900, 580);
     }
     void playerWidth() {
         QFETCH(QSize, size);
-        QFETCH(QString, place);
         open(size);
-        ui->system.setPreference("sidebarPosition", place);
         auto *dock = item("playerDock"), *stage = item("stage"), *side = item("sidebar");
         auto *panel = window->findChild<QQuickItem *>("rightPanel");
         QVERIFY(dock && stage && side && panel);
@@ -86,20 +81,19 @@ class WindowTest : public QObject, private Shell {
     // by itself, and neither the pointer nor the keyboard sees it.
     void message_data() {
         QTest::addColumn<QSize>("size");
-        QTest::addColumn<QString>("place");
-        QTest::addColumn<QString>("player");
-        QTest::newRow("whole screen") << QSize(1892, 1004) << "left" << "bottom";
-        QTest::newRow("both columns beside the page") << QSize(1121, 720) << "right" << "top";
-        QTest::newRow("half a screen") << QSize(939, 1004) << "left" << "top";
-        QTest::newRow("smallest") << QSize(900, 580) << "right" << "bottom";
+        QTest::addColumn<QString>("style");
+        QTest::newRow("whole screen") << QSize(1892, 1004) << "floating";
+        QTest::newRow("both columns beside the page") << QSize(1121, 720) << "fixed";
+        QTest::newRow("half a screen") << QSize(939, 1004) << "floating";
+        QTest::newRow("smallest") << QSize(900, 580) << "fixed";
     }
     void message() {
         QFETCH(QSize, size);
-        QFETCH(QString, place);
-        QFETCH(QString, player);
+        QFETCH(QString, style);
         open(size);
-        ui->system.setPreference("sidebarPosition", place);
-        ui->system.setPreference("playerPosition", player);
+        // A fixed player at the top moves the page down.
+        ui->system.setPreference("playerStyle", style);
+        ui->system.setPreference("playerPosition", "top");
         auto *notice = window->findChild<QQuickItem *>("notice");
         auto *words = window->findChild<QQuickItem *>("noticeText");
         auto *patience = window->findChild<QObject *>("noticePatience");
