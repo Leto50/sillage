@@ -46,16 +46,18 @@ Item {
     component Credit: Loader {
         id: credit
         required property var reference
+        // What stands before the name. It is not part of its link.
         property string prefix: ""
         property Item previous: null
         property Item next: null
         // Another artist comes after this one.
         property bool followed: false
-        readonly property string words: prefix + reference.title
+        readonly property string words: reference.title
             + (!followed ? "" : next && !next.shown ? "…" : ",")
         // A name keeps its place whether a comma or dots follow it.
-        readonly property int natural: followed ? Math.ceil(measure.implicitWidth)
-            : item ? Math.ceil((item as Item).implicitWidth) : 0
+        readonly property int natural: followed ? Math.ceil(sign.implicitWidth)
+            : item ? lead + Math.ceil((item as Item).implicitWidth) : 0
+        readonly property int lead: prefix ? Math.ceil(sign.implicitWidth) : 0
         readonly property int before: previous ? previous.before + previous.natural : 0
         // An empty loader keeps the height that it had.
         readonly property real tallest: Math.max(active * implicitHeight, previous ? previous.tallest : 0)
@@ -65,21 +67,24 @@ Item {
             natural + (followed && !credits.artistsFit ? credits.fontSize / 2 : 0))
         readonly property bool shown: !previous || previous.whole && room >= needed
         readonly property bool whole: shown && room >= natural
-        x: before
+        x: before + lead
         visible: shown
         // Hidden, it would keep the keyboard.
         enabled: shown
         anchors.verticalCenter: parent.verticalCenter
         sourceComponent: n.canBrowse && reference.key ? linked : plain
+        // The prefix, on the line of the name, or the name and its comma to measure them.
         Words {
-            id: measure
-            visible: false
-            text: credit.followed ? credit.reference.title + ", " : ""
+            id: sign
+            x: -credit.lead
+            y: credit.item ? (credit.item as Item).baselineOffset - baselineOffset : 0
+            visible: !!credit.prefix
+            text: credit.followed ? credit.reference.title + ", " : credit.prefix
         }
         Component {
             id: linked
             MediaLink {
-                width: Math.min(implicitWidth, credit.room)
+                width: Math.min(implicitWidth, credit.room - credit.lead)
                 colors: credits.colors
                 tint: credits.tint
                 objectName: "mediaCredit"
@@ -96,7 +101,7 @@ Item {
         Component {
             id: plain
             Words {
-                width: Math.min(Math.ceil(implicitWidth), credit.room)
+                width: Math.min(Math.ceil(implicitWidth), credit.room - credit.lead)
                 text: credit.words
                 wrapMode: credits.lines > 1 ? Text.Wrap : Text.NoWrap
                 maximumLineCount: credits.lines
@@ -125,7 +130,7 @@ Item {
         objectName: credits.showAlbum ? "albumCredit" : "versionCredit"
         active: !!reference.title
         reference: credits.showAlbum ? credits.album : ({title: credits.version})
-        prefix: credits.artists.length ? "  ·  " : ""
+        prefix: active && credits.artists.length ? "  ·  " : ""
         previous: credits.nameAt(credits.artists.length - 1)
     }
     Words {
