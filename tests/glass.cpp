@@ -128,6 +128,12 @@ class GlassTest : public QObject, private Shell {
                    ? button->property("background").value<QQuickItem *>()
                    : nullptr;
     }
+    // The picture of a cover comes after its card.
+    static bool painted(QQuickItem *from) {
+        const auto *picture = from->property("picture").value<QQuickItem *>();
+        return picture ? picture->property("status").toInt() == 1 && picture->opacity() == 1
+                       : std::ranges::any_of(from->childItems(), painted);
+    }
     // The card of this name.
     QQuickItem *titled(const QString &kind, const QString &title, QQuickItem *from = nullptr) {
         for (auto *child : (from ? from : item("pageContent"))->childItems()) {
@@ -526,6 +532,46 @@ class GlassTest : public QObject, private Shell {
         QVERIFY(color(play).lightnessF() > 0.8 && color(play).lightnessF() < rest.lightnessF());
     }
 
+    // What a button does shows on a small pane of the glass of the menus. The pane stays in the
+    // window, and leaves the button and the glass around it in sight. It keeps the picture of what
+    // lay behind it when it came.
+    void tooltip() {
+        open({900, 580}, true, true);
+        visit("home");
+        QTRY_VERIFY(item("shelfTitle"));
+        const auto *tip = QQmlProperty::read(item("stage"), "ToolTip.toolTip", qmlContext(window))
+                              .value<QObject *>();
+        auto *pane = tip->property("background").value<QQuickItem *>();
+        QVERIFY(pane && pane->property("rise").isValid() && pane->property("rise").toDouble() < 1);
+        for (const auto *name :
+             {"toggleSidebar", "toggleQueue", "dockFavorite", "enterImmersive"}) {
+            auto *button = item(name);
+            QVERIFY2(button, name);
+            const auto place = settled(button);
+            QTest::mouseMove(window, place.center().toPoint());
+            QTRY_COMPARE(tip->property("text"), button->property("hint"));
+            QTRY_VERIFY(tip->property("opened").toBool());
+            const auto box = settled(pane);
+            QVERIFY2(QRectF({}, window->size()).contains(box), name);
+            QVERIFY2(!box.intersects(place.marginsAdded({6, 6, 6, 6})), name);
+            QVERIFY2(box.width() > box.height() && box.height() > 20, name);
+            const auto shot = [&] { return window->grabWindow().copy(box.toAlignedRect()); };
+            const auto kept = shot();
+            pane->setProperty("live", true);
+            drawn(window);
+            QVERIFY2(!kept.isNull() && shot() == kept, name);
+            pane->setProperty("live", false);
+            QTest::mouseMove(window, QPoint(560, 60));
+            QTRY_VERIFY(!tip->property("visible").toBool());
+        }
+        // It leaves at once, or the one of the next button would come without a delay.
+        prefer({{"motion", "full"}});
+        QTest::mouseMove(window, settled(item("toggleQueue")).center().toPoint());
+        QTRY_VERIFY(tip->property("opened").toBool());
+        QTest::mouseMove(window, QPoint(560, 60));
+        QVERIFY(!tip->property("visible").toBool());
+    }
+
     // A button over a cover is a lens. It shows the cover, blurred, and only under the pointer.
     void lens() {
         if (qgetenv("QT_QUICK_BACKEND") == "software")
@@ -543,6 +589,7 @@ class GlassTest : public QObject, private Shell {
             return grab && QTest::qWaitFor([&] { return !grab->image().isNull(); }) ? grab->image()
                                                                                     : QImage();
         };
+        QTRY_VERIFY(painted(card));
         const auto bare = shot();
         QTest::mouseMove(window, middle);
         QTRY_VERIFY(item("playShortcut", card));

@@ -118,6 +118,7 @@ ApplicationWindow {
         anchors.fill: parent
     }
     CoverZoom { id: coverZoom }
+    TooltipGlass {}
     onActiveChanged: if (!active)
         closeMenus()
     visible: true
@@ -666,8 +667,6 @@ ApplicationWindow {
     ClickFocus {
         id: clicks
         rest: immersiveLoader.item as Item ?? stage
-        // One tooltip serves the whole window. It shows names of the source as they are written.
-        Component.onCompleted: (ToolTip.toolTip.contentItem as Text).textFormat = Text.PlainText
         // The side buttons of a mouse. A finger has none, and would go back with every tap.
         TapHandler {
             enabled: win.windowShortcutsEnabled && !win.menuOpen
