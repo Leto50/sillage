@@ -25,7 +25,7 @@ Each row names the visible elements first and the QML files that own them second
 | Queue | Current entry, analysis, source, position, previous and upcoming entries, durations, remove, clear, drag, insertion, keyboard moves, empty state | QueuePanel, QueueHead, QueueFold, ClearQueue, QueueMover, QueueSlide, Track |
 | Lyrics | Track caption, timing controls, timed and plain lines, word highlighting, secondary voices, instrumental gaps, cursor, follow, retry and attribution | LyricsPanel, LyricLine |
 | Outputs | Local device, remote devices, current, connecting, unavailable, no devices, audio settings | OutputList, Main |
-| Settings | Welcome, output, style, progress, position, sidebar, density, theme, swatches, typography, colours, artwork, blur, motion, diagnostics, defaults and credits | Preferences, SettingChoice, Field |
+| Settings | Welcome, output, style, progress, position, density, theme, swatches, typography, colours, artwork, blur, motion, diagnostics, defaults and credits | Preferences, SettingChoice, Field |
 | Integrations | Server, credentials, trust, certificate comparison, local audio, presence controls, presets, templates, preview, status and reset | MusicAssistantSettings, CertificatePrompt, DiscordSettings |
 | Fullscreen | Artwork, dissolve, focus veil, fallback, resting and expanded card, output popup, mode group, time, stop after current, exit, idle, queue and lyrics | ImmersivePlayer, ImmersiveArtwork, ImmersiveCard, ImmersiveQueue, TimeLeft |
 | Shared presentation | Text, icon and text buttons, focus, tooltips, scroll thumb, wheel and keyboard movement | LabelText, ActionButton, GlassButton, TooltipGlass, ThemeScrollBar, WheelScroll |
@@ -488,3 +488,22 @@ The message fades in and out, stays as long as before, and still lets clicks thr
 - Compared the lines of artists with those of the previous interface in the lists, the albums and the queue at 1892 × 1004 and 939 × 1004. The names are at the same place, to less than a pixel.
 - Compared the resource use with that of the previous interface on the same graphics card, for 12 seconds at 1892 × 1004 with the animated glass, during playback and with a message on screen all along. The message on glass took 12.6% of one core and the opaque one 11.0%, with 169 and 172 MiB of proportional memory.
 - Not checked: a physical HiDPI screen and other GPUs.
+
+## 16. Fewer places for the player and navigation
+
+On 26 December 2026 the maintainer asked to remove two choices of the **Layout** settings.
+
+| Before | Now |
+| --- | --- |
+| The player floated at the bottom or at the top of the page, or was fixed at the bottom or at the top of the window. | A floating player is always at the bottom. A fixed one keeps both places. |
+| Navigation stood on the left or on the right. | It is on the left. |
+
+Saved preferences and theme files of an earlier version need no correction. A floating player at the top goes to the bottom, navigation goes to the left, and no warning shows.
+
+### Verification
+
+- Ran the CTest suites with Qt 6.12.1. All passed.
+- Ran `columns_ui`, `panels_ui`, `menus_ui` and the `message`, `playerWidth`, `margins` and `neighbours` cases on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed.
+- Compared the three players with those of the previous interface at 1892 × 1004 and 939 × 1004, on the home page, the library and the settings, beside the queue, and with navigation closed. The 42 pictures are the same, except for a few pixels that differ by at most 5 levels out of 255.
+- Looked at the **Layout** settings at 1892 × 1004, 939 × 1004 and 900 × 580, in both themes and at both densities. In half a screen they now fit without scrolling. Took both pictures of them in [section 10](#10-the-other-screens) again.
+- Put two defects back, a floating player at the top and a warning for the saved side of navigation. Each made a test fail.
