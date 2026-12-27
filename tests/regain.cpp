@@ -1,4 +1,5 @@
 #include "keyboard.h"
+#include <QPointer>
 
 // What has the keyboard after a menu, a dialog or fullscreen, and once what had it no longer shows.
 class RegainTest : public QObject, private Keyboard {
@@ -13,6 +14,28 @@ class RegainTest : public QObject, private Keyboard {
             key(Qt::Key_Down);
         QCOMPARE(at(), name);
         key(Qt::Key_Return);
+    }
+    // The source answers with lyrics.
+    void sing() {
+        QVERIFY(!source->lyricTickets.isEmpty());
+        emit source->lyricsFound(source->lyricTickets.last(),
+                                 LyricsFormat::fromLrc(u"[00:01]One\n[00:02]Two\n[00:03]Three"));
+    }
+    // Shows the lyrics of a song, and gives them or one of their buttons the keyboard.
+    void sung(const QString &name) {
+        open();
+        album();
+        // Fullscreen starts with them.
+        if (name.startsWith("immersive")) {
+            QVERIFY(QMetaObject::invokeMethod(window, "enterImmersive"));
+            QTRY_VERIFY(item("immersivePlayer"));
+        } else {
+            key(Qt::Key_L, Qt::ControlModifier);
+        }
+        QTRY_COMPARE(source->lyricTickets.size(), 1);
+        sing();
+        QTRY_VERIFY(item(name));
+        item(name)->forceActiveFocus(Qt::TabFocusReason);
     }
 
   private slots:
@@ -442,7 +465,98 @@ class RegainTest : public QObject, private Keyboard {
         QVERIFY(outlined() && seen());
         QVERIFY2(held().startsWith("artist-"), qPrintable(held()));
     }
-    // The same for the lyrics in fullscreen.
+    // A card no longer fits beside the lyrics. After a scroll, closing the panel should
+    // leave the page where the user put it.
+    void scrolledPastCard_data() { motions(); }
+    void scrolledPastCard() {
+        QFETCH(QString, motion);
+        open({1440, 660});
+        visit("detail", Media{"one", "One", "", "", "artist"}.view());
+        QTRY_VERIFY(source->history.contains(Section::Detail));
+        auto albums = many("album", 24);
+        for (int i = 12; i < albums.size(); ++i)
+            albums[i].albumType = "single";
+        source->answer(Section::Detail, albums);
+        emit source->similarFound(source->similarTicket, many("artist", 12));
+        QTRY_VERIFY(item("peerShelf") && item("albumShelf"));
+        drawn(window);
+        QVERIFY(press(Qt::Key_Down, 1).first().startsWith("album-"));
+        press(Qt::Key_Right, item("albumShelf")->property("columns").toInt() - 1);
+        QPointer<QQuickItem> card = holder();
+        QVERIFY(card);
+        ui->system.setPreference("motion", motion);
+        key(Qt::Key_L, Qt::ControlModifier);
+        QTRY_VERIFY(item("rightPanel"));
+        QTRY_COMPARE(item("rightPanel")->property("reveal").toReal(), 1.);
+        QVERIFY(card && !card->isVisible());
+        auto *page = item("artistPage");
+        drawn(window);
+        const auto top = [&] { return page->property("contentY").toReal(); };
+        const auto before = top();
+        QVERIFY(page->property("contentHeight").toReal() > before + page->height());
+        QTest::wheelEvent(window, area(page).center(), {0, -360});
+        QTRY_VERIFY(top() > before && !page->property("moving").toBool());
+        key(Qt::Key_L, Qt::ControlModifier);
+        QTRY_VERIFY(!item("rightPanel"));
+        QTRY_VERIFY(card && card->isVisible());
+        drawn(window);
+        QCOMPARE(window->activeFocusItem(), item("stage"));
+        QVERIFY(top() > before);
+    }
+
+    // Return retries the last page. Scrolling the queue while waiting keeps the button
+    // ready for another try. Scrolling the list itself leaves it behind.
+    void scrolledPastRetry_data() { motions(); }
+    void scrolledPastRetry() {
+        QFETCH(QString, motion);
+        open();
+        queue(names("song", 0, 60));
+        nav->setProperty("panel", true);
+        QTRY_VERIFY(item("queueList"));
+        visit("tracks");
+        const auto section = Section::Tracks;
+        QTRY_VERIFY(source->history.contains(section));
+        source->answer(section, many("track", 200), true);
+        QTRY_VERIFY(item("mediaRow"));
+        auto *page = item("trackPage");
+        const auto top = [&] { return page->property("contentY").toReal(); };
+        drawn(window);
+        QVERIFY(QMetaObject::invokeMethod(page, "positionViewAtEnd"));
+        QTRY_COMPARE(source->lastOffset, 200);
+        const auto fail = [&] {
+            QVERIFY(nav->property("loading").toBool());
+            emit source->browseFailed(source->tickets.value(section));
+            QTRY_VERIFY(item("retry", page));
+            drawn(window);
+        };
+        fail();
+        auto *button = item("retry", page);
+        QVERIFY(button);
+        ui->system.setPreference("motion", motion);
+        button->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(seen());
+        key(Qt::Key_Return);
+        QTRY_VERIFY(!button->isVisible());
+        auto *list = item("queueList");
+        QVERIFY(list);
+        const auto start = list->property("contentY").toReal();
+        QTest::wheelEvent(window, area(list).center(), {0, -120});
+        QTRY_VERIFY(list->property("contentY").toReal() > start);
+        fail();
+        QTRY_COMPARE(window->activeFocusItem(), button);
+        QVERIFY(outlined());
+        key(Qt::Key_Return);
+        QTRY_VERIFY(!button->isVisible());
+        const auto end = top();
+        QTest::wheelEvent(window, area(page).center(), {0, 360});
+        QTRY_VERIFY(top() < end && !page->property("moving").toBool());
+        const auto place = top();
+        fail();
+        QCOMPARE(window->activeFocusItem(), item("stage"));
+        QCOMPARE(top(), place);
+    }
+
+    // Tab can leave the lyrics even when their whole panel disappears.
     void hiddenLyrics() {
         open({1440, 900}, true, true);
         QVERIFY(QMetaObject::invokeMethod(window, "enterImmersive"));
@@ -457,6 +571,9 @@ class RegainTest : public QObject, private Keyboard {
         const bool plays = nav->property("playing").toBool();
         key(Qt::Key_Space);
         QCOMPARE(nav->property("playing").toBool(), !plays);
+        // Everything around them hid too.
+        key(Qt::Key_Tab);
+        QVERIFY(outlined());
     }
 
     // The lyrics hide until those of the next song are there. They have the keyboard again then,
@@ -470,24 +587,7 @@ class RegainTest : public QObject, private Keyboard {
     void lyricsOfTheNextSong() {
         QFETCH(QString, name);
         const bool immersive = name.startsWith("immersive");
-        open();
-        album();
-        // Fullscreen starts with them.
-        if (immersive) {
-            QVERIFY(QMetaObject::invokeMethod(window, "enterImmersive"));
-            QTRY_VERIFY(item("immersivePlayer"));
-        } else {
-            key(Qt::Key_L, Qt::ControlModifier);
-        }
-        const auto sing = [this] {
-            emit source->lyricsFound(
-                source->lyricTickets.last(),
-                LyricsFormat::fromLrc(u"[00:01]One\n[00:02]Two\n[00:03]Three"));
-        };
-        QTRY_COMPARE(source->lyricTickets.size(), 1);
-        sing();
-        QTRY_VERIFY(item(name));
-        item(name)->forceActiveFocus(Qt::TabFocusReason);
+        sung(name);
         for (const auto *next : {"first", "second", "third"}) {
             const auto asked = source->lyricTickets.size();
             queue({next});
@@ -503,6 +603,40 @@ class RegainTest : public QObject, private Keyboard {
             QTRY_VERIFY(item(name));
             drawn(window);
             QCOMPARE(window->activeFocusItem()->objectName() == name, !last);
+        }
+    }
+    // Tab goes on from what hid. It does not call the keyboard back after that.
+    void lyricsLeftBehind_data() {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("window") << "lyricsLater";
+        QTest::newRow("fullscreen") << "immersiveFocusButton";
+    }
+    void lyricsLeftBehind() {
+        QFETCH(QString, name);
+        sung(name);
+        auto *button = window->activeFocusItem();
+        for (const auto way : {Qt::Key_Tab, Qt::Key_Backtab}) {
+            const bool on = way == Qt::Key_Tab;
+            queue({on ? "first" : "second"});
+            QTRY_VERIFY(!button->isVisible());
+            auto *next = button->nextItemInFocusChain(on);
+            key(way, on ? Qt::NoModifier : Qt::ShiftModifier);
+            QCOMPARE(window->activeFocusItem(), next);
+            QVERIFY(next && next != button && next->isVisible());
+            sing();
+            QTRY_VERIFY(button->isVisible());
+            drawn(window);
+            QCOMPARE(window->activeFocusItem(), next);
+            if (on)
+                button->forceActiveFocus(Qt::TabFocusReason);
+        }
+        if (name == "lyricsLater") {
+            // Escape puts the picked songs back, and leaves the keyboard to the page.
+            key(Qt::Key_A, Qt::ControlModifier);
+            QTRY_COMPARE(ui->selection.marked(), 8);
+            key(Qt::Key_Escape);
+            QCOMPARE(ui->selection.marked(), 0);
+            QVERIFY(free() && button->isVisible());
         }
     }
     // The same for a button that the next answer brings back.

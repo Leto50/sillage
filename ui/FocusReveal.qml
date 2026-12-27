@@ -93,12 +93,15 @@ QtObject {
                 reveal.show(win.activeFocusItem);
         }
     }
+    // The row, header or footer that contains the item, if it belongs to this view.
+    function holderOf(item) {
+        while (item && item.parent !== view.contentItem)
+            item = item.parent;
+        return item;
+    }
     function regain() {
         const item = win.activeFocusItem;
-        // The row, or the header, which has no place among the rows.
-        let holder = item;
-        while (holder && holder.parent !== view.contentItem)
-            holder = holder.parent;
+        const holder = holderOf(item);
         view.forceLayout();
         if (holder && (holder.index === undefined ? row < 0 : holder === view.itemAtIndex(row))) {
             show(item);
@@ -173,6 +176,9 @@ QtObject {
         target: reveal.view
         function onMovementStarted() {
             reveal.glide.stop();
+            // A hidden button or card must not pull this view back when it reappears.
+            if (reveal.holderOf(clicks.gone))
+                clicks.gone = null;
         }
     }
     readonly property Connections pages: Connections {

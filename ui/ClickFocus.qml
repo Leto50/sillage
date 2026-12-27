@@ -66,12 +66,9 @@ Item {
         let above = rest.parent;
         while (above && above !== item)
             above = above.parent;
-        if (item.visible && !above) {
-            gone = null;
+        gone = item.visible ? null : item;
+        if (!gone && !above)
             return;
-        }
-        if (!item.visible)
-            gone = item;
         let holder = item.parent;
         while (holder && !(holder.visible && holder.focusPolicy & Qt.TabFocus))
             holder = holder.parent;
@@ -92,10 +89,13 @@ Item {
             Qt.callLater(clicks.land);
         }
     }
-    // The page forwards its keys.
+    // The page forwards its keys. Qt only finds the way from the outside of everything that hid.
     function step(event, forward) {
-        event.accepted = !!gone;
-        gone?.nextItemInFocusChain(forward).forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+        let hidden = gone;
+        while (hidden && !hidden.parent?.visible)
+            hidden = hidden.parent;
+        event.accepted = !!hidden;
+        hidden?.nextItemInFocusChain(forward).forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
     }
     Keys.onTabPressed: event => step(event, true)
     Keys.onBacktabPressed: event => step(event, false)
