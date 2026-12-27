@@ -113,9 +113,7 @@ QtObject {
     function move(to) {
         const from = view[axis], soon = glide.running;
         glide.stop();
-        // What shows there has to exist for the next key, and so does the card after it.
-        if (across && to > from)
-            view[axis] = to + view.spacing + 1;
+        // What shows there has to exist for the next key.
         view[axis] = to;
         // A key that stays down is faster than this motion.
         if (T.fullMotion && !soon && Math.abs(to - from) <= view.height)

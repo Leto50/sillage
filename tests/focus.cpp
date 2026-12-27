@@ -44,10 +44,20 @@ class FocusTest : public QObject, private Keyboard {
         QCOMPARE(backward, forward);
     }
 
-    // The page of the demo ends right after its last shelf.
+    // The page of the demo ends right after its last shelf. The keyboard may come before the page
+    // is complete.
+    void demoHome_data() {
+        QTest::addColumn<bool>("loading");
+        QTest::newRow("loaded") << false;
+        QTest::newRow("loading") << true;
+    }
     void demoHome() {
+        QFETCH(bool, loading);
         open({1440, 900}, true, true);
         QTRY_VERIFY(item("shelfRow"));
+        QQmlIncubationController idle;
+        if (loading)
+            engine->setIncubationController(&idle);
         const auto forward = around("navigate-home");
         QVERIFY2(forward.size() > 30, qPrintable(forward.join(' ')));
         auto backward = around("navigate-home", true);
@@ -123,11 +133,7 @@ class FocusTest : public QObject, private Keyboard {
     }
 
     // A key that stays down never loses its column, however fast the lines come.
-    void heldArrow_data() {
-        QTest::addColumn<QString>("motion");
-        QTest::newRow("still") << "off";
-        QTest::newRow("moving") << "full";
-    }
+    void heldArrow_data() { motions(); }
     void heldArrow() {
         QFETCH(QString, motion);
         open();
@@ -227,8 +233,10 @@ class FocusTest : public QObject, private Keyboard {
             view->setProperty("contentY", 3000);
             drawn(window);
             // The song that plays is above its queue.
-            QVERIFY(enter(button, "song-0").section('-', 1).toInt() > 40);
-            QVERIFY(qAbs(view->property("contentY").toReal() - 3000) < 500);
+            const auto name = enter(button, "song-0");
+            const auto place = view->property("contentY").toReal();
+            QVERIFY2(name.section('-', 1).toInt() > 40 && qAbs(place - 3000) < 500,
+                     qPrintable(list + ' ' + name + ' ' + QString::number(place)));
         };
         library("albums", Section::Albums, many("album", 300));
         near("libraryGrid", "navigate-home");
