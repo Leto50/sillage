@@ -34,10 +34,16 @@ Grid {
             hoverEnabled: true
             focusPolicy: Qt.TabFocus
             text: modelData.text
+            // For assistive tools, as in `Toggle`.
+            checkable: true
+            checked: active
+            onToggled: Qt.callLater(agree)
+            function agree() {
+                checked = Qt.binding(() => active);
+            }
             Accessible.role: Accessible.RadioButton
             Accessible.name: choices.label + ", " + text
-            Accessible.checkable: true
-            Accessible.checked: active
+            Accessible.onToggleAction: clicked()
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             onClicked: choices.chosen(modelData.value)

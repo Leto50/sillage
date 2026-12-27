@@ -12,6 +12,8 @@ Item {
     property string prefix: "segment-"
     // What the choices are about, when no title says it to assistive tools.
     property string label: ""
+    // What a note near them says about the current choice, for assistive tools.
+    property string note: ""
     // For an option among others on a line.
     property bool low: T.tight
     // The choices come closer together when the page leaves them less than this.
@@ -67,13 +69,21 @@ Item {
                 height: segments.height - 6
                 text: modelData.text
                 active: segments.current === modelData.value
+                // For assistive tools, as in `Toggle`.
+                checkable: true
+                checked: active
+                onToggled: Qt.callLater(agree)
+                function agree() {
+                    checked = Qt.binding(() => active);
+                }
+                palette.brightText: tint
                 tint: active || hovered ? colors.text : colors.dim
                 font.pixelSize: T.tight ? 13 : T.body
                 font.weight: active ? T.semibold : Font.Medium
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: segments.label ? segments.label + ", " + text : text
-                Accessible.checkable: true
-                Accessible.checked: active
+                Accessible.description: active ? segments.note : ""
+                Accessible.onToggleAction: clicked()
                 onClicked: segments.chosen(modelData.value, visualFocus)
                 background: Rectangle {
                     radius: height / 2

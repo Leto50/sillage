@@ -11,6 +11,9 @@ Item {
     readonly property bool slim: width < 760
     readonly property int aside: 236
     readonly property int gutter: 32
+    Accessible.role: Accessible.Grouping
+    Accessible.name: name
+    Accessible.description: note
     width: parent ? Math.min(parent.width, 1150) : 0
     implicitHeight: Math.max(slim ? 0 : head.height, body.y + body.height)
 

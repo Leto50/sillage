@@ -34,6 +34,7 @@ Item {
     Row {
         id: side
         readonly property QtObject colors: line.colors
+        readonly property string note: line.note
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         spacing: 18

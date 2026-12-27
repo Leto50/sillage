@@ -12,10 +12,18 @@ AbstractButton {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : T.muted
+    // Qt tells assistive tools the state of `checked`, and changes it with each click. It agrees with the
+    // setting again once the click is over, so that one click is told once.
+    checkable: true
+    checked: on
+    onToggled: Qt.callLater(agree)
+    function agree() {
+        checked = Qt.binding(() => on);
+    }
     Accessible.role: Accessible.CheckBox
     Accessible.name: label
-    Accessible.checkable: true
-    Accessible.checked: on
+    // The note of the line that it stands on.
+    Accessible.description: parent?.note ?? ""
     Accessible.onToggleAction: clicked()
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
