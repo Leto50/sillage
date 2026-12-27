@@ -204,10 +204,17 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
+        keyNavigationEnabled: false
+        // The row before the first one that shows has to exist for the keyboard.
+        displayMarginBeginning: 1
         model: sidebarPlaylists
         ThemeScrollAnchor {
             view: playlistList
             cellHeight: column.playlistHeight
+        }
+        FocusReveal {
+            view: playlistList
+            bare: true
         }
         delegate: ItemDelegate {
             id: playlist
@@ -215,25 +222,31 @@ ColumnLayout {
             required property int index
             readonly property int coverSize: T.tight ? 23 : 26
             readonly property bool mediaTarget: true
+            readonly property var entry: modelData
             readonly property bool selected: n.page === "detail" && n.detail.key === modelData.key
             // While songs are dragged, only the playlist that would get them is lit.
             readonly property bool lit: songDrag.dragging ? songDrag.target?.key === modelData.key : selected
             Accessible.name: modelData.title
+            Accessible.onPressAction: clicked()
             ToolTip.visible: hovered && playlistTitle.truncated
             ToolTip.text: modelData.title
             ToolTip.delay: T.tooltipDelay
+            // Tab stops once in the list, on the last playlist that the arrows reached.
+            focusPolicy: ListView.isCurrentItem ? Qt.TabFocus : Qt.NoFocus
+            onActiveFocusChanged: if (activeFocus)
+                playlistList.currentIndex = index
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
             Keys.forwardTo: [playlistContext]
             MediaContext {
                 id: playlistContext
-                entry: playlist.modelData
+                entry: playlist.entry
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             width: ListView.view.width
             height: column.playlistHeight
             // Dragged songs stop the hovering.
             opacity: hovered || visualFocus || songDrag.dragging && lit ? 1 : T.whole(playlist, playlistList)
-            onVisualFocusChanged: if (visualFocus)
-                playlistList.positionViewAtIndex(index, ListView.Contain)
             verticalPadding: (height - coverSize) / 2
             // The cover stands under the icons above, and the name under their labels.
             leftPadding: column.inset - Math.round((coverSize - T.icon) / 2)

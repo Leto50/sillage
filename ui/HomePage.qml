@@ -18,6 +18,9 @@ ListView {
         placed = inset;
     }
     HeaderAnchor { target: view }
+    FocusReveal { view: view }
+    // The arrows of the window go from one shelf to the next.
+    keyNavigationEnabled: false
     function shelves() {
         return Array.from(contentItem.children).filter(item => item.objectName === "homeShelf");
     }

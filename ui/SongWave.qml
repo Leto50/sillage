@@ -29,7 +29,8 @@ Item {
             easing.type: T.curve
         }
     }
-    clip: true
+    // The outline of the handle reaches a little further.
+    clip: height < implicitHeight
 
     Timer {
         id: patience

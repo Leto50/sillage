@@ -16,20 +16,12 @@ ListView {
     function focusSearchResults() {
         if (!searchReady)
             return;
-        if (currentIndex < 0)
-            currentIndex = 0;
-        forceActiveFocus();
+        positionViewAtIndex(0, ListView.Contain);
+        itemAtIndex(0).forceActiveFocus(Qt.TabFocusReason);
     }
-    readonly property bool mediaTarget: searchReady
-    Keys.forwardTo: searchReady && currentItem && Window.window?.activeFocusItem === view
-        ? [currentItem] : []
-    // Keep the keyboard cursor between the toolbar and the player. The first row also brings back
-    // the filters above it.
-    highlightRangeMode: searchReady && activeFocus ? ListView.ApplyRange : ListView.NoHighlightRange
-    preferredHighlightBegin: T.pageTop
-    preferredHighlightEnd: height - T.pageBottom
-    onCurrentIndexChanged: if (searching && currentIndex === 0 && highlightRangeMode === ListView.ApplyRange)
-        positionViewAtBeginning()
+    // The arrows of the window keep their outline. The view would give the focus to a current song without one.
+    keyNavigationEnabled: false
+    currentIndex: -1
     readonly property bool playlistPage: n.page === "detail" && n.detail.kind === "playlist"
     readonly property bool readOnly: {
         const rights = playlistPage ? n.playlists.rights(n.detail.key) : n.playlists.none;
@@ -38,7 +30,7 @@ ListView {
     // The page of an album or of a playlist starts with its cover. All songs of an artist do not.
     readonly property var featured: n.part ? ({}) : n.detailHeader()
     function capturePosition() {
-        return {offset: contentY - originY, header: headerItem?.height || 0, index: currentIndex, count: count};
+        return {offset: contentY - originY, header: headerItem?.height || 0};
     }
     function restorePosition(position) {
         const row = position.playing ? catalog.locate(n.songKeys, n.originPlace) : -1;
@@ -53,7 +45,6 @@ ListView {
         headerItem?.forceLayout();
         forceLayout();
         cancelFlick();
-        currentIndex = position.index >= 0 && position.index < count ? position.index : -1;
         // Past the header, count from the first row: the header may still change height.
         const rows = position.offset - position.header;
         contentY = originY + (rows > 0 ? (headerItem?.height || 0) + rows : position.offset);
@@ -66,18 +57,26 @@ ListView {
         cancelFlick();
         headerItem?.forceLayout();
         forceLayout();
-        if (activeFocus)
-            currentIndex = row;
         const from = contentY;
         positionViewAtIndex(row, ListView.Center);
         contentY = itemAtIndex(row).y - (T.pageTop + height - T.pageBottom - T.song) / 2;
         returnToBounds();
+        aimed = activeFocus ? row : -1;
         shown.restart();
-        if (!moves || T.slow === 0)
+        if (!moves || T.slow === 0) {
+            land();
             return;
+        }
         landing.to = contentY;
         contentY += Math.max(-height, Math.min(height, from - contentY));
         landing.start();
+    }
+    // The song that the keyboard goes to. It may not exist before the list gets there.
+    property int aimed: -1
+    function land() {
+        if (activeFocus)
+            itemAtIndex(aimed)?.forceActiveFocus(Qt.TabFocusReason);
+        aimed = -1;
     }
     // The list goes elsewhere now.
     function settle() {
@@ -91,6 +90,7 @@ ListView {
         property: "contentY"
         duration: T.slow * 1.4
         easing.type: T.curve
+        onFinished: view.land()
     }
     // The window gets its size back a little after the fullscreen player has closed, and the song stays in
     // the middle.
@@ -108,7 +108,6 @@ ListView {
     function showResults() {
         settle();
         cancelFlick();
-        currentIndex = -1;
         headerItem?.forceLayout();
         forceLayout();
         contentY = Math.min(contentY, originY + Math.max(0, firstRow));
@@ -134,6 +133,7 @@ ListView {
     }
     // A linked credit or a wrapped title can change the height of the list header.
     HeaderAnchor { target: view }
+    FocusReveal { view: view }
     onModelChanged: Qt.callLater(positionViewAtBeginning)
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     Connections {
@@ -244,6 +244,11 @@ ListView {
         id: row
         required property var modelData
         required property int index
+        // The keyboard must not reach a row that the view keeps for later.
+        property bool pooled: false
+        enabled: !pooled
+        ListView.onPooled: pooled = true
+        ListView.onReused: pooled = false
         colors: view.colors
         columns: view.places
         entry: modelData
@@ -257,14 +262,6 @@ ListView {
         place: view.searching ? null : view.album ? {page: true}
             : {page: view.playlistPage, list: catalog, row: index}
         onClicked: n.open(entry, place)
-        Rectangle {
-            anchors.fill: parent
-            visible: view.searchReady && view.activeFocus && row.ListView.isCurrentItem
-            radius: T.radius
-            color: "transparent"
-            border.color: view.colors.focusRing
-            border.width: T.border
-        }
     }
     footer: Loader {
         width: view.inner

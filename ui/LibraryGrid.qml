@@ -7,27 +7,26 @@ GridView {
     objectName: "libraryGrid"
     property QtObject colors: T
     function capturePosition() {
-        return {offset: contentY - originY, index: currentIndex, count: count};
+        return {offset: contentY - originY};
     }
     function focusSearchResults() {
         if (!count || n.list.query && !n.list.found)
             return;
-        currentIndex = Math.max(0, currentIndex);
-        positionViewAtIndex(currentIndex, GridView.Contain);
-        contentY = Math.min(contentY, (currentItem?.y ?? 0) - T.pageTop);
-        currentItem?.card.forceActiveFocus(Qt.TabFocusReason);
+        positionViewAtIndex(0, GridView.Contain);
+        itemAtIndex(0).card.forceActiveFocus(Qt.TabFocusReason);
     }
+    // The arrows of the window keep their outline. The view would give the focus to a current cover without one.
+    keyNavigationEnabled: false
+    currentIndex: -1
     function restorePosition(position) {
         forceLayout();
         cancelFlick();
-        currentIndex = position.index >= 0 && position.index < count ? position.index : -1;
         contentY = originY + position.offset;
         returnToBounds();
     }
     // The first cover found goes under the toolbar, unless the top of the page is there already.
     function showResults() {
         cancelFlick();
-        currentIndex = -1;
         forceLayout();
         contentY = Math.min(contentY, originY + Math.max(0, (headerItem?.height ?? 0) - T.pageTop - T.pad));
     }
@@ -66,6 +65,7 @@ GridView {
         inset: T.pageTop
     }
     HeaderAnchor { target: grid }
+    FocusReveal { view: grid }
     Component.onCompleted: Qt.callLater(positionViewAtBeginning)
     // More covers come before the user reaches the last ones.
     function extend() {
@@ -135,7 +135,9 @@ GridView {
         required property var modelData
         property Item card
         property Cover cover
+        // The keyboard must not reach a cell that the view keeps for later.
         property bool pooled: false
+        enabled: !pooled
         width: grid.cellWidth
         height: grid.cellHeight
         GridView.onPooled: pooled = true

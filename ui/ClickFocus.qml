@@ -1,8 +1,9 @@
 import QtQuick
 
-// No click leaves the focus of the keyboard behind it. A text field gives it back when the click is
-// somewhere else, and what Tab had outlined loses its outline. It lies over the page, to see every
-// click first and to let it through. The menus and the dialogs are above it and look after their own.
+// Where the focus of the keyboard goes when nothing holds it. No click leaves it behind: a text field
+// gives it back when the click is somewhere else, and what Tab had outlined loses its outline. It lies
+// over the page, to see every click first and to let it through. The menus and the dialogs are above it
+// and look after their own.
 Item {
     id: clicks
     // Has the focus when nothing on the page needs it.
@@ -44,6 +45,16 @@ Item {
             settle();
         else if (item?.visualFocus === false)
             item.focusReason = Qt.TabFocusReason;
+    }
+    // The window is new, or what had the focus went away. The keys of the page then work from there.
+    Connections {
+        target: win
+        function onActiveFocusItemChanged() {
+            for (let at = clicks.rest.parent; at; at = at.parent) {
+                if (at === win.activeFocusItem)
+                    clicks.rest.forceActiveFocus();
+            }
+        }
     }
     PointHandler {
         acceptedButtons: Qt.AllButtons

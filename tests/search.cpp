@@ -473,7 +473,6 @@ class SearchTest : public QObject {
         QTRY_COMPARE(app.view()->property("count").toInt(), 25);
         QCOMPARE(app.history(), 2);
         QCoreApplication::processEvents();
-        app.view()->setProperty("currentIndex", 20);
         app.view()->setProperty("contentY", 700);
 
         QVERIFY(QMetaObject::invokeMethod(app.nav, "showCategory", Q_ARG(QVariant, "album")));
@@ -488,7 +487,6 @@ class SearchTest : public QObject {
         app.key(Qt::Key_Left, Qt::AltModifier);
         QCOMPARE(app.category(), QString("track"));
         QTRY_COMPARE(app.view()->property("contentY").toInt(), 700);
-        QCOMPARE(app.view()->property("currentIndex").toInt(), 20);
         app.key(Qt::Key_Left, Qt::AltModifier);
         QCOMPARE(app.category(), QString("all"));
         QTRY_COMPARE(app.view()->property("contentY").toInt(), 90);
@@ -557,21 +555,19 @@ class SearchTest : public QObject {
         QTRY_COMPARE(app.view()->property("count").toInt(), 40);
         QCoreApplication::processEvents();
         QVERIFY(QMetaObject::invokeMethod(app.view(), "focusSearchResults"));
-        QTRY_VERIFY(app.view()->hasActiveFocus());
-        app.view()->setProperty("highlightMoveDuration", 1);
         const auto bounds = [](QQuickItem *item) {
             return item->mapRectToScene(item->boundingRect());
         };
         auto *toolbar = app.window->findChild<QQuickItem *>("pageToolbar");
         auto *dock = app.window->findChild<QQuickItem *>("playerDock");
         QVERIFY(toolbar && dock);
-        // How far the current row reaches past the toolbar or the player.
+        // How far the row with the keyboard reaches past the toolbar or the player.
         const auto hidden = [&] {
-            const auto row = bounds(app.view()->property("currentItem").value<QQuickItem *>());
+            const auto row = bounds(app.window->activeFocusItem());
             return std::max(
                 {0.0, bounds(toolbar).bottom() - row.top(), row.bottom() - bounds(dock).top()});
         };
-        const auto index = [&] { return app.view()->property("currentIndex").toInt(); };
+        const auto index = [&] { return app.window->activeFocusItem()->property("index").toInt(); };
         const auto walk = [&](int key, int steps) {
             const int start = index();
             for (int i = 0; i < steps; ++i)

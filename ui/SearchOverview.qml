@@ -19,7 +19,7 @@ Flickable {
             .filter(row => row.kind !== topMatch?.kind || row.key !== topMatch.key);
     }
     function capturePosition() {
-        return {offset: contentY, index: -1, count: 0};
+        return {offset: contentY};
     }
     function restorePosition(position) {
         body.forceLayout();

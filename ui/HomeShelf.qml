@@ -73,7 +73,8 @@ Column {
         rightPadding: 0
         size: 17
         visible: shelf.form === "row" && shelf.status === "ready" && shelf.overflowing
-        enabled: !!shelf.rail && !(direction < 0 ? shelf.rail.atXBeginning : shelf.rail.atXEnd)
+        // At the end of the row, it keeps the keyboard until the next key.
+        enabled: activeFocus || !!shelf.rail && !(direction < 0 ? shelf.rail.atXBeginning : shelf.rail.atXEnd)
         colors: shelf.colors
         fill: T.bg.hslLightness > 0.5 ? Qt.rgba(1, 1, 1, 0.45) : Qt.alpha(T.bg, 0.26)
         glyph: direction < 0 ? "chevron-left" : "chevron-right"
@@ -200,14 +201,27 @@ Column {
                 clip: true
                 spacing: T.cardSpacing
                 reuseItems: true
+                keyNavigationEnabled: false
+                // The card before the first one that shows has to exist for the keyboard.
+                displayMarginBeginning: 1
+                currentIndex: -1
                 model: shelf.items
                 delegate: shelf.stations ? station : album
+                FocusReveal {
+                    view: cards
+                    bare: true
+                }
             }
             Component {
                 id: album
                 AlbumCard {
                     required property var modelData
                     required property int index
+                    // The keyboard must not reach a card that the view keeps for later.
+                    property bool pooled: false
+                    enabled: !pooled
+                    ListView.onPooled: pooled = true
+                    ListView.onReused: pooled = false
                     width: shelf.side
                     height: cards.height
                     lines: 1
@@ -222,6 +236,11 @@ Column {
                 StationCard {
                     required property var modelData
                     required property int index
+                    // The keyboard must not reach a card that the view keeps for later.
+                    property bool pooled: false
+                    enabled: !pooled
+                    ListView.onPooled: pooled = true
+                    ListView.onReused: pooled = false
                     colors: shelf.colors
                     entry: modelData
                     compact: shelf.strip
@@ -249,6 +268,8 @@ Column {
             delegate: Item {
                 required property var modelData
                 required property int index
+                // The view creates one more row than it shows.
+                visible: index < 2 * shelf.columns
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight
                 AlbumCard {
@@ -268,11 +289,13 @@ Column {
         ListView {
             objectName: "shelfList"
             interactive: false
+            currentIndex: -1
             implicitHeight: Math.min(shelf.listRows, count) * T.track
             model: shelf.items
             delegate: Track {
                 required property var modelData
                 required property int index
+                visible: index < shelf.listRows
                 width: ListView.view.width
                 colors: shelf.colors
                 entry: modelData

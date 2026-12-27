@@ -1346,12 +1346,6 @@ class ProviderTest : public QObject {
         QVERIFY(content);
         const auto trackTitle = [&] {
             auto *page = content->property("item").value<QQuickItem *>();
-            auto *row = page ? page->property("currentItem").value<QQuickItem *>() : nullptr;
-            auto *label = row ? row->findChild<QQuickItem *>("trackTitle") : nullptr;
-            return label ? label->property("text").toString() : QString();
-        };
-        const auto homeTrackTitle = [&] {
-            auto *page = content->property("item").value<QQuickItem *>();
             const auto find = [](auto &&self, QQuickItem *item) -> QQuickItem * {
                 for (auto *child : item->childItems()) {
                     if (child->isVisible() && child->objectName() == "trackTitle")
@@ -1364,7 +1358,7 @@ class ProviderTest : public QObject {
             auto *label = page ? find(find, page) : nullptr;
             return label ? label->property("text").toString() : QString();
         };
-        QTRY_COMPARE(homeTrackTitle(), "Home-only track");
+        QTRY_COMPARE(trackTitle(), "Home-only track");
         auto *playlistList = window->findChild<QQuickItem *>("sidebarPlaylistList");
         QVERIFY(playlistList);
         QCOMPARE(ui.playlists.count(), 1);
@@ -1491,7 +1485,7 @@ class ProviderTest : public QObject {
         QCOMPARE(window->cursor().shape(), Qt::ArrowCursor);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QTRY_VERIFY((row = view->property("currentItem").value<QQuickItem *>()));
+        QTRY_VERIFY((row = firstRow()));
         QCOMPARE(window->activeFocusItem(), row);
         QTest::mouseMove(window, outsideRow);
         QTest::mouseMove(window, artistPoint);
@@ -1553,8 +1547,14 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(panel->property("reveal").toReal(), 1);
         const auto count = queue->property("count").toInt();
         QVERIFY(count > 2);
+        const auto topRow = [&] {
+            QQuickItem *row = nullptr;
+            QMetaObject::invokeMethod(queue, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, row),
+                                      Q_ARG(int, 0));
+            return row;
+        };
         QQuickItem *row = nullptr;
-        QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
+        QTRY_VERIFY((row = topRow()));
         const auto point = [](QQuickItem *item) {
             return item->mapToScene({item->width() / 2, item->height() / 2}).toPoint();
         };
@@ -1578,7 +1578,7 @@ class ProviderTest : public QObject {
         QTest::qWait(35);
         QCOMPARE(nav->property("now").toMap()["key"], current);
 
-        QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
+        QTRY_VERIFY((row = topRow()));
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
         QTRY_VERIFY(menu->property("opened").toBool());
         QVERIFY(menu->property("activeFocus").toBool());

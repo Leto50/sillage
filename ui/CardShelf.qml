@@ -41,5 +41,7 @@ Item {
         cellHeight: Math.ceil(shelf.side) + shelf.caption + (shelf.rows > 1 ? T.wallSpacing : 0)
         interactive: false
         cacheBuffer: 0
+        // Otherwise the first card of the next page would have the focus, without an outline.
+        currentIndex: -1
     }
 }

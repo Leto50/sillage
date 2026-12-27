@@ -346,7 +346,7 @@ PlayerCommands {
     }
     // The search of the open list ended. The page goes back to where it was before.
     function relax(behind) {
-        const top = {offset: 0, header: 0, index: -1, count: 0};
+        const top = {offset: 0, header: 0};
         if (list.library) {
             selection.clear();
             ticket = -1;
