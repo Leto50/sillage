@@ -526,6 +526,7 @@ With the pointer, only the microphone looks different.
 ### Verification
 
 - Ran the 39 CTest suites with Qt 6.12.1. All passed. The new `focus_ui` suite is described in the [validation guide](validation.md#automated-checks).
+- Ran them with Qt 6.8.2 as well, in a Debian 13 container. That version showed what Qt 6.12 hides: when a menu closed, its button lost the outline, and Ctrl+J in fullscreen ended the program. Both are corrected, and all 39 suites pass there.
 - Ran `focus_ui`, `panels_ui`, `settings_ui`, `glass_ui` and `input_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed. Twice, that compositor did not activate a window in time, before any check of the case.
 - Went around the window with Tab and with Shift+Tab, 150 presses at most each time, on the home page, the library, search, a page of each kind, the four tabs of the settings, and beside the queue and the lyrics, at 1892 × 1004, 1440 × 900, 939 × 1004 and 900 × 580, with a floating and a fixed player. In the previous interface, 5967 of 21527 presses led out of sight. Now none of 20430 does.
 - A separate review of the change found ten defects that the first tests had missed, such as arrows that did nothing in a new window, or a song without an outline that Return played, then four more in the first corrections. All are corrected and have a test.

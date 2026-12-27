@@ -47,13 +47,17 @@ Item {
             item.focusReason = Qt.TabFocusReason;
     }
     // The window is new, or what had the focus went away. The keys of the page then work from there.
+    function land() {
+        for (let at = rest.parent; at; at = at.parent) {
+            if (at === win.activeFocusItem)
+                rest.forceActiveFocus();
+        }
+    }
     Connections {
         target: win
+        // Qt goes first. It may be about to give the focus back to the button of a menu that closes.
         function onActiveFocusItemChanged() {
-            for (let at = clicks.rest.parent; at; at = at.parent) {
-                if (at === win.activeFocusItem)
-                    clicks.rest.forceActiveFocus();
-            }
+            Qt.callLater(clicks.land);
         }
     }
     PointHandler {

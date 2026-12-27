@@ -102,6 +102,9 @@ struct Picking : Shell {
         QTRY_VERIFY(source->history.contains(Section::Playlists));
         answer(Section::Playlists, lists);
         QTRY_VERIFY(line("mine"));
+        // The home page asks for songs of its own, which must not pass for those of the library.
+        QTRY_VERIFY(source->history.contains(Section::Tracks));
+        source->history.remove(Section::Tracks);
     }
     // The same as the rows of a playlist.
     static QList<Media> placed(QList<Media> rows, const QString &key) {
