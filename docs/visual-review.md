@@ -110,7 +110,7 @@ These tables are the plan drawn up before the mockups, with the component names 
 
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
-| Floating player | Adopt the ImmersiveCard radius `2 × T.radius` and original glass effect where contrast and blur allow. Retain `T.surface`, `T.line`, `T.border` as fallback. | Keep the user's surface and a safe opaque path for light themes, no blur and software rendering. |
+| Floating player | Adopt the ImmersiveCard radius `2 × T.radius` and original glass effect where contrast and blur allow. Retain `T.surface`, `T.line`, `T.border` as fallback. | Keep the user's surface and a safe opaque path for light themes, no blur and software rendering. Light themes have a glass of their own since [section 18](#18-glass-of-the-player-in-a-light-theme). |
 | Fixed player and placement | Retain `T.dock`, `T.playerSpace`, `T.pageTop`, `T.pageBottom`. Its surface went with [section 12](#12-fixed-player-and-whole-names). | No page sits underneath a fixed player. Preserve both positions. |
 | Cover, title, artist, album and waiting state | Adopt card `T.body + 4` DemiBold and `T.body` dim credits. Fade only on track-key change using the card recipe. | Preserve thumbnail and title actions, linked credits, waiting and no-track states. |
 | Previous, play, pause, stop and next | Shared Transport. Adopt roomy icon targets `T.heading + 4` and `T.title` within available button bounds. | Keep pending cancellation, pause capability and keyboard names. |
@@ -146,7 +146,7 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The software path, disabled blur and themes with dark text use an opaque surface. So did the fixed player, until [section 12](#12-fixed-player-and-whole-names). Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
+The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The software path, disabled blur and themes with dark text use an opaque surface. So did the fixed player, until [section 12](#12-fixed-player-and-whole-names), and light themes, until [section 18](#18-glass-of-the-player-in-a-light-theme). Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
 
 The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen scene and its shaders match the baseline. Only its list of outputs changed, to the one of [section 10](#10-the-other-screens).
 
@@ -533,3 +533,26 @@ With the pointer, only the microphone looks different.
 - Compared 91 pictures of the screens at rest with those of the previous interface, in both themes, at four sizes and in fullscreen. Before and after differ no more than two pictures of one interface do, except for two pixels at the edge of the waveform of a song.
 - One press takes 0.1 to 0.3 ms with 300 songs or albums, and at most 4 ms when the page moves. At rest, with the animated glass on the home page during playback at 1892 × 1004, the previous interface took 10.0% to 10.1% of one core and this one 10.2%, with 178 to 230 and 178 to 232 MiB of proportional memory.
 - Not checked: a real screen reader. The tests read what Qt gives to it. A physical HiDPI screen and other GPUs neither.
+
+## 18. Glass of the player in a light theme
+
+The review of 26 December 2026 also named the glass of the light themes as a possible improvement. There, the menus, the dialogs and the messages were made of glass, and the floating player was not.
+
+| Before | Now |
+| --- | --- |
+| In a light theme, the floating player was an opaque card with a line around it. | It is made of the glass of the menus, with a shorter shadow, and shows what passes behind it, blurred. |
+
+The dark theme, the fixed player and the player with blur off look as before.
+
+### Verification
+
+- Ran the 39 CTest suites with Qt 6.12.1. All passed.
+- Ran `glass_ui`, `menus_ui`, `window_ui` and `panels_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed.
+- The new `player` case measures each word of the player over six plain colours that fill the page, such as black, red and yellow. All keep at least 7.3:1, and the title 14:1.
+- Put five defects back one by one, such as a glass that shows another part of the page, or one that is too thin. Each of them made that case fail.
+- Compared five pages of the dark theme with those of the previous interface on the graphics card. They differ no more than two runs of one interface do.
+- Looked at the player over covers, titles and lists at 1892 × 1004, 1440 × 900 and 939 × 1004.
+- While the home page scrolls at 1892 × 1004, one frame takes 2.50 ms of the graphics card, against 2.10 ms for the opaque card and 2.61 ms for the player of the dark theme. No frame was late.
+- Took the picture of dark artwork in a light window in [section 5](#5-component-pass-and-matched-captures) again.
+- The same measure tells a limit of the dark player, which is as before. Over a white cover, its title keeps 6.2:1, the artist 3.6:1 and the times 2.6:1.
+- Not checked: a physical HiDPI screen and other GPUs.

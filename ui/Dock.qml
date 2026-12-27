@@ -12,7 +12,9 @@ Rectangle {
         && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
     readonly property bool glass: !T.fixed && T.theme.blur && T.text.hslLightness > 0.8
         && accelerated && pane.status !== ShaderEffect.Error
-    readonly property bool bare: glass || T.fixed
+    // Under a dark ink, the glass of the menus.
+    readonly property bool milky: !T.fixed && T.theme.blur && T.pageLuminance > 0 && accelerated
+    readonly property bool bare: glass || milky || T.fixed
     color: bare ? "transparent" : T.surface
     border.color: T.line
     border.width: bare ? 0 : T.border
@@ -28,6 +30,18 @@ Rectangle {
         page: stage
         host: dock.parent
         radius: dock.radius
+    }
+    Loader {
+        anchors.fill: parent
+        active: dock.milky
+        sourceComponent: PopupGlass {
+            objectName: "milkyGlass"
+            source: stage
+            holder: dock.parent
+            radius: dock.radius
+            // The player lies closer to the page than a menu.
+            rise: 0.3
+        }
     }
     // The page behind must not react through the empty parts of the player. Scrolling may.
     MouseArea {

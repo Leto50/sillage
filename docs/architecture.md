@@ -47,7 +47,7 @@ Sillage uses Qt Quick and C++20 with CMake. Qt WebSockets and Qt D-Bus handle pr
 | `ui/Dock.qml`, `ui/DockSong.qml`, `ui/DockLight.qml` and `ui/VolumeControl.qml` | The player: the song on the left, the progress above the transport in the middle, the volume and the outputs on the right. In a narrow window the progress takes the whole width above the three groups. `DockLight` is the light behind a fixed player. |
 | `ui/PlayerKeys.qml` and `ui/VolumeState.qml` | The keys of the player, in the window and in fullscreen alike, and the volume that they share with both volume controls. See [keyboard and mouse](#keyboard-and-mouse). |
 | `ui/PageToolbar.qml` | The sidebar and the history on the left, the queue and the lyrics on the right above the column that they open, in glass groups over the scrolling page. The search of the open list stands beside them. The home page has a refresh there instead, because the other pages follow the library by themselves. |
-| `ui/PopupGlass.qml`, `ui/TooltipGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window, the one of the tooltip, and the small blurred picture that they share with the toolbar. |
+| `ui/PopupGlass.qml`, `ui/TooltipGlass.qml` and `ui/Frost.qml` | The glass of what opens over the window and of the floating player in a light theme, the one of the tooltip, and the small blurred picture that they share with the toolbar. |
 | `ui/Notice.qml` | The short message at the top of the page, such as what became of an edit. |
 | `ui/MediaCredits.qml` | The artists of an entry on one line, with its album or its version. See [line of artists](#line-of-artists). |
 | `ui/GlassMenu.qml`, `ui/MenuChoice.qml` and `ui/MenuLine.qml` | A menu on glass and its lines. `ui/MediaMenu.qml` lists what a song, an album, an artist or a playlist can do, and `ui/OutputsMenu.qml` where the music can play. See [menus and dialogs](#menus-and-dialogs). |
@@ -242,7 +242,7 @@ The [theme guide](themes.md) defines the version 2 contract, precedence, live re
 
 ### Player
 
-The floating player stands at the bottom of the page, in its middle. It keeps the width that both columns leave it, whether they are open or not. Only the width of a column or of the window changes it. The fullscreen glass shader paints a whole rectangle, so `trim.frag` cuts the player along its rounded outline and the page shows around the corners.
+The floating player stands at the bottom of the page, in its middle. It keeps the width that both columns leave it, whether they are open or not. Only the width of a column or of the window changes it. The fullscreen glass shader paints a whole rectangle, so `trim.frag` cuts the player along its rounded outline and the page shows around the corners. That shader suits light icons only. In a light theme the player is made of `PopupGlass`, with a shorter shadow than a menu. With blur off, or with the software renderer, it is opaque.
 
 A fixed player has no surface and no outline. It lies on the frame of the window, above or below the page, which ends against it. Both columns go on behind it to the edge of the window, and what they show ends before it. Nothing marks that end, so `T.whole` fades a row that does not fit, unless the pointer or the keyboard is on it. `DockLight` draws the light of the playing cover with `wash.frag`. The light starts at the edge of the window and is gone before the page. The first colour of the cover is on the left, beside the cover, and the second one is on the right, weaker. Solid columns and software rendering show no light.
 
