@@ -53,8 +53,9 @@ struct Keyboard : Shell {
             item("shelfRow")->property("contentItem").value<QQuickItem *>()->childItems().size() >
             area(item("shelfRow")).width() / area(item("albumCard")).width());
     }
-    // Rows of the queue, after the one that plays.
-    void queue(const QStringList &ids) {
+    // Rows of the queue, after the one that plays. A frame shows them, unless they come between
+    // two.
+    void queue(const QStringList &ids, bool frame = true) {
         QList<QueueItem> rows;
         for (const auto &id : ids) {
             QueueItem row{
@@ -68,7 +69,8 @@ struct Keyboard : Shell {
         now.index = 0;
         emit source->timeline(now);
         emit source->queued(rows);
-        drawn(window);
+        if (frame)
+            drawn(window);
     }
 
     // Opens the queue on the fullscreen player, in a window of this size.

@@ -175,6 +175,13 @@ if(BUILD_TESTING)
   qt_add_resources(input_test input_interface PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${common_resources})
   add_test(NAME input_ui COMMAND input_test)
   set_tests_properties(input_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-input-ui" TIMEOUT 60 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
+  # What has the keyboard after a menu, a dialog or a change of what shows.
+  qt_add_executable(regain_test tests/regain.cpp)
+  qt_add_shaders(regain_test regain_rounded PREFIX "/" FILES ${player_shaders})
+  target_link_libraries(regain_test PRIVATE core Qt6::Test Qt6::QuickControls2 Qt6::Svg)
+  qt_add_resources(regain_test regain_interface PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${common_resources})
+  add_test(NAME regain_ui COMMAND regain_test)
+  set_tests_properties(regain_ui PROPERTIES ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-config-regain-ui" TIMEOUT 60 FAIL_REGULAR_EXPRESSION "qrc:/ui/.*:[0-9]+")
   # The way of the keyboard through the pages, which never leads out of sight.
   qt_add_executable(focus_test tests/focus.cpp)
   qt_add_shaders(focus_test focus_rounded PREFIX "/" FILES ${player_shaders})

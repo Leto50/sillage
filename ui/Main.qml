@@ -385,6 +385,7 @@ ApplicationWindow {
         radius: T.radius * 1.6
         color: T.bg
         clip: true
+        Keys.forwardTo: [clicks]
         Keys.onPressed: event => arrows.press(event, stage)
         // Pages fill the stage. They leave room for the toolbar and the player inside their
         // scrolling content, so that covers pass behind the glass instead of stopping at a line.

@@ -133,6 +133,8 @@ GridView {
     component Cell: Item {
         id: cell
         required property var modelData
+        // Where the keyboard is, for `FocusReveal`.
+        required property int index
         property Item card
         property Cover cover
         // The keyboard must not reach a cell that the view keeps for later.

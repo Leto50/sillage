@@ -21,6 +21,8 @@ Item {
         naming.items = items;
         name.text = "";
         naming.open();
+        // The keyboard also had the list of playlists, which may still fade out.
+        naming.keyed = naming.keyed || chooser.visible && chooser.keyed;
     }
     function rename(playlist) {
         naming.target = playlist;

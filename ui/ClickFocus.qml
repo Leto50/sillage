@@ -11,6 +11,9 @@ Item {
     // What had it when the button went down, and where that was in the window.
     property Item prior: null
     property point place
+    // What went out of sight with the keyboard. Tab goes on from there, and it has the keyboard again if it
+    // comes back before anything else gets it, as the lyrics do once those of the next song are there.
+    property Item gone: null
     anchors.fill: parent
     z: 1
 
@@ -35,7 +38,7 @@ Item {
         const item = win.activeFocusItem;
         if (!(item instanceof TextInput) || item === prior && !kept(item))
             release(item);
-        prior = null;
+        prior = gone = null;
     }
     // A menu or a dialog closed, and Qt gave the focus back without its outline. The keyboard needs
     // it, the pointer does not.
@@ -46,20 +49,56 @@ Item {
         else if (item?.visualFocus === false)
             item.focusReason = Qt.TabFocusReason;
     }
-    // The window is new, or what had the focus went away. The keys of the page then work from there.
+    // Something lies over the page, or still fades out. At its end, Qt gives the focus back to what had it.
+    readonly property bool covered: win.menuOpen || !win.uncovered
+    onCoveredChanged: Qt.callLater(land)
+    // The window is new, or what had the focus went away. Qt also leaves it to what no longer shows, and its
+    // keys would still press that. The song around a button has it then, or else the page.
     function land() {
-        for (let at = rest.parent; at; at = at.parent) {
-            if (at === win.activeFocusItem)
-                rest.forceActiveFocus();
+        const item = win.activeFocusItem;
+        if (!item || covered)
+            return;
+        if (item === rest) {
+            if (gone?.visible)
+                gone.forceActiveFocus(Qt.TabFocusReason);
+            return;
         }
+        let above = rest.parent;
+        while (above && above !== item)
+            above = above.parent;
+        if (item.visible && !above) {
+            gone = null;
+            return;
+        }
+        if (!item.visible)
+            gone = item;
+        let holder = item.parent;
+        while (holder && !(holder.visible && holder.focusPolicy & Qt.TabFocus))
+            holder = holder.parent;
+        if (holder)
+            holder.forceActiveFocus(Qt.TabFocusReason);
+        else
+            rest.forceActiveFocus();
     }
     Connections {
         target: win
-        // Qt goes first. It may be about to give the focus back to the button of a menu that closes.
         function onActiveFocusItemChanged() {
             Qt.callLater(clicks.land);
         }
     }
+    Connections {
+        target: clicks.gone ?? win.activeFocusItem
+        function onVisibleChanged() {
+            Qt.callLater(clicks.land);
+        }
+    }
+    // The page forwards its keys.
+    function step(event, forward) {
+        event.accepted = !!gone;
+        gone?.nextItemInFocusChain(forward).forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+    }
+    Keys.onTabPressed: event => step(event, true)
+    Keys.onBacktabPressed: event => step(event, false)
     PointHandler {
         acceptedButtons: Qt.AllButtons
         onActiveChanged: active ? clicks.press(point.scenePosition) : Qt.callLater(clicks.settle)

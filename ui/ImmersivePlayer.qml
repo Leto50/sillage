@@ -72,6 +72,7 @@ Item {
     onFocusedChanged: if (words && T.fast)
         wordsFade.restart()
     onVisibleChanged: if (visible) wake()
+    Keys.forwardTo: [clicks]
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space && n.canPlay) {
             n.cmd(Source.Toggle);

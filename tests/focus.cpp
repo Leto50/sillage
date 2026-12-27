@@ -454,8 +454,13 @@ class FocusTest : public QObject, private Keyboard {
         // The song that plays is above the others.
         QCOMPARE(press(Qt::Key_Down, 41), names("song", 0, 40));
         QCOMPARE(press(Qt::Key_Up, 40), names("song", 39, 0));
-        // The page has the keyboard again once the panel is closed.
+        // The page has the keyboard again once the lyrics hide the queue, or the panel is closed.
         library("albums", Section::Albums, many("album", 9));
+        press(Qt::Key_Down, 5);
+        QCOMPARE(held(), "song-5");
+        key(Qt::Key_L, Qt::ControlModifier);
+        QVERIFY(!item("queueList") && !outlined());
+        QCOMPARE(press(Qt::Key_Down, 1), QStringList{"album-0"});
         item("closeRightPanel")->forceActiveFocus(Qt::TabFocusReason);
         key(Qt::Key_Return);
         QTRY_VERIFY(!item("rightPanel"));

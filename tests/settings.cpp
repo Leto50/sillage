@@ -255,6 +255,28 @@ class SettingsTest final : public QObject {
         QCOMPARE(app.ui->credits.property("enabled").toBool(), !before);
         QCOMPARE(on("toggle-credits"), !before);
     }
+    // A button that has done its work goes away, and does not keep the keyboard.
+    void buttonsThatGoAway() {
+        App app;
+        QVERIFY(app.demo());
+        app.ui->system.setPreference("glassMode", "animated");
+        QTRY_VERIFY(app.item("keepGlass"));
+        const auto *next = app.item("keepGlass")->nextItemInFocusChain();
+        app.press("keepGlass", Qt::Key_Return);
+        QTRY_VERIFY(!app.item("keepGlass"));
+        QVERIFY(app.window->activeFocusItem()->isVisible());
+        QTest::keyClick(app.window, Qt::Key_Tab);
+        QCOMPARE(app.window->activeFocusItem(), next);
+
+        QVERIFY(app.click("settings-services"));
+        app.ui->discord.set("enabled", true);
+        app.ui->discord.set("details", "by {artist}");
+        QTRY_VERIFY(app.item("discord-input-details"));
+        app.type("discord-input-details", "{title}!");
+        app.press("discord-apply-details", Qt::Key_Return);
+        QTRY_VERIFY(!app.item("discord-apply-details"));
+        QVERIFY(app.window->activeFocusItem()->isVisible());
+    }
     // A screen reader hears whether a choice is on, the note beside it and the name of its group,
     // also when it starts after the window.
     void heard() {

@@ -71,13 +71,44 @@ QtObject {
         const target = next && (next.mediaTarget ? next : arrows.targets(next, [])[0]);
         if (target && partly(target)) {
             target.forceActiveFocus(Qt.TabFocusReason);
+            // The view may have given it the focus already, without an outline.
+            target.focusReason = Qt.TabFocusReason;
         } else {
             row = -1;
             view.contentItem.forceActiveFocus();
         }
     }
+    // A menu or a dialog over the view takes the keyboard for a while. Its choice may remove the row, and Qt
+    // gives the focus back to an item, not to a song: that item may be gone, or show another one. A page
+    // without rows only has to show it again.
+    property bool away: false
+    readonly property Connections covers: Connections {
+        target: clicks
+        function onCoveredChanged() {
+            if (clicks.covered)
+                reveal.away = reveal.view.activeFocus;
+            else if (reveal.away)
+                reveal.regain();
+            else
+                reveal.show(win.activeFocusItem);
+        }
+    }
+    function regain() {
+        const item = win.activeFocusItem;
+        // The row, or the header, which has no place among the rows.
+        let holder = item;
+        while (holder && holder.parent !== view.contentItem)
+            holder = holder.parent;
+        view.forceLayout();
+        if (holder && (holder.index === undefined ? row < 0 : holder === view.itemAtIndex(row))) {
+            show(item);
+        } else {
+            view.contentItem.forceActiveFocus();
+            follow();
+        }
+    }
     function show(item) {
-        if (!item)
+        if (!item || clicks.covered)
             return;
         // The view has the focus once that row is gone. It gives the focus to its first row, without an
         // outline, when it gets another list.
@@ -95,7 +126,11 @@ QtObject {
                 return;
             holders.push(at);
         }
-        row = holders[holders.length - 1].index ?? -1;
+        const index = holders[holders.length - 1].index;
+        // This row has left the list, and is only there until the next frame.
+        if (index < 0)
+            return;
+        row = index ?? -1;
         lost = false;
         const first = across ? view.originX - view.leftMargin : view.originY - view.topMargin;
         // The title of a page comes back with its first songs or cards, which may already show.
