@@ -174,6 +174,25 @@ class FocusTest : public QObject, private Keyboard {
         QCOMPARE(press(Qt::Key_Up, 1), QStringList{"artist-0"});
     }
 
+    // A fallback font can make both the album title and the artist taller than the usual
+    // line. The shelf must still show the bottom of the artist's focus ring.
+    void tallCredit() {
+        open();
+        auto albums = many("album", 12);
+        albums.first().title = "静かな海";
+        albums.first().artists = {{"artist", "夜の図書館", "artist"}};
+        home({{"album", "Albums", {}, {}, {}, {}}}, {{"album", albums}});
+        QCOMPARE(press(Qt::Key_Down, 1), QStringList{"album-0"});
+        auto *link = item("mediaCredit", holder());
+        QVERIFY(link);
+        link->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(outlined() && seen());
+        const auto row = area(item("shelfRow"));
+        QVERIFY2(row.contains(area(link)), qPrintable(QString("Artist bottom %1, shelf bottom %2")
+                                                          .arg(area(link).bottom())
+                                                          .arg(row.bottom())));
+    }
+
     // The arrow at the end of a shelf keeps the keyboard, and Tab goes on from there.
     void endOfAShelf() {
         open();
