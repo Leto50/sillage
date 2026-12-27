@@ -136,17 +136,18 @@ Flickable {
                         colors: view.colors
                         columns: places
                     }
+                    // The rows and the cards count the results, so they stay when these come again, as they
+                    // do after a new favorite.
                     Repeater {
                         id: rows
-                        model: view.songs.slice(0, view.sample)
+                        model: Math.min(view.songs.length, view.sample)
                         delegate: SongRow {
-                            required property var modelData
                             required property int index
                             colors: view.colors
                             columns: places
                             credited: true
                             banded: index % 2 === 0
-                            entry: modelData
+                            entry: view.songs[index] ?? ({})
                             width: list.width
                             current: n.playsNow(entry.key)
                             pickable: true
@@ -158,23 +159,23 @@ Flickable {
         }
         component Shelf: CardShelf {
             required property string kind
+            readonly property var results: view.others(kind)
             objectName: "section-" + kind
             width: parent.width
             colors: view.colors
-            model: view.others(kind)
+            model: results.length
             expandable: true
             onOpened: n.showCategory(kind)
         }
         component Record: AlbumCard {
-            required property var modelData
             required property int index
-            required property CardShelf shelf
+            required property Shelf shelf
             visible: index < shelf.columns
             colors: view.colors
             width: shelf.side
             height: shelf.side + shelf.caption
             lines: 1
-            entry: modelData
+            entry: shelf.results[index] ?? ({})
             onClicked: n.open(entry)
         }
         Shelf {
@@ -184,12 +185,11 @@ Flickable {
             columns: Math.max(3, Math.round((width + T.cardSpacing) / (T.cardSpacing + (T.tight ? 92 : 160))))
             caption: 9 + Math.ceil(T.body * 1.37)
             delegate: ArtistCard {
-                required property var modelData
                 required property int index
                 visible: index < artists.columns
                 colors: view.colors
                 width: artists.side
-                entry: modelData
+                entry: artists.results[index] ?? ({})
                 onClicked: n.open(entry)
             }
         }

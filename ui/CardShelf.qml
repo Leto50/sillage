@@ -12,7 +12,7 @@ Item {
     // Under the picture of a card.
     property int caption: T.cardMargin + T.cardTitleHeight + T.cardCreditHeight
     // The count of the view follows its layout, which waits for this height.
-    readonly property int count: model?.count ?? model?.length ?? 0
+    readonly property int count: model?.count ?? model ?? 0
     // There is a page with everything.
     property bool expandable: false
     property bool whole: false
