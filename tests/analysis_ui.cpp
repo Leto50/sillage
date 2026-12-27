@@ -110,6 +110,9 @@ class AnalysisUiTest : public QObject {
 
         auto *actions = control->actionInterface();
         QVERIFY(actions);
+        const auto offered = actions->actionNames();
+        QCOMPARE(offered.count(QAccessibleActionInterface::increaseAction()), 1);
+        QCOMPARE(offered.count(QAccessibleActionInterface::decreaseAction()), 1);
         actions->doAction(QAccessibleActionInterface::decreaseAction());
         QCOMPARE(source.actions.size(), 2);
         QCOMPARE(source.values.last(), 40);

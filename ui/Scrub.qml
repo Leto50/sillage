@@ -28,9 +28,10 @@ Slider {
     // Qt 6.8 looks up these names when a screen reader asks for the range.
     readonly property alias minimumValue: s.from
     readonly property alias maximumValue: s.to
-    // The default accessible actions change the value without reporting a move to the player.
-    Accessible.onIncreaseAction: s.step(true)
-    Accessible.onDecreaseAction: s.step(false)
+    // Override the actions the slider already advertises. Attached signal handlers would
+    // list each action twice, and the default actions change the value without a move.
+    function accessibleIncreaseAction() { step(true); }
+    function accessibleDecreaseAction() { step(false); }
     function step(forward) {
         if (!enabled || !visible || pressed)
             return;
