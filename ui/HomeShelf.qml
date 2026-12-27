@@ -217,9 +217,9 @@ Column {
                 AlbumCard {
                     required property var modelData
                     required property int index
-                    // The keyboard must not reach a card that the view keeps for later.
+                    // A removed card loses its index before the next frame takes it away.
                     property bool pooled: false
-                    enabled: !pooled
+                    enabled: index >= 0 && !pooled
                     ListView.onPooled: pooled = true
                     ListView.onReused: pooled = false
                     width: shelf.side
@@ -238,7 +238,7 @@ Column {
                     required property int index
                     // The keyboard must not reach a card that the view keeps for later.
                     property bool pooled: false
-                    enabled: !pooled
+                    enabled: index >= 0 && !pooled
                     ListView.onPooled: pooled = true
                     ListView.onReused: pooled = false
                     colors: shelf.colors
@@ -270,6 +270,7 @@ Column {
                 required property int index
                 // The view creates one more row than it shows.
                 visible: index < 2 * shelf.columns
+                enabled: index >= 0
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight
                 AlbumCard {
@@ -296,6 +297,7 @@ Column {
                 required property var modelData
                 required property int index
                 visible: index < shelf.listRows
+                enabled: index >= 0
                 width: ListView.view.width
                 colors: shelf.colors
                 entry: modelData

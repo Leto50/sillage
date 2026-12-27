@@ -388,6 +388,37 @@ class FocusTest : public QObject, private Keyboard {
         QCOMPARE(press(Qt::Key_Down, 1), QStringList{"track-0"});
     }
 
+    // Return can arrive after a shelf loses the focused item but before Qt draws the next frame.
+    void removedShelfItem_data() {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("layout");
+        QTest::newRow("album") << QString("album") << QString("row");
+        QTest::newRow("station") << QString("station") << QString("row");
+        QTest::newRow("track") << QString("track") << QString("list");
+        QTest::newRow("playlist") << QString("playlist") << QString("grid");
+    }
+    void removedShelfItem() {
+        QFETCH(QString, kind);
+        QFETCH(QString, layout);
+        open();
+        QVariantList rows;
+        for (const auto &row : many(kind, 6))
+            rows << row.view();
+        const auto show = [&] {
+            ui->home.preview({QVariantMap{
+                {"id", kind}, {"title", "Picks"}, {"layout", layout}, {"items", rows}}});
+        };
+        show();
+        QTRY_VERIFY(item("homeShelf"));
+        drawn(window);
+        QCOMPARE(press(Qt::Key_Down, 1), QStringList{kind + "-0"});
+        rows.removeFirst();
+        show();
+        key(Qt::Key_Return);
+        QCOMPARE(nav->property("page").toString(), "home");
+        QCOMPARE(source->plays, 0);
+    }
+
     // The shelves of the home page get other items while one of them has the keyboard.
     void freshShelves() {
         open();
@@ -398,13 +429,19 @@ class FocusTest : public QObject, private Keyboard {
         // The source reports a change, and answers with the items of these names.
         const auto change = [&](const QString &suffix) {
             QHash<QString, QList<Media>> rows;
-            for (const auto &shelf : shelves)
-                rows[shelf.id] = many(shelf.id + suffix, 12);
+            for (const auto &shelf : shelves) {
+                auto &items = rows[shelf.id];
+                items = many(shelf.id + suffix, 12);
+                for (auto &item : items)
+                    item.kind = shelf.id;
+            }
             const auto listings = source->shelfListings.size();
             source->shelfRequests.clear();
             emit source->libraryChanged();
             QTRY_VERIFY(source->shelfListings.size() > listings);
             home(shelves, rows);
+            // Qt lays out the new delegates on the next frame, before the next arrow key.
+            drawn(window);
             QCoreApplication::processEvents();
         };
         for (const auto &shelf : shelves) {
