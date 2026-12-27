@@ -1,8 +1,7 @@
 import QtQuick
 
-// The background of what opens over the window, such as a menu, a list, a dialog or a tooltip, and of
-// the floating player in a light theme: glass that blurs what lies behind it, and its shadow. Without
-// shaders it is a solid pane.
+// The background of what opens over the window, such as a menu, a list, a dialog or a tooltip: glass
+// that blurs what lies behind it, and its shadow. Without shaders it is a solid pane.
 Item {
     id: glass
     // What shows through. It lies in the window, and never holds the glass itself.
@@ -18,8 +17,8 @@ Item {
     readonly property real pageLuminance: T.immersive ? T.onDark.pageLuminance : T.pageLuminance
     readonly property bool pale: pageLuminance > 0
     readonly property bool frosted: backdrop.able && T.theme.blur
-    // What moves in the window. A popup lies in the overlay, which has the place of the window.
-    property Item holder: parent
+    // The popup itself, which lies in the overlay. The overlay has the place of the window.
+    readonly property Item holder: parent
 
     Frost {
         id: backdrop

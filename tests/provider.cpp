@@ -846,7 +846,7 @@ class ProviderTest : public QObject {
                 return std::hypot(std::max(x, 0.0), std::max(y, 0.0)) +
                        std::min(std::max(x, y), 0.0) - radius;
             };
-            // Only the light player casts the two soft shadows of popup.frag. Check the
+            // Only the light player casts the two soft shadows of pane.glsl. Check the
             // page through them at the corners, with the same tolerance as the toolbar.
             const auto shadowed = [&](QPointF at, QColor page) {
                 const auto fall = [&](qreal drop, qreal spread) {

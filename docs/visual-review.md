@@ -146,7 +146,7 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The software path, disabled blur and themes with dark text use an opaque surface. So did the fixed player, until [section 12](#12-fixed-player-and-whole-names), and light themes, until [section 18](#18-glass-of-the-player-in-a-light-theme). Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
+The dark floating player uses the fullscreen glass and softening shaders. The [light floating player](#18-glass-of-the-player-in-a-light-theme) uses the toolbar lens. Both are opaque with blur disabled or software rendering. See [section 12](#12-fixed-player-and-whole-names) for the fixed player. Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
 
 The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen scene and its shaders match the baseline. Only its list of outputs changed, to the one of [section 10](#10-the-other-screens).
 
@@ -537,15 +537,24 @@ With the pointer, only the microphone looks different.
 
 ## 18. Glass of the player in a light theme
 
-The review of 26 December 2026 also named the glass of the light themes as a possible improvement. There, the menus, the dialogs and the messages were made of glass, and the floating player was not.
+The first light player used an opaque surface. A first pass gave it the same blur as a menu and a shorter shadow. It passed the text contrast checks, but the 85% tint and broad blur hid almost all the colour of the covers.
 
-| Before | Now |
+The floating player now shares the lens of the toolbar and cover buttons. It samples a small margin around the player so the rim can bend the image. Darker areas get enough light for the text. Neighbouring covers remain distinct as they scroll behind the controls.
+
+| Light Home, menu blur at `dcbfa3b` | With the lens |
 | --- | --- |
-| In a light theme, the floating player was an opaque card with a line around it. | It is made of the glass of the menus, with a shorter shadow, and shows what passes behind it, blurred. |
+| [900 × 580, compact](screenshots/visual/small/base/home-light.webp) | [900 × 580, compact](screenshots/visual/small/final/home-light.webp) |
+| [1440 × 900, standard](screenshots/visual/wide/base/home-light.webp) | [1440 × 900, standard](screenshots/visual/wide/final/home-light.webp) |
 
-The dark theme, the fixed player and the player with blur off look as before.
+### Lens verification
 
-### Verification
+- `cmake --build build --parallel 4` and `ctest --test-dir build --output-on-failure --parallel 4` passed all 40 suites with Qt 6.12.1. The software renderer skips shader checks.
+- Ran `glass_test`, `provider_test`, `menus_test` and `window_test` on the RTX 4060 Laptop GPU in headless gamescope, with native Wayland and XWayland. All passed on both backends. On Debian 13 with Qt 6.8.2 and Xvfb, `player`, `lens` and `glassOutlines` passed with Mesa OpenGL.
+- The new colour check in `player(light)` failed with the earlier menu blur. It checks both colours 32 pixels from their join and measures how smoothly they meet. The test also checks at least 4.5:1 for the text over six solid backgrounds.
+- In an isolated Wayland window, moving four covers from a live source changed the colours inside the player. With blur off, the same movement left the player unchanged. The fixed player and dark theme keep their previous rendering paths.
+- Scrolled Home at 1892 × 1004 with Vulkan, twice in opposite test order. Median GPU time per frame was 2.34 and 2.23 ms with the menu blur, 2.41 and 2.22 ms with the lens. During scrolling, one frame interval exceeded 25 ms with the menu blur and three with the lens, all in the first pair of runs. No physical HiDPI display or second GPU was tested.
+
+### Measurements of the earlier menu blur
 
 - Ran the 39 CTest suites with Qt 6.12.1. All passed.
 - Ran `glass_ui`, `menus_ui`, `window_ui` and `panels_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed.

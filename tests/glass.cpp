@@ -102,6 +102,9 @@ class GlassTest : public QObject, private Shell {
         for (const auto &[name, value] : choices.asKeyValueRange())
             ui->system.setPreference(name, value);
     }
+    static double apart(const QColor &a, const QColor &b) {
+        return std::hypot(a.red() - b.red(), a.green() - b.green(), a.blue() - b.blue());
+    }
 
     // The texts and the icons that have an ink of the theme, on a page that has its own.
     QStringList strays(QQuickItem *from, const QList<QColor> &theme) {
@@ -610,9 +613,6 @@ class GlassTest : public QObject, private Shell {
             QColor mean;
             double edge = 0;
         };
-        const auto apart = [](const QColor &a, const QColor &b) {
-            return std::hypot(a.red() - b.red(), a.green() - b.green(), a.blue() - b.blue());
-        };
         const auto ring = [&](const QImage &image) {
             QList<QColor> pixels;
             for (int degree = 0; degree < 360; degree += 5) {
@@ -663,6 +663,7 @@ class GlassTest : public QObject, private Shell {
         QQmlComponent plain(engine.get());
         plain.setData("import QtQuick\nRectangle { anchors.fill: parent; z: 100\n"
                       "property alias split: half.visible\n"
+                      "property alias leftColor: half.color\n"
                       "Rectangle { id: half; visible: false; color: \"black\"\n"
                       "width: parent.width / 2; height: parent.height } }",
                       QUrl());
@@ -682,13 +683,28 @@ class GlassTest : public QObject, private Shell {
             const auto at = (middle + QPointF(aside, 0)) * image.devicePixelRatio();
             return image.pixelColor(at.toPoint()).lightness();
         };
-        // Light icons keep the glass of the fullscreen player.
-        QCOMPARE(item("milkyGlass") != nullptr, mode == "light");
         QVERIFY(shade("white") > shade("black") + 8);
         // What shows in it lies right behind it.
         sheet->setProperty("split", true);
         QVERIFY(shade("white", 150) > shade("white", -150) + 8);
+        if (mode == "light") {
+            // Two neighbouring covers must keep their colours through the player. A nearly
+            // opaque white card can still pass the black and white checks above.
+            sheet->setProperty("leftColor", QColor("#c45132"));
+            const auto glass = over("#185699");
+            const auto colour = [&](int x) {
+                const auto point = (middle + QPointF(x, 0)) * glass.devicePixelRatio();
+                return glass.pixelColor(point.toPoint());
+            };
+            const auto warm = colour(-32), cool = colour(32);
+            QVERIFY2(warm.red() - warm.blue() > 55, qPrintable(warm.name()));
+            QVERIFY2(cool.blue() - cool.red() > 55, qPrintable(cool.name()));
+            // The join between them is blurred, with no sharp edge behind the controls.
+            for (int x = -32; x < 32; ++x)
+                QVERIFY(apart(colour(x), colour(x + 1)) < 24);
+        }
         sheet->setProperty("split", false);
+        QCOMPARE(item("playerLens") != nullptr, mode == "light");
         // Dark words need a pale glass, whatever the page shows.
         if (mode == "light") {
             const auto written = words(controls);
@@ -702,7 +718,7 @@ class GlassTest : public QObject, private Shell {
             }
         }
         prefer({{"blur", false}});
-        QVERIFY(!item("milkyGlass"));
+        QVERIFY(!item("playerLens"));
         QCOMPARE(shade("white"), shade("black"));
     }
 };

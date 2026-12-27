@@ -49,6 +49,8 @@ Item {
             fragmentShader: "qrc:/shaders/glass.frag.qsb"
             property var frost: backdrop.picture
             property real radius: T.pill
+            property real rise: 0
+            property real room: 0
             property real pageLuminance: bar.colors.pageLuminance
             property size extent: Qt.size(width, height)
             property rect place: Qt.rect(group.x / Math.max(1, backdrop.area.width),
