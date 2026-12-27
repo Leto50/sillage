@@ -1,4 +1,5 @@
 #include "fake_provider.h"
+#include <QAccessible>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -86,17 +87,42 @@ class AnalysisUiTest : public QObject {
         QCOMPARE(slider->property("envelope").toList().size(), bars);
         QVERIFY(slider->property("enabled").toBool());
 
+        // The waveform is the same seek control to a screen reader as the standard bar.
+        QAccessible::setActive(true);
+        const auto silence = qScopeGuard([] { QAccessible::setActive(false); });
+        auto *control = QAccessible::queryAccessibleInterface(slider);
+        QVERIFY(control);
+        QCOMPARE(control->role(), QAccessible::Slider);
+        QCOMPARE(control->text(QAccessible::Name), "Playback position");
+        QCOMPARE(control->text(QAccessible::Description), "Loudness waveform from Test");
+        auto *range = control->valueInterface();
+        QVERIFY(range);
+        QCOMPARE(range->minimumValue(), QVariant(0));
+        QCOMPARE(range->maximumValue(), QVariant(200));
+        QCOMPARE(range->currentValue(), QVariant(40));
+        QCOMPARE(range->minimumStepSize(), QVariant(5));
+
         // Keyboard steps seek immediately, five seconds at a time.
         slider->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(source.actions, QList<Action>{Action::Seek});
         QCOMPARE(source.values.last(), 45);
 
+        auto *actions = control->actionInterface();
+        QVERIFY(actions);
+        actions->doAction(QAccessibleActionInterface::decreaseAction());
+        QCOMPARE(source.actions.size(), 2);
+        QCOMPARE(source.values.last(), 40);
+        actions->doAction(QAccessibleActionInterface::increaseAction());
+        QCOMPARE(source.actions, QList<Action>(3, Action::Seek));
+        QCOMPARE(source.values.last(), 45);
+        QCOMPARE(range->currentValue(), QVariant(45));
+
         // A click seeks to the pointer, as with the standard bar.
         const QPoint middle =
             slider->mapToScene({slider->width() / 2, slider->height() / 2}).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, middle);
-        QCOMPARE(source.actions.size(), 2);
+        QCOMPARE(source.actions.size(), 4);
         QVERIFY(qAbs(source.values.last() - 100) <= 2);
 
         // A new track falls back to the bar until its own envelope arrives; late answers for
@@ -104,6 +130,11 @@ class AnalysisUiTest : public QObject {
         const int old = source.waveformTickets.last();
         emit source.timeline(playing("two", 150, 0));
         QTRY_VERIFY(!slider->property("waveform").toBool());
+        QVERIFY(control->text(QAccessible::Description).isEmpty());
+        QCOMPARE(range->maximumValue(), QVariant(150));
+        QCOMPARE(range->currentValue(), QVariant(0));
+        actions->doAction(QAccessibleActionInterface::decreaseAction());
+        QCOMPARE(source.actions.size(), 4);
         QCOMPARE(source.waveformTickets.size(), 2);
         emit source.waveformFound(old, envelope(200000));
         QCoreApplication::processEvents();
