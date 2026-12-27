@@ -557,3 +557,29 @@ The dark theme, the fixed player and the player with blur off look as before.
 - Took the picture of dark artwork in a light window in [section 5](#5-component-pass-and-matched-captures) again.
 - The same measure tells a limit of the dark player, which is as before. Over a white cover, its title keeps 6.2:1, the artist 3.6:1 and the times 2.6:1.
 - Not checked: a physical HiDPI screen and other GPUs.
+
+## 19. Keyboard and accessibility follow-up
+
+On 27 December 2026 we repeated the review with a 65-track test library and two versions of Qt.
+
+| Finding | Change |
+| --- | --- |
+| A hidden lyrics panel could strand Tab. A card or a retry button that reappeared could pull a scrolled page back to its old position. | Tab and Shift+Tab leave the hidden container. Moving to another control or scrolling that view cancels the return. The queue can scroll independently. |
+| A Japanese title and artist needed more height than the Home row allowed. The bottom of the artist's outline was cut off. | The text can use some of the space between the title and cover. Card and row sizes stay fixed. |
+| Qt 6.8 reported a zero upper limit for a 200-second song. The default accessibility actions moved the handle without seeking. | The slider reports its full range and offers one action in each direction. Each step seeks five seconds, with either the standard bar or a waveform. |
+| The light player's shadow tripped a check written for a player without a shadow. | The test checks the page colour through the two layers of the shadow at the rounded corners. The tolerance remains one level per RGB channel. |
+
+### Verification
+
+- All 40 CTest suites passed on Arch Linux with Qt 6.12.1 and on Debian 13 with Qt 6.8.2. Both software runs skipped 11 opt-in cases and eight shader cases. Qt 6.8 also skipped one grid reuse case. See the [automated checks](validation.md#automated-checks).
+- A local driver repeated the demo checks from section 17 in 256 passes. Across 20,430 Tab and Shift+Tab presses, no target was hidden or clipped. With 65 test tracks on a disposable Music Assistant 2.11.0 server, the same driver checked Home, Albums, an album and Tracks at 1440 × 900 with a floating player and at 939 × 1004 with a fixed player. Six visits to the Japanese artist link were clipped before the change. All 1,736 presses passed afterwards. Escape returned the outline from the track menu to the same song.
+- `liveShelves`, `liveMediaActions` and `liveLyrics` passed against that server. They covered recommendations, artist and album links, favorites, removing one of three queue entries for the same track, and timed, plain and missing lyrics. Playback used a Sendspin null output.
+- `settings_ui` checked the Discord group, its switches, their state and explanatory text through Qt accessibility. `analysis_ui` checked the slider in floating and compact fixed layouts. A separate driver invoked both actions during playback on Music Assistant 2.10.16 and read back the active queue position after each. The isolated server could not fetch the Smart Fades model. The driver tested the standard fallback and supplied a synthetic envelope for the two waveform runs. Server analysis was outside that check.
+- On the RTX 4060 Laptop GPU in headless gamescope, 17 UI suites passed with native Wayland. The search suite needed a second run after the first run failed during window setup. The focus, focus restoration, settings, provider and analysis suites also passed under XWayland. All eight shader cases ran on Wayland. The analysis test executable now bundles the shaders it was missing in its first GPU run. The corner check also passed with Mesa under Xvfb.
+- On the Hyprland desktop, `sillage --smoke` completed under both native Wayland and XWayland with NVIDIA OpenGL and no QML diagnostics. Both runs logged a desktop portal warning about an already associated application ID. In a separate stress test with three demo processes sharing one CPU core, six of nine runs logged errors creating Home delegates. After waiting for pending QML objects before advancing the smoke test, all 12 runs were clean.
+
+### Remaining checks
+
+- [Media actions](validation.md#media-actions-on-music-assistant) still need the new three-state preference in the Music Assistant adapter for [#27](https://github.com/Leto50/sillage/issues/27).
+- [Fullscreen review](immersive.md) records the owner's decisions, including the 1.6:1 clear-queue question on one orange cover. The five recordings remain available. The first four predate the fourth review. [#33](https://github.com/Leto50/sillage/issues/33) requires final visual approval.
+- This pass used Qt's accessibility interfaces. It did not exercise a spoken screen reader, physical audio, a physical HiDPI display, a standalone Xorg session or another GPU.
