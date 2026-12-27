@@ -11,7 +11,7 @@ Item {
     readonly property bool sung: list.synced && lyrics.current >= 0
         && index >= lyrics.current && index <= lyrics.currentLast
     readonly property bool past: list.synced && lyrics.current >= 0 && index < lyrics.current
-    readonly property bool focused: list.activeFocus && list.cursor === index
+    readonly property bool focused: list.activeFocus && list.marked === index
     readonly property bool canSeek: lyrics.canSeek && modelData.start >= 0
     readonly property bool lit: hover.hovered && canSeek && list.pointing
     // A blank line between two stanzas of plain lyrics.

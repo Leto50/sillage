@@ -9,6 +9,11 @@ Item {
         && (lyrics.status === Lyrics.Synced || lyrics.status === Lyrics.Plain)
     readonly property bool focused: (words || loading && !queue) && lyricsFocus
     readonly property bool loading: win.showWords && n.canLyrics && lyrics.status === Lyrics.Loading
+    // The lyrics are on, and this song has none.
+    readonly property bool wordless: win.showWords && n.canLyrics && !queue && !loading && !!verses.absence
+    // The user has asked for the lyrics of this song, and gets an answer in any case.
+    property bool asked: false
+    onWordlessChanged: Qt.callLater(answer)
     readonly property bool split: (words || loading || queue) && !focused
     readonly property bool controls: awake || card.busy || overModes.hovered
         || overCorner.hovered || win.menuOpen || keyboard || !!n.mover
@@ -37,17 +42,32 @@ Item {
         idle.restart();
     }
     function toggleLyrics() {
-        win.showWords = queue || !win.showWords;
+        const wanted = queue || wordless || !win.showWords;
+        asked = wanted;
+        if (wordless && lyrics.status === Lyrics.Failed)
+            lyrics.retry();
+        win.showWords = wanted;
         queue = false;
         lyricsFocus = false;
+        Qt.callLater(answer);
         wake();
     }
+    function answer() {
+        if (!asked || !wordless)
+            return;
+        asked = false;
+        n.alert(verses.absence);
+    }
     onTrackKeyChanged: {
+        asked = false;
         wake();
         card.trackChanged();
     }
-    onWordsChanged: if (words && T.fast)
-        wordsFade.restart()
+    onWordsChanged: if (words) {
+        asked = false;
+        if (T.fast)
+            wordsFade.restart();
+    }
     onQueueChanged: wake()
     onFocusedChanged: if (words && T.fast)
         wordsFade.restart()
@@ -148,6 +168,7 @@ Item {
         height: parent.height - y - view.inset - T.row - T.pad
             - (centre ? card.fullHeight : 0)
         ImmersiveLyrics {
+            id: verses
             anchors.fill: parent
             visible: view.words
             pointing: view.controls
@@ -230,9 +251,11 @@ Item {
                 objectName: "immersiveWordsButton"
                 visible: n.canLyrics
                 glyph: "mic-vocal"
-                active: win.showWords && !view.queue
+                active: win.showWords && !view.queue && !view.wordless
                 tint: active ? T.mark : T.dim
-                hint: active ? qsTr("Hide lyrics (Ctrl+L)") : qsTr("Show lyrics (Ctrl+L)")
+                opacity: view.wordless ? T.muted : 1
+                hint: view.wordless ? verses.absence
+                    : active ? qsTr("Hide lyrics (Ctrl+L)") : qsTr("Show lyrics (Ctrl+L)")
                 onClicked: view.toggleLyrics()
             }
             ActionButton {

@@ -464,8 +464,8 @@ class PanelTests : public QObject {
         QTest::mouseMove(app.window, App::area(list).center().toPoint());
         QTRY_VERIFY(dissolved() < before / 2);
     }
-    // The arrows move a cursor through the lines, with a mark beside the words. Return sings from
-    // it.
+    // A mark beside the words tells where the keyboard is: on the line that is sung, until the
+    // arrows choose another one. Return sings from it.
     void cursor() {
         App app;
         QVERIFY(app.start({1440, 900}));
@@ -477,10 +477,13 @@ class PanelTests : public QObject {
         auto *list = app.lines();
         QVERIFY(!app.item("lyricsCursor"));
         list->forceActiveFocus(Qt::TabFocusReason);
-        // The first press marks the line that is sung.
+        for (const int sung : {8, 9}) {
+            app.reach(sung);
+            QTRY_VERIFY(app.item("lyricsCursor", app.line(sung)));
+        }
         QTest::keyClick(app.window, Qt::Key_Up);
         QTest::keyClick(app.window, Qt::Key_Up);
-        QTRY_VERIFY(app.item("lyricsCursor"));
+        QTRY_VERIFY(app.item("lyricsCursor", app.line(7)));
         const auto mark = App::area(app.item("lyricsCursor"));
         QVERIFY(App::area(list).contains(mark));
         auto *words = app.words(7);
@@ -491,7 +494,45 @@ class PanelTests : public QObject {
         QTest::keyClick(app.window, Qt::Key_Return);
         QCOMPARE(app.source.actions, QList<Action>{Action::Seek});
         QCOMPARE(app.source.values.last(), 8);
-        QTRY_VERIFY(!app.item("lyricsFollow") && !app.item("lyricsCursor"));
+        QTRY_VERIFY(!app.item("lyricsFollow"));
+        // The mark goes on with the song, and leaves with the keyboard.
+        for (const int sung : {7, 8}) {
+            app.reach(sung);
+            QTRY_VERIFY(app.item("lyricsCursor", app.line(sung)));
+        }
+        app.window->findChild<QQuickItem *>("stage")->forceActiveFocus();
+        QTRY_VERIFY(!app.item("lyricsCursor"));
+    }
+    // Without a sung line, the mark starts in the middle of what shows, also between two lines.
+    void cursorBetweenLines() {
+        App app;
+        QVERIFY(app.start({1280, 800}));
+        app.play("Song");
+        QVERIFY(QMetaObject::invokeMethod(app.window, "enterImmersive"));
+        QTRY_COMPARE(app.source.lyricTickets.size(), 1);
+        QStringList words;
+        for (int i = 0; i < 60; ++i)
+            words << "Line " + QString::number(i);
+        emit app.source.lyricsFound(app.source.lyricTickets.last(),
+                                    LyricsFormat::fromPlain(words.join('\n')));
+        auto *scene = app.window->contentItem();
+        QTRY_VERIFY(app.item("immersiveLines", scene));
+        auto *list = app.item("immersiveLines", scene);
+        app.window->showNormal();
+        QVERIFY(resized(app.window, {1280, 800}));
+        QTRY_VERIFY(list->height() > 200);
+        QVERIFY(list->property("spacing").toReal() > 4);
+        for (int place = 300; place < 700; place += 3) {
+            list->setProperty("contentY", place);
+            app.window->findChild<QQuickItem *>("immersivePlayer")->forceActiveFocus();
+            QCOMPARE(list->property("cursor").toInt(), -1);
+            list->forceActiveFocus(Qt::TabFocusReason);
+            QQuickItem *line = nullptr;
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, line),
+                                      Q_ARG(int, list->property("cursor").toInt()));
+            QVERIFY(line);
+            QVERIFY(qAbs(App::area(line).center().y() - App::area(list).center().y()) < 70);
+        }
     }
     void timing() {
         App app;
@@ -523,6 +564,100 @@ class PanelTests : public QObject {
         QTRY_VERIFY(app.lines() && app.lines()->property("count").toInt() == 2);
         QVERIFY(!app.item("lyricsTiming") && !app.item("lyricsLater"));
         QVERIFY(!app.item("lyricsFollow"));
+    }
+    // Fullscreen, the button of the lyrics is only lit over lyrics. Without any, it says why, and
+    // so does the answer to the user who asks for them. The choice stays on for the next song.
+    void wordlessSong() {
+        App app;
+        QVERIFY(app.start({1280, 800}));
+        app.play("Silent");
+        QVERIFY(QMetaObject::invokeMethod(app.window, "enterImmersive"));
+        QQuickItem *button = nullptr;
+        QTRY_VERIFY((button = app.window->findChild<QQuickItem *>("immersiveWordsButton")));
+        auto *notice = app.window->findChild<QQuickItem *>("notice");
+        QVERIFY(notice);
+        const auto lit = [&] { return button->property("active").toBool(); };
+        const auto hint = [&] { return button->property("hint").toString(); };
+        const auto wanted = [&] { return app.window->property("showWords").toBool(); };
+        // What the message at the top says, once.
+        const auto told = [&] {
+            const auto words = notice->property("told").toBool()
+                                   ? app.item("noticeText", notice)->property("text").toString()
+                                   : QString();
+            notice->setProperty("told", false);
+            return words;
+        };
+        const auto ask = [&] {
+            QTest::keyClick(app.window, Qt::Key_L, Qt::ControlModifier);
+            QCoreApplication::processEvents();
+        };
+        const auto answer = [&](const Lyrics &text) {
+            emit app.source.lyricsFound(app.source.lyricTickets.last(), text);
+        };
+        const QString none = "No lyrics are available for this track.";
+        QTRY_COMPARE(app.source.lyricTickets.size(), 1);
+        QVERIFY(lit());
+        answer({});
+        QCoreApplication::processEvents();
+        QVERIFY(!lit() && button->opacity() < 0.6);
+        QCOMPARE(hint(), none);
+        // Nobody asked.
+        QVERIFY(told().isEmpty());
+        ask();
+        QCOMPARE(told(), none);
+        QVERIFY(wanted() && !lit());
+
+        app.play("Sung");
+        QTRY_COMPARE(app.source.lyricTickets.size(), 2);
+        answer(LyricsFormat::fromPlain(u"Plain words"));
+        QCoreApplication::processEvents();
+        QVERIFY(lit() && button->opacity() == 1);
+        QCOMPARE(hint(), "Hide lyrics (Ctrl+L)");
+        QVERIFY(told().isEmpty());
+        ask();
+        QVERIFY(!wanted() && !lit());
+        QCOMPARE(hint(), "Show lyrics (Ctrl+L)");
+
+        // They were off, so the answer comes with the source.
+        app.play("Lost");
+        QCoreApplication::processEvents();
+        QCOMPARE(app.source.lyricTickets.size(), 2);
+        ask();
+        QTRY_COMPARE(app.source.lyricTickets.size(), 3);
+        QVERIFY(told().isEmpty());
+        emit app.source.lyricsFailed(app.source.lyricTickets.last());
+        QCoreApplication::processEvents();
+        QCOMPARE(told(), "Lyrics could not be loaded.");
+        QCOMPARE(hint(), "Lyrics could not be loaded.");
+        QVERIFY(wanted() && !lit());
+        // After a failure, the same key asks the source again.
+        ask();
+        QTRY_COMPARE(app.source.lyricTickets.size(), 4);
+        answer(LyricsFormat::fromPlain(u"Plain words"));
+        QCoreApplication::processEvents();
+        QVERIFY(wanted() && lit());
+        QVERIFY(told().isEmpty());
+        // The user got what they asked for. When the source takes it back, nobody asks.
+        emit app.source.lyricsChanged("Lost");
+        QTRY_COMPARE(app.source.lyricTickets.size(), 5);
+        answer({});
+        QCoreApplication::processEvents();
+        QCOMPARE(hint(), none);
+        QVERIFY(told().isEmpty());
+        // The next song starts before the answer. Nobody asked for its lyrics.
+        app.play("Sung");
+        QTRY_VERIFY(lit());
+        ask();
+        QVERIFY(!wanted());
+        app.play("Short");
+        ask();
+        QTRY_COMPARE(app.source.lyricTickets.size(), 6);
+        app.play("Mute");
+        QTRY_COMPARE(app.source.lyricTickets.size(), 7);
+        answer({});
+        QCoreApplication::processEvents();
+        QCOMPARE(hint(), none);
+        QVERIFY(told().isEmpty());
     }
 };
 QTEST_MAIN(PanelTests)

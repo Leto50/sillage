@@ -2057,7 +2057,6 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(restingText->scale(), 1.0);
         list->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(window, Qt::Key_Down);
-        QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(source.actions, QList<Action>{Action::Seek});
         QCOMPARE(source.values.last(), 6);
@@ -2808,7 +2807,6 @@ class ProviderTest : public QObject {
 
         // The keyboard cursor starts on the current line (line 9 at 20.5 s).
         list->forceActiveFocus();
-        QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
         QVERIFY(follow->isVisible());
         QTest::keyClick(window, Qt::Key_Return);
