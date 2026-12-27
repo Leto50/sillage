@@ -570,6 +570,8 @@ class PanelTests : public QObject {
     void wordlessSong() {
         App app;
         QVERIFY(app.start({1280, 800}));
+        // Only an active window gets the shortcuts.
+        QVERIFY(focused(app.window));
         app.play("Silent");
         QVERIFY(QMetaObject::invokeMethod(app.window, "enterImmersive"));
         QQuickItem *button = nullptr;
