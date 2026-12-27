@@ -647,54 +647,46 @@ ApplicationWindow {
     }
     property int step: 0
     function exercise() {
-        cycle.start();
-    }
-    Timer {
-        id: cycle
-        interval: 360
-        repeat: true
-        onTriggered: {
-            switch (win.step++) {
-            case 0:
-                n.open(home.first("album"));
-                break;
-            case 1:
-                n.showQueue();
-                break;
-            case 2:
-                n.visit("albums");
-                break;
-            case 3:
-                n.visit("artists");
-                break;
-            case 4:
-                n.visit("playlists");
-                break;
-            case 9:
-                n.visit("tracks");
-                break;
-            case 10:
-                n.showLyrics();
-                break;
-            case 11:
-                n.showQueue();
-                break;
-            case 5:
-                n.visit("search", {}, "a");
-                break;
-            case 6:
-                n.visit("settings");
-                break;
-            case 7:
-                n.outputWanted(null);
-                break;
-            case 8:
-                n.panel = false;
-                n.visit("home");
-                break;
-            default:
-                Qt.quit();
-            }
+        switch (win.step++) {
+        case 0:
+            n.open(home.first("album"));
+            break;
+        case 1:
+            n.showQueue();
+            break;
+        case 2:
+            n.visit("albums");
+            break;
+        case 3:
+            n.visit("artists");
+            break;
+        case 4:
+            n.visit("playlists");
+            break;
+        case 9:
+            n.visit("tracks");
+            break;
+        case 10:
+            n.showLyrics();
+            break;
+        case 11:
+            n.showQueue();
+            break;
+        case 5:
+            n.visit("search", {}, "a");
+            break;
+        case 6:
+            n.visit("settings");
+            break;
+        case 7:
+            n.outputWanted(null);
+            break;
+        case 8:
+            n.panel = false;
+            n.visit("home");
+            break;
+        default:
+            Qt.quit();
         }
     }
 }
