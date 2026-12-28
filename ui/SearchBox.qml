@@ -16,6 +16,7 @@ Field {
     readonly property bool light: T.bg.hslLightness > 0.5
     implicitHeight: T.tight ? 31 : 36
     placeholderText: "Rechercher"
+    Accessible.name: placeholderText
     placeholderTextColor: Qt.alpha(T.text, 0.8)
     font.pixelSize: T.body - 1
     leftPadding: 35

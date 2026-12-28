@@ -17,6 +17,7 @@ SettingsTab {
             colors: pick.colors
             prefix: pick.key + "-"
             label: pick.text
+            note: pick.note
             low: true
             current: String(T.theme[pick.key])
             onChosen: value => systemApp.setPreference(pick.key, value)
@@ -161,10 +162,16 @@ SettingsTab {
                     height: 39
                     hoverEnabled: true
                     focusPolicy: Qt.TabFocus
+                    // For assistive tools, as in `Toggle`.
+                    checkable: true
+                    checked: active
+                    onToggled: Qt.callLater(agree)
+                    function agree() {
+                        checked = Qt.binding(() => active);
+                    }
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: qsTr("Accent %1").arg(modelData)
-                    Accessible.checkable: true
-                    Accessible.checked: active
+                    Accessible.onToggleAction: clicked()
                     Keys.onReturnPressed: clicked()
                     Keys.onEnterPressed: clicked()
                     onClicked: systemApp.setPreference("accent", modelData)

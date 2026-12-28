@@ -735,7 +735,7 @@ class ProviderTest : public QObject {
             QTRY_COMPARE(grid->property("contentY"), grid->property("originY"));
         }
     }
-    // Nothing shows around the rounded outlines of the player and of the buttons.
+    // Only the light player's shadow may extend beyond the rounded outlines.
     void glassOutlines() {
         if (qgetenv("QT_QUICK_BACKEND") == "software")
             QSKIP("Glass requires a shader backend. Run this slot under Xvfb with OpenGL.");
@@ -846,6 +846,22 @@ class ProviderTest : public QObject {
                 return std::hypot(std::max(x, 0.0), std::max(y, 0.0)) +
                        std::min(std::max(x, y), 0.0) - radius;
             };
+            // Only the light player casts the two soft shadows of pane.glsl. Check the
+            // page through them at the corners, with the same tolerance as the toolbar.
+            const auto shadowed = [&](QPointF at, QColor page) {
+                const auto fall = [&](qreal drop, qreal spread) {
+                    constexpr qreal rise = 0.3;
+                    const auto distance = away(at - QPointF(0, rise * drop), player, 20);
+                    const auto t = std::clamp(0.5 - distance / (2 * rise * spread), 0., 1.);
+                    return t * t * (3 - 2 * t);
+                };
+                const auto alpha = 1 - (1 - 0.2 * fall(20, 54)) * (1 - 0.12 * fall(2, 9));
+                const auto blend = [alpha](int channel, int ink) {
+                    return qRound(channel + alpha * (ink - channel));
+                };
+                return QColor(blend(page.red(), 44), blend(page.green(), 35),
+                              blend(page.blue(), 35));
+            };
             int checked = 0, covered = 0;
             for (const auto &area : {row, player})
                 for (int y = qCeil(area.top() * scale); y < area.bottom() * scale; ++y)
@@ -854,11 +870,14 @@ class ProviderTest : public QObject {
                         qreal nearest = 1e6;
                         for (const auto &[box, radius] : panes)
                             nearest = std::min(nearest, away(at, box, radius));
-                        const auto a = with.pixelColor(x, y), b = without.pixelColor(x, y);
+                        const auto a = with.pixelColor(x, y);
+                        auto b = without.pixelColor(x, y);
                         if (nearest < 1) {
                             covered += a != b;
                             continue;
                         }
+                        if (area == player && mode == QLatin1String("light"))
+                            b = shadowed(at, b);
                         ++checked;
                         QVERIFY2(std::abs(a.red() - b.red()) <= 1 &&
                                      std::abs(a.green() - b.green()) <= 1 &&
@@ -1346,12 +1365,6 @@ class ProviderTest : public QObject {
         QVERIFY(content);
         const auto trackTitle = [&] {
             auto *page = content->property("item").value<QQuickItem *>();
-            auto *row = page ? page->property("currentItem").value<QQuickItem *>() : nullptr;
-            auto *label = row ? row->findChild<QQuickItem *>("trackTitle") : nullptr;
-            return label ? label->property("text").toString() : QString();
-        };
-        const auto homeTrackTitle = [&] {
-            auto *page = content->property("item").value<QQuickItem *>();
             const auto find = [](auto &&self, QQuickItem *item) -> QQuickItem * {
                 for (auto *child : item->childItems()) {
                     if (child->isVisible() && child->objectName() == "trackTitle")
@@ -1364,7 +1377,7 @@ class ProviderTest : public QObject {
             auto *label = page ? find(find, page) : nullptr;
             return label ? label->property("text").toString() : QString();
         };
-        QTRY_COMPARE(homeTrackTitle(), "Home-only track");
+        QTRY_COMPARE(trackTitle(), "Home-only track");
         auto *playlistList = window->findChild<QQuickItem *>("sidebarPlaylistList");
         QVERIFY(playlistList);
         QCOMPARE(ui.playlists.count(), 1);
@@ -1491,7 +1504,7 @@ class ProviderTest : public QObject {
         QCOMPARE(window->cursor().shape(), Qt::ArrowCursor);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QTRY_VERIFY((row = view->property("currentItem").value<QQuickItem *>()));
+        QTRY_VERIFY((row = firstRow()));
         QCOMPARE(window->activeFocusItem(), row);
         QTest::mouseMove(window, outsideRow);
         QTest::mouseMove(window, artistPoint);
@@ -1553,8 +1566,14 @@ class ProviderTest : public QObject {
         QTRY_COMPARE(panel->property("reveal").toReal(), 1);
         const auto count = queue->property("count").toInt();
         QVERIFY(count > 2);
+        const auto topRow = [&] {
+            QQuickItem *row = nullptr;
+            QMetaObject::invokeMethod(queue, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, row),
+                                      Q_ARG(int, 0));
+            return row;
+        };
         QQuickItem *row = nullptr;
-        QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
+        QTRY_VERIFY((row = topRow()));
         const auto point = [](QQuickItem *item) {
             return item->mapToScene({item->width() / 2, item->height() / 2}).toPoint();
         };
@@ -1578,7 +1597,7 @@ class ProviderTest : public QObject {
         QTest::qWait(35);
         QCOMPARE(nav->property("now").toMap()["key"], current);
 
-        QTRY_VERIFY((row = queue->property("currentItem").value<QQuickItem *>()));
+        QTRY_VERIFY((row = topRow()));
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point(row));
         QTRY_VERIFY(menu->property("opened").toBool());
         QVERIFY(menu->property("activeFocus").toBool());
@@ -2056,7 +2075,6 @@ class ProviderTest : public QObject {
         ui.system.setPreference("motion", "off");
         QTRY_COMPARE(restingText->scale(), 1.0);
         list->forceActiveFocus(Qt::TabFocusReason);
-        QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(source.actions, QList<Action>{Action::Seek});
@@ -2808,7 +2826,6 @@ class ProviderTest : public QObject {
 
         // The keyboard cursor starts on the current line (line 9 at 20.5 s).
         list->forceActiveFocus();
-        QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
         QVERIFY(follow->isVisible());
         QTest::keyClick(window, Qt::Key_Return);

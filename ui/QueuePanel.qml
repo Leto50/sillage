@@ -74,6 +74,10 @@ Item {
         topMargin: from.visible || halt.visible ? 0 : T.gap + 2
         bottomMargin: T.gap + 2
         clip: true
+        keyNavigationEnabled: false
+        // The row before the first one that shows has to exist for the keyboard.
+        displayMarginBeginning: 1
+        currentIndex: -1
         model: n.next
         // The source lists a part of a long queue. Ask for more before the user reaches its end.
         function extend() {
@@ -92,6 +96,10 @@ Item {
         ThemeScrollAnchor {
             view: queueList
             cellHeight: places.height
+        }
+        FocusReveal {
+            view: queueList
+            bare: true
         }
         QueueMover {
             id: reorder
@@ -117,8 +125,6 @@ Item {
             transform: slide
             opacity: modelData.id && reorder.held === modelData.id ? 0
                 : panel.open && !revealed ? T.whole(row, queueList, slide.y) : 1
-            onVisualFocusChanged: if (visualFocus)
-                queueList.positionViewAtIndex(index, ListView.Contain)
             width: ListView.view.width
             entry: modelData
             columns: places

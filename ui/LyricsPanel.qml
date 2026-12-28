@@ -12,20 +12,6 @@ Item {
     property bool floating: false
     readonly property int step: 250
 
-    function message() {
-        switch (lyrics.status) {
-        case Lyrics.Loading:
-            return qsTr("Loading lyrics…");
-        case Lyrics.Unsupported:
-            return qsTr("This source does not provide lyrics.");
-        case Lyrics.Unavailable:
-            return qsTr("No lyrics are available for this track.");
-        case Lyrics.Failed:
-            return qsTr("Lyrics could not be loaded.");
-        default:
-            return "";
-        }
-    }
     function offsetText() {
         const seconds = (Math.abs(lyrics.offset) / 1000).toFixed(2);
         return lyrics.offset === 0 ? qsTr("On time")
@@ -41,7 +27,7 @@ Item {
         small: panel.floating
         glyph: n.now.title ? "mic-vocal" : ""
         title: n.now.title ? "" : qsTr("Nothing is playing")
-        text: n.now.title ? panel.message() : qsTr("Lyrics will appear here.")
+        text: n.now.title ? list.absence : qsTr("Lyrics will appear here.")
         PaneButton {
             objectName: "lyricsRetry"
             visible: lyrics.status === Lyrics.Failed || lyrics.status === Lyrics.Unavailable

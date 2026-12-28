@@ -44,6 +44,7 @@ Column {
             colors: pick.colors
             prefix: "discord-" + pick.key + "-"
             label: pick.text
+            note: pick.note
             low: true
             current: page.values[pick.key]
             onChosen: value => discord.set(pick.key, value)
@@ -79,6 +80,7 @@ Column {
             text: line.saved
             maximumLength: 128
             Accessible.name: line.text
+            Accessible.description: line.note
             onTextEdited: line.refused = false
             onAccepted: apply.clicked()
             ActionButton {
@@ -127,6 +129,10 @@ Column {
                 readonly property string key: modelData[0]
                 objectName: "discord-" + key
                 active: page.values[key]
+                // For assistive tools.
+                checkable: true
+                checked: active
+                palette.brightText: tint
                 implicitHeight: 33
                 implicitWidth: Math.ceil(implicitContentWidth) + 28
                 spacing: 7
@@ -136,8 +142,7 @@ Column {
                 tint: active || hovered ? colors.text : colors.dim
                 icon.color: colors.mark
                 Accessible.role: Accessible.CheckBox
-                Accessible.checkable: true
-                Accessible.checked: active
+                Accessible.onToggleAction: clicked()
                 onClicked: discord.set(key, !active)
                 background: Rectangle {
                     radius: height / 2

@@ -443,11 +443,12 @@ class ListsTest : public QObject, private Shell {
         open();
         openMix(placed(songs()));
         find("alma");
+        const auto row = [this] { return window->activeFocusItem()->property("index").toInt(); };
         key(Qt::Key_Down);
         QVERIFY(!field()->hasActiveFocus());
-        QCOMPARE(page()->property("currentIndex").toInt(), 0);
+        QCOMPARE(row(), 0);
         key(Qt::Key_Down);
-        QCOMPARE(page()->property("currentIndex").toInt(), 1);
+        QCOMPARE(row(), 1);
         key(Qt::Key_Return);
         QCOMPARE(source->rest.start, "song-5");
         QCOMPARE(toggles(), 0);

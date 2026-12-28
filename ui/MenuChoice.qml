@@ -22,8 +22,14 @@ MenuItem {
     implicitHeight: 36
     height: offered ? implicitHeight : 0
     padding: 0
-    Accessible.checkable: on
-    Accessible.checked: on
+    // For assistive tools, as in `Toggle`. The mark that shows is the one below.
+    checkable: on
+    checked: on
+    onToggled: Qt.callLater(agree)
+    function agree() {
+        checked = Qt.binding(() => on);
+    }
+    indicator: null
     Accessible.description: note
     // The pointer takes over from the keyboard.
     onTriggered: if (hovered && menu)

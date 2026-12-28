@@ -13,7 +13,7 @@ QT_QPA_PLATFORM=wayland tests/benchmark-demo.sh ./build/sillage build/demo-basel
 
 The script performs three fresh/reused pairs using three isolated XDG cache directories and the same isolated preferences. Use the same on-disk cache condition on each revision. A fresh app cache does not flush Linux page caches or any cache the graphics driver keeps elsewhere. For a system-cold comparison, schedule the first run after each reboot under identical conditions and record the reboot and run order. Startup reports both entry to `main` through the first Qt swap and time from the runner's launch request to receipt of the first frame message. Library readiness needs its own observation.
 
-The script samples the demo home for 30 seconds from first swap and runs the built-in `--smoke` scene three times. The scene uses 12 bundled covers and exercises detail, panels, category pages, search, settings and return to home. It runs one step every 360 ms and exits. Its frame intervals include gaps between steps. Keep the fixture and steps comparable if the application changes the built-in exercise.
+The script samples the demo home for 30 seconds from first swap and runs the built-in `--smoke` scene three times. The scene uses 12 bundled covers and exercises detail, panels, category pages, search, settings and return to home. It checks every 360 ms and advances one step when Qt has finished creating the pending QML objects. It exits after the last step. Its frame intervals include gaps between steps. Keep the fixture and steps comparable if the application changes the built-in exercise.
 
 ## Isolated provider runs
 

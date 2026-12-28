@@ -12,7 +12,8 @@ Rectangle {
         && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Null
     readonly property bool glass: !T.fixed && T.theme.blur && T.text.hslLightness > 0.8
         && accelerated && pane.status !== ShaderEffect.Error
-    readonly property bool bare: glass || T.fixed
+    readonly property bool lightGlass: !T.fixed && T.theme.blur && T.pageLuminance > 0 && accelerated
+    readonly property bool bare: glass || lightGlass || T.fixed
     color: bare ? "transparent" : T.surface
     border.color: T.line
     border.width: bare ? 0 : T.border
@@ -28,6 +29,16 @@ Rectangle {
         page: stage
         host: dock.parent
         radius: dock.radius
+    }
+    Loader {
+        anchors.fill: parent
+        active: dock.lightGlass
+        sourceComponent: Lens {
+            objectName: "playerLens"
+            picture: stage
+            radius: dock.radius
+            rise: 0.3
+        }
     }
     // The page behind must not react through the empty parts of the player. Scrolling may.
     MouseArea {

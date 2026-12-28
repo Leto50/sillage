@@ -110,7 +110,7 @@ These tables are the plan drawn up before the mockups, with the component names 
 
 | Element | Decision and exact mapping | Reference or boundary |
 | --- | --- | --- |
-| Floating player | Adopt the ImmersiveCard radius `2 × T.radius` and original glass effect where contrast and blur allow. Retain `T.surface`, `T.line`, `T.border` as fallback. | Keep the user's surface and a safe opaque path for light themes, no blur and software rendering. |
+| Floating player | Adopt the ImmersiveCard radius `2 × T.radius` and original glass effect where contrast and blur allow. Retain `T.surface`, `T.line`, `T.border` as fallback. | Keep the user's surface and a safe opaque path for light themes, no blur and software rendering. Light themes have a glass of their own since [section 18](#18-glass-of-the-player-in-a-light-theme). |
 | Fixed player and placement | Retain `T.dock`, `T.playerSpace`, `T.pageTop`, `T.pageBottom`. Its surface went with [section 12](#12-fixed-player-and-whole-names). | No page sits underneath a fixed player. Preserve both positions. |
 | Cover, title, artist, album and waiting state | Adopt card `T.body + 4` DemiBold and `T.body` dim credits. Fade only on track-key change using the card recipe. | Preserve thumbnail and title actions, linked credits, waiting and no-track states. |
 | Previous, play, pause, stop and next | Shared Transport. Adopt roomy icon targets `T.heading + 4` and `T.title` within available button bounds. | Keep pending cancellation, pause capability and keyboard names. |
@@ -146,7 +146,7 @@ Compare equivalent controls in their current positions before changing page comp
 
 ## 5. Component pass and matched captures
 
-The floating player uses the fullscreen glass and softening shaders with a stationary sample of the page behind it. The software path, disabled blur and themes with dark text use an opaque surface. So did the fixed player, until [section 12](#12-fixed-player-and-whole-names). Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
+The dark floating player uses the fullscreen glass and softening shaders. The [light floating player](#18-glass-of-the-player-in-a-light-theme) uses the toolbar lens. Both are opaque with blur disabled or software rendering. See [section 12](#12-fixed-player-and-whole-names) for the fixed player. Queue, lyrics and outputs share the navigation column style. The centre keeps the folded light and rounded glass edge without grain. On detail pages, the cover determines whether the text and icons on the glass are light or dark. The same cover keeps its tonal range across light and dark windows. The glass limits brightness for legibility and refracts light along the bevel. The navigation, media actions, search selector, dialogs and settings share focus, icon and selection roles.
 
 The previous narrow detail view lost its title and actions behind the panel. Its content now uses the remaining width, with icon-only playback controls when the labels would crowd the credits. The panel and player retain their positions. The fullscreen scene and its shaders match the baseline. Only its list of outputs changed, to the one of [section 10](#10-the-other-screens).
 
@@ -507,3 +507,90 @@ Saved preferences and theme files of an earlier version need no correction. A fl
 - Compared the three players with those of the previous interface at 1892 × 1004 and 939 × 1004, on the home page, the library and the settings, beside the queue, and with navigation closed. The 42 pictures are the same, except for a few pixels that differ by at most 5 levels out of 255.
 - Looked at the **Layout** settings at 1892 × 1004, 939 × 1004 and 900 × 580, in both themes and at both densities. In half a screen they now fit without scrolling. Took both pictures of them in [section 10](#10-the-other-screens) again.
 - Put two defects back, a floating player at the top and a warning for the saved side of navigation. Each made a test fail.
+
+## 17. The keyboard, missing lyrics and assistive tools
+
+On 26 December 2026 the maintainer asked to correct what a last review of the interface had found: a focus that the keyboard could take out of sight, a microphone that stayed lit without lyrics, and settings that a screen reader could not follow.
+
+| Before | Now |
+| --- | --- |
+| Tab reached stations and covers outside of the window, and songs under the toolbar or the player. Return then opened or played something that nobody saw. | The page, the queue and the rows of the home page move to what has the keyboard, and show the whole card or row clear of the toolbar and the player. |
+| The arrows did nothing on the home page. Among songs and covers, the outline did not follow them. | They go to the closest song, cover or playlist in their direction, on every page and in every column, and the outline goes with them. |
+| After a page had opened or a song had left the queue, another song could have the keyboard without an outline. | What has the keyboard always has an outline. When a song leaves a list, the one that takes its place gets it. |
+| The outline of a slider was a thin line on its handle, in almost the same colour. | It stands around the handle. |
+| In fullscreen, the microphone stayed lit when a song had no lyrics, and offered to hide them. | It is dimmed, and its tooltip gives the reason. A press answers with a message, such as "No lyrics are available for this track.", and the lyrics of the next song still show. |
+| A screen reader could not tell which switches and choices of the settings were on, nor read the notes beside them. | It gets the name, the state and the note of each, Discord included. |
+
+With the pointer, only the microphone looks different.
+
+### Verification
+
+- Ran the 39 CTest suites with Qt 6.12.1. All passed. The new `focus_ui` suite is described in the [validation guide](validation.md#automated-checks).
+- Ran them with Qt 6.8.2 as well, in a Debian 13 container. That version showed what Qt 6.12 hides: when a menu closed, its button lost the outline, and Ctrl+J in fullscreen ended the program. Both are corrected, and all 39 suites pass there.
+- Ran `focus_ui`, `panels_ui`, `settings_ui`, `glass_ui` and `input_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed. Twice, that compositor did not activate a window in time, before any check of the case.
+- Went around the window with Tab and with Shift+Tab, 150 presses at most each time, on the home page, the library, search, a page of each kind, the four tabs of the settings, and beside the queue and the lyrics, at 1892 × 1004, 1440 × 900, 939 × 1004 and 900 × 580, with a floating and a fixed player. In the previous interface, 5967 of 21527 presses led out of sight. Now none of 20430 does.
+- A separate review of the change found ten defects that the first tests had missed, such as arrows that did nothing in a new window, or a song without an outline that Return played, then four more in the first corrections. All are corrected and have a test.
+- Put 82 defects back one by one. 79 made a test fail. Two others put back what Qt 6.12 does by itself, and older versions may not. The last one is a line that only makes the code clearer.
+- Compared 91 pictures of the screens at rest with those of the previous interface, in both themes, at four sizes and in fullscreen. Before and after differ no more than two pictures of one interface do, except for two pixels at the edge of the waveform of a song.
+- One press takes 0.1 to 0.3 ms with 300 songs or albums, and at most 4 ms when the page moves. At rest, with the animated glass on the home page during playback at 1892 × 1004, the previous interface took 10.0% to 10.1% of one core and this one 10.2%, with 178 to 230 and 178 to 232 MiB of proportional memory.
+- Not checked: a real screen reader. The tests read what Qt gives to it. A physical HiDPI screen and other GPUs neither.
+
+## 18. Glass of the player in a light theme
+
+The first light player used an opaque surface. A first pass gave it the same blur as a menu and a shorter shadow. It passed the text contrast checks, but the 85% tint and broad blur hid almost all the colour of the covers.
+
+The floating player now shares the lens of the toolbar and cover buttons. It samples a small margin around the player so the rim can bend the image. Darker areas get enough light for the text. Neighbouring covers remain distinct as they scroll behind the controls.
+
+| Light Home, menu blur at `dcbfa3b` | With the lens |
+| --- | --- |
+| [900 × 580, compact](screenshots/visual/small/base/home-light.webp) | [900 × 580, compact](screenshots/visual/small/final/home-light.webp) |
+| [1440 × 900, standard](screenshots/visual/wide/base/home-light.webp) | [1440 × 900, standard](screenshots/visual/wide/final/home-light.webp) |
+
+### Lens verification
+
+- `cmake --build build --parallel 4` and `ctest --test-dir build --output-on-failure --parallel 4` passed all 40 suites with Qt 6.12.1. The software renderer skips shader checks.
+- Ran `glass_test`, `provider_test`, `menus_test` and `window_test` on the RTX 4060 Laptop GPU in headless gamescope, with native Wayland and XWayland. All passed on both backends. On Debian 13 with Qt 6.8.2 and Xvfb, `player`, `lens` and `glassOutlines` passed with Mesa OpenGL.
+- The new colour check in `player(light)` failed with the earlier menu blur. It checks both colours 32 pixels from their join and measures how smoothly they meet. The test also checks at least 4.5:1 for the text over six solid backgrounds.
+- In an isolated Wayland window, moving four covers from a live source changed the colours inside the player. With blur off, the same movement left the player unchanged. The fixed player and dark theme keep their previous rendering paths.
+- Scrolled Home at 1892 × 1004 with Vulkan, twice in opposite test order. Median GPU time per frame was 2.34 and 2.23 ms with the menu blur, 2.41 and 2.22 ms with the lens. During scrolling, one frame interval exceeded 25 ms with the menu blur and three with the lens, all in the first pair of runs. No physical HiDPI display or second GPU was tested.
+
+### Measurements of the earlier menu blur
+
+- Ran the 39 CTest suites with Qt 6.12.1. All passed.
+- Ran `glass_ui`, `menus_ui`, `window_ui` and `panels_ui` on the RTX 4060 Laptop GPU with OpenGL ES, on native Wayland in a headless gamescope. All passed.
+- The new `player` case measures each word of the player over six plain colours that fill the page, such as black, red and yellow. All keep at least 7.3:1, and the title 14:1.
+- Put five defects back one by one, such as a glass that shows another part of the page, or one that is too thin. Each of them made that case fail.
+- Compared five pages of the dark theme with those of the previous interface on the graphics card. They differ no more than two runs of one interface do.
+- Looked at the player over covers, titles and lists at 1892 × 1004, 1440 × 900 and 939 × 1004.
+- While the home page scrolls at 1892 × 1004, one frame takes 2.50 ms of the graphics card, against 2.10 ms for the opaque card and 2.61 ms for the player of the dark theme. No frame was late.
+- Took the picture of dark artwork in a light window in [section 5](#5-component-pass-and-matched-captures) again.
+- The same measure tells a limit of the dark player, which is as before. Over a white cover, its title keeps 6.2:1, the artist 3.6:1 and the times 2.6:1.
+- Not checked: a physical HiDPI screen and other GPUs.
+
+## 19. Keyboard and accessibility follow-up
+
+On 27 December 2026 we repeated the review with a 65-track test library and two versions of Qt.
+
+| Finding | Change |
+| --- | --- |
+| A hidden lyrics panel could strand Tab. A card or a retry button that reappeared could pull a scrolled page back to its old position. | Tab and Shift+Tab leave the hidden container. Moving to another control or scrolling that view cancels the return. The queue can scroll independently. |
+| A Japanese title and artist needed more height than the Home row allowed. The bottom of the artist's outline was cut off. | The text can use some of the space between the title and cover. Card and row sizes stay fixed. |
+| Between a Home refresh and the next frame, Return could still open a removed album or playlist, or play a removed song or station. | Shelf items stop accepting input as soon as their model index becomes invalid. |
+| Qt 6.8 reported a zero upper limit for a 200-second song. The default accessibility actions moved the handle without seeking. | The slider reports its full range and offers one action in each direction. Each step seeks five seconds, with either the standard bar or a waveform. |
+| The light player's shadow tripped a check written for a player without a shadow. | The test checks the page colour through the two layers of the shadow at the rounded corners. The tolerance remains one level per RGB channel. |
+
+### Verification
+
+- All 40 CTest suites passed on Arch Linux with Qt 6.12.1 and on Debian 13 with Qt 6.8.2. Both software runs skipped 11 opt-in cases and eight shader cases. Qt 6.8 also skipped one grid reuse case. See the [automated checks](validation.md#automated-checks).
+- Both CI jobs exposed a timing issue in `freshShelves`. With `QT_QPA_UPDATE_IDLE_TIME=22`, all five attempts on each Qt version failed before the fix. The test now waits for the replacement items to appear before navigating again. It passed 70 runs across both versions with the delay set to 0, 5, 11, 22 and 45 ms. A separate `removedShelfItem` case presses Return immediately after removal, before the next frame, for all four item types.
+- A local driver repeated the demo checks from section 17 in 256 passes. Across 20,430 Tab and Shift+Tab presses, no target was hidden or clipped. With 65 test tracks on a disposable Music Assistant 2.11.0 server, the same driver checked Home, Albums, an album and Tracks at 1440 × 900 with a floating player and at 939 × 1004 with a fixed player. Six visits to the Japanese artist link were clipped before the change. All 1,736 presses passed afterwards. Escape returned the outline from the track menu to the same song.
+- `liveShelves`, `liveMediaActions` and `liveLyrics` passed against that server. They covered recommendations, artist and album links, favorites, removing one of three queue entries for the same track, and timed, plain and missing lyrics. Playback used a Sendspin null output.
+- `settings_ui` checked the Discord group, its switches, their state and explanatory text through Qt accessibility. `analysis_ui` checked the slider in floating and compact fixed layouts. A separate driver invoked both actions during playback on Music Assistant 2.10.16 and read back the active queue position after each. The isolated server could not fetch the Smart Fades model. The driver tested the standard fallback and supplied a synthetic envelope for the two waveform runs. Server analysis was outside that check.
+- On the RTX 4060 Laptop GPU in headless gamescope, 17 UI suites passed with native Wayland. The search suite needed a second run after the first run failed during window setup. The focus, focus restoration, settings, provider and analysis suites also passed under XWayland. All eight shader cases ran on Wayland. The analysis test executable now bundles the shaders it was missing in its first GPU run. The corner check also passed with Mesa under Xvfb.
+- On the Hyprland desktop, `sillage --smoke` completed under both native Wayland and XWayland with NVIDIA OpenGL and no QML diagnostics. Both runs logged a desktop portal warning about an already associated application ID. In a separate stress test with three demo processes sharing one CPU core, six of nine runs logged errors creating Home delegates. After waiting for pending QML objects before advancing the smoke test, all 12 runs were clean.
+
+### Remaining checks
+
+- [Media actions](validation.md#media-actions-on-music-assistant) still need the new three-state preference in the Music Assistant adapter for [#27](https://github.com/Leto50/sillage/issues/27).
+- [Fullscreen review](immersive.md) records the owner's decisions, including the 1.6:1 clear-queue question on one orange cover. The five recordings remain available. The first four predate the fourth review. [#33](https://github.com/Leto50/sillage/issues/33) requires final visual approval.
+- This pass used Qt's accessibility interfaces. It did not exercise a spoken screen reader, physical audio, a physical HiDPI display, a standalone Xorg session or another GPU.

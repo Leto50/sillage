@@ -10,6 +10,7 @@
 #include "playlists.h"
 #include "selection.h"
 #include "system.h"
+#include "taborder.h"
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 
@@ -48,10 +49,13 @@ class Interface {
         context->setContextProperty("playlistEditor", &editor);
         context->setContextProperty("demoMode", demo);
         engine.load(QUrl("qrc:/ui/Main.qml"));
-        for (auto *window : engine.rootObjects())
+        for (auto *window : engine.rootObjects()) {
             window->installEventFilter(&heldKeys);
+            window->installEventFilter(&tabOrder);
+        }
     }
     HeldKeys heldKeys;
+    TabOrder tabOrder;
     Playback playback;
     LyricsEngine lyrics;
     // The current track and the track that a page inspects share requests and answers.

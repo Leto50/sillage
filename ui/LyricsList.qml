@@ -14,6 +14,23 @@ ListView {
     property bool pointing: true
     readonly property bool synced: lyrics.status === Lyrics.Synced
     readonly property bool readable: synced || lyrics.status === Lyrics.Plain
+    // Why there is nothing to read.
+    readonly property string absence: {
+        if (!n.now.title)
+            return qsTr("Nothing is playing");
+        switch (lyrics.status) {
+        case Lyrics.Loading:
+            return qsTr("Loading lyrics…");
+        case Lyrics.Unsupported:
+            return qsTr("This source does not provide lyrics.");
+        case Lyrics.Unavailable:
+            return qsTr("No lyrics are available for this track.");
+        case Lyrics.Failed:
+            return qsTr("Lyrics could not be loaded.");
+        default:
+            return "";
+        }
+    }
     // The reader is pointing at the lyrics, so keep every line legible.
     readonly property bool browsing: overLines.hovered && pointing
     // Why no line lights up.
@@ -23,6 +40,14 @@ ListView {
     readonly property bool away: synced && !follow && lyrics.current >= 0
     property bool follow: true
     property int cursor: -1
+    // The keyboard is on the sung line until it chooses another one.
+    readonly property int marked: cursor >= 0 ? cursor : Math.max(0, lyrics.current)
+    // It starts in the middle of what shows when the list does not follow the song.
+    onActiveFocusChanged: cursor = !activeFocus || follow && synced ? -1 : lineAt(contentY + height / 2)
+    // The line there, or the one after the space that is there.
+    function lineAt(place) {
+        return Math.max(indexAt(1, place), indexAt(1, place + spacing));
+    }
 
     function reveal(index, animate) {
         if (immersive && synced)
@@ -51,15 +76,14 @@ ListView {
     function moveCursor(delta) {
         if (!count)
             return;
-        const start = cursor >= 0 ? cursor : Math.max(lyrics.current, 0) - (delta > 0 ? 1 : -1);
-        cursor = Math.max(0, Math.min(count - 1, start + delta));
+        cursor = Math.max(0, Math.min(count - 1, marked + delta));
         follow = false;
         reveal(cursor, true);
     }
     function seekCursor() {
-        if (cursor < 0 || !lyrics.canSeek)
+        if (!lyrics.canSeek)
             return;
-        lyrics.seekTo(cursor);
+        lyrics.seekTo(marked);
         resume();
     }
 
@@ -94,6 +118,7 @@ ListView {
     bottomMargin: synced ? Math.round(height / 2) : immersive ? 0 : T.gap
     model: lyrics.lines
     activeFocusOnTab: true
+    currentIndex: -1
     boundsBehavior: Flickable.StopAtBounds
     Accessible.role: Accessible.List
     Accessible.name: qsTr("Lyrics")

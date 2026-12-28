@@ -27,7 +27,13 @@ MediaCard {
         id: title
         color: card.colors.text
         anchors.top: face.bottom
-        anchors.topMargin: T.cardMargin
+        // Taller fallback fonts can use part of the gap above the title.
+        anchors.topMargin: {
+            const below = Math.max(credits.visible ? credits.height : 0,
+                                   year.visible ? year.height : 0, noteText.visible ? noteText.height : 0);
+            const room = card.height - face.height - title.height - below;
+            return Math.max(0, Math.min(T.cardMargin, Math.floor(room)));
+        }
         width: parent.width
         text: card.entry.title
         textFormat: Text.PlainText
@@ -43,6 +49,7 @@ MediaCard {
         HoverHandler { id: titleHover }
     }
     MediaCredits {
+        id: credits
         visible: !card.person && !card.note
         colors: card.colors
         tint: card.soft
@@ -64,6 +71,7 @@ MediaCard {
         font.pixelSize: T.cardCredit
     }
     LabelText {
+        id: noteText
         objectName: "cardNote"
         visible: !!card.note
         anchors.top: title.bottom

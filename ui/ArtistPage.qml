@@ -192,6 +192,7 @@ Flickable {
                     cellHeight: places.height
                     interactive: false
                     cacheBuffer: 0
+                    currentIndex: -1
                     model: catalog
                     delegate: SongRow {
                         required property var modelData

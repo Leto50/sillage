@@ -1,0 +1,38 @@
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+// Signed distance and outward normal of a rounded pane.
+float outline(vec2 at, vec2 size, float curve, out vec2 normal) {
+    vec2 box = abs(at) - 0.5 * size + curve;
+    vec2 corner = max(box, 0.0);
+    normal = dot(corner, corner) > 0.0 ? normalize(corner)
+                                       : (box.x > box.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    normal *= vec2(at.x < 0.0 ? -1.0 : 1.0, at.y < 0.0 ? -1.0 : 1.0);
+    return length(corner) + min(max(box.x, box.y), 0.0) - curve;
+}
+
+// A shadow that lies lower than its pane. Half as much as `soft` is the deviation of its blur.
+float fall(vec2 at, vec2 size, float curve, float lower, float soft) {
+    vec2 unused;
+    return 1.0 - smoothstep(-soft, soft, outline(at - vec2(0.0, lower), size, curve, unused));
+}
+
+// Only floating panes cast a shadow. The toolbar and buttons sit on the picture itself.
+vec4 shadowAt(vec2 at, vec2 size, float curve) {
+    if (rise == 0.0)
+        return vec4(0.0);
+    bool dark = pageLuminance < 0.0;
+    float far = fall(at, size, curve, rise * (dark ? 22.0 : 20.0), rise * (dark ? 60.0 : 54.0));
+    float near = fall(at, size, curve, rise * (dark ? 3.0 : 2.0), rise * (dark ? 12.0 : 9.0));
+    float shadow = 1.0 - (1.0 - far * (dark ? 0.6 : 0.2)) * (1.0 - near * (dark ? 0.4 : 0.12));
+    return vec4(dark ? vec3(0.0) : vec3(0.173, 0.137, 0.137), 1.0) * shadow;
+}
+
+// The grey at the contrast bound of the theme: the lightest one that light ink allows behind it, or
+// the darkest one for dark ink.
+float allowed() {
+    return max(0.0, 1.055 * pow(abs(pageLuminance), 1.0 / 2.4) - 0.055);
+}
+
+float noise(vec2 at) {
+    return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))));
+}

@@ -6,6 +6,7 @@ ColumnLayout {
     id: words
     property alias typeSize: list.typeSize
     property alias pointing: list.pointing
+    readonly property alias absence: list.absence
     objectName: "immersiveLyrics"
     spacing: T.gap
     LabelText {

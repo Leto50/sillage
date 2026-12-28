@@ -7,6 +7,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkDiskCache>
 #include <QQmlApplicationEngine>
+#include <QQmlIncubationController>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -74,9 +75,16 @@ int main(int argc, char **argv) {
         QObject::connect(window, &QQuickWindow::frameSwapped, &app,
                          [&] { qInfo() << "frame-us" << start.nsecsElapsed() / 1000; });
     }
-    if (smoke)
-        QTimer::singleShot(200, window,
-                           [window] { QMetaObject::invokeMethod(window, "exercise"); });
+    if (smoke) {
+        auto *cycle = new QTimer(window);
+        QObject::connect(cycle, &QTimer::timeout, window, [window, &engine] {
+            // Leaving a page while Qt is still building its rows destroys their QML context.
+            const auto *controller = engine.incubationController();
+            if (!controller || !controller->incubatingObjectCount())
+                QMetaObject::invokeMethod(window, "exercise");
+        });
+        QTimer::singleShot(200, cycle, [cycle] { cycle->start(360); });
+    }
     if (args.contains("--capture")) {
         // --capture-delay=MS waits for slower sources before grabbing the window.
         int delay = 1590;

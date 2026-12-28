@@ -1,5 +1,6 @@
 #include "fake_provider.h"
 #include "settled.h"
+#include <QAccessible>
 #include <QQmlIncubationController>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -19,7 +20,7 @@ class Server final : public ProviderSession {
     Q_PROPERTY(bool stuck READ stuck NOTIFY changed)
   public:
     QString address, audioUrl = "ws://server:8927/sendspin", pairingCode;
-    bool pairing = false, trusted = false, playing = false, saved = false;
+    bool pairing = false, trusted = false, playing = false, saved = false, refuses = false;
     QStringList tokens, asked;
     void restore() override {}
     bool configured() const override { return !address.isEmpty(); }
@@ -45,7 +46,7 @@ class Server final : public ProviderSession {
     }
     Q_INVOKABLE void toggleLocal(QString url) {
         asked << url;
-        playing = !playing;
+        playing = playing != !refuses;
         emit changed();
     }
     Q_INVOKABLE void forgetCertificate() {
@@ -253,6 +254,118 @@ class SettingsTest final : public QObject {
         QVERIFY(app.click("toggle-credits"));
         QCOMPARE(app.ui->credits.property("enabled").toBool(), !before);
         QCOMPARE(on("toggle-credits"), !before);
+    }
+    // A button that has done its work goes away, and does not keep the keyboard.
+    void buttonsThatGoAway() {
+        App app;
+        QVERIFY(app.demo());
+        app.ui->system.setPreference("glassMode", "animated");
+        QTRY_VERIFY(app.item("keepGlass"));
+        const auto *next = app.item("keepGlass")->nextItemInFocusChain();
+        app.press("keepGlass", Qt::Key_Return);
+        QTRY_VERIFY(!app.item("keepGlass"));
+        QVERIFY(app.window->activeFocusItem()->isVisible());
+        QTest::keyClick(app.window, Qt::Key_Tab);
+        QCOMPARE(app.window->activeFocusItem(), next);
+
+        QVERIFY(app.click("settings-services"));
+        app.ui->discord.set("enabled", true);
+        app.ui->discord.set("details", "by {artist}");
+        QTRY_VERIFY(app.item("discord-input-details"));
+        app.type("discord-input-details", "{title}!");
+        app.press("discord-apply-details", Qt::Key_Return);
+        QTRY_VERIFY(!app.item("discord-apply-details"));
+        QVERIFY(app.window->activeFocusItem()->isVisible());
+    }
+    // A screen reader hears whether a choice is on, the note beside it and the name of its group,
+    // also when it starts after the window.
+    void heard() {
+        App app;
+        QVERIFY(app.demo());
+        QTRY_VERIFY(app.item("mode-dark"));
+        QAccessible::setActive(true);
+        const auto silence = qScopeGuard([] { QAccessible::setActive(false); });
+        const auto told = [&](const QString &name) {
+            return QAccessible::queryAccessibleInterface(app.item(name));
+        };
+        const auto is = [&](const QString &name, bool on) {
+            const auto state = told(name)->state();
+            return state.checkable && state.checked == on;
+        };
+        const auto note = [&](const QString &name) {
+            return told(name)->text(QAccessible::Description);
+        };
+        // Before Qt 6.10, what is made later does not know here that it is active.
+        const auto chosen = [&](const QString &name) {
+            return QAccessible::isActive() ? is(name, true)
+                                           : app.item(name)->property("checked").toBool();
+        };
+        QVERIFY(is("settings-look", true) && is("settings-layout", false));
+        QVERIFY(is("mode-dark", true) && is("mode-light", false));
+        QVERIFY(app.click("accent-#76abff"));
+        QVERIFY(is("accent-#76abff", true) && is("accent-#ff7297", false));
+        // The choice that is on stays on.
+        for (const auto *name : {"settings-look", "mode-dark", "accent-#76abff"}) {
+            QVERIFY(app.click(name));
+            QVERIFY2(is(name, true), name);
+        }
+        QVERIFY(app.click("mode-light"));
+        QVERIFY(is("mode-dark", false) && is("mode-light", true));
+        QVERIFY(is("toggle-blur", true));
+        // One press is told once.
+        QSignalSpy changes(app.item("toggle-blur"), SIGNAL(checkedChanged()));
+        app.press("toggle-blur", Qt::Key_Space);
+        QCoreApplication::processEvents();
+        QVERIFY(is("toggle-blur", false));
+        QCOMPARE(changes.size(), 1);
+        // A screen reader can press it by itself.
+        told("toggle-blur")
+            ->actionInterface()
+            ->doAction(QAccessibleActionInterface::toggleAction());
+        QVERIFY(app.theme("blur").toBool() && is("toggle-blur", true));
+        // It also hears a change that comes from elsewhere.
+        app.ui->system.setPreference("blur", false);
+        QVERIFY(is("toggle-blur", false));
+
+        QVERIFY(app.click("settings-services"));
+        QTRY_VERIFY(app.item("discord-enabled"));
+        QVERIFY(is("discord-enabled", false));
+        QCOMPARE(note("discord-enabled"), "Nothing is sent to Discord.");
+        app.press("discord-enabled", Qt::Key_Return);
+        QVERIFY(is("discord-enabled", true));
+        QCOMPARE(note("discord-enabled"), "Inactive in demo mode.");
+        QVERIFY(is("discord-title", true));
+        QCOMPARE(told("discord-title")->parent()->role(), QAccessible::Grouping);
+        QCOMPARE(told("discord-title")->parent()->text(QAccessible::Name), "Discord");
+        told("discord-title")
+            ->actionInterface()
+            ->doAction(QAccessibleActionInterface::toggleAction());
+        QCOMPARE(app.ui->discord.settings()["title"].toBool(), false);
+        QVERIFY(is("discord-title", false));
+        app.ui->discord.set("title", true);
+        QVERIFY(is("discord-title", true));
+        QVERIFY(note("discord-artwork-track").contains("public address"));
+        told("discord-artwork-none")
+            ->actionInterface()
+            ->doAction(QAccessibleActionInterface::toggleAction());
+        QVERIFY(is("discord-artwork-none", true) && is("discord-artwork-track", false));
+        QCOMPARE(note("discord-artwork-track"), "");
+
+        QVERIFY(app.click("discordWording"));
+        QTRY_VERIFY(app.item("discord-preset-0"));
+        QVERIFY(chosen("discord-preset-0"));
+        QVERIFY(!told("discord-preset-1")->state().checked);
+        QVERIFY(app.click("discord-preset-0"));
+        QTRY_VERIFY(!app.item("discord-preset-0"));
+        QVERIFY(app.click("discordWording"));
+        QTRY_VERIFY(app.item("discord-preset-0"));
+        QVERIFY(chosen("discord-preset-0"));
+        QVERIFY(app.click("discord-preset--1"));
+        QTRY_VERIFY(app.item("discord-input-details"));
+        app.type("discord-input-details", "{year}");
+        QCOMPARE(note("discord-input-details"), "");
+        QTest::keyClick(app.window, Qt::Key_Return);
+        QVERIFY(note("discord-input-details").startsWith("Only {title}"));
     }
     void themeValues() {
         App app;
@@ -465,8 +578,22 @@ class SettingsTest final : public QObject {
         QTRY_VERIFY(app.item("settings-source"));
         QVERIFY(app.click("settings-source"));
         QTRY_VERIFY(app.item("sendspinAddress"));
+        // A switch that the source refuses is still off, for a screen reader too.
+        QAccessible::setActive(true);
+        const auto silence = qScopeGuard([] { QAccessible::setActive(false); });
+        const auto checked = [&] {
+            auto *told = QAccessible::queryAccessibleInterface(app.item("listenHere"));
+            return bool(told->state().checked);
+        };
+        server.refuses = true;
+        QVERIFY(app.click("listenHere"));
+        QCoreApplication::processEvents();
+        QVERIFY(!checked());
+        server.refuses = false;
+        server.asked.clear();
         app.type("sendspinAddress", "ws://other:8927/sendspin");
         QVERIFY(app.click("listenHere"));
+        QVERIFY(checked());
         QCOMPARE(server.asked, QStringList{"ws://other:8927/sendspin"});
         QVERIFY(app.item("listenHere")->property("on").toBool());
         // The player already read the address.

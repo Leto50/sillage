@@ -1,3 +1,4 @@
+#include "contrast.h"
 #include "shell.h"
 #include <QQmlExpression>
 #include <QQmlProperty>
@@ -101,6 +102,9 @@ class GlassTest : public QObject, private Shell {
         for (const auto &[name, value] : choices.asKeyValueRange())
             ui->system.setPreference(name, value);
     }
+    static double apart(const QColor &a, const QColor &b) {
+        return std::hypot(a.red() - b.red(), a.green() - b.green(), a.blue() - b.blue());
+    }
 
     // The texts and the icons that have an ink of the theme, on a page that has its own.
     QStringList strays(QQuickItem *from, const QList<QColor> &theme) {
@@ -118,6 +122,19 @@ class GlassTest : public QObject, private Shell {
             if (ink.isValid() && theme.contains(ink.value<QColor>()))
                 found << child->objectName() + " " + glyph + text;
             found << strays(child, theme);
+        }
+        return found;
+    }
+
+    // What an item writes.
+    static QList<QQuickItem *> words(QQuickItem *from) {
+        QList<QQuickItem *> found;
+        for (auto *child : from->childItems()) {
+            if (!child->isVisible())
+                continue;
+            if (child->inherits("QQuickText") && !child->property("text").toString().isEmpty())
+                found << child;
+            found << words(child);
         }
         return found;
     }
@@ -596,9 +613,6 @@ class GlassTest : public QObject, private Shell {
             QColor mean;
             double edge = 0;
         };
-        const auto apart = [](const QColor &a, const QColor &b) {
-            return std::hypot(a.red() - b.red(), a.green() - b.green(), a.blue() - b.blue());
-        };
         const auto ring = [&](const QImage &image) {
             QList<QColor> pixels;
             for (int degree = 0; degree < 360; degree += 5) {
@@ -631,6 +645,81 @@ class GlassTest : public QObject, private Shell {
         QVERIFY2(apart(before.mean, after.mean) > 30, qPrintable(seen));
         QVERIFY2(after.mean.hslSaturationF() > 0.3, qPrintable(seen));
         QVERIFY2(after.edge < before.edge / 2, qPrintable(seen));
+    }
+
+    // The player shows what passes behind it, in both themes. Without blur it is opaque.
+    void player_data() {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("dark") << "dark";
+        QTest::newRow("light") << "light";
+    }
+    void player() {
+        QFETCH(QString, mode);
+        if (qgetenv("QT_QUICK_BACKEND") == "software")
+            QSKIP("The glass requires a shader backend. Run this slot in a desktop session.");
+        open();
+        play(sunset);
+        prefer({{"mode", mode}, {"blur", true}});
+        QQmlComponent plain(engine.get());
+        plain.setData("import QtQuick\nRectangle { anchors.fill: parent; z: 100\n"
+                      "property alias split: half.visible\n"
+                      "property alias leftColor: half.color\n"
+                      "Rectangle { id: half; visible: false; color: \"black\"\n"
+                      "width: parent.width / 2; height: parent.height } }",
+                      QUrl());
+        const std::unique_ptr<QObject> sheet(plain.createWithInitialProperties(
+            {{"parent", QVariant::fromValue(item("pageContent"))}}));
+        QVERIFY2(sheet, qPrintable(plain.errorString()));
+        auto *controls = item("playerControls");
+        const auto middle = settled(controls).center();
+        controls->setOpacity(0);
+        const auto over = [&](const char *behind) {
+            sheet->setProperty("color", QColor(behind));
+            QTest::qWait(120);
+            return window->grabWindow();
+        };
+        const auto shade = [&](const char *behind, int aside = 0) {
+            const auto image = over(behind);
+            const auto at = (middle + QPointF(aside, 0)) * image.devicePixelRatio();
+            return image.pixelColor(at.toPoint()).lightness();
+        };
+        QVERIFY(shade("white") > shade("black") + 8);
+        // What shows in it lies right behind it.
+        sheet->setProperty("split", true);
+        QVERIFY(shade("white", 150) > shade("white", -150) + 8);
+        if (mode == "light") {
+            // Two neighbouring covers must keep their colours through the player. A nearly
+            // opaque white card can still pass the black and white checks above.
+            sheet->setProperty("leftColor", QColor("#c45132"));
+            const auto glass = over("#185699");
+            const auto colour = [&](int x) {
+                const auto point = (middle + QPointF(x, 0)) * glass.devicePixelRatio();
+                return glass.pixelColor(point.toPoint());
+            };
+            const auto warm = colour(-32), cool = colour(32);
+            QVERIFY2(warm.red() - warm.blue() > 55, qPrintable(warm.name()));
+            QVERIFY2(cool.blue() - cool.red() > 55, qPrintable(cool.name()));
+            // The join between them is blurred, with no sharp edge behind the controls.
+            for (int x = -32; x < 32; ++x)
+                QVERIFY(apart(colour(x), colour(x + 1)) < 24);
+        }
+        sheet->setProperty("split", false);
+        QCOMPARE(item("playerLens") != nullptr, mode == "light");
+        // Dark words need a pale glass, whatever the page shows.
+        if (mode == "light") {
+            const auto written = words(controls);
+            QVERIFY(!written.isEmpty());
+            for (const auto *behind : {"white", "black", "yellow", "red", "blue", "#808080"}) {
+                const auto image = over(behind);
+                for (auto *text : written)
+                    QVERIFY2(contrast::lowest(image, settled(text),
+                                              text->property("color").value<QColor>()) >= 4.5,
+                             qPrintable(text->property("text").toString() + " over " + behind));
+            }
+        }
+        prefer({{"blur", false}});
+        QVERIFY(!item("playerLens"));
+        QCOMPARE(shade("white"), shade("black"));
     }
 };
 

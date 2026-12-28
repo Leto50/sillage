@@ -57,6 +57,7 @@ Item {
         }
     }
 
+    Keys.onPressed: event => arrows.press(event, panel)
     onPointingChanged: if (!pointing)
         browsing = false
     onHeldChanged: if (!held && late)
@@ -206,10 +207,18 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
+        // The row before the first one that shows has to exist for the keyboard.
+        displayMarginBeginning: 1
         currentIndex: -1
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Queue")
         model: n.entries
+        FocusReveal {
+            view: list
+            bare: true
+            // The name of the earlier entries lies over the first ones.
+            before: panel.current > 0 ? panel.earlierHeight : 0
+        }
         Component.onCompleted: panel.settle(false)
         onHeightChanged: panel.settle(false)
         onModelChanged: {
@@ -375,11 +384,6 @@ Item {
                         n.cmd(Source.Toggle);
                     else
                         n.playQueued(entry);
-                }
-                onVisualFocusChanged: if (visualFocus) {
-                    list.positionViewAtIndex(slot.index, ListView.Contain);
-                    if (panel.naming > 0 && slot.y + y - list.contentY < panel.earlierHeight)
-                        list.contentY = slot.y + y - panel.earlierHeight;
                 }
             }
         }

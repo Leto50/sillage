@@ -22,9 +22,27 @@ Slider {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     onPressedChanged: if (!pressed)
         commit(Math.round(value))
-    // Keyboard steps have no release, so they apply at once.
+    // Apply a step immediately when there is no press to release.
     onMoved: if (!pressed)
         commit(Math.round(value))
+    // Qt 6.8 looks up these names when a screen reader asks for the range.
+    readonly property alias minimumValue: s.from
+    readonly property alias maximumValue: s.to
+    // Override the actions the slider already advertises. Attached signal handlers would
+    // list each action twice, and the default actions change the value without a move.
+    function accessibleIncreaseAction() { step(true); }
+    function accessibleDecreaseAction() { step(false); }
+    function step(forward) {
+        if (!enabled || !visible || pressed)
+            return;
+        const before = value;
+        if (forward)
+            increase();
+        else
+            decrease();
+        if (value !== before)
+            moved();
+    }
     background: Item {
         Rectangle {
             visible: !s.waveform
@@ -61,8 +79,16 @@ Slider {
         x: (s.width - width) * s.visualPosition
         y: (s.height - height) / 2
         opacity: s.anchored && !s.waveform || s.hovered || s.pressed || s.visualFocus ? 1 : 0
-        border.color: s.colors.focusRing
-        border.width: s.visualFocus ? 2 : 0
+        // The outline stands off the handle, which may have almost the same colour.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -4
+            visible: s.visualFocus
+            radius: width
+            color: "transparent"
+            border.width: T.focusWidth
+            border.color: s.colors.focusRing
+        }
         Behavior on opacity {
             enabled: T.fast > 0
             NumberAnimation {

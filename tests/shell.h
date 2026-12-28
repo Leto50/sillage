@@ -120,6 +120,12 @@ struct Shell {
         return toggles() == before + 1;
     }
 
+    // Rows for what has to work with and without motion.
+    static void motions() {
+        QTest::addColumn<QString>("motion");
+        QTest::newRow("still") << "off";
+        QTest::newRow("moving") << "full";
+    }
     static void prepare(const QString &name) {
         QCoreApplication::setOrganizationName("SillageTests");
         QCoreApplication::setApplicationName(name);

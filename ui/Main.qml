@@ -13,8 +13,7 @@ ApplicationWindow {
     readonly property bool shown: visible && visibility !== Window.Minimized
     // The keys write in a text field, or press what Tab outlined. A slider only takes the arrows.
     readonly property bool keysTaken: activeFocusItem instanceof TextInput
-        || !(activeFocusItem instanceof Scrub)
-            && (activeFocusItem?.visualFocus ?? activeFocusItem?.mediaTarget ?? false)
+        || !(activeFocusItem instanceof Scrub) && (activeFocusItem?.visualFocus ?? false)
     // Neither a question nor the large cover is in front.
     readonly property bool uncovered: !sourcePrompt.blocking && !playlistDialogs.active && !coverZoom.visible
     readonly property bool windowShortcutsEnabled: uncovered && !immersive
@@ -263,6 +262,7 @@ ApplicationWindow {
             }, sourceSize);
         }
     }
+    ArrowKeys { id: arrows }
     ColumnSurface {
         objectName: "navigationSurface"
         visible: side.visible
@@ -286,6 +286,7 @@ ApplicationWindow {
         height: win.shellHeight
         enabled: T.showSidebar
         clip: true
+        Keys.onPressed: event => arrows.press(event, side)
         Behavior on reveal {
             enabled: T.slow > 0 && !systemApp.updatingTheme
             NumberAnimation {
@@ -384,6 +385,8 @@ ApplicationWindow {
         radius: T.radius * 1.6
         color: T.bg
         clip: true
+        Keys.forwardTo: [clicks]
+        Keys.onPressed: event => arrows.press(event, stage)
         // Pages fill the stage. They leave room for the toolbar and the player inside their
         // scrolling content, so that covers pass behind the glass instead of stopping at a line.
         Item {
@@ -542,6 +545,7 @@ ApplicationWindow {
         visible: width > 0 && !win.immersive
         opacity: 1 - lift * (1 - reveal)
         clip: true
+        Keys.onPressed: event => arrows.press(event, panel)
         Behavior on reveal {
             enabled: T.slow > 0
             NumberAnimation {
@@ -643,54 +647,46 @@ ApplicationWindow {
     }
     property int step: 0
     function exercise() {
-        cycle.start();
-    }
-    Timer {
-        id: cycle
-        interval: 360
-        repeat: true
-        onTriggered: {
-            switch (win.step++) {
-            case 0:
-                n.open(home.first("album"));
-                break;
-            case 1:
-                n.showQueue();
-                break;
-            case 2:
-                n.visit("albums");
-                break;
-            case 3:
-                n.visit("artists");
-                break;
-            case 4:
-                n.visit("playlists");
-                break;
-            case 9:
-                n.visit("tracks");
-                break;
-            case 10:
-                n.showLyrics();
-                break;
-            case 11:
-                n.showQueue();
-                break;
-            case 5:
-                n.visit("search", {}, "a");
-                break;
-            case 6:
-                n.visit("settings");
-                break;
-            case 7:
-                n.outputWanted(null);
-                break;
-            case 8:
-                n.panel = false;
-                n.visit("home");
-                break;
-            default:
-                Qt.quit();
-            }
+        switch (win.step++) {
+        case 0:
+            n.open(home.first("album"));
+            break;
+        case 1:
+            n.showQueue();
+            break;
+        case 2:
+            n.visit("albums");
+            break;
+        case 3:
+            n.visit("artists");
+            break;
+        case 4:
+            n.visit("playlists");
+            break;
+        case 9:
+            n.visit("tracks");
+            break;
+        case 10:
+            n.showLyrics();
+            break;
+        case 11:
+            n.showQueue();
+            break;
+        case 5:
+            n.visit("search", {}, "a");
+            break;
+        case 6:
+            n.visit("settings");
+            break;
+        case 7:
+            n.outputWanted(null);
+            break;
+        case 8:
+            n.panel = false;
+            n.visit("home");
+            break;
+        default:
+            Qt.quit();
         }
     }
 }

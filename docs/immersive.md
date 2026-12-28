@@ -80,6 +80,13 @@ The owner approved the artwork that pours into the background and asked for more
 
 The change at the corners costs about 0.05 ms of GPU time per frame at 2560 × 1440 on the RTX 4060 Laptop GPU. The scene was run again with OpenGL ES 3.2 on that GPU, as on native Wayland. AMD and Intel GPUs remain untested.
 
+### Later changes
+
+| Element | Now |
+| --- | --- |
+| Song without lyrics | The microphone is dimmed, and its tooltip gives the reason. A press answers with a message, such as "No lyrics are available for this track.". It used to stay lit and to offer to hide lyrics that were not there. |
+| Keyboard in the queue | Tab, Shift+Tab and the arrows scroll the queue, so the outline is always in sight. The arrows go from one track to the next. |
+
 ## Linux checks on 18 December 2026
 
 - Release build on Arch Linux with Qt 6.12.1, Hyprland 0.57.2, native Wayland and NVIDIA OpenGL ES 3.2 on an RTX 4060 Laptop GPU, driver 620.85.02. Hyprland reported fullscreen on a virtual output. At 2×, Qt moved from maximized 932 × 464 logical pixels to fullscreen 960 × 540 and returned to maximized while playback continued. The virtual output was removed. Use an isolated compositor for future display layout checks. Changing even a virtual output can reposition physical displays in an active session.
@@ -130,3 +137,7 @@ The fullscreen player uses `qsTr` for its new labels. The shared transport, volu
 | %1 of %2 | %1 sur %2 |
 | Up next | À suivre |
 | No upcoming tracks | Aucun titre à suivre |
+| Loading lyrics… | Chargement des paroles… |
+| No lyrics are available for this track. | Aucune parole n’est disponible pour ce titre. |
+| This source does not provide lyrics. | Cette source ne fournit pas de paroles. |
+| Lyrics could not be loaded. | Les paroles n’ont pas pu être chargées. |
